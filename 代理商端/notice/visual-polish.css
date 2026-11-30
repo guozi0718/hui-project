@@ -1153,3 +1153,102 @@ textarea:focus {
 .att-link-preview {
   margin: 8px 0;
 }
+
+/* 15. 预览页与详情页：封面/正文图/图片附件正式原比例大图（自适应宽、自然高不限高、不裁切不拉伸不放大小图、点击看大图）；视频 16:9 居中播放卡片 */
+.zoomable-thumb {
+  cursor: zoom-in !important;
+}
+
+.article .cover,
+.web-phone-preview .article .cover,
+.article .content-block img,
+.web-phone-preview .article .content-block img,
+.article .att-image-preview img,
+.web-phone-preview .article .att-image-preview img {
+  display: block !important;
+  width: auto !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  margin: 0 auto !important;
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+
+.article .cover,
+.web-phone-preview .article .cover {
+  margin: 0 auto 14px !important;
+}
+
+.article .att-image-preview {
+  margin: 10px 0;
+  text-align: center;
+}
+
+.article .content-block video,
+.web-phone-preview .article .content-block video,
+.article .att-video-preview video,
+.web-phone-preview .article .att-video-preview video {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  aspect-ratio: 16 / 9 !important;
+  height: auto !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  background: #172e3c !important;
+  border-radius: 6px !important;
+  margin: 0 auto !important;
+}
+
+.article .att-video-preview {
+  margin: 10px 0;
+}
+
+/* 原图点击查看灯箱弹窗 */
+.notice-img-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  cursor: zoom-out;
+}
+
+.notice-img-lightbox img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 92vw;
+  max-height: 90vh;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  cursor: default;
+}
+
+.notice-img-lightbox-close {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.notice-img-lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.28);
+}

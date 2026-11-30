@@ -662,22 +662,42 @@ textarea:focus {
   font-size: 12px !important;
 }
 
-/* 编辑态 PDF / 文件附件紧凑缩略条 */
+/* 编辑态附件列表：一行一个、按上传顺序纵向排列，长标题与长网址严格单行省略不溢出 */
+.notice-attachment-control {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .attachment-thumb-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  margin-top: 10px !important;
+  width: 100% !important;
+  max-width: 440px !important;
 }
 
 .attachment-row.is-compact {
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
   margin: 0 !important;
-  padding: 5px 8px !important;
-  max-width: 280px;
+  padding: 8px 10px !important;
   border: 1px solid #e7e9ee !important;
   border-radius: 5px !important;
   background: #fafbfd !important;
-  gap: 7px !important;
+  gap: 10px !important;
+}
+
+.attachment-row.is-compact .icon-btn {
+  flex: none !important;
+  margin-left: auto;
 }
 
 .attachment-ext-badge {
@@ -698,35 +718,48 @@ textarea:focus {
 }
 
 .attachment-thumb-info {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
   display: flex;
   flex-direction: column;
-  line-height: 1.3;
+  gap: 2px;
+  line-height: 1.35;
 }
 
 .attachment-thumb-info .link {
   padding: 0 !important;
   font-size: 12px !important;
   color: #1f2329 !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
   text-align: left;
-  display: block;
-  max-width: 175px;
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
 }
 
 .attachment-thumb-info small {
-  font-size: 10px;
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  font-size: 11px;
   color: #86909c;
 }
 
-/* 预览态链接卡片：固定两行展示 + 右侧「复制链接」按钮 */
+/* 预览态与详情阅读页链接卡片：固定两行展示（首行标题单行省略 + 次行网址单行省略）+ 右侧「复制链接」按钮 */
 .link-card-box {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
   border: 1px solid #e1e7ed;
   border-radius: 6px;
   padding: 9px 10px;
@@ -734,8 +767,9 @@ textarea:focus {
 }
 
 .link-card-box .link-card {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
   border: 0 !important;
   padding: 0 !important;
   background: transparent !important;
@@ -746,7 +780,7 @@ textarea:focus {
 }
 
 .link-card-body {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -757,11 +791,12 @@ textarea:focus {
 }
 
 .link-card-title {
-  display: -webkit-box !important;
-  -webkit-line-clamp: 1 !important;
-  -webkit-box-orient: vertical !important;
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
+  white-space: nowrap !important;
   text-align: left !important;
   font-size: 12px !important;
   line-height: 18px !important;
@@ -771,17 +806,17 @@ textarea:focus {
 }
 
 .link-card-url {
-  display: -webkit-box !important;
-  -webkit-line-clamp: 1 !important;
-  -webkit-box-orient: vertical !important;
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
+  white-space: nowrap !important;
   text-align: left !important;
   font-size: 11px !important;
   line-height: 16px !important;
   height: 16px !important;
   color: #86909c !important;
-  word-break: break-all !important;
 }
 
 .link-copy-btn {
@@ -1129,13 +1164,15 @@ textarea:focus {
 }
 
 .attachment-thumb-info strong {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
   font-size: 12px;
   font-weight: 500;
   color: #1f2329;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 175px;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
 .att-link-form .field {

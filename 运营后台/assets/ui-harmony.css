@@ -330,5 +330,7 @@
   text-align: right !important;
 }
 .cs-school-org-sel {
-  min-width: 136px !important;
+  width: 200px !important;
+  max-width: 100% !important;
+  justify-self: start !important;
 }

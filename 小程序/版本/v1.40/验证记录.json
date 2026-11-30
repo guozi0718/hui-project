@@ -1,0 +1,13 @@
+{
+  "version": "v1.40",
+  "date": "2026-11-29T18:56:00-08:00",
+  "changesVerified": {
+    "demoPanelSectionRemovedFromAllThreePrds": true,
+    "visualSizeSection62RemovedFromAllThreePrds": true,
+    "duplicateToastTable63RemovedFromNoticePrd": true
+  },
+  "screenshotsInDocuments": false,
+  "mdCrossLinksInDocuments": false,
+  "jsSyntaxChecked": true,
+  "versionManifestVerified": true
+}

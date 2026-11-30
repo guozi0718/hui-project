@@ -498,7 +498,8 @@ input.switch:checked {
   background: #fff !important;
   box-sizing: border-box !important;
 }
-.article .notice-att-pill-row {
+.article .notice-att-pill-row,
+.article .notice-att-link-card {
   margin-top: 8px !important;
 }
 .att-type-badge {

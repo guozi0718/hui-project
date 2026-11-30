@@ -73,10 +73,10 @@ button{cursor:pointer}
     { time:'2026-11-25 18:36:10', actor:'陈明(13800138102)', type:'修改通知', object:'冬季校园传染病防控安全须知', detail:'目标学校：明德小学；更新通知正文与附件内容（未产生查收记录）', ip:'127.0.0.1' },
     { time:'2026-11-25 17:15:42', actor:'林晓雨(13800138101)', type:'追问代理商反馈', object:'建议增加按月汇总导出报表', detail:'补充追问：请问该需求预计纳入哪个版本排期？', ip:'127.0.0.1' },
     { time:'2026-11-25 16:37:19', actor:'刘俊涛(15032334288)', type:'取消办理', object:'RO2026112506097054', detail:'家长取消金额¥0.00，刘紫嫣：用户请求退款', ip:'127.0.0.1' },
-    { time:'2026-11-25 15:20:08', actor:'林晓雨(13800138101)', type:'新增客服', object:'吴佳怡', detail:'客服（吴佳怡）创建成功；联系电话：13800138103；工作时间：每周一至周五 09:00—18:00', ip:'127.0.0.1' },
+    { time:'2026-11-25 15:20:08', actor:'林晓雨(13800138101)', type:'新增客服', object:'吴佳怡', detail:'客服（吴佳怡）创建成功；联系电话：13800138103；工作时间：每周一至周五 09:00-18:00', ip:'127.0.0.1' },
     { time:'2026-11-25 14:12:36', actor:'张杰(18033590319)', type:'发起退款', object:'RO2026112534802040', detail:'家长取消金额¥29.80，张佳俊：用户请求退款', ip:'127.0.0.1' },
     { time:'2026-11-25 11:20:07', actor:'林晓雨(13800138101)', type:'删除通知', object:'已取消的社团活动安排', detail:'删除目标学校【明德小学】通知，原状态：已发送', ip:'127.0.0.1' },
-    { time:'2026-11-24 16:45:19', actor:'林晓雨(13800138101)', type:'编辑客服', object:'陈思远', detail:'工作时间由“每周一至周五 09:00—18:00”改为“每周一至周六 08:30—17:30”', ip:'127.0.0.1' },
+    { time:'2026-11-24 16:45:19', actor:'林晓雨(13800138101)', type:'编辑客服', object:'陈思远', detail:'工作时间由“每周一至周五 09:00-18:00”改为“每周一至周六 08:30-17:30”', ip:'127.0.0.1' },
     { time:'2026-11-24 10:39:52', actor:'徐园园(17733565691)', type:'发起退款', object:'RO2026112515383660', detail:'家长取消金额¥29.80，杨皓然：用户请求退款', ip:'127.0.0.1' }
   ];
 
@@ -86,9 +86,15 @@ button{cursor:pointer}
       const cs = JSON.parse(localStorage.getItem('zxh-cs-shared-v4') || 'null');
       if (cs && Array.isArray(cs.logs)) {
         for (const l of cs.logs) {
+          if (l.actorEnd === 'enterprise') continue;
           const rec = (cs.records || []).find(x => x.id === l.record);
           if (rec && rec.deleted) continue;
-          if (l.type === 'agent' && l.owner !== 'A1' && l.scopeAgent !== 'A1') continue;
+          if (l.type === 'platform') {
+            const isSchoolBind = l.action === '关联学校' || String(l.module || '').endsWith('-关联学校');
+            if (!isSchoolBind) continue;
+          } else if (l.type === 'agent' && l.owner !== 'A1' && l.scopeAgent !== 'A1') {
+            continue;
+          }
           const obj = (l.name || rec?.name || '客服') + (rec?.type === 'platform' ? '（平台客服）' : '');
           out.push({
             time: String(l.time || '').slice(0, 19),

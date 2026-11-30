@@ -286,16 +286,96 @@ input.switch:checked {
   background: #fafbfd !important;
   font-size: 12px !important;
 }
-/* 预览态：图片/视频正常展示，PDF维持现状，链接固定两行+复制链接按钮 */
+/* 预览态与详情阅读态：封面图/正文配图/图片附件原比例大图不拉伸不放大小图；视频 16:9 居中播放卡片；链接固定两行+复制链接按钮 */
+.article .cover,
 .article .content-block img,
-.article .content-block video {
+.article .notice-att-img-card img {
   display: block !important;
-  width: 100% !important;
+  width: auto !important;
   max-width: 100% !important;
   max-height: none !important;
   height: auto !important;
   object-fit: contain !important;
   margin-inline: auto !important;
+  border-radius: 6px !important;
+  cursor: zoom-in !important;
+}
+.article .content-block video,
+.article .notice-att-video-card video {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  aspect-ratio: 16 / 9 !important;
+  height: auto !important;
+  max-height: none !important;
+  background: #000 !important;
+  border-radius: 8px !important;
+  object-fit: contain !important;
+  margin-inline: auto !important;
+}
+.article .notice-att-img-card,
+.article .notice-att-video-card {
+  margin-top: 10px !important;
+}
+.article .notice-att-caption {
+  margin-top: 4px !important;
+  text-align: center !important;
+  color: #86909c !important;
+  font-size: 12px !important;
+  word-break: break-all !important;
+}
+.cover-row img,
+.block img,
+.notice-att-thumb {
+  cursor: zoom-in !important;
+}
+.notice-att-thumb {
+  width: 36px !important;
+  height: 28px !important;
+  object-fit: contain !important;
+  border-radius: 4px !important;
+  border: 1px solid #e5e8ef !important;
+  background: #f8f9fb !important;
+  flex: none !important;
+}
+.notice-img-lightbox {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+  background: rgba(0, 0, 0, 0.78) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 28px !important;
+}
+.notice-img-lightbox img {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: 92vw !important;
+  max-height: 88vh !important;
+  object-fit: contain !important;
+  border-radius: 6px !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45) !important;
+  background: #fff !important;
+}
+.notice-img-lightbox-close {
+  position: fixed !important;
+  top: 18px !important;
+  right: 22px !important;
+  width: 36px !important;
+  height: 36px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #fff !important;
+  font-size: 22px !important;
+  line-height: 36px !important;
+  text-align: center !important;
+  cursor: pointer !important;
+}
+.notice-img-lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.32) !important;
 }
 .article .link-card-preview {
   display: flex !important;

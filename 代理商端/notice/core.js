@@ -72,12 +72,11 @@ function allowedSchool(a,id){const s=school(id),home=school(a.schoolId);if(!s)re
     if(old&&old.status==='published'){
       const prevOn=old.config.scheduleEnabled===undefined?!!old.config.scheduledAt:!!old.config.scheduleEnabled;
       const nextOn=n.config.scheduleEnabled===undefined?!!n.config.scheduledAt:!!n.config.scheduleEnabled;
-      if(n.config.ack!==old.config.ack||nextOn!==prevOn||(n.config.scheduledAt||'')!==(old.config.scheduledAt||''))return fail('CONFIG_LOCKED','已发布通知不可修改查收方式或定时发送设置');
+      if(nextOn!==prevOn||(n.config.scheduledAt||'')!==(old.config.scheduledAt||''))return fail('CONFIG_LOCKED','已发布通知不可修改定时发送设置');
       n.status='published';n.receipts=clone(old.receipts);n.supplements=clone(old.supplements);n.publishedAt=old.publishedAt;
       n.rosterSnapshot=rosterSnapshot(n,at);
       n.config.deadlineAt=old.config.deadlineAt||'';n.deliveryWindow={startedAt:at,untilAt:Number.isFinite(Date.parse(n.config.deadlineAt))?Date.parse(n.config.deadlineAt):at+30*DAY_MS};
     }else if(old&&old.status==='scheduled'){
-      if(n.config.ack!==old.config.ack)return fail('CONFIG_LOCKED','查收方式不能修改');
       const nextOn=n.config.scheduleEnabled===undefined?!!n.config.scheduledAt:!!n.config.scheduleEnabled;
       if(!nextOn||!n.config.scheduledAt){
         n.config.scheduleEnabled=false;n.config.scheduledAt='';n.status='published';n.publishedAt=at;

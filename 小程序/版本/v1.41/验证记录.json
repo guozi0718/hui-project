@@ -1,0 +1,13 @@
+{
+  "version": "v1.41",
+  "date": "2026-12-01T18:57:00-08:00",
+  "changesVerified": {
+    "allConfirmDialogTitlesNoPunctuationAndUseConfirmPrefix": true,
+    "allConfirmDialogBodiesCentered": true,
+    "allConfirmDialogButtonsCancelAndOk": true
+  },
+  "screenshotsInDocuments": false,
+  "mdCrossLinksInDocuments": false,
+  "jsSyntaxChecked": true,
+  "versionManifestVerified": true
+}

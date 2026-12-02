@@ -1,13 +1,12 @@
 {
-  "release": "v0.95",
-  "releaseId": "v0.95-20261202",
-  "path": "版本/v0.95",
+  "release": "第一期正式版_20261202",
+  "releaseId": "school-phase1-20261202",
+  "path": "版本/第一期正式版_20261202",
   "entry": "index.html?page=school-feedback",
   "previewURL": "https://guozi0718.github.io/hui-project/%E5%AD%A6%E6%A0%A1%E7%AB%AF/index.html?page=school-feedback",
-  "versionURL": "https://guozi0718.github.io/hui-project/%E5%AD%A6%E6%A0%A1%E7%AB%AF/版本/v0.95/index.html?page=school-feedback",
-  "status": "最终版本",
-  "maintenance": "后续学校端唯一维护目录为 hui-project/学校端；不关联功能项目",
+  "versionURL": "https://guozi0718.github.io/hui-project/%E5%AD%A6%E6%A0%A1%E7%AB%AF/%E7%89%88%E6%9C%AC/%E7%AC%AC%E4%B8%80%E6%9C%9F%E6%AD%A3%E5%BC%8F%E7%89%88_20261202/index.html?page=school-feedback",
+  "status": "第一期正式版",
+  "maintenance": "后续学校端日常迭代在本地进行，仅正式发布时归档推送至 hui-project/学校端",
   "indexSHA256": "170b85efe7df3cebd38da98e8a7b5cdd9129fa4b2a81c897c5156eb3044ac0f4",
-  "manifest": "版本/v0.95/资料/版本文件SHA256.json",
-  "manifestSHA256": "282b9ac9c0ba5b376b669699ec450031909b8a8197c9e3d0938d2adddd683d2c"
+  "manifest": "版本/第一期正式版_20261202/资料/版本文件SHA256.json"
 }

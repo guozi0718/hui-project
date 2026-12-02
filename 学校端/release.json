@@ -1,33 +1,25 @@
 {
-  "release": "v0.68",
-  "releaseId": "v0.68-282b9ac9c0",
+  "release": "第一期正式版_20261202",
+  "releaseId": "school-phase1-20261202",
+  "date": "2026-12-02",
   "endpoint": "school",
   "repository": "guozi0718/hui-project",
   "branch": "main",
-  "folder": "学校端/版本/v0.68",
-  "status": "最终版本",
-  "maintenance": "学校端文件夹为唯一维护源，不关联功能项目",
+  "tag": "school-phase1-20261202",
+  "folder": "学校端/版本/第一期正式版_20261202",
+  "status": "第一期正式版",
   "previewURL": "https://guozi0718.github.io/hui-project/%E5%AD%A6%E6%A0%A1%E7%AB%AF/index.html?page=school-feedback",
-  "versionURL": "https://guozi0718.github.io/hui-project/%E5%AD%A6%E6%A0%A1%E7%AB%AF/版本/v0.68/index.html?page=school-feedback",
-  "indexSHA256": "7d87d94ad0d6eb19cbc5c6303d282798a6d4b447a9c2208a36e0296225d02f12",
-  "bundleManifest": "版本/v0.68/资料/版本文件SHA256.json",
-  "bundleSHA256": "282b9ac9c0ba5b376b669699ec450031909b8a8197c9e3d0938d2adddd683d2c",
+  "versionURL": "https://guozi0718.github.io/hui-project/%E5%AD%A6%E6%A0%A1%E7%AB%AF/%E7%89%88%E6%9C%AC/%E7%AC%AC%E4%B8%80%E6%9C%9F%E6%AD%A3%E5%BC%8F%E7%89%88_20261202/index.html?page=school-feedback",
+  "indexSHA256": "170b85efe7df3cebd38da98e8a7b5cdd9129fa4b2a81c897c5156eb3044ac0f4",
   "routes": [
     "school-feedback",
-    "family-notice"
+    "family-notice",
+    "op-log"
   ],
-  "functionalDocuments": [
-    "版本/v0.68/资料/功能说明/学校反馈-学校Web功能说明.md",
-    "版本/v0.68/资料/功能说明/家校通知-学校Web功能说明.md",
-    "版本/v0.68/资料/功能说明/学校操作日志-学校Web功能说明.md"
+  "documents": [
+    "版本/第一期正式版_20261202/文档/学校反馈产品需求文档-学校端.md",
+    "版本/第一期正式版_20261202/文档/家校通知产品需求文档-学校端.md",
+    "版本/第一期正式版_20261202/文档/学校操作日志导出样例.xlsx"
   ],
-  "verification": {
-    "prePublishStatic": "passed",
-    "localBrowser": "passed",
-    "githubPages": "pending live browser verification"
-  },
-  "limitations": [
-    "原型数据为浏览器本地示例数据，不接入生产服务。",
-    "“查看线索”指向运营后台公开固定入口。"
-  ]
+  "summary": "智小徽学校端第一期正式版归档（含学校反馈、家校通知、学校操作日志、2.8 待办与消息通知及全局确认弹窗规范）"
 }

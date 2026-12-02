@@ -1,6 +1,6 @@
 {
   "version": "第一期正式版_20261201",
-  "generatedAt": "2026-12-01T19:30:00-08:00",
+  "generatedAt": "2026-12-02T01:48:00-08:00",
   "count": 2127,
   "files": [
     {
@@ -20,8 +20,8 @@
     },
     {
       "path": "文档/通知功能产品需求文档.md",
-      "bytes": 84587,
-      "sha256": "980178b21e1d977506551d6460507c9e63c04341168f7be6ab3fccdd332b4ac0"
+      "bytes": 84665,
+      "sha256": "2b7638541198a1976b2b223999aed5497382d08c5391b5201bc1c397b9f5ad37"
     },
     {
       "path": "版本信息.json",
@@ -30,8 +30,8 @@
     },
     {
       "path": "版本说明.md",
-      "bytes": 3004,
-      "sha256": "a8d3d44a745f9647bff6afb50e79e2ed7215eeff1b4403380a2eee1560d4149c"
+      "bytes": 3211,
+      "sha256": "1357f7f4a4146d0f232ed565a1ef7d3922457484f73529b2d8390fc37bd958ef"
     },
     {
       "path": "端-家长/addchild.html",
@@ -46,7 +46,7 @@
     {
       "path": "端-家长/assets/app-shell.js",
       "bytes": 428575,
-      "sha256": "79cf15106a1fb4dc186eb06ac047c9d63bec2479a68a323a61b0b8a03157be27"
+      "sha256": "2f9088087a8c9140353b0650f4753ef8464d474355066f5902bb0d402ef0469b"
     },
     {
       "path": "端-家长/assets/avatar-boy.png",
@@ -305,8 +305,8 @@
     },
     {
       "path": "端-家长/assets/notification-messages.js",
-      "bytes": 5232,
-      "sha256": "a24d2584efefafab7fdf018385a303d2115730dc9fd6e35280097ad74dc3ed79"
+      "bytes": 5119,
+      "sha256": "dee122d38e36f648b095e9055c5056a77c0c0285d2b01e4c6ee0734df5e6f524"
     },
     {
       "path": "端-家长/assets/notification-mini.css",
@@ -6941,7 +6941,7 @@
     {
       "path": "端-教师/assets/app-shell.js",
       "bytes": 321934,
-      "sha256": "6e80951f3d709423e5e823c3b2ef5f3ffc4e541e68e9fe7cb78e702085241845"
+      "sha256": "c33316b854c2853d9fea40ee130c47f933e5aad0de16755b12111fb989277ec2"
     },
     {
       "path": "端-教师/assets/avatar-boy.png",
@@ -7200,8 +7200,8 @@
     },
     {
       "path": "端-教师/assets/notification-messages.js",
-      "bytes": 5232,
-      "sha256": "a24d2584efefafab7fdf018385a303d2115730dc9fd6e35280097ad74dc3ed79"
+      "bytes": 5119,
+      "sha256": "dee122d38e36f648b095e9055c5056a77c0c0285d2b01e4c6ee0734df5e6f524"
     },
     {
       "path": "端-教师/assets/notification-mini.css",

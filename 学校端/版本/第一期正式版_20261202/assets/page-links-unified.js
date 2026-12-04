@@ -262,7 +262,7 @@ window.UnifiedPages={
     "students": {
       "title": "学生管理",
       "owner": "既有功能",
-      "url": null,
+      "url": "students/index.html",
       "parameters": {},
       "readiness": "zxh-content-v1"
     },

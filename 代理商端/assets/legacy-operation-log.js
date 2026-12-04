@@ -200,8 +200,8 @@ button{cursor:pointer}
 .pm-search:focus{border-color:var(--brand)}
 .nb-pm-wrap{background:#fff;border:1px solid #e5e8ef;border-radius:8px;overflow:hidden}
 .pm-tbl{width:100%;border-collapse:collapse}
-.pm-tbl thead th{background:#f5f7fa;color:var(--text-2);font-weight:500;font-size:12.5px;text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
-.pm-tbl tbody td{padding:9px 12px;border-bottom:1px solid var(--row-border);font-size:12.5px;color:var(--text-1)}
+.pm-tbl thead th{background:#f5f7fa;color:var(--text-2);font-weight:500;font-size:12.5px;text-align:center;padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+.pm-tbl tbody td{padding:9px 12px;border-bottom:1px solid var(--row-border);font-size:12.5px;color:var(--text-1);text-align:center}
 .pm-tbl tbody tr:nth-child(even) td{background:#fafbfd}
 .pm-tbl tbody tr:last-child td{border-bottom:0}
 .nb-pm-ft{padding:8px 12px;border-top:1px solid #eef1f5;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-2);background:#fafbfd}

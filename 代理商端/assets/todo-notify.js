@@ -466,23 +466,118 @@
     let todoRefreshTimer = null;
     let detailModalEl = null;
 
-    // 替换顶栏右侧：待办图标 + 消息通知铃铛 + 分隔线 + 用户头像姓名 + 端名称
+    // 替换顶栏右侧：演示代理商 + 使用人 + 清除测试数据 + 待办图标 + 消息通知铃铛 + 分隔线 + 用户头像姓名 + 端名称
     const oldRight = headerEl.querySelector('div:last-child');
     const rightWrap = document.createElement('div');
     rightWrap.className = 'unified-header-right';
     rightWrap.innerHTML =
+      `<div class="zxh-top-demo-controls" id="zxh-top-demo-controls">` +
+        `<label class="zxh-top-demo-field"><span>演示代理商</span><select id="zxh-top-agent-select" aria-label="演示代理商"></select></label>` +
+        `<label class="zxh-top-demo-field"><span>使用人</span><select id="zxh-top-member-select" aria-label="演示使用人"></select></label>` +
+        `<button type="button" class="zxh-top-demo-reset" id="zxh-top-demo-reset">清除测试数据</button>` +
+      `</div>` +
+      `<span class="zxh-top-divider" aria-hidden="true"></span>` +
       `<button type="button" class="zxh-top-icon-btn" id="zxh-btn-todo" title="待办" aria-label="待办" aria-expanded="false">${ICONS.todo}<span class="zxh-top-badge-num" id="zxh-todo-badge" hidden></span></button>` +
       `<button type="button" class="zxh-top-icon-btn" id="zxh-btn-notify" title="消息通知" aria-label="消息通知" aria-expanded="false">${ICONS.bell}<span class="zxh-top-badge-dot" id="zxh-notify-dot" hidden></span></button>` +
       `<span class="zxh-top-divider" aria-hidden="true"></span>` +
-      `<span class="zxh-top-user"><span class="zxh-top-avatar" aria-hidden="true">林</span><span>林晓雨</span><span class="zxh-top-end-tag">${esc(endName)}</span></span>`;
+      `<span class="zxh-top-user"><span class="zxh-top-avatar" id="zxh-top-avatar" aria-hidden="true">林</span><span id="zxh-top-username">林晓雨</span><span class="zxh-top-end-tag">${esc(endName)}</span></span>`;
 
     if (oldRight) oldRight.replaceWith(rightWrap);
     else headerEl.append(rightWrap);
 
+    const agentSelect = rightWrap.querySelector('#zxh-top-agent-select');
+    const memberSelect = rightWrap.querySelector('#zxh-top-member-select');
+    const btnDemoReset = rightWrap.querySelector('#zxh-top-demo-reset');
+    const topAvatar = rightWrap.querySelector('#zxh-top-avatar');
+    const topUsername = rightWrap.querySelector('#zxh-top-username');
     const btnTodo = rightWrap.querySelector('#zxh-btn-todo');
     const todoBadge = rightWrap.querySelector('#zxh-todo-badge');
     const btnNotify = rightWrap.querySelector('#zxh-btn-notify');
     const notifyDot = rightWrap.querySelector('#zxh-notify-dot');
+
+    const DEMO_CACHE_KEY = 'zxh-outer-demo-header-v1';
+    function defaultDemoState() {
+      let savedAgent = 'agent-hangzhou-approved-demo', savedMember = '';
+      try {
+        savedAgent = sessionStorage.getItem('zxh-demo-agent') || savedAgent;
+        savedMember = sessionStorage.getItem('zxh-demo-agent-member') || '';
+        const cached = JSON.parse(sessionStorage.getItem(DEMO_CACHE_KEY) || 'null');
+        if (cached && Array.isArray(cached.agents) && cached.agents.length) {
+          return { ...cached, agentId: savedAgent || cached.agentId, memberId: savedMember };
+        }
+      } catch {}
+      return {
+        agents: [{ value: savedAgent, label: '杭州启航教育' }],
+        agentId: savedAgent,
+        members: [{ value: '', label: '陈经理（管理员）' }],
+        memberId: savedMember
+      };
+    }
+
+    function applyDemoHeaderState(st) {
+      if (!st) return;
+      try { sessionStorage.setItem(DEMO_CACHE_KEY, JSON.stringify(st)); } catch {}
+      if (Array.isArray(st.agents) && st.agents.length) {
+        agentSelect.innerHTML = st.agents.map(a => `<option value="${esc(a.value)}" ${a.value === st.agentId ? 'selected' : ''}>${esc(a.label)}</option>`).join('');
+      }
+      if (Array.isArray(st.members) && st.members.length) {
+        memberSelect.innerHTML = st.members.map(m => `<option value="${esc(m.value)}" ${m.value === st.memberId ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
+        const activeM = st.members.find(m => m.value === st.memberId) || st.members[0];
+        if (activeM && activeM.label) {
+          const cleanName = activeM.label.replace(/（.*?）/g, '').trim() || '林晓雨';
+          topUsername.textContent = cleanName;
+          topAvatar.textContent = cleanName.slice(0, 1);
+        }
+      }
+    }
+
+    applyDemoHeaderState(defaultDemoState());
+
+    function postToChannelFrame(msg) {
+      const f = window.UnifiedShell?.frame;
+      if (!f || !f.contentWindow) return false;
+      try {
+        if (f.src && f.src.includes('channel/index.html')) {
+          f.contentWindow.postMessage({ channel: 'zxh-channel-header-v1', ...msg }, location.origin);
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    agentSelect.addEventListener('change', () => {
+      const val = agentSelect.value;
+      try {
+        sessionStorage.setItem('zxh-demo-agent', val);
+        sessionStorage.setItem('zxh-demo-agent-member', '');
+      } catch {}
+      postToChannelFrame({ type: 'changeAgent', value: val });
+    });
+
+    memberSelect.addEventListener('change', () => {
+      const val = memberSelect.value;
+      try { sessionStorage.setItem('zxh-demo-agent-member', val); } catch {}
+      const opt = memberSelect.options[memberSelect.selectedIndex];
+      if (opt) {
+        const cleanName = opt.textContent.replace(/（.*?）/g, '').trim() || '林晓雨';
+        topUsername.textContent = cleanName;
+        topAvatar.textContent = cleanName.slice(0, 1);
+      }
+      postToChannelFrame({ type: 'changeMember', value: val });
+    });
+
+    btnDemoReset.addEventListener('click', () => {
+      if (!postToChannelFrame({ type: 'openDemoReset' })) {
+        window.UnifiedShell?.navigate?.('agentSchoolCustomer', { demoReset: '1' });
+      }
+    });
+
+    window.addEventListener('message', e => {
+      if (e.origin !== location.origin || e.data?.channel !== 'zxh-channel-header-v1') return;
+      if (e.data.type === 'sync' && e.data.state) {
+        applyDemoHeaderState(e.data.state);
+      }
+    });
 
     // 创建抽屉遮罩与右侧面板
     const mask = document.createElement('div');

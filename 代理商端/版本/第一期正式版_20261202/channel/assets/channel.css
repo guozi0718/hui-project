@@ -1,0 +1,365 @@
+/* v0.20 沿用原后台绿色、原生控件及排版，仅扩展所需布局。 */
+.ch-opening-contract-picker{width:100%;max-width:600px;min-width:0}
+.ch-opening-contract-picker>.sel{width:100%;min-width:0;height:32px}
+.ch-storage-recovery{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:5000;width:min(760px,calc(100vw - 32px));display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 16px;background:#fff8e6;color:#79520d;border:1px solid #edcf91;border-radius:6px;box-shadow:0 4px 20px #0002}
+.ch-storage-recovery>span{flex:1 1 360px;min-width:0;line-height:1.6;overflow-wrap:anywhere}
+.ch-storage-recovery .btn{flex:none;white-space:nowrap}
+.ap-portal-switch{display:inline-flex;align-items:center;flex:none}
+.ap-portal-switch .btn{border-radius:0;margin-left:-1px;justify-content:center}
+.ap-portal-switch .btn:first-child{border-radius:4px 0 0 4px;margin-left:0}
+.ap-portal-switch .btn:last-child{border-radius:0 4px 4px 0}
+.ap-agent-picker{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:400;min-width:0}
+.ap-agent-picker .sel{max-width:240px;width:220px;height:32px}
+.ap-mobile-page{display:none}
+.ap-readonly{min-height:32px;line-height:32px;color:var(--t2);overflow-wrap:anywhere}
+.ap-files{width:100%;display:grid;gap:8px;margin-bottom:8px}
+.ap-files>div{display:flex;gap:16px;align-items:center;min-width:0;flex-wrap:wrap}
+body button.lk[data-ap]{border:0;background:transparent;padding:0;line-height:24px;color:var(--brand);font:inherit;font-size:13px;vertical-align:middle}
+body button.lk[data-ap]:hover{text-decoration:underline;color:var(--brand-d)}
+body button.lk[data-ap]:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:2px}
+.agent-page>.grp-t{font-size:16px;font-weight:600;margin:24px 0 16px;padding:0 0 12px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--brand)}
+.agent-page>.kv,.ap-policy>.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px 20px;margin:16px 0 24px;max-width:1000px}
+.agent-page>.kv dt,.ap-policy>.kv dt{text-align:right;color:var(--t2)}
+.agent-page>.kv dd,.ap-policy>.kv dd{overflow-wrap:anywhere;min-width:0}
+.ap-feature-list{max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:12px 32px}
+.ap-feature-list>div{display:flex;justify-content:space-between;gap:16px;padding:12px 16px;background:#f8faf9;border:1px solid var(--line);border-radius:4px}
+.ap-unavailable{padding:36px 20px;text-align:center;line-height:2.2}.ap-unavailable p{color:var(--t2);margin:12px 0 24px}
+body.agent-portal .tabs{min-width:0}
+body.agent-portal .btn:disabled{opacity:.5;cursor:not-allowed;border-color:var(--line)}
+@media(max-width:1100px){body:has(.ap-portal-switch) .proto-tag{display:none}.ap-agent-picker .sel{width:180px}.hd-r:has(.ap-portal-switch){gap:12px}}
+@media(max-width:760px){
+ body .mask:has(.ch-customer-form){padding:24px 0;align-items:center;overflow:hidden}
+ body .dlg:has(.ch-customer-form){display:flex;flex-direction:column;max-height:calc(100dvh - 48px);max-width:calc(100vw - 32px);margin:0}
+ body .dlg:has(.ch-customer-form) .db{min-height:0;max-height:none;overflow:auto;padding:16px}
+ body .dlg:has(.ch-customer-form) .dh,body .dlg:has(.ch-customer-form) .df{flex:none;padding:16px}
+ body .frm .ch-customer-form .fr{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+ body .frm .ch-customer-form .fr>label{width:auto;text-align:left;padding:0}
+ body .frm .ch-customer-form .fr>.ctl{width:100%;min-width:0}
+ body .frm .ch-customer-form .fr>.ctl>.ipt,body .frm .ch-customer-form .fr>.ctl>.combo-select{width:100%;min-width:0;max-width:100%;flex:1 1 100%}
+ body .frm .ch-customer-form .region-fields{width:100%;max-width:100%}
+ body .frm .ch-customer-form .region-fields>.combo-region{width:100%;min-width:0;max-width:100%;flex:1 1 100%}
+ body:has(.channel-page) .hd{height:112px;padding:10px 12px;align-content:center;align-items:center;flex-wrap:wrap;gap:8px}
+ body:has(.channel-page) .hd-r{width:100%;margin:0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ body:has(.channel-page) .main{padding-top:112px}
+ body:has(.channel-page) .sd{top:112px}
+ body:has(.channel-page) .ap-portal-switch .btn{padding:0 12px}
+ body.agent-portal .hd{height:152px}
+ body.agent-portal .main{padding-top:152px}
+ body.agent-portal .sd{top:152px}
+ .ap-agent-picker>span{display:none}.ap-agent-picker .sel{width:160px;max-width:160px}
+ body.agent-portal .ap-mobile-page{display:block;width:100%;height:32px}
+ .ap-feature-list{grid-template-columns:1fr;gap:10px}
+ .agent-page>.kv,.ap-policy>.kv{grid-template-columns:100px minmax(0,1fr);gap:12px}
+ .agent-page>.kv dt,.ap-policy>.kv dt{text-align:left}
+ .agent-page>.kv{max-width:100%}
+ .ap-activity .backbar{flex-wrap:wrap}.ap-activity .backbar .r{margin-left:0}
+ body.agent-portal .page-sticky-header{top:152px;padding:12px 16px;flex-wrap:wrap}
+ body.agent-portal .ap-activity .frm>.fr{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ body.agent-portal .ap-activity .frm>.fr>label{width:auto;flex:none;text-align:left;line-height:24px}
+ body.agent-portal .ap-activity .frm>.fr>.ctl{width:100%;min-width:0;flex-wrap:wrap}
+ body.agent-portal .ap-activity .frm>.fr>.ctl>.ipt{width:100%;max-width:100%;min-width:0}
+ body.agent-portal .ap-activity .collect-information>.ctl>div{width:100%;min-width:0}
+ body.agent-portal .ap-activity .product-rich-editor{width:100%;max-width:100%}
+}
+.ch-actions,.ch-filter-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ch-filters{display:flex;gap:16px 24px;align-items:flex-end;flex-wrap:wrap}
+.ch-filters .fi{min-width:180px;max-width:100%;flex:1 1 200px}
+.ch-filters .fi:has(.ch-regions){flex-basis:440px}
+.ch-filters .fi>.ctl>.ipt,.ch-filters .fi>.ctl>.sel{width:100%}
+.ch-filters .ctl{display:flex;gap:8px}.ch-filters label{display:block;margin-bottom:8px}
+.ch-tabs{display:flex;gap:12px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:20px}
+.ch-pager{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:20px;color:var(--t2);font-size:13px}
+.ch-wide{width:1060px!important;max-width:calc(100vw - 40px)}
+.ch-dialog .db{max-height:calc(100vh - 180px);overflow:auto}.ch-dialog .dh{padding:18px 24px}.ch-dialog .df{padding:16px 24px}
+.ch-form{max-width:none!important;width:100%}.ch-form .fr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start;margin-bottom:20px}
+.ch-form .fr>label{padding-top:7px;text-align:right;width:auto!important;flex:none!important}
+.ch-field-help{position:relative;display:inline-flex;margin-left:4px;vertical-align:middle;text-align:left}
+.ch-help-trigger{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;border:0;background:transparent;color:var(--t3);font:inherit;font-size:15px;line-height:16px;cursor:help}
+.ch-help-trigger:hover,.ch-help-trigger:focus-visible{color:var(--brand)}
+.ch-help-trigger:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:50%}
+.ch-field-tooltip{position:absolute;top:calc(100% + 6px);left:0;z-index:8;display:block;width:300px;max-width:calc(100vw - 56px);padding:10px 12px;border-radius:4px;background:#303133;color:#fff;font-size:12px;font-weight:400;line-height:1.7;text-align:left;white-space:normal;overflow-wrap:anywhere;box-shadow:0 4px 12px #0002;visibility:hidden;opacity:0;pointer-events:none}
+.ch-field-help:hover .ch-field-tooltip,.ch-field-help:focus-within .ch-field-tooltip{visibility:visible;opacity:1;pointer-events:auto}
+.ch-form .fr>.ctl{min-width:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ch-form .fr>.ctl>.ipt,.ch-form .fr>.ctl>.sel{max-width:600px;width:100%}
+.ch-form .grp-t{margin:20px 0;padding-bottom:12px;border-bottom:1px solid var(--line);font-weight:600}
+.ch-form textarea{min-height:84px;resize:vertical}.ch-form .kv{margin:16px 0}.ch-form .tw{width:100%;margin:16px 0}
+.ch-checks{display:flex;flex-wrap:wrap;gap:12px 22px;max-width:700px}.ch-checks .chk{margin:0;white-space:normal;display:inline-flex;gap:6px;align-items:center}
+.ch-level-product-groups{display:flex;flex-direction:column;gap:14px;width:100%;max-width:700px;padding:6px 0}
+.ch-level-product-group{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start}
+.ch-level-product-title{font-weight:600;line-height:22px;color:var(--t2)}
+.ch-level-product-group .ch-checks{min-width:0;max-width:none;gap:10px 20px;line-height:22px}
+.ch-level-product-group .tip{line-height:22px}
+@media(max-width:600px){.ch-level-product-group{grid-template-columns:minmax(0,1fr);gap:6px}}
+.ch-checks input,.ch-dialog input[type=checkbox],.ch-dialog input[type=radio]{accent-color:var(--brand)}
+.ch-note{line-height:1.7;margin:8px 0;color:var(--t3)}.ch-region-edit{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+[data-responsible-region-control]{width:100%;min-width:0}
+.ch-region-edit .btn:disabled{opacity:.5;cursor:not-allowed}.ch-region-status{line-height:22px}
+.ch-chips{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:6px}.ch-chips>span{padding:5px 8px;background:#f1f9f3;border:1px solid #ccebd5;border-radius:3px;font-size:13px}.ch-chips .lk{margin:0}
+.ch-regions{display:flex;gap:8px;flex-wrap:wrap;min-width:0}.ch-regions .sel{min-width:120px;max-width:210px;flex:1 1 120px}
+.ch-product-image{width:64px;height:64px;object-fit:contain;border:1px solid var(--line);border-radius:3px;background:#fafafa}
+.ch-placeholder{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;background:#f6f7f8;border:1px solid var(--line);font-size:11px;color:var(--t3);white-space:nowrap}
+.ch-form small,.card td>small,.ch-channel-label{display:block;font-size:12px;color:var(--t3);line-height:1.7;margin-top:4px}
+.card td>.customer-owner-note{white-space:normal;overflow-wrap:anywhere}
+.contract-customer-type{display:block;margin-top:4px;color:var(--t2);font-size:12px;line-height:1.4}
+.ch-form .ch-import{min-height:230px;font-family:monospace;margin-top:16px;width:100%}.ch-master-tip{grid-column:1/-1}
+.ch-form .btn,.ch-dialog .btn{white-space:nowrap}.ch-master-readonly{color:var(--t2);line-height:32px}
+.package-original-dialog{width:1240px!important;max-width:calc(100vw - 40px)}
+.package-original-body .tw,.package-original-body .package-vector-panel{max-width:none}
+body .package-original-dialog .package-original-body .package-section-title{font-size:16px;font-weight:700;line-height:24px;color:var(--text)}
+.package-original-body .tw table{table-layout:fixed;min-width:0!important;width:100%}.package-original-body .tw th:nth-child(1){width:24%}.package-original-body .tw th:nth-child(2){width:26%}.package-original-body .tw th:nth-child(3){width:34%}.package-original-body .tw th:nth-child(4){width:16%}.package-original-body [data-package-profit]{white-space:nowrap;font-variant-numeric:tabular-nums}
+.package-original-body .tw td{vertical-align:top;padding:14px 16px;text-align:left}.package-original-body .tw td>.ipt{display:block;width:100%;height:34px;box-sizing:border-box;margin:0}
+.package-original-body .tw td:first-child{padding-top:22px}.package-original-body .channel-price-hint{display:block;white-space:nowrap;line-height:1.5;font-size:12px;color:var(--t3);margin:6px 0 0}
+.package-original-body .package-style-options{gap:12px 20px;margin-bottom:20px}.package-original-body .package-style-options .chk{white-space:normal;flex-wrap:wrap}
+.ch-dialog .tw td{max-width:400px;white-space:normal;word-break:break-word}.ch-dialog .tw td.op{min-width:100px}.ch-dialog .kv dd{overflow-wrap:anywhere}
+.ch-invite-preview #app{display:none}.ch-invite-preview{background:#f5f7f6;min-width:0}.ch-invite-preview .mask{background:#f5f7f6}.ch-invite-preview .ch-dialog .dh .x{display:none}
+@media(max-width:760px){.ch-form .fr{grid-template-columns:1fr;gap:6px}.ch-form .fr>label{text-align:left;padding:0}.ch-wide{max-width:calc(100vw - 20px)}.ch-actions{justify-content:flex-start}.ph:has(.ch-actions){align-items:flex-start;gap:14px;flex-direction:column}.ch-filters .fi{flex-basis:100%}.ch-form .kv{grid-template-columns:110px minmax(0,1fr)}.ch-pager{gap:8px;flex-wrap:wrap}.ch-regions .sel{max-width:100%}.package-original-body .channel-price-hint{white-space:normal}.package-original-body .tw table{min-width:670px!important}.ch-dialog .db{padding:16px}}
+
+/* v0.20 复测：明确扩展页面的布局边界，避免旧筛选、表单规则互相覆盖。 */
+body .channel-page{min-width:0}
+body .school-row-actions{display:flex;align-items:flex-start;gap:12px;white-space:nowrap}
+body .school-row-actions>.lk{margin:0;line-height:24px}
+body .channel-page .ph{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+body .channel-page .ph h2{margin:0;flex:0 0 auto}
+body .channel-page .ch-actions{margin-left:auto;justify-content:flex-end;gap:10px}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form{max-width:1080px!important;padding:0 8px 24px}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .fr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start;min-height:32px;margin-bottom:20px}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .fr>label{align-self:start;line-height:20px;padding-top:6px}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .fr>.ctl{width:100%;min-width:0;min-height:32px;gap:8px}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .fr>.ctl>.ipt,body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .fr>.ctl>.sel{width:100%;flex:0 1 100%;min-width:0;max-width:600px;height:32px}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .ctl>.ch-note{width:100%;margin:0}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form>.ch-note{width:auto;margin:0 0 20px 168px;overflow-wrap:anywhere}
+body .channel-page[data-channel-page=agentForm] .ch-agent-strategy-form>.ch-note{margin-left:0;text-align:left}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .ch-region-edit{width:100%;align-items:flex-start}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .ch-regions{display:flex;flex-wrap:nowrap;flex:1;gap:8px;min-width:0}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .ch-regions>.sel{flex:1;width:0;min-width:0;max-width:none}
+body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .form-error:empty{display:none}
+body .channel-page .ch-tabs{gap:0;padding:0 0 20px;margin:0 0 24px}
+body .channel-page .ch-tabs .btn{border-radius:0;margin-right:-1px}
+body .channel-page .ch-tabs .btn:first-child{border-radius:4px 0 0 4px}
+body .channel-page .ch-tabs .btn:last-child{border-radius:0 4px 4px 0}
+body .channel-page .ch-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px 24px;align-items:end;margin:0 0 24px;padding:0}
+body .channel-page .ch-filters .fi{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:auto;min-width:0;max-width:none;margin:0}
+body .channel-page .ch-filters .fi>label{width:auto;min-width:0;flex:none;text-align:left;white-space:normal;margin:0;line-height:20px}
+body .channel-page .ch-filters .fi>.ctl{display:flex;width:100%;min-width:0;max-width:none;gap:8px}
+body .channel-page .ch-filters .fi>.ctl>.ipt,body .channel-page .ch-filters .fi>.ctl>.sel{width:100%;min-width:0;max-width:none;height:32px;flex:1}
+body .channel-page .ch-filters .fi:has(.ch-regions){grid-column:span 2}
+body .channel-page .ch-regions{width:100%;flex-wrap:nowrap;gap:8px}
+body .channel-page .ch-regions .sel{width:0;min-width:0;max-width:none;flex:1;height:32px}
+body .channel-page .ch-filter-actions{grid-column:-2/-1;justify-content:flex-end;align-self:end;gap:10px;min-height:32px}
+body button.lk[data-ch],body button.lk[data-scp]{border:0;background:transparent;padding:0;line-height:24px;color:var(--brand);font:inherit;font-size:13px;vertical-align:middle;appearance:none}
+body button.lk[data-ch]:hover,body button.lk[data-scp]:hover{text-decoration:underline;color:var(--brand-d)}
+body button.lk[data-ch]:focus-visible,body button.lk[data-scp]:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:2px}
+body .channel-page .ch-table{min-width:0;max-width:100%}
+body .channel-page .ch-table table{width:max-content;min-width:100%}
+body .channel-page .ch-table th,body .channel-page .ch-table td{min-width:88px;max-width:320px;padding:12px 16px;line-height:22px}
+body .channel-page .ch-table th.op,body .channel-page .ch-table td.op{min-width:130px;max-width:none;z-index:1}
+body .channel-page[data-channel-page=agentManagement] .ch-agent-status-note{display:block;max-width:260px;white-space:normal;overflow-wrap:anywhere}
+body .channel-page[data-channel-page=agentManagement] .ch-table td.op,body .channel-page[data-channel-page=agentManagement] .ch-table th.op{min-width:360px}
+body .ch-agent-row-actions{display:flex;align-items:center;gap:12px;white-space:nowrap}
+body .ch-agent-row-actions .lk{flex:none}
+body .ch-agent-more-trigger{border:0;background:transparent;padding:0;color:var(--brand);font:inherit;font-size:13px;line-height:24px;cursor:pointer}
+body .ch-agent-more-trigger:hover{color:var(--brand-d);text-decoration:underline}
+body .ch-agent-more-trigger:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:2px}
+body .ch-agent-more-menu{position:fixed;z-index:6100;min-width:148px;padding:5px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px #0002}
+body .ch-agent-more-menu button{display:block;width:100%;border:0;background:#fff;padding:8px 12px;text-align:left;color:var(--text);font:inherit;font-size:13px;line-height:22px;cursor:pointer;border-radius:4px}
+body .ch-agent-more-menu button:hover,body .ch-agent-more-menu button:focus-visible{background:#f1f7ff;outline:0}
+body .ch-agent-more-menu button.danger{color:var(--danger)}
+body .channel-page [data-channel-page] .tw{max-width:100%}
+body .channel-page[data-channel-page=productModel] .ch-table td:nth-child(6),body .channel-page[data-channel-page=productModel] .ch-table td:nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
+body .channel-page .ch-product-image,body .channel-page .ch-placeholder{height:48px;width:48px;vertical-align:middle;font-size:10px}
+body .channel-page .ch-pager{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:20px}
+body .mask:has(.ch-dialog,.package-original-dialog){padding:24px 0;align-items:center;overflow:hidden}
+body .ch-dialog,body .package-original-dialog{display:flex;flex-direction:column;max-height:calc(100dvh - 48px);margin:0;overflow:hidden;max-width:calc(100vw - 48px)}
+body .ch-dialog .dh,body .package-original-dialog .dh{flex:none;padding:18px 24px;border-bottom:1px solid var(--line);min-height:60px}
+body .ch-dialog .db,body .package-original-dialog .db{min-height:0;max-height:none;overflow:auto;padding:4px 24px 16px;overscroll-behavior:contain}
+body .ch-dialog .df,body .package-original-dialog .df{flex:none;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;padding:16px 24px;border-top:1px solid var(--line)}
+body .ch-dialog .ch-form .fr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start;margin-bottom:20px;min-height:32px}
+body .ch-dialog .ch-form .fr>label{width:auto;flex:none;line-height:20px;padding-top:6px;align-self:start}
+body .ch-dialog .ch-form .fr>.ctl{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;width:100%;min-height:32px}
+body .ch-dialog .ch-form .fr>.ctl>.ipt,body .ch-dialog .ch-form .fr>.ctl>.sel{width:100%;flex:0 1 100%;min-width:0;max-width:600px;height:32px}
+body .ch-dialog .ch-form .fr>.ctl>textarea.ipt{height:84px}
+body .ch-dialog .ch-form .ch-note{max-width:100%;margin:0}
+body .ch-dialog .ch-form>.ch-note{width:auto;min-width:0;max-width:none;margin:0 0 20px 166px;overflow-wrap:anywhere}
+body .ch-dialog .ch-form .grp-t{margin:20px 0;padding:0 0 12px 10px;line-height:24px}
+body .ch-dialog .ch-form .ch-region-edit{width:100%;align-items:flex-start}
+body .ch-dialog .ch-form .ch-regions{display:flex;flex-wrap:nowrap;flex:1;gap:8px;min-width:0}
+body .ch-dialog .ch-form .ch-regions>.sel{flex:1;width:0;min-width:0;max-width:none}
+body .ch-dialog .ch-form .ch-chips{margin:0}
+body .ch-dialog .ch-form .kv{grid-template-columns:150px minmax(0,1fr);gap:12px 16px;margin:16px 0 24px}
+body .ch-dialog .ch-form .kv dt{text-align:right;line-height:24px}
+body .ch-dialog .ch-form .kv dd{min-width:0;line-height:24px;overflow-wrap:anywhere}
+body .ch-dialog .ch-form .kv dd>.ipt{width:100%}
+body .ch-dialog .ch-table .ipt{width:100%;max-width:220px}
+body .ch-dialog .ch-agent-school-opening .tw table{min-width:850px}
+body .ch-dialog .ch-agent-school-opening .tw td{white-space:nowrap;word-break:normal}
+body .ch-dialog .ch-agent-school-opening .tw td small{white-space:normal;max-width:220px;overflow-wrap:anywhere}
+body .package-original-dialog .package-original-body .tw td{vertical-align:top;padding:14px 16px;text-align:left}
+body .package-original-dialog .package-original-body .tw td>.ipt{display:block;width:100%;height:32px;margin:0;box-sizing:border-box}
+body .package-original-dialog .package-original-body .tw td:first-child{padding-top:20px}
+body .package-original-dialog .package-original-body .channel-price-hint{display:block;white-space:nowrap;margin:6px 0 0;line-height:20px}
+body .package-original-dialog .package-original-body .channel-price-warning{display:block;color:#a65b00;line-height:20px;margin-top:4px;white-space:normal}
+@media(max-width:760px){
+ body:has(.ch-company-contract-form){min-width:0}
+ body:has(.ch-company-contract-form) .sd{transform:translateX(-100%)}
+ body:has(.ch-company-contract-form) .main{margin-left:0;min-width:0;padding-top:112px}
+ body:has(.ch-company-contract-form) .hd{height:112px;padding:10px 12px;gap:8px;flex-wrap:wrap;align-content:center}
+ body:has(.ch-company-contract-form) .logo{font-size:19px;gap:6px}
+ body:has(.ch-company-contract-form) .proto-tag,body:has(.ch-company-contract-form) .avatar,body:has(.ch-company-contract-form) .hd-r>.dot{display:none}
+ body:has(.ch-company-contract-form) .hd-r{width:100%;margin:0;gap:8px;justify-content:space-between;font-size:12px}
+ body:has(.ch-company-contract-form) .content{padding:0 12px 12px}
+ body:has(.ch-company-contract-form) .card{padding:20px 16px}
+ body:has(.ch-company-contract-form) .fab{position:static;display:table;width:fit-content;max-width:calc(100% - 24px);margin:8px 12px 20px;box-shadow:none}
+ body:has(.ch-company-contract-form)::after{display:none}
+ body:has(.ch-company-contract-form) .contract-page-header{top:112px;flex-wrap:wrap;align-items:flex-start}
+ body:has(.ch-company-contract-form) .contract-head-actions{margin-left:auto}
+ body .frm .ch-company-contract-form .fr{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+ body .frm .ch-company-contract-form .fr>label{width:auto;text-align:left}
+ body .frm .ch-company-contract-form .fr>label:empty{display:none}
+ body .frm .ch-company-contract-form .fr>.ctl{width:100%;min-width:0}
+ body .frm .ch-company-contract-form .fr>.ctl>.ipt,body .frm .ch-company-contract-form .fr>.ctl>.combo-select{width:100%;min-width:0;max-width:100%;flex:1 1 100%}
+ body .frm .ch-company-contract-form .region-fields>.combo-region,body .frm .ch-company-contract-form .region-fields>.region-multi{width:100%;min-width:0;max-width:100%;flex:1 1 100%}
+ body .frm .ch-company-contract-form .chk{max-width:100%;white-space:normal}
+ body:has(.channel-page),body.ch-invite-preview{min-width:0}
+ body:has(.channel-page) .sd{width:176px;transform:translateX(-100%)}
+ body:has(.channel-page) .main{margin-left:0;min-width:0}
+ body:has(.channel-page) .hd{padding:0 12px;gap:8px}
+ body:has(.channel-page) .logo{font-size:19px;gap:6px}
+ body:has(.channel-page) .proto-tag{font-size:10px;margin-left:0}
+ body:has(.channel-page) .hd-r{font-size:12px;gap:6px}
+ body:has(.channel-page) .hd-r>.dot,body:has(.channel-page) .avatar{display:none}
+ body:has(.channel-page) .content{padding:0 12px 12px}
+ body:has(.channel-page) .card{padding:20px 16px}
+ body:has(.channel-page)::after{display:none}
+ body:has(.channel-page) .fab{position:static;display:table;width:fit-content;max-width:none;margin:8px 12px 20px;box-shadow:none}
+ body .channel-page .ph{flex-direction:column;align-items:flex-start;gap:16px}
+ body .channel-page .ch-actions{margin-left:0;justify-content:flex-start}
+ body .ch-agent-page-header{flex-wrap:nowrap}
+ body .ch-agent-page-header h2{display:none}
+ body .ch-agent-page-header .r{flex-wrap:nowrap;gap:8px}
+ body .channel-page[data-channel-page=agentForm] .ch-agent-page-form{padding:0}
+ body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .fr{grid-template-columns:minmax(0,1fr);gap:6px}
+ body .channel-page[data-channel-page=agentForm] .ch-agent-page-form .fr>label{text-align:left;padding-top:0}
+ body .channel-page[data-channel-page=agentForm] .ch-agent-page-form>.ch-note{margin-left:0}
+ body .channel-page[data-channel-page=agentForm] .ch-agent-page-form [data-responsible-region-control] .ch-regions{flex-direction:column}
+ body .channel-page[data-channel-page=agentForm] .ch-agent-page-form [data-responsible-region-control] .ch-regions>.sel{width:100%;flex:0 0 32px}
+ body .channel-page .ch-filters{grid-template-columns:minmax(0,1fr);gap:16px}
+ body .channel-page .ch-filters .fi:has(.ch-regions){grid-column:auto}
+ body .channel-page .ch-pager{flex-wrap:wrap;gap:8px}
+ body .channel-page .ch-table td.op,body .channel-page .ch-table th.op{position:static}
+ body .ch-dialog .ch-agent-school-opening .tw td.op,body .ch-dialog .ch-agent-school-opening .tw th.op{position:static;box-shadow:none}
+ body .ch-wide{max-width:calc(100vw - 24px)}
+ body .ch-dialog .db{padding:0 16px 16px}
+ body .ch-dialog .dh,body .ch-dialog .df{padding:16px}
+ body .ch-dialog .ch-form .fr{grid-template-columns:minmax(0,1fr);gap:6px}
+ body .ch-dialog .ch-form .fr>label{text-align:left;padding:0}
+ body .ch-dialog .ch-form .fr>label:has(.ch-field-help){position:relative}
+ body .ch-dialog .ch-field-help{position:static}
+ body .ch-dialog .ch-field-tooltip{left:0;width:300px;max-width:100%}
+ body .ch-dialog .ch-form>.ch-note{margin-left:0}
+ body .ch-dialog .ch-form .kv{grid-template-columns:100px minmax(0,1fr);gap:10px}
+ body .ch-dialog .ch-form .kv dt{text-align:left}
+ body .ch-dialog .ch-region-edit{flex-wrap:wrap}
+ body .ch-dialog .ch-region-edit>.ch-regions{flex-basis:100%}
+ body .ch-dialog [data-responsible-region-control] .ch-regions{flex-direction:column}
+ body .ch-dialog [data-responsible-region-control] .ch-regions>.sel{width:100%;flex:0 0 32px}
+ body .ch-dialog .df .btn{flex:0 1 auto;padding:0 12px}
+}
+
+/* 代理端扩展模块保持原后台控件高度和分组排版。 */
+.ap-member-picker{display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap}
+.ap-member-picker .sel{width:168px;height:32px;max-width:100%}
+.ap-role-features{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;width:100%}
+.ap-role-features .chk{display:flex;align-items:flex-start;gap:6px;min-width:0;line-height:22px;white-space:normal}
+.ap-role-features input{margin-top:4px;flex:none}
+.ap-role-features .ap-revoked{color:var(--t3)}
+/* 个人中心按评审截图使用同一列标签、输入与底部按钮。 */
+body .agent-page .ap-profile-form{max-width:600px;margin:0;padding:6px 0 12px}
+body .agent-page .ap-profile-form .fr{display:flex;align-items:flex-start;gap:12px;margin-bottom:24px}
+body .agent-page .ap-profile-form .fr>label{width:110px;flex:none;text-align:right;padding-top:5px;line-height:22px;color:var(--t2)}
+body .agent-page .ap-profile-form .ctl{display:flex;align-items:center;flex:1;flex-wrap:wrap;gap:8px 16px;min-width:0;line-height:32px}
+body .agent-page .ap-profile-form .password-visible{width:356px;max-width:100%;min-width:0}
+body .agent-page .ap-profile-form .password-visible>.ipt{height:32px;min-width:0;max-width:100%;padding-right:32px}
+body .agent-page .ap-profile-form .ap-profile-value{line-height:32px;overflow-wrap:anywhere;min-width:0}
+body .agent-page .ap-profile-form .ap-profile-actions{display:flex;gap:16px;padding-left:122px;margin-top:8px}
+body .agent-page .ap-profile-form .ap-profile-actions .btn{height:32px;min-width:60px;padding:0 15px}
+body .agent-page .ap-profile-form .password-eye:disabled{cursor:default;opacity:.5}
+@media(max-width:760px){
+ body .agent-page .ap-profile-form .fr{gap:8px;margin-bottom:20px}
+ body .agent-page .ap-profile-form .fr>label{width:96px}
+ body .agent-page .ap-profile-form .ap-profile-actions{padding-left:104px}
+}
+body.agent-portal .hd-r{gap:12px}
+@media(max-width:1200px){.ap-agent-picker .sel{width:160px}.ap-member-picker .sel{width:136px}.ap-agent-picker>span,.ap-member-picker>span{display:none}}
+@media(max-width:760px){
+ body.agent-portal .hd{height:auto;min-height:112px;padding:8px 12px;flex-wrap:wrap;gap:6px}
+ body.agent-portal .hd-r{width:100%;flex-wrap:wrap;justify-content:flex-start;gap:6px}
+ body.agent-portal .main{padding-top:154px}
+ body.agent-portal .sd{top:154px}
+ body.agent-portal .ap-agent-picker{flex:1;min-width:0}
+ body.agent-portal .ap-agent-picker .sel{width:100%;max-width:100%}
+ body.agent-portal .ap-member-picker .sel{width:136px}
+ body.agent-portal .ap-mobile-page{display:block;width:100%;max-width:100%}
+ .ap-role-features{grid-template-columns:minmax(0,1fr)}
+}
+
+/* 删除代理商账号沿用后台危险操作样式。 */
+body button.lk.red[data-ch]{color:var(--danger)}
+body button.lk.red[data-ch]:hover{color:#b32632}
+body .ch-dialog .df [data-ch^="agentDelete:"]{color:var(--danger);border-color:#f5c2c6}
+
+/* 调价影响采用独立横向滚动表，保留个性化确认选项完整可读。 */
+.ch-price-overwrite{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;line-height:22px}
+body .ch-dialog.ch-price-impact-dialog{width:1440px!important}
+body .ch-price-impact-dialog .ch-table{max-width:100%;min-width:0}
+body .ch-price-impact-dialog .ch-table .tw{max-width:100%;overflow:auto}
+body .ch-price-impact-dialog .ch-table table{min-width:1120px;width:100%}
+body .ch-price-impact-dialog .ch-table td{vertical-align:top;font-variant-numeric:tabular-nums}
+
+/* 型号制作资料与套餐默认样式 */
+.ch-production-style{display:flex;align-items:center;flex-wrap:wrap;gap:12px;width:100%}.ch-production-style .preview-thumb{width:120px;height:90px;object-fit:contain}.ch-production-style .ch-note{flex-basis:100%;margin:0}.ch-product-vectors{max-width:none;width:100%;padding:16px}.ch-product-vectors .package-vector-card{padding:14px 16px;margin-top:12px}.ch-product-vectors .package-vector-card:first-child{margin-top:0}.ch-product-vectors .package-vector-file{margin-top:12px}.ch-product-vectors .package-vector-file>span:first-child{min-width:0;overflow-wrap:anywhere}.ch-product-vectors .package-vector-file>span:last-child{display:flex;align-items:center;gap:12px;flex-shrink:0}.package-preview-row>div{flex-wrap:wrap;min-width:0}.package-preview-row .tip{flex-basis:100%;margin:0}.package-preview-row .upload-label{width:auto;height:32px;padding:0 12px;border:1px solid var(--line);background:white;color:var(--brand)}
+@media(max-width:600px){.ch-product-vectors .package-vector-file{align-items:flex-start;flex-direction:column}.package-preview-row{gap:12px;padding-left:0}}
+
+/* 固定操作记录完整换行，长名称不撑出表格。 */
+.ch-agent-log-detail{white-space:pre-line;overflow-wrap:anywhere;min-width:280px;max-width:620px;line-height:1.65;text-align:left}
+.ch-dialog .ch-table:has(.ch-agent-log-detail) td{vertical-align:top}
+
+/* 代理商只读详情页沿用维护页的字段、表格与分组间距。 */
+body .ch-agent-detail .kv{grid-template-columns:150px minmax(0,1fr);gap:12px 18px;margin:16px 0 24px;max-width:1080px}
+body .ch-agent-detail .kv dt{text-align:right;line-height:24px}
+body .ch-agent-detail .kv dd{min-width:0;line-height:24px;overflow-wrap:anywhere}
+body .ch-agent-detail .tw td{white-space:normal;overflow-wrap:anywhere}
+body .ch-agent-detail .ch-agent-log-detail{max-width:900px}
+
+/* 学校库筛选沿用现有下拉及搜索组件。 */
+body .channel-page .ch-filters .ch-school-stage-filter{width:100%;min-width:0;max-width:none;flex:1}
+body .ch-school-stage-filter .region-multi-menu{width:100%;box-sizing:border-box}
+body .ch-school-stage-filter .ch-checks{display:flex;flex-direction:column;align-items:stretch}
+body .channel-page .ch-filters .fi>.ctl>.combo-select{width:100%;min-width:0;max-width:none;flex:1}
+
+/* 学校批量导入：模板下载和文件上传集中在同一弹窗。 */
+body .ch-dialog.ch-school-import-dialog{width:440px}
+body .ch-school-import-dialog .db{padding:24px 30px 8px}
+body .ch-school-import-dialog .ch-form .fr{grid-template-columns:72px minmax(0,1fr);gap:8px;margin-bottom:24px}
+body .ch-school-import-dialog .ch-form .fr>label{text-align:left}
+body .ch-school-import-dialog .ch-import-template{color:var(--brand);text-decoration:none;line-height:32px}
+body .ch-school-import-dialog .ch-import-template:hover{text-decoration:underline}
+body .ch-school-import-dialog .ch-import-hint,body .ch-school-import-dialog .ch-import-filename{flex-basis:100%;min-width:0;margin:0;font-size:13px;line-height:20px;overflow-wrap:anywhere}
+body .ch-school-import-dialog .ch-import-filename{color:var(--t2)}
+body .ch-school-import-dialog .ch-import-filename:empty{display:none}
+body .ch-school-import-dialog .df{border-top:0;padding:0 18px 18px}
+
+/* 等级保存冲突按对象与型号逐条展示，避免长段错误文字堆叠。 */
+body .ch-dialog .form-error.ch-level-price-conflicts{margin-top:20px;padding:14px 16px;background:#fff7f7;border:1px solid #f5c2c6;border-radius:6px;color:var(--t1);line-height:1.6}
+body .ch-level-price-conflicts .ch-level-conflict-heading{font-size:14px;font-weight:600;color:var(--danger)}
+body .ch-level-price-conflicts .ch-level-conflict-help{margin:4px 0 12px;color:var(--t2);font-size:13px}
+body .ch-level-price-conflicts .tw{max-height:260px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:4px}
+body .ch-level-price-conflicts table{width:100%;table-layout:fixed;min-width:0}
+body .ch-level-price-conflicts .tw th{position:sticky;top:0;background:var(--th);z-index:1;color:var(--t2)}
+body .ch-level-price-conflicts .tw th,body .ch-level-price-conflicts .tw td{padding:10px 12px;text-align:left;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+body .ch-level-price-conflicts .tw th:nth-child(1){width:24%}
+body .ch-level-price-conflicts .tw th:nth-child(2){width:24%}
+body .ch-level-price-conflicts .tw th:nth-child(3),body .ch-level-price-conflicts .tw th:nth-child(4){width:16%}
+body .ch-level-price-conflicts .tw th:nth-child(5){width:20%}
+body .ch-level-price-conflicts .tw small{display:block;color:var(--t3);font-size:12px;margin-top:2px}
+body .ch-level-price-conflicts .ch-level-conflict-price{color:var(--danger);font-weight:600;font-variant-numeric:tabular-nums}
+body .ch-dialog .ch-purchase-block-warning{color:var(--danger)}

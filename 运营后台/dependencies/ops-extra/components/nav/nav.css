@@ -1,0 +1,22 @@
+/* =========================================================
+   【公共样式】左侧导航  components/nav/nav.css
+   ---------------------------------------------------------
+   配套文件：components/nav/nav.js（菜单数据 + 渲染逻辑）
+   使用方式：任何页面 <head> 内引入本文件即可获得导航样式：
+     <link rel="stylesheet" href="components/nav/nav.css">
+   注意：样式依赖全局 CSS 变量（--brand / --line / --t1 / --bg 等），
+        请确保页面 :root 已定义（与 index.html 保持一致）。
+   ⚠ 团队协作约定：本文件只放左侧导航（.sd/.mi/.sub）的样式，
+     其他模块样式请勿写入本文件。
+   ========================================================= */
+.sd{position:fixed;top:64px;bottom:0;left:0;width:232px;background:#fff;border-right:1px solid var(--line);overflow:auto;padding:8px 0 40px}
+.mi{display:flex;align-items:center;gap:10px;height:40px;padding:0 20px;color:var(--t1);cursor:pointer;user-select:none}
+.mi:hover{background:#f6f8fb}
+.mi svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6}
+.mi .arr{margin-left:auto;width:14px;height:14px;transition:.2s}
+.mi.open>.arr{transform:rotate(180deg)}
+.mi.grp-act{color:var(--brand)}
+.sub{display:none}.sub.open{display:block}
+.mi.lv1{padding-left:52px}.mi.lv2{padding-left:68px}
+.mi.act{color:var(--brand);background:#f2fbf3}
+.mi.lv1.act::before,.mi.lv2.act::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--brand);margin-left:-16px;margin-right:4px}

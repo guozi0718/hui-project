@@ -1,0 +1,1703 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>操作日志 · 运营管理后台</title>
+<style>
+:root{
+  --primary:#01a239;--primary-hover:#008a2e;--primary-soft:#f2fbf3;
+  --text:#1f2329;--text-sub:#4e5969;--muted:#86909c;
+  --border:#e5e8ef;--divider:#eef0f4;--row-border:#f0f2f5;--bg:#fff;--head-bg:#f2f5fa;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--text);background:var(--bg)}
+.page-wrap{padding:0}
+.page-title-bar{padding:16px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+.page-title-bar h1{font-size:17px;font-weight:600;color:var(--text)}
+.page-title-sub{font-size:12px;color:var(--muted)}
+
+/* 顶部筛选栏（还原 admin-trade#log） */
+.filter-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 20px;border-bottom:1px solid var(--divider);background:#fff}
+.filter-bar .search{min-width:220px;height:30px;border:1px solid #dcdfe6;border-radius:8px;padding:0 12px;font-size:12.5px;color:var(--text);outline:none;background:#fff}
+.filter-bar .search:focus{border-color:var(--primary);box-shadow:0 0 0 2px #e2fbdc}
+.fb-combo{position:relative;display:inline-flex;align-items:center}
+.fb-combo input{width:162px;height:30px;border:1px solid #dcdfe6;border-radius:8px;padding:0 30px 0 10px;font-size:12.5px;color:var(--text);background:#fff;outline:none;cursor:pointer}
+.fb-combo input:focus{border-color:var(--primary);box-shadow:0 0 0 2px #e2fbdc}
+.fb-combo::after{content:"";position:absolute;right:10px;top:50%;width:6px;height:6px;border-right:1.5px solid #86909c;border-bottom:1.5px solid #86909c;transform:translateY(-65%) rotate(45deg);pointer-events:none}
+.fb-combo.has-val::after{display:none}
+.cb-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:18px;height:18px;border:0;border-radius:50%;background:transparent;color:#86909c;font-size:14px;line-height:18px;cursor:pointer;display:none;align-items:center;justify-content:center}
+.fb-combo.has-val .cb-x{display:inline-flex}
+.cb-x:hover{background:#f0f2f5;color:#1f2329}
+.fb-combo-dd{position:absolute;left:0;top:34px;min-width:240px;max-height:400px;overflow-y:auto;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.12);z-index:120;padding:6px 0;display:none}
+.fb-combo-dd.open{display:block}
+.fb-combo-dd.wide{min-width:310px}
+.cb-grp{padding:6px 12px 4px;font-size:11px;font-weight:600;color:var(--muted);background:#fafbfd;border-top:1px solid #f2f3f5}
+.cb-grp:first-child{border-top:0}
+.cb-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;font-size:12.5px;color:var(--text);cursor:pointer}
+.cb-opt:hover{background:var(--primary-soft);color:var(--primary)}
+.cb-opt.active{background:#eaf8ee;color:var(--primary);font-weight:600}
+.cb-opt .u{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:175px}
+.cb-off{display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;background:#f2f3f5;color:#86909c;font-size:10.5px;font-weight:400}
+.cb-empty{padding:14px 12px;text-align:center;color:var(--muted);font-size:12px}
+
+.fb-select{height:30px;border:1px solid #dcdfe6;border-radius:8px;padding:0 10px;font-size:12.5px;color:var(--text);background:#fff;outline:none;cursor:pointer}
+.fb-select:focus{border-color:var(--primary)}
+.dt-range{display:none;align-items:center;gap:6px}
+.dt-range.show{display:inline-flex}
+.dt-range input[type=date]{height:30px;border:1px solid #dcdfe6;border-radius:8px;padding:0 8px;font-size:12px;color:var(--text);background:#fff;outline:none}
+.dt-range input[type=date]:focus{border-color:var(--primary)}
+.fb-grow{flex:1}
+.btn{height:30px;padding:0 12px;border:1px solid #dcdfe6;border-radius:8px;background:#fff;color:var(--text);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.fb-active-tip{display:none;align-items:center;gap:8px;padding:7px 20px;background:#f7faf8;border-bottom:1px solid var(--divider);font-size:12px;color:var(--text-sub)}
+.fb-active-tip.show{display:flex}
+.fb-active-tip .clear-all{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;padding:0 4px}
+.fb-active-tip .clear-all:hover{color:#e34d59}
+
+/* 7列标准表格（首行操作详情超宽省略） */
+.table-wrap{width:100%;overflow-x:auto}
+table.lg-tbl{width:100%;border-collapse:collapse;table-layout:auto}
+table.lg-tbl thead th{background:var(--head-bg);color:var(--text-sub);font-weight:500;font-size:12.5px;text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+table.lg-tbl tbody td{padding:10px 12px;border-bottom:1px solid var(--row-border);font-size:12.5px;vertical-align:middle;color:var(--text)}
+table.lg-tbl tbody tr:nth-child(even) td{background:#fafbfd}
+table.lg-tbl tbody tr:hover td{background:var(--primary-soft)}
+table.lg-tbl tbody tr.clickable{cursor:pointer}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+.sub2{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap}
+td.lg-dc{max-width:0;width:100%;min-width:220px}
+.lg-dt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-sub)}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;white-space:nowrap;font-weight:500}
+.tag-green{background:#e8f8ec;color:#018830}
+.tag-blue{background:#eef4ff;color:#2563eb}
+.tag-warn{background:#fff3e8;color:#d97706}
+.tag-danger{background:#fff1f0;color:#d93025}
+.tag-purple{background:#f3eeff;color:#6d28d9}
+.tag-cyan{background:#e6f9fa;color:#0e7490}
+.tag-gray{background:#f2f3f5;color:#4e5969}
+.act{border:0;background:transparent;color:var(--primary);font-size:12.5px;padding:2px 6px;cursor:pointer;white-space:nowrap}
+.act:hover{color:var(--primary-hover);text-decoration:underline}
+.empty-row td{text-align:center !important;padding:36px 12px !important;color:var(--muted) !important;background:#fff !important}
+
+/* 分页栏 */
+.pager{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;font-size:12px;color:var(--text-sub);border-top:1px solid var(--divider);background:#fff}
+.pager.hidden{display:none}
+.pager-r{display:flex;align-items:center;gap:8px}
+.pager select{height:28px;border:1px solid #dcdfe6;border-radius:6px;padding:0 6px;font-size:12px}
+.pager .pg-btn{height:28px;min-width:28px;padding:0 8px;border:1px solid #dcdfe6;border-radius:6px;background:#fff;color:var(--text);font-size:12px;cursor:pointer}
+.pager .pg-btn:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.pager .pg-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* 右侧 640px 详情抽屉 */
+.drawer-mask{position:fixed;inset:0;background:rgba(15,23,42,.34);z-index:200;opacity:0;pointer-events:none;transition:opacity .2s ease}
+.drawer-mask.show{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;width:640px;max-width:94vw;height:100vh;background:#fff;box-shadow:-12px 0 30px rgba(0,0,0,.12);z-index:201;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease-out}
+.drawer.show{transform:translateX(0)}
+.drawer-hd{padding:16px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.drawer-hd h3{font-size:15px;font-weight:600;color:var(--text)}
+.drawer-hd .x{margin-left:auto;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.drawer-hd .x:hover{background:#f2f3f5;color:var(--text)}
+.drawer-bd{flex:1;overflow-y:auto;padding:18px 24px 28px}
+.kv{display:flex;font-size:13px;padding:8px 0;border-bottom:1px dashed var(--row-border)}
+.kv .k{width:104px;color:var(--muted);flex-shrink:0}
+.kv .v{color:var(--text);min-width:0;flex:1;word-break:break-word}
+.kv .copy-btn{margin-left:6px;border:1px solid #dcdfe6;border-radius:4px;background:#fff;color:var(--text-sub);font-size:11px;padding:1px 6px;cursor:pointer}
+.kv .copy-btn:hover{border-color:var(--primary);color:var(--primary)}
+.lg-full{display:block;white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;line-height:1.75;color:var(--text);background:#f8fafc;border:1px solid #eef0f4;border-radius:6px;padding:10px 12px;margin-top:2px;font-size:12.5px}
+
+/* 方案 B：双 Tab（通知原貌预览 + 发布设置与全部人员明细） */
+.nb-wrap{margin-top:14px}
+.nb-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.nb-tab{border:0;background:transparent;padding:8px 14px;font-size:13px;font-weight:500;color:var(--text-sub);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;display:inline-flex;align-items:center;gap:6px}
+.nb-tab:hover{color:var(--primary)}
+.nb-tab.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+.nb-tab .cnt{font-size:11px;padding:0 6px;border-radius:10px;background:#f2f5fa;color:var(--muted);font-weight:400}
+.nb-tab.active .cnt{background:#e8f8ec;color:#018830}
+.nb-pane{display:none}
+.nb-pane.active{display:block}
+
+/* Tab 1：所见即所得只读预览框 */
+.nb-preview{border:1px solid #e5e8ef;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.04)}
+.nb-preview.theme-white{background:#ffffff}
+.nb-preview.theme-green{background:#f2fbf3}
+.nb-preview.theme-warm{background:#fffaf0}
+.nb-pv-cover{width:100%;aspect-ratio:900/383;object-fit:cover;display:block;cursor:zoom-in;border-bottom:1px solid rgba(0,0,0,.05)}
+.nb-pv-inner{padding:18px 20px}
+.nb-pv-title{font-size:17px;font-weight:700;color:#111827;line-height:1.45;margin-bottom:8px}
+.nb-pv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12px;color:var(--muted);padding-bottom:12px;margin-bottom:14px;border-bottom:1px dashed rgba(0,0,0,.08)}
+.nb-pv-body{display:flex;flex-direction:column;gap:12px}
+.nb-pv-p{font-size:13.5px;line-height:1.8;color:#1f2329;text-indent:2em;margin:0}
+.nb-pv-p-grp{display:flex;flex-direction:column;gap:6px}
+.nb-pv-fig{margin:0}
+.nb-pv-fig img{max-width:100%;height:auto;border-radius:8px;border:1px solid rgba(0,0,0,.08);display:block;cursor:zoom-in}
+.nb-pv-fig figcaption{font-size:11.5px;color:var(--muted);margin-top:5px}
+.nb-pv-video{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#0f172a,#1e293b);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;padding:16px;text-align:center}
+.nb-pv-play{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.55);display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+.nb-pv-vname{font-size:13px;font-weight:500}
+.nb-pv-vsub{font-size:11.5px;color:#94a3b8}
+.nb-pv-att-hd{margin-top:16px;padding-top:12px;border-top:1px dashed rgba(0,0,0,.08);font-size:12px;font-weight:600;color:var(--text-sub);margin-bottom:8px}
+.nb-att-list{display:flex;flex-direction:column;gap:8px}
+.nb-att-item{display:flex;align-items:center;gap:10px;background:rgba(248,250,252,.92);border:1px solid #e8edf3;border-radius:8px;padding:8px 12px}
+.nb-att-thumb{width:44px;height:32px;object-fit:cover;border-radius:5px;border:1px solid #e5e8ef;cursor:zoom-in;flex-shrink:0}
+.nb-att-ico{width:34px;height:34px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0}
+.nb-att-ico.vid{background:#eef2ff;color:#4f46e5}
+.nb-att-ico.lnk{background:#e8f8ec;color:#018830}
+.nb-att-body{min-width:0;flex:1}
+.nb-att-name{font-size:12.5px;color:var(--text);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-att-sub{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.nb-att-sub a{color:#2563eb;text-decoration:none}
+.nb-att-sub a:hover{text-decoration:underline}
+.nb-copy-btn{border:1px solid #dcdfe6;border-radius:6px;background:#fff;color:var(--text-sub);font-size:11.5px;padding:3px 9px;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.nb-copy-btn:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+
+/* Tab 2：发布设置（一行一个字段）与抽屉内直出全部人员明细 */
+.nb-set-card{background:#f8fafc;border:1px solid #e8edf3;border-radius:10px;padding:12px 16px;margin-bottom:12px}
+.nb-kv-list{display:flex;flex-direction:column}
+.nb-kv{display:flex;align-items:baseline;font-size:12.5px;padding:7px 0;border-bottom:1px dashed #e5e8ef}
+.nb-kv:last-child{border-bottom:0;padding-bottom:2px}
+.nb-kv:first-child{padding-top:2px}
+.nb-kv .k{width:88px;color:var(--muted);flex-shrink:0}
+.nb-kv .v{color:var(--text);font-weight:500;flex:1;min-width:0;word-break:break-word}
+
+.nb-aud-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.nb-aud-title{font-size:13px;font-weight:600;color:var(--text)}
+.nb-grp-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.nb-grp-chip{border:1px solid #e2e8f0;background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;color:var(--text-sub);cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.nb-grp-chip:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+.nb-grp-chip.active{border-color:var(--primary);background:#e8f8ec;color:#018830;font-weight:500}
+.nb-grp-chip .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.nb-grp-chip .dot.stu{background:#01a239}
+.nb-grp-chip .dot.tea{background:#2563eb}
+
+/* 抽屉内直出全部人员明细区（不再二次弹窗） */
+.nb-pm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.pm-role-tabs{display:inline-flex;border:1px solid #dcdfe6;border-radius:6px;overflow:hidden;background:#fff}
+.pm-role-tabs button{border:0;background:transparent;padding:4px 10px;font-size:12px;color:var(--text-sub);cursor:pointer;border-right:1px solid #e5e8ef}
+.pm-role-tabs button:last-child{border-right:0}
+.pm-role-tabs button.active{background:var(--primary);color:#fff;font-weight:500}
+.pm-search{flex:1;min-width:150px;height:28px;border:1px solid #dcdfe6;border-radius:6px;padding:0 10px;font-size:12px;outline:none;background:#fff}
+.pm-search:focus{border-color:var(--primary)}
+.nb-pm-wrap{background:#fff;border:1px solid #e5e8ef;border-radius:8px;overflow:hidden}
+.pm-tbl{width:100%;border-collapse:collapse}
+.pm-tbl thead th{background:var(--head-bg);color:var(--text-sub);font-weight:500;font-size:12px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+.pm-tbl tbody td{padding:7px 10px;border-bottom:1px solid var(--row-border);font-size:12px;color:var(--text)}
+.pm-tbl tbody tr:nth-child(even) td{background:#fafbfd}
+.pm-tbl tbody tr:last-child td{border-bottom:0}
+.nb-pm-ft{padding:8px 12px;border-top:1px solid var(--divider);display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-sub);background:#fafbfd}
+.nb-pm-ft .pg-btn{height:24px;padding:0 8px;border:1px solid #dcdfe6;border-radius:5px;background:#fff;color:var(--text);font-size:11.5px;cursor:pointer}
+.nb-pm-ft .pg-btn:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.nb-pm-ft .pg-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* 图片大图预览 Lightbox */
+.lb-mask{position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:320;display:none;align-items:center;justify-content:center;padding:24px}
+.lb-mask.show{display:flex}
+.lb-box{background:#fff;border-radius:10px;padding:12px;max-width:86vw;max-height:86vh;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.lb-box img{max-width:78vw;max-height:72vh;object-fit:contain;border-radius:6px}
+.lb-ft{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-sub)}
+.lb-close{border:1px solid #dcdfe6;border-radius:6px;background:#fff;padding:3px 10px;font-size:12px;cursor:pointer}
+
+.toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1f2329;color:#fff;padding:7px 16px;border-radius:6px;font-size:12.5px;z-index:350;opacity:0;pointer-events:none;transition:opacity .18s}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="page-wrap">
+  <div class="page-title-bar">
+    <h1>操作日志</h1>
+    <span class="page-title-sub">全平台各端操作留痕（运营后台 / 代理商端 / 学校端 / 教师小程序端 / 家长小程序端）</span>
+  </div>
+
+  <div class="filter-bar">
+    <input class="search" id="lg-q" placeholder="操作对象 / 详情关键词" autocomplete="off">
+
+    <div class="fb-combo" id="lg-tp-cb">
+      <input id="lg-tp-in" placeholder="全部操作类型" autocomplete="off">
+      <button type="button" class="cb-x" id="lg-tp-x" aria-label="清除操作类型">×</button>
+      <div class="fb-combo-dd" id="lg-tp-dd"></div>
+    </div>
+
+    <div class="fb-combo" id="lg-ac-cb">
+      <input id="lg-ac-in" placeholder="全部操作人" autocomplete="off">
+      <button type="button" class="cb-x" id="lg-ac-x" aria-label="清除操作人">×</button>
+      <div class="fb-combo-dd wide" id="lg-ac-dd"></div>
+    </div>
+
+    <select class="fb-select" id="lg-dt" title="按操作时间筛选">
+      <option value="today">今天</option>
+      <option value="w">近 7 天</option>
+      <option value="m" selected>近 30 天</option>
+      <option value="custom">自定义区间</option>
+    </select>
+
+    <div class="dt-range" id="lg-dt-custom">
+      <input type="date" id="lg-d1" aria-label="开始日期">
+      <span>~</span>
+      <input type="date" id="lg-d2" aria-label="结束日期">
+    </div>
+
+    <div class="fb-grow"></div>
+    <button type="button" class="btn" id="lg-exp">导出当前结果</button>
+  </div>
+
+  <div class="fb-active-tip" id="lg-active-tip">
+    <span id="lg-active-text"></span>
+    <button type="button" class="clear-all" id="lg-clear-all" aria-label="清除全部筛选">×</button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="lg-tbl">
+      <thead>
+        <tr>
+          <th>操作时间</th>
+          <th>操作人</th>
+          <th>操作类型</th>
+          <th>操作对象</th>
+          <th>操作详情</th>
+          <th>来源 IP</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="lg-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="pager" id="lg-pager">
+    <span id="lg-total"></span>
+    <div class="pager-r">
+      <select id="lg-size" aria-label="每页条数">
+        <option value="10">10 条/页</option>
+        <option value="20" selected>20 条/页</option>
+        <option value="50">50 条/页</option>
+        <option value="100">100 条/页</option>
+      </select>
+      <button type="button" class="pg-btn" id="lg-prev">上一页</button>
+      <span id="lg-page-info"></span>
+      <button type="button" class="pg-btn" id="lg-next">下一页</button>
+    </div>
+  </div>
+</div>
+
+<div class="drawer-mask" id="drawer-mask"></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="操作日志详情">
+  <div class="drawer-hd">
+    <h3 id="dd-title">操作日志详情</h3>
+    <button type="button" class="x" id="dd-close" aria-label="关闭">✕</button>
+  </div>
+  <div class="drawer-bd" id="dd-body"></div>
+</div>
+
+<div class="lb-mask" id="lb-mask">
+  <div class="lb-box">
+    <img id="lb-img" alt="图片预览">
+    <div class="lb-ft">
+      <span id="lb-cap"></span>
+      <button type="button" class="lb-close" id="lb-close">关闭预览</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const fmtDate = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const fmtTime = d => `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const ago = (days, h = 10, m = 20, s = 0) => {
+    const d = new Date(Date.now() - days * 86400000);
+    d.setHours(h, m, s, 0);
+    return fmtTime(d);
+  };
+
+  // 内置轻量化 SVG 示意缩略图（避免外链失效，支持点击大图预览）
+  const svgImg = (title, bg1, bg2, sub = '点击查看大图') => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="260" viewBox="0 0 600 260"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="600" height="260" rx="12" fill="url(#g)"/><circle cx="520" cy="48" r="56" fill="rgba(255,255,255,0.16)"/><circle cx="80" cy="220" r="70" fill="rgba(255,255,255,0.12)"/><text x="36" y="128" fill="#ffffff" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="28" font-weight="600">${title}</text><text x="36" y="168" fill="rgba(255,255,255,0.88)" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="16">${sub}</text></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  };
+
+  const IMG_CAMPUS = svgImg('2026 秋季校园开放日', '#059669', '#10b981', '示范小学 · 封面图 900×383px');
+  const IMG_MAP = svgImg('校园平面导览图', '#2563eb', '#38bdf8', '教学楼 / 操场 / 报告厅入口指引');
+  const IMG_BADGE = svgImg('智能校徽佩戴与充电规范', '#0284c7', '#22c55e', '阳光实验学校 · 家长指引');
+  const IMG_TRIP = svgImg('三年级2班秋季研学活动', '#d97706', '#f59e0b', '市实验一小 · 集合点与路线图');
+  const IMG_HOLIDAY = svgImg('元旦假期安全提醒', '#dc2626', '#f97316', '启航小学 · 交通 / 居家 / 防溺水');
+  const IMG_FIRE = svgImg('冬季消防应急疏散路线图', '#b91c1c', '#ef4444', '阳光实验学校 · 各楼层疏散方向');
+
+  // 合并 学校端 + 代理商端（去取消默认客服）+ 运营后台 + 教师小程序端 后的全平台统一操作类型
+  const TYPE_GROUPS = [
+    {
+      group: '家校通知',
+      items: ['发布通知', '代发通知', '发布定时通知', '代发定时通知', '修改通知', '删除通知', '删除定时通知', '存为草稿', '编辑草稿', '删除草稿', '存为模板', '删除模板']
+    },
+    {
+      group: '客服管理',
+      items: ['新增平台客服', '新增代理商客服', '编辑客服', '删除客服', '设置默认客服', '修改关联学校', '修改关联代理商']
+    },
+    {
+      group: '用户反馈',
+      items: ['回复反馈', '提出反馈', '反馈追问']
+    },
+    {
+      group: '校徽文案配置',
+      items: ['修改监管账号配置', '修改学校账号配置']
+    },
+    {
+      group: '订单与系统配置',
+      items: ['确认下单', '发起退款', '承运商启停', '角色管理', '账号管理']
+    }
+  ];
+
+  const TYPE_TAG = {
+    '发布通知': 'tag-green', '代发通知': 'tag-green', '发布定时通知': 'tag-blue', '代发定时通知': 'tag-blue', '修改通知': 'tag-warn', '删除通知': 'tag-danger', '删除定时通知': 'tag-danger',
+    '存为草稿': 'tag-cyan', '编辑草稿': 'tag-cyan', '删除草稿': 'tag-danger', '存为模板': 'tag-purple', '删除模板': 'tag-danger',
+    '新增平台客服': 'tag-green', '新增代理商客服': 'tag-green', '编辑客服': 'tag-blue', '删除客服': 'tag-danger', '设置默认客服': 'tag-warn', '修改关联学校': 'tag-cyan', '修改关联代理商': 'tag-purple',
+    '回复反馈': 'tag-green', '提出反馈': 'tag-blue', '反馈追问': 'tag-warn',
+    '修改监管账号配置': 'tag-purple', '修改学校账号配置': 'tag-cyan',
+    '确认下单': 'tag-blue', '发起退款': 'tag-warn', '承运商启停': 'tag-gray', '角色管理': 'tag-purple', '账号管理': 'tag-purple'
+  };
+
+  // 全平台各端操作人目录
+  const ACTOR_GROUPS = [
+    {
+      group: '运管账号',
+      items: [
+        { key: 'ops_liu', name: '刘俊涛', username: 'ops_liu', end: '运营后台', org: '' },
+        { key: 'ops_chen', name: '陈思远', username: 'ops_chen', end: '运营后台', org: '' },
+        { key: 'ops_zhou', name: '周启航', username: 'ops_zhou', end: '运营后台', org: '' },
+        { key: 'ops_fang', name: '方卫国', username: 'ops_fang', end: '运营后台', org: '', statusTag: '已删除' }
+      ]
+    },
+    {
+      group: '代理商账号',
+      items: [
+        { key: 'hz_qihang', name: '陈经理', username: 'hz_qihang', end: '代理商端', org: '杭州启航教育' },
+        { key: 'xm_agent', name: '林晓雨', username: 'xm_agent', end: '代理商端', org: '厦门代理商（演示）' },
+        { key: 'sz_borui', name: '吴女士', username: 'sz_borui', end: '代理商端', org: '苏州博睿校园服务' },
+        { key: 'ag_wang', name: '汪晓彤', username: 'ag_wang', end: '代理商端', org: '泉州代理商（演示）', statusTag: '已停用' }
+      ]
+    },
+    {
+      group: '学校账号',
+      items: [
+        { key: 'sch_qihang', name: '陈校长', username: 'sch_qihang', end: '学校端', org: '启航小学' },
+        { key: 'sch_sun', name: '刘婧', username: 'sch_sun', end: '学校端', org: '阳光实验学校' }
+      ]
+    },
+    {
+      group: '教师账号',
+      items: [
+        { key: 'tea_wang', name: '王芳', username: 'tea_wang', end: '教师小程序端', org: '市实验一小' },
+        { key: 'tea_li', name: '李明', username: 'tea_li', end: '教师小程序端', org: '示范小学' }
+      ]
+    },
+    {
+      group: '家长账号',
+      items: [
+        { key: 'par_zhao', name: '赵先生', username: '138****6612', end: '家长小程序端', org: '示范小学 · 一年级1班' },
+        { key: 'par_sun', name: '孙女士', username: '139****4408', end: '家长小程序端', org: '启航小学 · 三年级2班' }
+      ]
+    }
+  ];
+
+  // 方案 A：生成列表单行高密度摘要（也用于搜索和 CSV 兜底）
+  function noticeRowSummary(s) {
+    const blkCount = (s.blocks || []).length;
+    const attCount = (s.attachments || []).length;
+    const parts = [`[${s.kind}] ${s.title}`, `正文${blkCount}块`, `附件${attCount}份`];
+    if (s.publishSettings) {
+      parts.push(`对象：${s.publishSettings.audienceSummary}`);
+      parts.push(`${s.publishSettings.ack}查收`);
+      if (s.publishSettings.schedule && s.publishSettings.schedule.startsWith('开启')) {
+        parts.push(s.publishSettings.schedule);
+      }
+    } else {
+      parts.push('仅通知内容（无发布设置）');
+    }
+    return parts.join(' ｜ ');
+  }
+
+  // CSV 导出纯文本序列化
+  function noticePlainText(s) {
+    const lines = [
+      `【通知内容】`,
+      `通知标题：${s.title}`,
+      `目标学校：${s.school}`,
+      `通知类型：${s.kind}`,
+      `发布名义：${s.identity}`,
+      `全文背景：${s.theme}`,
+      `封面图：${s.cover ? s.cover.name : '未设置'}`
+    ];
+    (s.blocks || []).forEach((b, i) => {
+      if (b.kind === 'text') lines.push(`正文块${i + 1}[文字]：${b.text}`);
+      else if (b.kind === 'image') lines.push(`正文块${i + 1}[图片]：${b.name}（${b.caption || b.size || ''}）`);
+      else if (b.kind === 'video') lines.push(`正文块${i + 1}[视频]：${b.name}（${b.duration} / ${b.size}）`);
+      else if (b.kind === 'link') lines.push(`正文块${i + 1}[链接]：${b.title}（${b.url}）`);
+    });
+    const atts = (s.attachments || []).map(a => a.kind === 'link' ? `[链接]${a.title}(${a.url})` : `[${a.kind === 'video' ? '视频' : '图片'}]${a.name}(${a.size})`);
+    lines.push(`附件清单（${atts.length}份）：${atts.length ? atts.join('；') : '无'}`);
+    if (s.publishSettings) {
+      const p = s.publishSettings;
+      lines.push(`【发布设置】`);
+      lines.push(`查收方式：${p.ack}`);
+      lines.push(`定时发送：${p.schedule}`);
+      lines.push(`发布对象汇总：${p.audienceSummary}`);
+      const stu = (p.studentGroups || []).map(g => `${g.name}(${g.count}人${g.note ? '·' + g.note : ''})`).join('、');
+      const tea = (p.teacherGroups || []).map(g => `${g.name}(${g.count}人)`).join('、');
+      if (stu) lines.push(`学生/家长明细：${stu}`);
+      if (tea) lines.push(`教师明细：${tea}`);
+    }
+    return lines.join('\n');
+  }
+
+  // 初始全端操作日志样本（全 28 类操作类型全覆盖，家校通知全部采用方案 A 结构化快照）
+  function buildSeedLogs() {
+    return [
+      // === 家校通知（11 类，覆盖 运营后台 / 代理商端 / 学校端 / 教师小程序端）===
+      {
+        time: ago(0, 10, 42, 18),
+        actorKey: 'ops_liu', actorName: '刘俊涛', username: 'ops_liu', end: '运营后台', org: '',
+        type: '代发通知',
+        target: '示范小学 - 关于开展2026年秋季校园开放日的通知',
+        noticeSnapshot: {
+          title: '关于开展2026年秋季校园开放日的通知',
+          school: '示范小学',
+          kind: '美文通知',
+          identity: '示范小学（学校名义）',
+          theme: '简洁白底',
+          cover: { name: 'campus_open_day.png', meta: '900×383px · 420KB', src: IMG_CAMPUS },
+          blocks: [
+            { kind: 'text', text: '亲爱的家长：\n教育是一场温暖的同行。为增进家校沟通、展示新学期课堂风貌，我校定于本周五 14:30—16:30 举办秋季校园开放日，诚邀您拨冗莅临。' },
+            { kind: 'image', name: '开放日入校导览图.png', size: '1.2MB · 1440×810', caption: '请家长由南门扫码签到入校，按指示牌前往对应班级教室', src: IMG_MAP },
+            { kind: 'text', text: '温馨提示：\n1. 请提前 10 分钟到校，校园内暂不提供机动车停放；\n2. 观摩课堂期间请将手机调至静音模式，勿随意走动拍照。' }
+          ],
+          attachments: [
+            { kind: 'image', name: '校园平面导览图.png', size: '1.2MB', src: IMG_MAP },
+            { kind: 'link', title: '2026秋季校园开放日完整日程安排', url: 'https://www.moe.gov.cn/open-day-2026' }
+          ],
+          publishSettings: {
+            ack: '签字',
+            schedule: '关闭（立即发送）',
+            audienceSummary: '5个班(212生) + 2个教师组(28师)',
+            studentTotal: 212,
+            teacherTotal: 28,
+            studentGroups: [
+              { name: '一年级1班', count: 42, note: '全班学生' },
+              { name: '一年级2班', count: 41, note: '全班学生' },
+              { name: '二年级1班', count: 44, note: '全班学生' },
+              { name: '二年级2班', count: 43, note: '全班学生' },
+              { name: '三年级1班', count: 42, note: '全班学生' }
+            ],
+            teacherGroups: [
+              { name: '班主任组', count: 10 },
+              { name: '语文/数学教研组', count: 18 }
+            ]
+          }
+        },
+        ip: '115.236.92.14'
+      },
+      {
+        time: ago(0, 10, 18, 5),
+        actorKey: 'hz_qihang', actorName: '陈经理', username: 'hz_qihang', end: '代理商端', org: '杭州启航教育',
+        type: '代发通知',
+        target: '阳光实验学校 - 关于智能校徽秋季佩戴规范的温馨提示',
+        noticeSnapshot: {
+          title: '关于智能校徽秋季佩戴规范的温馨提示',
+          school: '阳光实验学校',
+          kind: '美文通知',
+          identity: '阳光实验学校（学校名义）',
+          theme: '清新绿底',
+          cover: { name: 'badge_guide.png', meta: '900×383px · 380KB', src: IMG_BADGE },
+          blocks: [
+            { kind: 'text', text: '各位家长好：新学期请提醒孩子每日到校正确佩戴智能校徽，进出校门自动记录考勤，避免遗忘或放于书包夹层导致信号遮挡。' },
+            { kind: 'video', name: '智能校徽佩戴与充电操作演示.mp4', duration: '01:45', size: '14.2MB' }
+          ],
+          attachments: [
+            { kind: 'image', name: '佩戴与充电指引长图.png', size: '860KB', src: IMG_BADGE }
+          ],
+          publishSettings: {
+            ack: '确认',
+            schedule: '关闭（立即发送）',
+            audienceSummary: '全校学生(320生)',
+            studentTotal: 320,
+            teacherTotal: 0,
+            studentGroups: [
+              { name: '一年级（2个班）', count: 84, note: '全年级' },
+              { name: '二年级（2个班）', count: 80, note: '全年级' },
+              { name: '三年级（2个班）', count: 78, note: '全年级' },
+              { name: '四年级（2个班）', count: 78, note: '全年级' }
+            ],
+            teacherGroups: []
+          }
+        },
+        ip: '122.224.81.203'
+      },
+      {
+        time: ago(0, 9, 45, 22),
+        actorKey: 'tea_wang', actorName: '王芳', username: 'tea_wang', end: '教师小程序端', org: '市实验一小',
+        type: '存为草稿',
+        target: '市实验一小 - 三年级2班秋游活动安全须知（草稿）',
+        noticeSnapshot: {
+          title: '三年级2班秋游活动安全须知（草稿）',
+          school: '市实验一小',
+          kind: '美文通知',
+          identity: '王芳老师（个人名义）',
+          theme: '暖色信纸',
+          cover: { name: 'autumn_trip.jpg', meta: '900×383px · 510KB', src: IMG_TRIP },
+          blocks: [
+            { kind: 'text', text: '各位家长好：下周三班级组织秋季植物园研学，请为孩子准备轻便运动鞋、饮用水与备用外套，具体集合时间待年级组确认后补充。' },
+            { kind: 'image', name: '研学集合点示意图.png', size: '1.1MB · 1200×675', caption: '校门东侧升旗台旁集合点名', src: IMG_TRIP }
+          ],
+          attachments: [
+            { kind: 'image', name: '研学集合点示意图.png', size: '1.1MB', src: IMG_TRIP }
+          ],
+          publishSettings: null
+        },
+        ip: '223.104.212.88'
+      },
+      {
+        time: ago(0, 9, 32, 11),
+        actorKey: 'tea_wang', actorName: '王芳', username: 'tea_wang', end: '教师小程序端', org: '市实验一小',
+        type: '编辑草稿',
+        target: '市实验一小 - 三年级2班秋游活动安全须知（草稿）',
+        noticeSnapshot: {
+          title: '三年级2班秋游活动安全须知（草稿）',
+          school: '市实验一小',
+          kind: '美文通知',
+          identity: '王芳老师（个人名义）',
+          theme: '暖色信纸',
+          cover: { name: 'autumn_trip.jpg', meta: '900×383px · 510KB', src: IMG_TRIP },
+          blocks: [
+            { kind: 'text', text: '各位家长好：下周三上午 08:15 在校门口集合乘车前往植物园，15:30 准时返校；请勿携带零食及贵重电子物品。' },
+            { kind: 'image', name: '研学集合点示意图.png', size: '1.1MB · 1200×675', caption: '校门东侧升旗台旁集合点名', src: IMG_TRIP }
+          ],
+          attachments: [
+            { kind: 'image', name: '研学集合点示意图.png', size: '1.1MB', src: IMG_TRIP },
+            { kind: 'link', title: '秋季研学家长回执说明', url: 'https://example.edu.cn/trip-2026' }
+          ],
+          publishSettings: null
+        },
+        ip: '223.104.212.88'
+      },
+      {
+        time: ago(0, 9, 15, 4),
+        actorKey: 'hz_qihang', actorName: '陈经理', username: 'hz_qihang', end: '代理商端', org: '杭州启航教育',
+        type: '修改通知',
+        target: '阳光实验学校 - 关于召开2026年秋季期中家长会的通知',
+        noticeSnapshot: {
+          title: '关于召开2026年秋季期中家长会的通知',
+          school: '阳光实验学校',
+          kind: '美文通知',
+          identity: '阳光实验学校（学校名义）',
+          theme: '清新绿底',
+          cover: null,
+          blocks: [
+            { kind: 'text', text: '各位家长好：期中家长会时间调整至本周六上午 09:00 在各班教室召开，请携带学生成长手册并提前 10 分钟签到。' },
+            { kind: 'video', name: '校园安全宣讲短片.mp4', duration: '02:18', size: '18.5MB' }
+          ],
+          attachments: [
+            { kind: 'video', name: '校园安全宣讲短片.mp4', size: '18.5MB · 02:18' }
+          ],
+          publishSettings: {
+            ack: '确认',
+            schedule: '关闭（已发布，定时开关锁定）',
+            audienceSummary: '全校学生(320生) + 班主任组(12师)',
+            studentTotal: 320,
+            teacherTotal: 12,
+            studentGroups: [
+              { name: '全校在读学生（8个班）', count: 320, note: '一年级至四年级' }
+            ],
+            teacherGroups: [
+              { name: '班主任教师组', count: 12 }
+            ]
+          }
+        },
+        ip: '122.224.81.203'
+      },
+      {
+        time: ago(0, 8, 50, 39),
+        actorKey: 'tea_wang', actorName: '王芳', username: 'tea_wang', end: '教师小程序端', org: '市实验一小',
+        type: '存为模板',
+        target: '市实验一小 - 班级周末作业与阅读打卡通用模板',
+        noticeSnapshot: {
+          title: '班级周末作业与阅读打卡通用模板',
+          school: '市实验一小',
+          kind: '普通通知',
+          identity: '王芳老师（个人名义）',
+          theme: '默认',
+          cover: null,
+          blocks: [
+            { kind: 'text', text: '各位家长好：本周末学习任务如下——\n1. 完成本单元生字听写并订正；\n2. 每日亲子阅读 20 分钟；\n3. 周日晚 20:00 前提醒孩子整理书包与校徽充电。' }
+          ],
+          attachments: [],
+          publishSettings: null
+        },
+        ip: '223.104.212.88'
+      },
+      {
+        time: ago(1, 16, 28, 55),
+        actorKey: 'ops_chen', actorName: '陈思远', username: 'ops_chen', end: '运营后台', org: '',
+        type: '代发定时通知',
+        target: '启航小学 - 关于元旦放假及假期安全提醒的通知',
+        noticeSnapshot: {
+          title: '关于元旦放假及假期安全提醒的通知',
+          school: '启航小学',
+          kind: '美文通知',
+          identity: '启航小学（学校名义）',
+          theme: '暖色信纸',
+          cover: { name: 'holiday_banner.png', meta: '900×383px · 490KB', src: IMG_HOLIDAY },
+          blocks: [
+            { kind: 'text', text: '根据国务院办公厅放假安排，我校定于 1 月 1 日至 1 月 3 日放假调休，1 月 4 日正常返校上课。' },
+            { kind: 'image', name: '假期安全须知长图.png', size: '2.4MB · 1080×1920', caption: '涵盖交通安全、居家用电与冬季防滑提醒', src: IMG_HOLIDAY }
+          ],
+          attachments: [
+            { kind: 'image', name: '假期安全须知长图.png', size: '2.4MB', src: IMG_HOLIDAY }
+          ],
+          publishSettings: {
+            ack: '确认',
+            schedule: '开启（预定：2026-12-30 09:00）',
+            audienceSummary: '全校学生(410生) + 全体教师(26师)',
+            studentTotal: 410,
+            teacherTotal: 26,
+            studentGroups: [
+              { name: '一年级至六年级（10个班）', count: 410, note: '全校学生' }
+            ],
+            teacherGroups: [
+              { name: '全体在职教师', count: 26 }
+            ]
+          }
+        },
+        ip: '115.236.92.18'
+      },
+      {
+        time: ago(1, 15, 50, 12),
+        actorKey: 'xm_agent', actorName: '林晓雨', username: 'xm_agent', end: '代理商端', org: '厦门代理商（演示）',
+        type: '代发定时通知',
+        target: '示范小学 - 关于下周校徽固件夜间升级维护的提醒',
+        noticeSnapshot: {
+          title: '关于下周校徽固件夜间升级维护的提醒',
+          school: '示范小学',
+          kind: '普通通知',
+          identity: '示范小学（学校名义）',
+          theme: '默认',
+          cover: null,
+          blocks: [
+            { kind: 'text', text: '各位家长好：系统将于下周日凌晨 02:00—04:00 进行智能校徽后台升级，期间无需人工操作，请保持校徽电量充足。' }
+          ],
+          attachments: [],
+          publishSettings: {
+            ack: '普通',
+            schedule: '开启（预定：2026-12-07 18:00）',
+            audienceSummary: '全校学生(360生)',
+            studentTotal: 360,
+            teacherTotal: 0,
+            studentGroups: [
+              { name: '全校在读学生（9个班）', count: 360, note: '全校' }
+            ],
+            teacherGroups: []
+          }
+        },
+        ip: '120.42.108.91'
+      },
+      {
+        time: ago(1, 15, 12, 30),
+        actorKey: 'tea_li', actorName: '李明', username: 'tea_li', end: '教师小程序端', org: '示范小学',
+        type: '发布定时通知',
+        target: '示范小学 - 二年级1班周一升旗仪式着装提醒',
+        noticeSnapshot: {
+          title: '二年级1班周一升旗仪式着装提醒',
+          school: '示范小学',
+          kind: '普通通知',
+          identity: '李明老师（个人名义）',
+          theme: '默认',
+          cover: null,
+          blocks: [
+            { kind: 'text', text: '各位家长好：明天周一升旗仪式，请提醒孩子穿着冬季校服、佩戴红领巾和智能校徽，07:50 前到班。' }
+          ],
+          attachments: [],
+          publishSettings: {
+            ack: '普通',
+            schedule: '开启（预定：2026-12-06 19:30）',
+            audienceSummary: '二年级1班(44生)',
+            studentTotal: 44,
+            teacherTotal: 0,
+            studentGroups: [
+              { name: '二年级1班', count: 44, note: '全班学生' }
+            ],
+            teacherGroups: []
+          }
+        },
+        ip: '117.136.79.42'
+      },
+      {
+        time: ago(1, 14, 40, 18),
+        actorKey: 'sch_qihang', actorName: '陈校长', username: 'sch_qihang', end: '学校端', org: '启航小学',
+        type: '发布定时通知',
+        target: '启航小学 - 关于周五社团课调整至体育馆上课的通知',
+        noticeSnapshot: {
+          title: '关于周五社团课调整至体育馆上课的通知',
+          school: '启航小学',
+          kind: '普通通知',
+          identity: '启航小学（学校名义）',
+          theme: '默认',
+          cover: null,
+          blocks: [
+            { kind: 'text', text: '受降温降雨天气影响，本周五下午所有室外社团课统一调整至室内体育馆进行，放学接送时间不变。' }
+          ],
+          attachments: [],
+          publishSettings: {
+            ack: '确认',
+            schedule: '开启（预定：2026-12-05 12:00）',
+            audienceSummary: '社团选课学生(96生) + 体育组(6师)',
+            studentTotal: 96,
+            teacherTotal: 6,
+            studentGroups: [
+              { name: '足球社团', count: 32, note: '指定学生' },
+              { name: '田径社团', count: 34, note: '指定学生' },
+              { name: '篮球社团', count: 30, note: '指定学生' }
+            ],
+            teacherGroups: [
+              { name: '体育教研组', count: 6 }
+            ]
+          }
+        },
+        ip: '183.129.160.44'
+      },
+      {
+        time: ago(1, 14, 5, 31),
+        actorKey: 'sch_qihang', actorName: '陈校长', username: 'sch_qihang', end: '学校端', org: '启航小学',
+        type: '删除通知',
+        target: '启航小学 - 关于临时取消周五课后托管的紧急通知',
+        detail: '删除通知“关于临时取消周五课后托管的紧急通知”',
+        ip: '183.129.160.44'
+      },
+      {
+        time: ago(1, 11, 24, 15),
+        actorKey: 'tea_li', actorName: '李明', username: 'tea_li', end: '教师小程序端', org: '示范小学',
+        type: '删除草稿',
+        target: '示范小学 - 二年级1班运动会报名统计（旧草稿）',
+        detail: '删除草稿“二年级1班运动会报名统计（旧草稿）”',
+        ip: '117.136.79.42'
+      },
+      {
+        time: ago(1, 10, 48, 2),
+        actorKey: 'tea_li', actorName: '李明', username: 'tea_li', end: '教师小程序端', org: '示范小学',
+        type: '删除模板',
+        target: '示范小学 - 2025春季家长会签到模板',
+        detail: '删除模板“2025春季家长会签到模板”',
+        ip: '117.136.79.42'
+      },
+      {
+        time: ago(2, 11, 22, 9),
+        actorKey: 'ops_liu', actorName: '刘俊涛', username: 'ops_liu', end: '运营后台', org: '',
+        type: '删除定时通知',
+        target: '示范小学 - 关于冬季作息时间调整的预发通知（定时任务）',
+        detail: '删除通知“关于冬季作息时间调整的预发通知（定时任务）”',
+        ip: '115.236.92.14'
+      },
+      {
+        time: ago(2, 10, 45, 16),
+        actorKey: 'xm_agent', actorName: '林晓雨', username: 'xm_agent', end: '代理商端', org: '厦门代理商（演示）',
+        type: '删除定时通知',
+        target: '示范小学 - 关于周末系统维护停服的预发通知（定时任务）',
+        detail: '删除通知“关于周末系统维护停服的预发通知（定时任务）”',
+        ip: '120.42.108.91'
+      },
+      {
+        time: ago(2, 10, 8, 40),
+        actorKey: 'tea_wang', actorName: '王芳', username: 'tea_wang', end: '教师小程序端', org: '市实验一小',
+        type: '发布通知',
+        target: '市实验一小 - 三年级2班语文默写及周末阅读打卡提醒',
+        noticeSnapshot: {
+          title: '三年级2班语文默写及周末阅读打卡提醒',
+          school: '市实验一小',
+          kind: '普通通知',
+          identity: '王芳老师（个人名义）',
+          theme: '默认',
+          cover: null,
+          blocks: [
+            { kind: 'text', text: '各位家长好，请提醒孩子周末完成第 5 单元生字听写与 20 分钟亲子阅读，周一早读前检查。' }
+          ],
+          attachments: [],
+          publishSettings: {
+            ack: '普通',
+            schedule: '关闭（立即发送）',
+            audienceSummary: '三年级2班(42生)',
+            studentTotal: 42,
+            teacherTotal: 0,
+            studentGroups: [
+              { name: '三年级2班', count: 42, note: '全班学生' }
+            ],
+            teacherGroups: []
+          }
+        },
+        ip: '223.104.212.88'
+      },
+      {
+        time: ago(2, 9, 15, 27),
+        actorKey: 'sch_sun', actorName: '刘婧', username: 'sch_sun', end: '学校端', org: '阳光实验学校',
+        type: '发布通知',
+        target: '阳光实验学校 - 关于开展冬季消防应急疏散演练的通知',
+        noticeSnapshot: {
+          title: '关于开展冬季消防应急疏散演练的通知',
+          school: '阳光实验学校',
+          kind: '美文通知',
+          identity: '阳光实验学校（学校名义）',
+          theme: '简洁白底',
+          cover: { name: 'fire_drill.png', meta: '900×383px · 410KB', src: IMG_FIRE },
+          blocks: [
+            { kind: 'text', text: '全校师生及家长：我校定于本周四上午大课间开展冬季消防应急疏散演练，请各班班主任提前讲解逃生路线与集合点。' },
+            { kind: 'image', name: '教学楼疏散路线图.png', size: '1.6MB · 1600×900', caption: '一至四楼分别由东、西安全楼梯有序撤离至操场', src: IMG_FIRE }
+          ],
+          attachments: [
+            { kind: 'image', name: '教学楼疏散路线图.png', size: '1.6MB', src: IMG_FIRE }
+          ],
+          publishSettings: {
+            ack: '确认',
+            schedule: '关闭（立即发送）',
+            audienceSummary: '全校学生(320生) + 全体教师(24师)',
+            studentTotal: 320,
+            teacherTotal: 24,
+            studentGroups: [
+              { name: '全校学生（8个班）', count: 320, note: '全校' }
+            ],
+            teacherGroups: [
+              { name: '全体教师', count: 24 }
+            ]
+          }
+        },
+        ip: '183.129.160.98'
+      },
+      {
+        time: ago(3, 17, 2, 14),
+        actorKey: 'tea_wang', actorName: '王芳', username: 'tea_wang', end: '教师小程序端', org: '市实验一小',
+        type: '修改通知',
+        target: '市实验一小 - 三年级2班语文默写及周末阅读打卡提醒',
+        noticeSnapshot: {
+          title: '三年级2班语文默写及周末阅读打卡提醒',
+          school: '市实验一小',
+          kind: '普通通知',
+          identity: '王芳老师（个人名义）',
+          theme: '默认',
+          cover: null,
+          blocks: [
+            { kind: 'text', text: '各位家长好，请提醒孩子周末完成第 5 单元生字听写与 20 分钟亲子阅读；补充：语文练习册第 38 页同步签字。' }
+          ],
+          attachments: [],
+          publishSettings: {
+            ack: '普通',
+            schedule: '关闭（已发布，定时开关锁定）',
+            audienceSummary: '三年级2班(42生)',
+            studentTotal: 42,
+            teacherTotal: 0,
+            studentGroups: [
+              { name: '三年级2班', count: 42, note: '全班学生' }
+            ],
+            teacherGroups: []
+          }
+        },
+        ip: '223.104.212.88'
+      },
+
+      // === 用户反馈（3 类：回复反馈 / 提出反馈 / 反馈追问，覆盖全端含代理商回复学校反馈）===
+      {
+        time: ago(3, 16, 12, 44),
+        actorKey: 'hz_qihang', actorName: '陈经理', username: 'hz_qihang', end: '代理商端', org: '杭州启航教育',
+        type: '反馈追问',
+        target: '代理商端 - 陈经理（杭州启航教育）',
+        detail: '追问代理商反馈（第 2 轮）：请问批量导出预计在哪个月份上线？我们下个月有 12 所学校集中对账需求。（附图 1 张）',
+        ip: '122.224.81.203'
+      },
+      {
+        time: ago(3, 15, 37, 12),
+        actorKey: 'ops_liu', actorName: '刘俊涛', username: 'ops_liu', end: '运营后台', org: '',
+        type: '回复反馈',
+        target: '代理商端 - 陈经理（杭州启航教育）',
+        detail: '回复代理商功能建议（第 1 轮）：已收到建议，运营正在评估批量导出方案，后续版本优先支持。（附图 0 张）',
+        ip: '115.236.92.14'
+      },
+      {
+        time: ago(3, 14, 50, 31),
+        actorKey: 'xm_agent', actorName: '林晓雨', username: 'xm_agent', end: '代理商端', org: '厦门代理商（演示）',
+        type: '回复反馈',
+        target: '学校端 - 陈校长（启航小学）',
+        detail: '回复学校反馈（第 1 轮）：已安排区域技术同事远程核查翻页筛选问题，预计今日 18:00 前修复同步。（附图 0 张）',
+        ip: '120.42.108.91'
+      },
+      {
+        time: ago(3, 14, 5, 19),
+        actorKey: 'hz_qihang', actorName: '陈经理', username: 'hz_qihang', end: '代理商端', org: '杭州启航教育',
+        type: '提出反馈',
+        target: '代理商端 - 陈经理（杭州启航教育）',
+        detail: '提交代理商反馈（功能建议）：希望在代理商端订单明细中支持按学校一键批量导出月度对账单，提升财务核对效率。（附图 2 张）',
+        ip: '122.224.81.203'
+      },
+      {
+        time: ago(3, 12, 45, 51),
+        actorKey: 'par_zhao', actorName: '赵先生', username: '138****6612', end: '家长小程序端', org: '示范小学 · 一年级1班',
+        type: '反馈追问',
+        target: '家长小程序端 - 赵先生（示范小学 · 一年级1班）',
+        detail: '追问家长反馈（第 2 轮）：今天早上 07:55 还是延迟到 07:58 才收到到校通知，设备号已在附件截图里补充。（附图 1 张）',
+        ip: '112.97.62.145'
+      },
+      {
+        time: ago(3, 11, 20, 8),
+        actorKey: 'par_zhao', actorName: '赵先生', username: '138****6612', end: '家长小程序端', org: '示范小学 · 一年级1班',
+        type: '提出反馈',
+        target: '家长小程序端 - 赵先生（示范小学 · 一年级1班）',
+        detail: '提交家长反馈（产品体验）：校徽定位轨迹在早高峰进校门时偶尔延迟 2 分钟推送，麻烦排查一下。（附图 1 张）',
+        ip: '112.97.62.145'
+      },
+      {
+        time: ago(4, 10, 16, 33),
+        actorKey: 'sch_qihang', actorName: '陈校长', username: 'sch_qihang', end: '学校端', org: '启航小学',
+        type: '提出反馈',
+        target: '学校端 - 陈校长（启航小学）',
+        detail: '提交学校反馈（异常问题）：学校端查看已发通知的未读家长名单时，筛选年级后翻页偶尔回到第一页。（附图 1 张）',
+        ip: '183.129.160.44'
+      },
+
+      // === 客服管理（7 类，已去除取消默认客服，覆盖 运营后台 / 代理商端）===
+      {
+        time: ago(4, 17, 12, 46),
+        actorKey: 'xm_agent', actorName: '林晓雨', username: 'xm_agent', end: '代理商端', org: '厦门代理商（演示）',
+        type: '修改关联学校',
+        target: '厦门代理商（演示） - 陈思远',
+        detail: '新增关联学校：示范小学、阳光实验学校（共 2 所）；解除关联学校：无。',
+        ip: '120.42.108.91'
+      },
+      {
+        time: ago(4, 15, 30, 12),
+        actorKey: 'ops_liu', actorName: '刘俊涛', username: 'ops_liu', end: '运营后台', org: '',
+        type: '修改关联代理商',
+        target: '运营平台 - 林晓雨（平台客服）',
+        detail: '新增关联代理商：杭州启航教育、苏州博睿校园服务（共 2 家）；解除关联代理商：泉州代理商（演示）（1 家）。',
+        ip: '115.236.92.14'
+      },
+      {
+        time: ago(4, 14, 22, 5),
+        actorKey: 'ops_liu', actorName: '刘俊涛', username: 'ops_liu', end: '运营后台', org: '',
+        type: '新增平台客服',
+        target: '运营平台 - 华东区平台客服',
+        detail: '新增平台客服：华东区平台客服，电话 400-882-0199，工作时间 每周一至周六 8:30-17:00，设为平台默认客服：否。',
+        ip: '115.236.92.14'
+      },
+      {
+        time: ago(5, 16, 40, 29),
+        actorKey: 'xm_agent', actorName: '林晓雨', username: 'xm_agent', end: '代理商端', org: '厦门代理商（演示）',
+        type: '新增代理商客服',
+        target: '厦门代理商（演示） - 思明区专属客服',
+        detail: '新增代理商客服：思明区专属客服，电话 13800138210，工作时间 每周一至周五 9:00-18:00，初始关联学校 3 所。',
+        ip: '120.42.108.91'
+      },
+      {
+        time: ago(5, 14, 15, 48),
+        actorKey: 'sz_borui', actorName: '吴女士', username: 'sz_borui', end: '代理商端', org: '苏州博睿校园服务',
+        type: '编辑客服',
+        target: '苏州博睿校园服务 - 苏州园区客服',
+        detail: '客服工作时间由「每周一至周五 8:30-17:30」修改为「每周一至周六 8:30-17:00」，联系电话未变更。',
+        ip: '58.210.114.66'
+      },
+      {
+        time: ago(6, 14, 18, 29),
+        actorKey: 'sz_borui', actorName: '吴女士', username: 'sz_borui', end: '代理商端', org: '苏州博睿校园服务',
+        type: '设置默认客服',
+        target: '苏州博睿校园服务 - 泉州客服',
+        detail: '苏州博睿校园服务默认客服由“未设置”切换为“泉州客服(13800138105)”。',
+        ip: '58.210.114.66'
+      },
+      {
+        time: ago(6, 11, 5, 17),
+        actorKey: 'ops_zhou', actorName: '周启航', username: 'ops_zhou', end: '运营后台', org: '',
+        type: '删除客服',
+        target: '运营平台 - 华南临时值班客服',
+        detail: '删除平台客服“华南临时值班客服（13900139088）”，名下 0 家关联代理商受影响。',
+        ip: '115.236.92.22'
+      },
+
+      // === 校徽文案配置（2 类）===
+      {
+        time: ago(5, 11, 45, 3),
+        actorKey: 'ops_zhou', actorName: '周启航', username: 'ops_zhou', end: '运营后台', org: '',
+        type: '修改监管账号配置',
+        target: '监管账号：示例市教育局',
+        detail: '是否开启校徽文案替换：关闭 → 开启；替换类型：学生卡 → 学生终端；是否同步下级所有学校：开启 → 关闭；适用学校：已选 3 所，脱管重置 1 所（新城第二小学）。',
+        ip: '115.236.92.22'
+      },
+      {
+        time: ago(7, 15, 22, 41),
+        actorKey: 'ops_chen', actorName: '陈思远', username: 'ops_chen', end: '运营后台', org: '',
+        type: '修改学校账号配置',
+        target: '学校账号：示范小学',
+        detail: '是否开启校徽文案替换：关闭 → 开启；替换类型：智能校徽 → 电子学生证（单校独立配置）。',
+        ip: '115.236.92.18'
+      },
+
+      // === 订单与系统配置（5 类）===
+      {
+        time: ago(8, 13, 18, 9),
+        actorKey: 'ops_chen', actorName: '陈思远', username: 'ops_chen', end: '运营后台', org: '',
+        type: '确认下单',
+        target: 'PO20261125004210',
+        detail: '确认示范小学 2026 秋季新生智能校徽采购单，数量 180 台，收货人：张主任，已下发仓库备货。',
+        ip: '115.236.92.18'
+      },
+      {
+        time: ago(9, 16, 40, 11),
+        actorKey: 'ops_chen', actorName: '陈思远', username: 'ops_chen', end: '运营后台', org: '',
+        type: '发起退款',
+        target: 'RO20261124001823',
+        detail: '审核通过示范小学家长智能校徽退款申请，退款金额 ¥49.00，原路退回微信支付。',
+        ip: '115.236.92.18'
+      },
+      {
+        time: ago(11, 10, 33, 25),
+        actorKey: 'ops_zhou', actorName: '周启航', username: 'ops_zhou', end: '运营后台', org: '',
+        type: '承运商启停',
+        target: '承运商：顺丰速运（SF）',
+        detail: '承运商启用状态由「停用」切换为「启用」，同步开放江浙沪闽地区校徽发货路由。',
+        ip: '115.236.92.22'
+      },
+      {
+        time: ago(14, 10, 5, 52),
+        actorKey: 'ops_fang', actorName: '方卫国', username: 'ops_fang', end: '运营后台', org: '',
+        type: '角色管理',
+        target: '运营角色：客服专员',
+        detail: '调整角色权限：新增「客服管理-查看」「用户反馈-反馈回复」，移除旧「常见问题配置-客服电话配置」。',
+        ip: '115.236.92.10'
+      },
+      {
+        time: ago(16, 15, 20, 4),
+        actorKey: 'ops_liu', actorName: '刘俊涛', username: 'ops_liu', end: '运营后台', org: '',
+        type: '账号管理',
+        target: '代理商账号：ag_wang（泉州代理商（演示））',
+        detail: '将代理商账号 ag_wang 状态由「启用」修改为「停用」，已强制下线当前登录会话。',
+        ip: '115.236.92.14'
+      }
+    ];
+  }
+
+  // 合并本地原型实时产生的客服/反馈日志
+  function loadAllLogs() {
+    const list = buildSeedLogs();
+    try {
+      const cs = JSON.parse(localStorage.getItem('zxh-cs-shared-v4') || 'null');
+      if (cs && Array.isArray(cs.logs)) {
+        for (const l of cs.logs.slice(0, 30)) {
+          const isAgent = l.actorEnd === 'agent';
+          let mappedType = l.action === '新增客服' ? (l.type === 'platform' ? '新增平台客服' : '新增代理商客服') : (l.action || '编辑客服');
+          if (mappedType === '编辑客服信息') mappedType = '编辑客服';
+          if (mappedType === '删除客服信息') mappedType = '删除客服';
+          if (mappedType === '关联学校' || mappedType === '修改学校负责机构') mappedType = '修改关联学校';
+          if (mappedType === '关联代理商') mappedType = '修改关联代理商';
+          if (mappedType === '取消默认客服') continue;
+          list.push({
+            time: l.time || ago(0),
+            actorKey: isAgent ? 'xm_agent' : 'ops_liu',
+            actorName: l.actorName || (isAgent ? '林晓雨' : '刘俊涛'),
+            username: isAgent ? 'xm_agent' : 'ops_liu',
+            end: isAgent ? '代理商端' : '运营后台',
+            org: isAgent ? '厦门代理商（演示）' : '',
+            type: mappedType,
+            target: (l.type === 'platform' ? '运营平台' : '代理商') + ' - ' + (l.name || '客服'),
+            detail: l.content || '客服配置已更新',
+            ip: isAgent ? '120.42.108.91' : '115.236.92.14'
+          });
+        }
+      }
+    } catch {}
+    return list.sort((a, b) => String(b.time).localeCompare(String(a.time)));
+  }
+
+  const state = {
+    q: '',
+    type: '',
+    actor: '',
+    dt: 'm',
+    d1: fmtDate(new Date(Date.now() - 29 * 86400000)),
+    d2: fmtDate(new Date()),
+    page: 1,
+    size: 20,
+    logs: loadAllLogs(),
+    filtered: []
+  };
+
+  const $ = id => document.getElementById(id);
+  const toastEl = $('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  // 渲染分组 Combobox
+  function renderTypeDD(kw = '') {
+    const q = kw.trim().toLowerCase();
+    let html = '';
+    for (const g of TYPE_GROUPS) {
+      const hits = g.items.filter(t => !q || t.toLowerCase().includes(q));
+      if (!hits.length) continue;
+      html += `<div class="cb-grp">${esc(g.group)}</div>` +
+        hits.map(t => `<div class="cb-opt ${state.type === t ? 'active' : ''}" data-pick-type="${esc(t)}"><span>${esc(t)}</span></div>`).join('');
+    }
+    $('lg-tp-dd').innerHTML = html || '<div class="cb-empty">无匹配操作类型</div>';
+  }
+
+  function renderActorDD(kw = '') {
+    const q = kw.trim().toLowerCase();
+    let html = '';
+    for (const g of ACTOR_GROUPS) {
+      const hits = g.items.filter(a => !q || `${a.name} ${a.username} ${a.org}`.toLowerCase().includes(q));
+      if (!hits.length) continue;
+      html += `<div class="cb-grp">${esc(g.group)}</div>` +
+        hits.map(a => {
+          const right = a.org ? `${a.username} · ${a.org}` : a.username;
+          const off = a.statusTag ? `<span class="cb-off">${esc(a.statusTag)}</span>` : '';
+          return `<div class="cb-opt ${state.actor === a.key ? 'active' : ''}" data-pick-actor="${esc(a.key)}" data-pick-label="${esc(a.name)}"><span>${esc(a.name)}${off}</span><span class="u mono" title="${esc(right)}">${esc(right)}</span></div>`;
+        }).join('');
+    }
+    $('lg-ac-dd').innerHTML = html || '<div class="cb-empty">无匹配操作人</div>';
+  }
+
+  function rowDetailSummary(r) {
+    if (r.noticeSnapshot) return noticeRowSummary(r.noticeSnapshot);
+    return String(r.detail || '').replace(/\r?\n/g, ' ｜ ');
+  }
+
+  function applyFilter() {
+    const kw = state.q.trim().toLowerCase();
+    const now = new Date();
+    const todayStr = fmtDate(now);
+    const wStart = fmtDate(new Date(Date.now() - 6 * 86400000));
+    const mStart = fmtDate(new Date(Date.now() - 29 * 86400000));
+
+    state.filtered = state.logs.filter(r => {
+      const searchable = r.noticeSnapshot ? noticePlainText(r.noticeSnapshot) : r.detail;
+      if (kw && !`${r.target} ${searchable} ${r.actorName} ${r.username} ${r.org}`.toLowerCase().includes(kw)) return false;
+      if (state.type && r.type !== state.type) return false;
+      if (state.actor && r.actorKey !== state.actor) return false;
+      const day = String(r.time || '').slice(0, 10);
+      if (state.dt === 'today' && day !== todayStr) return false;
+      if (state.dt === 'w' && day < wStart) return false;
+      if (state.dt === 'm' && day < mStart) return false;
+      if (state.dt === 'custom') {
+        if (state.d1 && day < state.d1) return false;
+        if (state.d2 && day > state.d2) return false;
+      }
+      return true;
+    });
+
+    const chips = [];
+    if (state.q.trim()) chips.push(`关键词：${state.q.trim()}`);
+    if (state.type) chips.push(`操作类型：${state.type}`);
+    if (state.actor) {
+      const found = ACTOR_GROUPS.flatMap(g => g.items).find(a => a.key === state.actor);
+      chips.push(`操作人：${found ? found.name : state.actor}`);
+    }
+    if (state.dt === 'custom') chips.push(`时间：${state.d1 || '不限'} ~ ${state.d2 || '不限'}`);
+    $('lg-active-tip').classList.toggle('show', chips.length > 0);
+    $('lg-active-text').textContent = chips.length ? '已筛选：' + chips.join(' ｜ ') : '';
+
+    const pages = Math.max(1, Math.ceil(state.filtered.length / state.size));
+    state.page = Math.min(Math.max(1, state.page), pages);
+    renderTable(pages);
+  }
+
+  function renderTable(pages) {
+    const tbody = $('lg-tbody');
+    const pager = $('lg-pager');
+    if (!state.filtered.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="7">暂无对应数据</td></tr>';
+      pager.classList.add('hidden');
+      return;
+    }
+    pager.classList.remove('hidden');
+    const start = (state.page - 1) * state.size;
+    const rows = state.filtered.slice(start, start + state.size);
+
+    tbody.innerHTML = rows.map((r, idx) => {
+      const globalIdx = start + idx;
+      const firstLine = rowDetailSummary(r);
+      const isCode = /^[A-Z]{2,}\d{6,}/.test(r.target);
+      const actorSub = r.org ? `<div class="sub2">${esc(r.end)} · ${esc(r.org)}</div>` : '';
+      const tagCls = TYPE_TAG[r.type] || 'tag-gray';
+      return `<tr class="clickable" data-open-log="${globalIdx}">` +
+        `<td class="mono" style="white-space:nowrap">${esc(r.time)}</td>` +
+        `<td style="white-space:nowrap">${esc(r.actorName)}（${esc(r.username)}）${actorSub}</td>` +
+        `<td style="white-space:nowrap"><span class="tag ${tagCls}">${esc(r.type)}</span></td>` +
+        `<td style="white-space:nowrap">${isCode ? `<span class="mono">${esc(r.target)}</span>` : esc(r.target)}</td>` +
+        `<td class="lg-dc"><div class="lg-dt" title="${esc(firstLine)}">${esc(firstLine)}</div></td>` +
+        `<td><span class="mono" style="color:var(--muted)">${esc(r.ip)}</span></td>` +
+        `<td style="white-space:nowrap"><button type="button" class="act row-main" data-open-log="${globalIdx}">详情</button></td>` +
+      `</tr>`;
+    }).join('');
+
+    $('lg-total').textContent = `共 ${state.filtered.length} 条 · 第 ${state.page} / ${pages} 页`;
+    $('lg-page-info').textContent = `${state.page} / ${pages}`;
+    $('lg-prev').disabled = state.page <= 1;
+    $('lg-next').disabled = state.page >= pages;
+  }
+
+  // 确定性生成发布对象的全部人员名单（学生 + 教师），支持明细弹窗按身份/分组/关键词检索查看每一个人
+  const SURNAMES = ['王','李','张','刘','陈','杨','赵','黄','周','吴','徐','孙','胡','朱','高','林','何','郭','马','罗','梁','宋','郑','谢','韩','唐','冯','于','董','萧'];
+  const STU_GIVEN = ['子涵','雨桐','浩然','一诺','梓萱','子轩','欣然','宇航','沐辰','诗涵','明轩','可馨','俊熙','语嫣','晨曦','嘉懿','思远','若汐','泽宇','安琪','乐乐','果果','一一','多多','朵朵','小满'];
+  const TEA_GIVEN = ['芳','明','敏','静','丽','强','磊','洋','艳','勇','军','杰','娟','涛','超','秀英','霞','平','刚','桂英','婷','伟','华','娜'];
+  const PHONE_PRE = ['138','139','158','186','177','135','136','159'];
+
+  function buildFullPersonnel(publishSettings) {
+    if (!publishSettings) return [];
+    const list = [];
+    let seed = 17;
+    const nextInt = () => { seed = (seed * 48271) % 2147483647; return seed; };
+
+    (publishSettings.studentGroups || []).forEach(g => {
+      for (let i = 0; i < g.count; i++) {
+        const s = SURNAMES[nextInt() % SURNAMES.length];
+        const gn = STU_GIVEN[nextInt() % STU_GIVEN.length];
+        const pre = PHONE_PRE[nextInt() % PHONE_PRE.length];
+        const tail = String(1000 + (nextInt() % 9000));
+        list.push({
+          role: 'student',
+          roleLabel: '学生',
+          name: s + gn,
+          group: g.name,
+          phone: `${pre}****${tail}`
+        });
+      }
+    });
+
+    (publishSettings.teacherGroups || []).forEach(g => {
+      for (let i = 0; i < g.count; i++) {
+        const s = SURNAMES[nextInt() % SURNAMES.length];
+        const gn = TEA_GIVEN[nextInt() % TEA_GIVEN.length];
+        const pre = PHONE_PRE[nextInt() % PHONE_PRE.length];
+        const tail = String(1000 + (nextInt() % 9000));
+        list.push({
+          role: 'teacher',
+          roleLabel: '教师',
+          name: s + gn + '（老师）',
+          group: g.name,
+          phone: `${pre}****${tail}`
+        });
+      }
+    });
+
+    return list;
+  }
+
+  const pmState = {
+    all: [],
+    filtered: [],
+    role: 'all',
+    group: '',
+    q: '',
+    page: 1,
+    size: 10
+  };
+
+  function renderInlinePersonnel() {
+    const tbody = $('nb-pm-tbody');
+    if (!tbody) return;
+    const kw = pmState.q.trim().toLowerCase();
+    pmState.filtered = pmState.all.filter(m => {
+      if (pmState.role !== 'all' && m.role !== pmState.role) return false;
+      if (pmState.group && m.group !== pmState.group) return false;
+      if (kw && !`${m.name} ${m.group} ${m.phone}`.toLowerCase().includes(kw)) return false;
+      return true;
+    });
+
+    const pages = Math.max(1, Math.ceil(pmState.filtered.length / pmState.size));
+    pmState.page = Math.min(Math.max(1, pmState.page), pages);
+    const start = (pmState.page - 1) * pmState.size;
+    const rows = pmState.filtered.slice(start, start + pmState.size);
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted)">暂无匹配人员</td></tr>';
+    } else {
+      tbody.innerHTML = rows.map((m, i) => `<tr>
+        <td class="mono" style="color:var(--muted)">${start + i + 1}</td>
+        <td style="font-weight:500">${esc(m.name)}</td>
+        <td><span class="tag ${m.role === 'student' ? 'tag-green' : 'tag-blue'}">${esc(m.roleLabel)}</span></td>
+        <td>${esc(m.group)}</td>
+        <td class="mono" style="color:var(--text-sub)">${esc(m.phone)}</td>
+      </tr>`).join('');
+    }
+
+    $('nb-pm-total').textContent = `当前共 ${pmState.filtered.length} 人 · 第 ${pmState.page} / ${pages} 页`;
+    $('nb-pm-prev').disabled = pmState.page <= 1;
+    $('nb-pm-next').disabled = pmState.page >= pages;
+  }
+
+  // 方案 B：渲染家校通知双 Tab（Tab 1 所见即所得预览 + Tab 2 发布设置[一行一个]与抽屉内直出全部人员明细）
+  function renderNoticeSnapshotHTML(s) {
+    const themeCls = s.theme === '清新绿底' ? 'theme-green' : (s.theme === '暖色信纸' ? 'theme-warm' : 'theme-white');
+    const coverHtml = s.cover
+      ? `<img class="nb-pv-cover" src="${s.cover.src}" alt="${esc(s.cover.name)}" data-preview-src="${s.cover.src}" data-preview-cap="${esc(s.cover.name + ' · ' + s.cover.meta)}">`
+      : '';
+
+    const blocksHtml = (s.blocks || []).map(b => {
+      if (b.kind === 'text') {
+        const paras = String(b.text || '').split(/\r?\n/).filter(Boolean);
+        return `<div class="nb-pv-p-grp">${paras.map(p => `<p class="nb-pv-p">${esc(p)}</p>`).join('')}</div>`;
+      }
+      if (b.kind === 'image') {
+        return `<figure class="nb-pv-fig">
+          <img src="${b.src}" alt="${esc(b.name)}" data-preview-src="${b.src}" data-preview-cap="${esc(b.name + (b.caption ? ' — ' + b.caption : ''))}">
+          ${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}
+        </figure>`;
+      }
+      if (b.kind === 'video') {
+        return `<div class="nb-pv-video">
+          <span class="nb-pv-play">▶</span>
+          <div class="nb-pv-vname">${esc(b.name)}</div>
+          <div class="nb-pv-vsub">视频时长 ${esc(b.duration || '00:00')} · ${esc(b.size || '')}</div>
+        </div>`;
+      }
+      return '';
+    }).join('');
+
+    const atts = s.attachments || [];
+    const attHtml = atts.length ? `
+      <div class="nb-pv-att-hd">附件（${atts.length}）</div>
+      <div class="nb-att-list">${atts.map(a => {
+        if (a.kind === 'image') {
+          return `<div class="nb-att-item">
+            <img class="nb-att-thumb" src="${a.src}" alt="${esc(a.name)}" data-preview-src="${a.src}" data-preview-cap="${esc(a.name + ' · ' + a.size)}">
+            <div class="nb-att-body">
+              <div class="nb-att-name">${esc(a.name)}</div>
+              <div class="nb-att-sub">图片附件 · ${esc(a.size)}</div>
+            </div>
+          </div>`;
+        }
+        if (a.kind === 'video') {
+          return `<div class="nb-att-item">
+            <span class="nb-att-ico vid">视频</span>
+            <div class="nb-att-body">
+              <div class="nb-att-name">${esc(a.name)}</div>
+              <div class="nb-att-sub">视频附件 · ${esc(a.size)}</div>
+            </div>
+          </div>`;
+        }
+        return `<div class="nb-att-item">
+          <span class="nb-att-ico lnk">链接</span>
+          <div class="nb-att-body">
+            <div class="nb-att-name">${esc(a.title)}</div>
+            <div class="nb-att-sub"><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.url)}</a></div>
+          </div>
+          <button type="button" class="nb-copy-btn" data-copy-link="${esc(a.url)}">复制链接</button>
+        </div>`;
+      }).join('')}</div>` : '';
+
+    const tab1Html = `<div class="nb-preview ${themeCls}">
+      ${coverHtml}
+      <div class="nb-pv-inner">
+        <div class="nb-pv-title">${esc(s.title)}</div>
+        <div class="nb-pv-meta">
+          <span class="tag tag-green">${esc(s.kind)}</span>
+          <span>${esc(s.identity)}</span>
+          <span>背景：${esc(s.theme)}</span>
+        </div>
+        <div class="nb-pv-body">${blocksHtml}</div>
+        ${attHtml}
+      </div>
+    </div>`;
+
+    const hasPublish = !!s.publishSettings;
+    let tab2Html = '';
+    let totalPeople = 0;
+    if (hasPublish) {
+      const p = s.publishSettings;
+      const stuGroups = p.studentGroups || [];
+      const teaGroups = p.teacherGroups || [];
+      totalPeople = (p.studentTotal || 0) + (p.teacherTotal || 0);
+
+      tab2Html = `
+        <div class="nb-set-card">
+          <div class="nb-kv-list">
+            <div class="nb-kv"><span class="k">背景</span><span class="v">${esc(s.theme)}</span></div>
+            <div class="nb-kv"><span class="k">查收方式</span><span class="v">${esc(p.ack)}</span></div>
+            <div class="nb-kv"><span class="k">发布名义</span><span class="v">${esc(s.identity)}</span></div>
+            <div class="nb-kv"><span class="k">定时发送</span><span class="v">${esc(p.schedule)}</span></div>
+          </div>
+        </div>
+
+        <div class="nb-set-card">
+          <div class="nb-aud-hd">
+            <div class="nb-aud-title">发布对象全部人员明细（共 ${totalPeople} 人）</div>
+            <span style="font-size:12px;color:var(--muted)">学生 ${p.studentTotal || 0} 人 · 教师 ${p.teacherTotal || 0} 人</span>
+          </div>
+
+          <div class="nb-grp-pills" id="nb-grp-pills">
+            <button type="button" class="nb-grp-chip active" data-nb-grp="">全部分组（${stuGroups.length + teaGroups.length}）</button>
+            ${stuGroups.map(g => `<button type="button" class="nb-grp-chip" data-nb-grp="${esc(g.name)}"><span class="dot stu"></span>${esc(g.name)}（${g.count}）</button>`).join('')}
+            ${teaGroups.map(g => `<button type="button" class="nb-grp-chip" data-nb-grp="${esc(g.name)}"><span class="dot tea"></span>${esc(g.name)}（${g.count}）</button>`).join('')}
+          </div>
+
+          <div class="nb-pm-bar">
+            <div class="pm-role-tabs" id="nb-pm-roles">
+              <button type="button" data-nb-role="all" class="active">全部 (${totalPeople})</button>
+              <button type="button" data-nb-role="student">学生 (${p.studentTotal || 0})</button>
+              <button type="button" data-nb-role="teacher">教师 (${p.teacherTotal || 0})</button>
+            </div>
+            <input class="pm-search" id="nb-pm-q" placeholder="搜索姓名 / 班级 / 部门 / 手机号" autocomplete="off">
+          </div>
+
+          <div class="nb-pm-wrap">
+            <table class="pm-tbl">
+              <thead>
+                <tr>
+                  <th style="width:48px">序号</th>
+                  <th>姓名</th>
+                  <th style="width:68px">身份</th>
+                  <th>所属班级 / 部门</th>
+                  <th style="width:112px">联系电话</th>
+                </tr>
+              </thead>
+              <tbody id="nb-pm-tbody"></tbody>
+            </table>
+            <div class="nb-pm-ft">
+              <span id="nb-pm-total"></span>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="pg-btn" id="nb-pm-prev">上一页</button>
+                <button type="button" class="pg-btn" id="nb-pm-next">下一页</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    return `<div class="nb-wrap">
+      <div class="nb-tabs">
+        <button type="button" class="nb-tab active" data-nb-tab="content">通知内容快照</button>
+        ${hasPublish ? `<button type="button" class="nb-tab" data-nb-tab="publish">发布设置与对象明细 <span class="cnt">${totalPeople}人</span></button>` : ''}
+      </div>
+      <div class="nb-pane active" data-nb-pane="content">${tab1Html}</div>
+      ${hasPublish ? `<div class="nb-pane" data-nb-pane="publish">${tab2Html}</div>` : ''}
+    </div>`;
+  }
+
+  function openDrawer(idx) {
+    const r = state.filtered[idx];
+    if (!r) return;
+    const isCode = /^[A-Z]{2,}\d{6,}/.test(r.target);
+    const tagCls = TYPE_TAG[r.type] || 'tag-gray';
+    const baseRows = [
+      ['操作时间', `<span class="mono">${esc(r.time)}</span>`],
+      ['操作人', `${esc(r.actorName)}（<span class="mono">${esc(r.username)}</span>）`],
+      ['所属端 / 机构', r.org ? `${esc(r.end)} · ${esc(r.org)}` : `${esc(r.end)}（平台）`],
+      ['操作类型', `<span class="tag ${tagCls}">${esc(r.type)}</span>`],
+      ['操作对象', isCode ? `<span class="mono">${esc(r.target)}</span><button type="button" class="copy-btn" data-copy="${esc(r.target)}">复制</button>` : esc(r.target)],
+      ['操作详情', r.noticeSnapshot ? `<span style="color:var(--muted)">请查看下方内容</span>` : `<span class="lg-full">${esc(r.detail)}</span>`],
+      ['来源 IP', `<span class="mono">${esc(r.ip)}</span>`]
+    ];
+
+    let bodyHtml = baseRows.map(([k, v]) => `<div class="kv"><span class="k">${k}</span><div class="v">${v}</div></div>`).join('');
+    if (r.noticeSnapshot) {
+      bodyHtml += renderNoticeSnapshotHTML(r.noticeSnapshot);
+    }
+
+    $('dd-body').innerHTML = bodyHtml;
+
+    if (r.noticeSnapshot && r.noticeSnapshot.publishSettings) {
+      pmState.all = buildFullPersonnel(r.noticeSnapshot.publishSettings);
+      pmState.role = 'all';
+      pmState.group = '';
+      pmState.q = '';
+      pmState.page = 1;
+      renderInlinePersonnel();
+      const qEl = $('nb-pm-q');
+      if (qEl) qEl.addEventListener('input', e => { pmState.q = e.target.value; pmState.page = 1; renderInlinePersonnel(); });
+    }
+
+    $('drawer-mask').classList.add('show');
+    $('drawer').classList.add('show');
+  }
+
+  function closeDrawer() {
+    $('drawer-mask').classList.remove('show');
+    $('drawer').classList.remove('show');
+  }
+
+  function openLightbox(src, cap) {
+    $('lb-img').src = src;
+    $('lb-cap').textContent = cap || '图片预览';
+    $('lb-mask').classList.add('show');
+  }
+
+  function closeLightbox() {
+    $('lb-mask').classList.remove('show');
+  }
+
+  // 事件绑定
+  $('lg-q').addEventListener('input', e => { state.q = e.target.value; state.page = 1; applyFilter(); });
+
+  $('lg-tp-in').addEventListener('focus', () => { renderTypeDD(''); $('lg-tp-dd').classList.add('open'); $('lg-ac-dd').classList.remove('open'); });
+  $('lg-tp-in').addEventListener('input', e => { renderTypeDD(e.target.value); $('lg-tp-dd').classList.add('open'); });
+  $('lg-tp-dd').addEventListener('click', e => {
+    const opt = e.target.closest('[data-pick-type]');
+    if (!opt) return;
+    state.type = opt.dataset.pickType;
+    $('lg-tp-in').value = state.type;
+    $('lg-tp-cb').classList.add('has-val');
+    $('lg-tp-dd').classList.remove('open');
+    state.page = 1;
+    applyFilter();
+  });
+  $('lg-tp-x').addEventListener('click', () => {
+    state.type = '';
+    $('lg-tp-in').value = '';
+    $('lg-tp-cb').classList.remove('has-val');
+    state.page = 1;
+    applyFilter();
+  });
+
+  $('lg-ac-in').addEventListener('focus', () => { renderActorDD(''); $('lg-ac-dd').classList.add('open'); $('lg-tp-dd').classList.remove('open'); });
+  $('lg-ac-in').addEventListener('input', e => { renderActorDD(e.target.value); $('lg-ac-dd').classList.add('open'); });
+  $('lg-ac-dd').addEventListener('click', e => {
+    const opt = e.target.closest('[data-pick-actor]');
+    if (!opt) return;
+    state.actor = opt.dataset.pickActor;
+    $('lg-ac-in').value = opt.dataset.pickLabel;
+    $('lg-ac-cb').classList.add('has-val');
+    $('lg-ac-dd').classList.remove('open');
+    state.page = 1;
+    applyFilter();
+  });
+  $('lg-ac-x').addEventListener('click', () => {
+    state.actor = '';
+    $('lg-ac-in').value = '';
+    $('lg-ac-cb').classList.remove('has-val');
+    state.page = 1;
+    applyFilter();
+  });
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#lg-tp-cb')) $('lg-tp-dd').classList.remove('open');
+    if (!e.target.closest('#lg-ac-cb')) $('lg-ac-dd').classList.remove('open');
+  });
+
+  $('lg-d1').value = state.d1;
+  $('lg-d2').value = state.d2;
+  $('lg-dt').addEventListener('change', e => {
+    state.dt = e.target.value;
+    $('lg-dt-custom').classList.toggle('show', state.dt === 'custom');
+    state.page = 1;
+    applyFilter();
+  });
+  $('lg-d1').addEventListener('change', e => { state.d1 = e.target.value; state.page = 1; applyFilter(); });
+  $('lg-d2').addEventListener('change', e => { state.d2 = e.target.value; state.page = 1; applyFilter(); });
+
+  $('lg-clear-all').addEventListener('click', () => {
+    state.q = ''; state.type = ''; state.actor = ''; state.dt = 'm'; state.page = 1;
+    $('lg-q').value = ''; $('lg-tp-in').value = ''; $('lg-ac-in').value = '';
+    $('lg-tp-cb').classList.remove('has-val'); $('lg-ac-cb').classList.remove('has-val');
+    $('lg-dt').value = 'm'; $('lg-dt-custom').classList.remove('show');
+    applyFilter();
+  });
+
+  $('lg-exp').addEventListener('click', () => {
+    if (!state.filtered.length) { showToast('当前无数据可导出'); return; }
+    const header = ['操作时间','操作人','所属端/机构','操作类型','操作对象','操作详情','来源IP'];
+    const lines = [header.join(','), ...state.filtered.map(r => [
+      r.time,
+      `${r.actorName}（${r.username}）`,
+      r.org ? `${r.end}·${r.org}` : r.end,
+      r.type,
+      r.target,
+      r.noticeSnapshot ? noticePlainText(r.noticeSnapshot) : r.detail,
+      r.ip
+    ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))];
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `操作日志_${fmtDate(new Date())}.csv`;
+    a.click();
+    showToast('已导出当前筛选结果');
+  });
+
+  $('lg-tbody').addEventListener('click', e => {
+    const tr = e.target.closest('[data-open-log]');
+    if (tr) openDrawer(Number(tr.dataset.openLog));
+  });
+  $('dd-close').addEventListener('click', closeDrawer);
+  $('drawer-mask').addEventListener('click', closeDrawer);
+
+  $('dd-body').addEventListener('click', e => {
+    const tab = e.target.closest('[data-nb-tab]');
+    if (tab) {
+      const target = tab.dataset.nbTab;
+      $('dd-body').querySelectorAll('[data-nb-tab]').forEach(b => b.classList.toggle('active', b.dataset.nbTab === target));
+      $('dd-body').querySelectorAll('[data-nb-pane]').forEach(p => p.classList.toggle('active', p.dataset.nbPane === target));
+      return;
+    }
+    const grpChip = e.target.closest('[data-nb-grp]');
+    if (grpChip) {
+      pmState.group = grpChip.dataset.nbGrp || '';
+      pmState.page = 1;
+      $('dd-body').querySelectorAll('[data-nb-grp]').forEach(c => c.classList.toggle('active', c === grpChip));
+      renderInlinePersonnel();
+      return;
+    }
+    const roleBtn = e.target.closest('[data-nb-role]');
+    if (roleBtn) {
+      pmState.role = roleBtn.dataset.nbRole || 'all';
+      pmState.page = 1;
+      $('dd-body').querySelectorAll('[data-nb-role]').forEach(b => b.classList.toggle('active', b === roleBtn));
+      renderInlinePersonnel();
+      return;
+    }
+    if (e.target.closest('#nb-pm-prev')) {
+      pmState.page = Math.max(1, pmState.page - 1);
+      renderInlinePersonnel();
+      return;
+    }
+    if (e.target.closest('#nb-pm-next')) {
+      pmState.page++;
+      renderInlinePersonnel();
+      return;
+    }
+    const cp = e.target.closest('[data-copy]');
+    if (cp) {
+      navigator.clipboard?.writeText(cp.dataset.copy).then(() => showToast('已复制')).catch(() => showToast('复制失败'));
+      return;
+    }
+    const lnk = e.target.closest('[data-copy-link]');
+    if (lnk) {
+      navigator.clipboard?.writeText(lnk.dataset.copyLink).then(() => showToast('链接已复制')).catch(() => showToast('复制失败'));
+      return;
+    }
+    const img = e.target.closest('[data-preview-src]');
+    if (img) {
+      openLightbox(img.dataset.previewSrc, img.dataset.previewCap);
+      return;
+    }
+  });
+
+  $('lb-close').addEventListener('click', closeLightbox);
+  $('lb-mask').addEventListener('click', e => { if (e.target === $('lb-mask')) closeLightbox(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if ($('lb-mask').classList.contains('show')) closeLightbox();
+      else closeDrawer();
+    }
+  });
+
+  $('lg-size').addEventListener('change', e => { state.size = Number(e.target.value); state.page = 1; applyFilter(); });
+  $('lg-prev').addEventListener('click', () => { state.page = Math.max(1, state.page - 1); applyFilter(); });
+  $('lg-next').addEventListener('click', () => { state.page++; applyFilter(); });
+
+  applyFilter();
+  document.body.setAttribute('data-unified-ready', 'true');
+  window.UnifiedContent = { requestLeave(fn) { if (typeof fn === 'function') fn(); } };
+  if (window.parent && window.parent !== window) {
+    try { window.parent.postMessage({ channel: 'zxh-content-v1', type: 'ready' }, location.origin); } catch {}
+  }
+})();
+</script>
+</body>
+</html>

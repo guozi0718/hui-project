@@ -94,9 +94,10 @@
     return lines.join('\n');
   }
 
-  // 生成抽屉 Tab 2 全部人员明细（与运营后台一致）
+  // 生成抽屉 Tab 2 全部人员明细（学生：序号/姓名/所属年级班级；教师：序号/姓名/主职务）
   const SUR = ['王','李','张','刘','陈','杨','赵','黄','周','吴','徐','孙','胡','朱','高','林','何','郭','马','罗'];
   const GIV = ['子轩','梓涵','一诺','浩然','雨桐','宇航','思琪','欣怡','晨曦','嘉豪','可欣','明轩','沐宸','语桐','致远','乐乐'];
+  const DUTIES = ['班主任', '年级组长', '教务主任', '学科教师', '德育干事'];
   function buildFullPersonnel(p) {
     const out = [];
     let seed = 17;
@@ -105,16 +106,15 @@
       const count = g.count || 0;
       for (let i = 0; i < count; i++) {
         const name = (g.members && g.members[i]) || (SUR[Math.floor(next() * SUR.length)] + GIV[Math.floor(next() * GIV.length)]);
-        const phone = '13' + (5 + Math.floor(next() * 5)) + String(10000000 + Math.floor(next() * 89999999));
-        out.push({ name, role: 'student', roleLabel: '学生', group: g.name, phone });
+        out.push({ name, role: 'student', gradeClass: g.name });
       }
     }
     for (const g of p.teacherGroups || []) {
       const count = g.count || 0;
       for (let i = 0; i < count; i++) {
-        const name = (g.members && g.members[i]) || (SUR[Math.floor(next() * SUR.length)] + '老师');
-        const phone = '13' + (5 + Math.floor(next() * 5)) + String(10000000 + Math.floor(next() * 89999999));
-        out.push({ name, role: 'teacher', roleLabel: '教师', group: g.name, phone });
+        const name = (g.members && g.members[i]) || (SUR[Math.floor(next() * SUR.length)] + (i % 2 === 0 ? '敏' : '刚'));
+        const duty = (g.duties && g.duties[i]) || g.duty || DUTIES[i % DUTIES.length];
+        out.push({ name, role: 'teacher', duty });
       }
     }
     return out;
@@ -233,7 +233,7 @@
   let q = { keyword: '', type: '', actor: '', range: '30d', d1: '', d2: '' };
   let page = 1;
   let size = 20;
-  let pmState = { all: [], role: 'all', group: '', q: '', page: 1, size: 8 };
+  let pmState = { all: [], role: 'student', q: '', page: 1, size: 10 };
 
   function toast(msg) {
     document.querySelector('.oplog-toast')?.remove();
@@ -358,28 +358,28 @@
     if (!drawerEl) return;
     const kw = pmState.q.trim().toLowerCase();
     const list = pmState.all.filter(p => {
-      if (pmState.role !== 'all' && p.role !== pmState.role) return false;
-      if (pmState.group && p.group !== pmState.group) return false;
-      if (kw && ![p.name, p.group, p.phone].join(' ').toLowerCase().includes(kw)) return false;
+      if (p.role !== pmState.role) return false;
+      if (kw && !String(p.name || '').toLowerCase().includes(kw)) return false;
       return true;
     });
     const pages = Math.max(1, Math.ceil(list.length / pmState.size));
     pmState.page = Math.min(Math.max(1, pmState.page), pages);
     const slice = list.slice((pmState.page - 1) * pmState.size, pmState.page * pmState.size);
 
+    const col3Th = drawerEl.querySelector('#nb-pm-col3');
+    if (col3Th) col3Th.textContent = pmState.role === 'teacher' ? '主职务' : '所属年级班级';
+
     const tbody = drawerEl.querySelector('#nb-pm-tbody');
     if (tbody) {
       tbody.innerHTML = slice.length
         ? slice.map((p, idx) => `
             <tr>
-              <td>${(pmState.page - 1) * pmState.size + idx + 1}</td>
+              <td class="oplog-mono" style="color:#86909c">${(pmState.page - 1) * pmState.size + idx + 1}</td>
               <td>${esc(p.name)}</td>
-              <td><span class="oplog-tag ${p.role === 'student' ? 'green' : 'blue'}">${esc(p.roleLabel)}</span></td>
-              <td>${esc(p.group)}</td>
-              <td class="oplog-mono">${esc(p.phone)}</td>
+              <td>${esc(pmState.role === 'teacher' ? (p.duty || '班主任') : (p.gradeClass || '—'))}</td>
             </tr>
           `).join('')
-        : `<tr><td colspan="5" style="text-align:center;color:#86909c;padding:20px">暂无匹配人员</td></tr>`;
+        : `<tr><td colspan="3" style="text-align:center;color:#86909c;padding:20px">暂无匹配人员</td></tr>`;
     }
     const tot = drawerEl.querySelector('#nb-pm-total');
     if (tot) tot.textContent = `共 ${list.length} 人 · 第 ${pmState.page} / ${pages} 页`;
@@ -456,22 +456,16 @@
             <div class="nb-aud-title">发布对象全部人员明细（共 ${totalPeople} 人）</div>
             <span style="font-size:12px;color:#86909c">学生 ${p.studentTotal || 0} 人 · 教师 ${p.teacherTotal || 0} 人</span>
           </div>
-          <div class="nb-grp-pills">
-            <button type="button" class="nb-grp-chip active" data-nb-grp="">全部分组（${stuGroups.length + teaGroups.length}）</button>
-            ${stuGroups.map(g => `<button type="button" class="nb-grp-chip" data-nb-grp="${esc(g.name)}"><span class="dot stu"></span>${esc(g.name)}（${g.count}）</button>`).join('')}
-            ${teaGroups.map(g => `<button type="button" class="nb-grp-chip" data-nb-grp="${esc(g.name)}"><span class="dot tea"></span>${esc(g.name)}（${g.count}）</button>`).join('')}
-          </div>
           <div class="nb-pm-bar">
             <div class="pm-role-tabs">
-              <button type="button" data-nb-role="all" class="active">全部 (${totalPeople})</button>
-              <button type="button" data-nb-role="student">学生 (${p.studentTotal || 0})</button>
+              <button type="button" data-nb-role="student" class="active">学生 (${p.studentTotal || 0})</button>
               <button type="button" data-nb-role="teacher">教师 (${p.teacherTotal || 0})</button>
             </div>
-            <input class="pm-search" id="nb-pm-q" placeholder="搜索姓名 / 班级 / 部门 / 手机号" autocomplete="off">
+            <input class="pm-search" id="nb-pm-q" placeholder="请输入姓名搜索" autocomplete="off">
           </div>
           <div class="nb-pm-wrap">
             <table class="pm-tbl">
-              <thead><tr><th style="width:48px">序号</th><th>姓名</th><th style="width:68px">身份</th><th>所属班级 / 部门</th><th style="width:112px">联系电话</th></tr></thead>
+              <thead><tr><th style="width:68px">序号</th><th style="width:140px">姓名</th><th id="nb-pm-col3">所属年级班级</th></tr></thead>
               <tbody id="nb-pm-tbody"></tbody>
             </table>
             <div class="nb-pm-ft">
@@ -522,7 +516,9 @@
 
     const ddBody = drawerEl.querySelector('#oplog-dd-body');
     if (item.noticeSnapshot && item.noticeSnapshot.publishSettings) {
-      pmState = { all: buildFullPersonnel(item.noticeSnapshot.publishSettings), role: 'all', group: '', q: '', page: 1, size: 8 };
+      const hasStu = (item.noticeSnapshot.publishSettings.studentTotal || 0) > 0;
+      pmState = { all: buildFullPersonnel(item.noticeSnapshot.publishSettings), role: hasStu ? 'student' : 'teacher', q: '', page: 1, size: 10 };
+      ddBody.querySelectorAll('[data-nb-role]').forEach(b => b.classList.toggle('active', b.dataset.nbRole === pmState.role));
       renderInlinePersonnel();
       ddBody.querySelector('#nb-pm-q')?.addEventListener('input', e => {
         pmState.q = e.target.value;

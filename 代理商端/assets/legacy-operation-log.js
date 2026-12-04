@@ -190,18 +190,18 @@ button{cursor:pointer}
 .nb-grp-chip .dot.stu{background:#01a239}
 .nb-grp-chip .dot.tea{background:#2563eb}
 
-/* 抽屉内直出全部人员明细区 */
-.nb-pm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
-.pm-role-tabs{display:inline-flex;border:1px solid #dcdfe6;border-radius:6px;overflow:hidden;background:#fff}
-.pm-role-tabs button{border:0;background:transparent;padding:4px 10px;font-size:12px;color:var(--text-2);cursor:pointer;border-right:1px solid #e5e8ef}
+/* 抽屉内直出全部人员明细区（学生/教师双页签 + 3 列表格） */
+.nb-pm-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.pm-role-tabs{display:inline-flex;border:1px solid #dcdfe6;border-radius:6px;overflow:hidden;background:#fff;flex-shrink:0}
+.pm-role-tabs button{border:0;background:transparent;padding:6px 14px;font-size:12.5px;color:var(--text-2);cursor:pointer;border-right:1px solid #e5e8ef;white-space:nowrap}
 .pm-role-tabs button:last-child{border-right:0}
 .pm-role-tabs button.active{background:var(--brand);color:#fff;font-weight:500}
-.pm-search{flex:1;min-width:150px;height:28px;border:1px solid #dcdfe6;border-radius:6px;padding:0 10px;font-size:12px;outline:none;background:#fff}
+.pm-search{flex:1;min-width:160px;height:32px;border:1px solid #dcdfe6;border-radius:6px;padding:0 12px;font-size:12.5px;outline:none;background:#fff}
 .pm-search:focus{border-color:var(--brand)}
 .nb-pm-wrap{background:#fff;border:1px solid #e5e8ef;border-radius:8px;overflow:hidden}
 .pm-tbl{width:100%;border-collapse:collapse}
-.pm-tbl thead th{background:#fafbfe;color:var(--text-2);font-weight:500;font-size:12px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
-.pm-tbl tbody td{padding:7px 10px;border-bottom:1px solid var(--row-border);font-size:12px;color:var(--text-1)}
+.pm-tbl thead th{background:#f5f7fa;color:var(--text-2);font-weight:500;font-size:12.5px;text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+.pm-tbl tbody td{padding:9px 12px;border-bottom:1px solid var(--row-border);font-size:12.5px;color:var(--text-1)}
 .pm-tbl tbody tr:nth-child(even) td{background:#fafbfd}
 .pm-tbl tbody tr:last-child td{border-bottom:0}
 .nb-pm-ft{padding:8px 12px;border-top:1px solid #eef1f5;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-2);background:#fafbfd}
@@ -785,15 +785,15 @@ button{cursor:pointer}
   const SURNAMES = ['王','李','张','刘','陈','杨','赵','黄','周','吴','徐','孙','胡','朱','高','林','何','郭','马','罗','梁','宋','郑','谢','韩','唐','冯','于','董','萧'];
   const STU_GIVEN = ['子涵','雨桐','浩然','一诺','梓萱','子轩','欣然','宇航','沐辰','诗涵','明轩','可馨','俊熙','语嫣','晨曦','嘉懿','思远','若汐','泽宇','安琪','乐乐','果果','一一','多多','朵朵','小满'];
   const TEA_GIVEN = ['芳','明','敏','静','丽','强','磊','洋','艳','勇','军','杰','娟','涛','超','秀英','霞','平','刚','桂英','婷','伟','华','娜'];
-  const PHONE_PRE = ['138','139','158','186','177','135','136','159'];
+  const TEA_POSITIONS = ['班主任','语文教师','数学教师','英语教师','年级组长','教导主任','德育主任','体育教师'];
 
   function normalizePublishSettings(snap){
     if (snap.publishSettings) return snap.publishSettings;
     if (!snap.audience) return null;
     const stuTotal = Number(snap.audience.studentsTotal || 0);
     const teaTotal = Number(snap.audience.teachersTotal || 0);
-    const stuGroups = stuTotal > 0 ? [{ name: '所选学生', count: stuTotal }] : [];
-    const teaGroups = teaTotal > 0 ? [{ name: '所选教师', count: teaTotal }] : [];
+    const stuGroups = stuTotal > 0 ? [{ name: '一年级1班', count: stuTotal }] : [];
+    const teaGroups = teaTotal > 0 ? [{ name: '班主任', count: teaTotal }] : [];
     return {
       ack: snap.ack || '需确认收到',
       schedule: snap.scheduledAt ? ('开启（' + snap.scheduledAt + '）') : '关闭（立即发送）',
@@ -807,7 +807,11 @@ button{cursor:pointer}
   function buildFullPersonnel(publishSettings){
     if (!publishSettings) return [];
     if (Array.isArray(publishSettings.members) && publishSettings.members.length) {
-      return publishSettings.members;
+      return publishSettings.members.map(m => ({
+        role: m.role,
+        name: String(m.name || '').replace(/（老师）$/, ''),
+        group: m.role === 'teacher' ? (m.position || m.group || '班主任') : (m.group || '未分班')
+      }));
     }
     const list = [];
     let seed = 17;
@@ -817,9 +821,7 @@ button{cursor:pointer}
       for (let i = 0; i < (g.count || 0); i++) {
         const s = SURNAMES[nextInt() % SURNAMES.length];
         const gn = STU_GIVEN[nextInt() % STU_GIVEN.length];
-        const pre = PHONE_PRE[nextInt() % PHONE_PRE.length];
-        const tail = String(1000 + (nextInt() % 9000));
-        list.push({ role: 'student', roleLabel: '学生', name: s + gn, group: g.name, phone: pre + '****' + tail });
+        list.push({ role: 'student', name: s + gn, group: g.name });
       }
     });
 
@@ -827,25 +829,25 @@ button{cursor:pointer}
       for (let i = 0; i < (g.count || 0); i++) {
         const s = SURNAMES[nextInt() % SURNAMES.length];
         const gn = TEA_GIVEN[nextInt() % TEA_GIVEN.length];
-        const pre = PHONE_PRE[nextInt() % PHONE_PRE.length];
-        const tail = String(1000 + (nextInt() % 9000));
-        list.push({ role: 'teacher', roleLabel: '教师', name: s + gn + '（老师）', group: g.name, phone: pre + '****' + tail });
+        const pos = g.position || (g.name && g.name !== '全体教师' ? g.name : TEA_POSITIONS[nextInt() % TEA_POSITIONS.length]);
+        list.push({ role: 'teacher', name: s + gn, group: pos });
       }
     });
 
     return list;
   }
 
-  const pmState = { all: [], filtered: [], role: 'all', group: '', q: '', page: 1, size: 10 };
+  const pmState = { all: [], filtered: [], role: 'student', q: '', page: 1, size: 10 };
 
   function renderInlinePersonnel(){
     const tbody = document.getElementById('nb-pm-tbody');
+    const col3Th = document.getElementById('nb-pm-col3');
     if (!tbody) return;
+    if (col3Th) col3Th.textContent = pmState.role === 'teacher' ? '主职务' : '所属年级班级';
     const kw = pmState.q.trim().toLowerCase();
     pmState.filtered = pmState.all.filter(m => {
-      if (pmState.role !== 'all' && m.role !== pmState.role) return false;
-      if (pmState.group && m.group !== pmState.group) return false;
-      if (kw && !(String(m.name) + ' ' + String(m.group) + ' ' + String(m.phone)).toLowerCase().includes(kw)) return false;
+      if (m.role !== pmState.role) return false;
+      if (kw && !String(m.name || '').toLowerCase().includes(kw)) return false;
       return true;
     });
 
@@ -855,15 +857,13 @@ button{cursor:pointer}
     const rows = pmState.filtered.slice(start, start + pmState.size);
 
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted)">暂无匹配人员</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--text-muted)">暂无匹配人员</td></tr>';
     } else {
       tbody.innerHTML = rows.map((m, i) =>
         '<tr>' +
           '<td class="mono" style="color:var(--text-muted)">' + (start + i + 1) + '</td>' +
-          '<td style="font-weight:500">' + esc(m.name) + '</td>' +
-          '<td><span class="tag ' + (m.role === 'student' ? 'tag-green' : 'tag-blue') + '">' + esc(m.roleLabel) + '</span></td>' +
+          '<td style="font-weight:500;white-space:nowrap">' + esc(m.name) + '</td>' +
           '<td>' + esc(m.group) + '</td>' +
-          '<td class="mono" style="color:var(--text-2)">' + esc(m.phone) + '</td>' +
         '</tr>'
       ).join('');
     }
@@ -953,9 +953,10 @@ button{cursor:pointer}
     let tab2Html = '';
     let totalPeople = 0;
     if (hasPublish) {
-      const stuGroups = p.studentGroups || [];
-      const teaGroups = p.teacherGroups || [];
-      totalPeople = (p.studentTotal || 0) + (p.teacherTotal || 0);
+      const stuCount = p.studentTotal || 0;
+      const teaCount = p.teacherTotal || 0;
+      const defaultRole = stuCount > 0 ? 'student' : (teaCount > 0 ? 'teacher' : 'student');
+      totalPeople = stuCount + teaCount;
       tab2Html =
         '<div class="nb-set-card">' +
           '<div class="nb-kv-list">' +
@@ -969,24 +970,18 @@ button{cursor:pointer}
         '<div class="nb-set-card">' +
           '<div class="nb-aud-hd">' +
             '<div class="nb-aud-title">发布对象全部人员明细（共 ' + totalPeople + ' 人）</div>' +
-            '<span style="font-size:12px;color:var(--text-muted)">学生 ' + (p.studentTotal || 0) + ' 人 · 教师 ' + (p.teacherTotal || 0) + ' 人</span>' +
-          '</div>' +
-          '<div class="nb-grp-pills" id="nb-grp-pills">' +
-            '<button type="button" class="nb-grp-chip active" data-nb-grp="">全部分组（' + (stuGroups.length + teaGroups.length) + '）</button>' +
-            stuGroups.map(g => '<button type="button" class="nb-grp-chip" data-nb-grp="' + esc(g.name) + '"><span class="dot stu"></span>' + esc(g.name) + '（' + g.count + '）</button>').join('') +
-            teaGroups.map(g => '<button type="button" class="nb-grp-chip" data-nb-grp="' + esc(g.name) + '"><span class="dot tea"></span>' + esc(g.name) + '（' + g.count + '）</button>').join('') +
+            '<span style="font-size:12px;color:var(--text-muted)">学生 ' + stuCount + ' 人 · 教师 ' + teaCount + ' 人</span>' +
           '</div>' +
           '<div class="nb-pm-bar">' +
             '<div class="pm-role-tabs" id="nb-pm-roles">' +
-              '<button type="button" data-nb-role="all" class="active">全部 (' + totalPeople + ')</button>' +
-              '<button type="button" data-nb-role="student">学生 (' + (p.studentTotal || 0) + ')</button>' +
-              '<button type="button" data-nb-role="teacher">教师 (' + (p.teacherTotal || 0) + ')</button>' +
+              '<button type="button" data-nb-role="student" class="' + (defaultRole === 'student' ? 'active' : '') + '">学生 (' + stuCount + ')</button>' +
+              '<button type="button" data-nb-role="teacher" class="' + (defaultRole === 'teacher' ? 'active' : '') + '">教师 (' + teaCount + ')</button>' +
             '</div>' +
-            '<input class="pm-search" id="nb-pm-q" placeholder="搜索姓名 / 班级 / 部门 / 手机号" autocomplete="off">' +
+            '<input class="pm-search" id="nb-pm-q" placeholder="请输入姓名搜索" autocomplete="off">' +
           '</div>' +
           '<div class="nb-pm-wrap">' +
             '<table class="pm-tbl">' +
-              '<thead><tr><th style="width:48px">序号</th><th>姓名</th><th style="width:68px">身份</th><th>所属班级 / 部门</th><th style="width:112px">联系电话</th></tr></thead>' +
+              '<thead><tr><th style="width:60px">序号</th><th style="width:140px">姓名</th><th id="nb-pm-col3">' + (defaultRole === 'teacher' ? '主职务' : '所属年级班级') + '</th></tr></thead>' +
               '<tbody id="nb-pm-tbody"></tbody>' +
             '</table>' +
             '<div class="nb-pm-ft">' +
@@ -1037,8 +1032,7 @@ button{cursor:pointer}
       const ps = normalizePublishSettings(row.noticeSnapshot);
       if (ps) {
         pmState.all = buildFullPersonnel(ps);
-        pmState.role = 'all';
-        pmState.group = '';
+        pmState.role = (ps.studentTotal || 0) > 0 ? 'student' : ((ps.teacherTotal || 0) > 0 ? 'teacher' : 'student');
         pmState.q = '';
         pmState.page = 1;
         renderInlinePersonnel();
@@ -1236,17 +1230,9 @@ button{cursor:pointer}
       document.getElementById('drawer-bd').querySelectorAll('[data-nb-pane]').forEach(p => p.classList.toggle('active', p.dataset.nbPane === target));
       return;
     }
-    const grpChip = e.target.closest('[data-nb-grp]');
-    if (grpChip) {
-      pmState.group = grpChip.dataset.nbGrp || '';
-      pmState.page = 1;
-      document.getElementById('drawer-bd').querySelectorAll('[data-nb-grp]').forEach(c => c.classList.toggle('active', c === grpChip));
-      renderInlinePersonnel();
-      return;
-    }
     const roleBtn = e.target.closest('[data-nb-role]');
     if (roleBtn) {
-      pmState.role = roleBtn.dataset.nbRole || 'all';
+      pmState.role = roleBtn.dataset.nbRole || 'student';
       pmState.page = 1;
       document.getElementById('drawer-bd').querySelectorAll('[data-nb-role]').forEach(b => b.classList.toggle('active', b === roleBtn));
       renderInlinePersonnel();

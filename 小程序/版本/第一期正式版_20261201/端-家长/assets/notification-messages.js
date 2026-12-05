@@ -4,6 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let painting=false,hooked=false,guide=false;
 function api(){return window.NotificationMini;}
 function label(m){return ({read:'请阅读通知',confirm:'请确认收到',sign:'请签字确认'})[m.ack]||'请查看通知';}
+function msgTime(ts){const d=new Date(ts),now=new Date(),hh=String(d.getHours()).padStart(2,'0'),mm=String(d.getMinutes()).padStart(2,'0'),same=d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate();return (same?'今日':(d.getMonth()+1)+'月'+d.getDate()+'日')+' '+hh+':'+mm;}
 function paint(){if(painting||!api())return;painting=true;try{
  const list=api().messageItems(),screen=document.getElementById('sc-msgs');
  document.getElementById('notice-message-group')?.remove();
@@ -14,7 +15,7 @@ function paint(){if(painting||!api())return;painting=true;try{
   if(card){
    card.querySelectorAll('[data-notice-key]').forEach(el=>el.remove());
    const isTeacher=!!document.querySelector('#home-rl');
-   const html=list.map((m,i)=>'<div class="'+(isTeacher?'todo-item':'lv-item')+'" data-cat="notice" data-ago="'+Math.max(0,Math.floor((Date.now()-m.createdAt)/86400000))+'" data-notice-key="'+esc(m.key)+'"><div class="'+(isTeacher?'t-ico':'lv-ico')+' amber">▤'+(!m.readAt?'<span class="unread-dot" data-m="notice-'+i+'"></span>':'')+'</div><div class="bd"'+(isTeacher?'':' style="flex:1;min-width:0"')+'><div class="t1">'+esc(m.title)+'</div><div class="t2">'+esc(m.childName?m.childName+' · ':'')+esc(m.source)+' · '+new Date(m.createdAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' · '+label(m)+'</div></div><span class="arr">›</span></div>').join('');
+   const html=list.map((m,i)=>'<div class="'+(isTeacher?'todo-item':'lv-item')+'" data-cat="notice" data-ago="'+Math.max(0,Math.floor((Date.now()-m.createdAt)/86400000))+'" data-notice-key="'+esc(m.key)+'"><div class="'+(isTeacher?'t-ico':'lv-ico')+' amber">▤'+(!m.readAt?'<span class="unread-dot" data-m="notice-'+i+'"></span>':'')+'</div><div class="bd"'+(isTeacher?' style="flex:1;min-width:0"':' style="flex:1;min-width:0"')+'><div class="t1" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="tt" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(m.title)+'</span><span class="lv-time" style="flex:none;font-size:11px;color:#8E96A4;font-weight:400;white-space:nowrap">'+esc(msgTime(m.createdAt))+'</span></div><div class="t2">'+esc(m.childName?m.childName+' · ':'')+esc(m.source)+' · '+label(m)+'</div></div>'+(isTeacher?'<span class="arr">›</span>':'')+'</div>').join('');
    if(html)card.insertAdjacentHTML('afterbegin',html);
   }
  }

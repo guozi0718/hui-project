@@ -20,8 +20,8 @@
     },
     {
       "path": "文档/通知功能产品需求文档.md",
-      "bytes": 84665,
-      "sha256": "2b7638541198a1976b2b223999aed5497382d08c5391b5201bc1c397b9f5ad37"
+      "bytes": 84835,
+      "sha256": "4bfff6ffa31ee7ba0b0bfa93c94d65222063301cb22b13a982c29bab64b51cb1"
     },
     {
       "path": "版本信息.json",
@@ -30,8 +30,8 @@
     },
     {
       "path": "版本说明.md",
-      "bytes": 3211,
-      "sha256": "1357f7f4a4146d0f232ed565a1ef7d3922457484f73529b2d8390fc37bd958ef"
+      "bytes": 3474,
+      "sha256": "c5533a71f9f8a5bef53ff50e00fa30351b00f9ecafc2c243637955ad1db2a466"
     },
     {
       "path": "端-家长/addchild.html",
@@ -46,7 +46,7 @@
     {
       "path": "端-家长/assets/app-shell.js",
       "bytes": 428575,
-      "sha256": "2f9088087a8c9140353b0650f4753ef8464d474355066f5902bb0d402ef0469b"
+      "sha256": "6f8e71fa1384a5a3d5d50d18a992aea9a3873c763dab0189858b81a3b140a5a5"
     },
     {
       "path": "端-家长/assets/avatar-boy.png",
@@ -305,8 +305,8 @@
     },
     {
       "path": "端-家长/assets/notification-messages.js",
-      "bytes": 5119,
-      "sha256": "dee122d38e36f648b095e9055c5056a77c0c0285d2b01e4c6ee0734df5e6f524"
+      "bytes": 5716,
+      "sha256": "30f111297a72dad138c4e121345644cc2ea7403ac95dfce1a197f321bdb7fcaf"
     },
     {
       "path": "端-家长/assets/notification-mini.css",
@@ -6941,7 +6941,7 @@
     {
       "path": "端-教师/assets/app-shell.js",
       "bytes": 321934,
-      "sha256": "c33316b854c2853d9fea40ee130c47f933e5aad0de16755b12111fb989277ec2"
+      "sha256": "7ab018688a6a744dd082842d5677af907b0111061c0771244f002579da0c45da"
     },
     {
       "path": "端-教师/assets/avatar-boy.png",
@@ -7200,8 +7200,8 @@
     },
     {
       "path": "端-教师/assets/notification-messages.js",
-      "bytes": 5119,
-      "sha256": "dee122d38e36f648b095e9055c5056a77c0c0285d2b01e4c6ee0734df5e6f524"
+      "bytes": 5716,
+      "sha256": "30f111297a72dad138c4e121345644cc2ea7403ac95dfce1a197f321bdb7fcaf"
     },
     {
       "path": "端-教师/assets/notification-mini.css",

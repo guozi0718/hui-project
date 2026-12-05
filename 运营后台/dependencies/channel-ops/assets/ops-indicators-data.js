@@ -11,13 +11,24 @@ export const DATA_AS_OF_DATE = "2026-10-10";
 export const DEFAULT_CUSTOM_RANGE = Object.freeze({ startDate: "2026-09-11", endDate: DATA_AS_OF_DATE });
 export const MAX_CUSTOM_RANGE_DAYS = 366;
 
-export const PAYMENT_METRICS = Object.freeze({
-  paidBadgeCount: 0,
-  paidAmount: 0,
-  refundAmount: 0,
-  lifetimePaidBadgeCount: 0,
-  lifetimePaidAmount: 0,
-});
+const BADGE_UNIT_PRICE = 30;
+
+function computePaidFromRows(rows, periodScale = 1) {
+  const totalBadges = rows.reduce((sum, r) => sum + Math.round(((r.enabled || 0) + (r.refunded || 0)) * 0.62 * periodScale), 0);
+  const refundedBadges = rows.reduce((sum, r) => sum + Math.min(Math.round(((r.enabled || 0) + (r.refunded || 0)) * 0.62 * periodScale), Math.round((r.refunded || 0) * 1.6 * periodScale)), 0);
+  const validBadges = Math.max(0, totalBadges - refundedBadges);
+  const totalAmount = totalBadges * BADGE_UNIT_PRICE;
+  const refundedAmount = refundedBadges * BADGE_UNIT_PRICE;
+  const validAmount = Math.max(0, totalAmount - refundedAmount);
+  return {
+    paidBadgeTotal: totalBadges,
+    paidBadgeRefunded: refundedBadges,
+    paidBadgeValid: validBadges,
+    paidAmountTotal: totalAmount,
+    paidAmountRefunded: refundedAmount,
+    paidAmountValid: validAmount,
+  };
+}
 
 export const CLAIM_STATUS = Object.freeze({
   pendingReview: "待审核",
@@ -45,6 +56,10 @@ export const COHORTS = Object.freeze([
   { school: "满城小学", grade: "三年级", studentType: "半寄宿生", enrolled: 50, claimed: 46, claimRequired: 40, pendingClaim: 4, attendanceIncluded: 43, attendanceParticipants: 38, enabledDuringPeriod: 40, badgeUsers: 33, pending: 2, enabled: 38, disabled: 3, recovery: 1, refunded: 1, pendingOver7: 0, enabledNoAttendance: 1 },
 ]);
 
+// 全平台历史全量付费汇总（不受任何筛选条件与统计周期影响）
+export const LIFETIME_PAYMENT_ALL = Object.freeze(computePaidFromRows(COHORTS, 1.45));
+export const PAYMENT_METRICS = LIFETIME_PAYMENT_ALL;
+
 export const STUDENT_TYPE_ORDER = Object.freeze(["走读生", "住宿生", "半寄宿生", "其他"]);
 
 const SUM_FIELDS = [
@@ -54,6 +69,9 @@ const SUM_FIELDS = [
   "pendingClaim",
   "attendanceIncluded",
   "attendanceParticipants",
+  "presentStudents",
+  "presentAttendanceTimes",
+  "expectedAttendanceTimes",
   "enabledDuringPeriod",
   "badgeUsers",
   "badgeCheckins",
@@ -130,13 +148,19 @@ function resolvePeriodConfig({ period, startDate, endDate }) {
 function scaledRow(row, config) {
   const attendanceIncluded = Math.min(row.enrolled, Math.round(row.attendanceIncluded * config.attendanceFactor));
   const attendanceParticipants = Math.min(attendanceIncluded, Math.round(row.attendanceParticipants * config.participantFactor));
+  const presentStudents = Math.min(row.enrolled, Math.round(attendanceParticipants * 0.96));
   const badgeUsers = Math.min(row.enabledDuringPeriod, attendanceParticipants, Math.round(row.badgeUsers * config.badgeUseFactor));
   const expectedCheckins = attendanceIncluded * config.expectedSessions;
+  const expectedAttendanceTimes = row.enrolled * config.expectedSessions;
   const baseCheckinRate = (rate(row.badgeUsers, row.enabledDuringPeriod) ?? 0) / 100;
+  const basePresentRate = (rate(attendanceParticipants, row.enrolled) ?? 0) / 100;
   return {
     ...row,
     attendanceIncluded,
     attendanceParticipants,
+    presentStudents,
+    expectedAttendanceTimes,
+    presentAttendanceTimes: Math.min(expectedAttendanceTimes, Math.round(expectedAttendanceTimes * Math.min(0.97, basePresentRate * 0.95))),
     badgeUsers,
     expectedCheckins,
     badgeCheckins: Math.round(expectedCheckins * Math.min(0.98, baseCheckinRate * 0.96 * config.checkinRateFactor)),
@@ -262,10 +286,24 @@ export function buildDashboard(filters = {}) {
   const studentRows = claimStudentRows(classRows);
   const totalBadges = totals.pending + totals.enabled + totals.disabled + totals.recovery + totals.refunded;
   const involvedStudents = totals.enabledDuringPeriod;
+  const isSingleDay = (filters.period || "30d") === "today"
+    || (filters.period === "custom" && customRangeDays(filters.startDate, filters.endDate) === 1);
+  const periodKey = filters.period || "30d";
+  const periodDays = periodKey === "today" ? 1 : periodKey === "7d" ? 7 : periodKey === "30d" ? 30 : Math.max(1, customRangeDays(filters.startDate, filters.endDate) || 30);
+  const paymentScale = periodKey === "today" ? 0.08 : periodKey === "7d" ? 0.32 : periodKey === "30d" ? 1 : Math.min(1.4, Math.max(0.08, periodDays / 30));
+  const filteredPaid = computePaidFromRows(rows, paymentScale);
   return {
     totals,
-    paymentMetrics: { ...PAYMENT_METRICS },
-    paymentPeriod: filters.period || "30d",
+    paymentMetrics: {
+      ...filteredPaid,
+      lifetimePaidBadgeTotal: LIFETIME_PAYMENT_ALL.paidBadgeTotal,
+      lifetimePaidBadgeRefunded: LIFETIME_PAYMENT_ALL.paidBadgeRefunded,
+      lifetimePaidBadgeValid: LIFETIME_PAYMENT_ALL.paidBadgeValid,
+      lifetimePaidAmountTotal: LIFETIME_PAYMENT_ALL.paidAmountTotal,
+      lifetimePaidAmountRefunded: LIFETIME_PAYMENT_ALL.paidAmountRefunded,
+      lifetimePaidAmountValid: LIFETIME_PAYMENT_ALL.paidAmountValid,
+    },
+    paymentPeriod: periodKey,
     claimMetrics: {
       requiredStudents: totals.claimRequired,
       claimedStudents: totals.claimRequired - totals.pendingClaim,
@@ -277,6 +315,12 @@ export function buildDashboard(filters = {}) {
     claimSchoolRows: claimSchoolRows(classRows),
     typeRows: studentTypeRows(rows),
     badgeUseRate: rate(totals.badgeCheckins, totals.expectedCheckins),
+    badgeAttendanceMode: isSingleDay ? "today" : "period",
+    badgeAttendanceNumerator: isSingleDay ? totals.presentStudents : totals.presentAttendanceTimes,
+    badgeAttendanceDenominator: isSingleDay ? totals.enrolled : totals.expectedAttendanceTimes,
+    badgeAttendanceRate: isSingleDay
+      ? rate(totals.presentStudents, totals.enrolled)
+      : rate(totals.presentAttendanceTimes, totals.expectedAttendanceTimes),
     badgeInventory: {
       totalBadges,
       involvedStudents,

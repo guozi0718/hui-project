@@ -1,0 +1,45 @@
+/* Embedded inside 运营后台 Unified Shell: hide duplicate sidebar/header/tabs, keep subpage sticky header */
+html.ops-embedded body {
+  min-width: 0 !important;
+  margin: 0 !important;
+  overflow: auto !important;
+}
+html.ops-embedded .hd,
+html.ops-embedded .sd,
+html.ops-embedded #tabs,
+html.ops-embedded .main > .tabs {
+  display: none !important;
+}
+html.ops-embedded .main {
+  margin-left: 0 !important;
+  padding-top: 0 !important;
+}
+html.ops-embedded .content {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+html.ops-embedded .content > .card {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  padding: 20px 24px 64px !important;
+  box-shadow: none !important;
+}
+html.ops-embedded .page-sticky-header {
+  display: flex !important;
+  align-items: center !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 20 !important;
+  min-height: 54px !important;
+  padding: 10px 24px !important;
+  background: #fff !important;
+  border-bottom: 1px solid #e7e9ee !important;
+  box-sizing: border-box !important;
+}
+html.ops-embedded .page-sticky-header .r {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  margin-left: auto !important;
+}

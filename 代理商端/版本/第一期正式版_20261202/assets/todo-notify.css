@@ -5,6 +5,60 @@
   gap: 8px;
 }
 
+.zxh-top-demo-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 4px;
+}
+
+.zxh-top-demo-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #4e5969;
+  white-space: nowrap;
+}
+
+.zxh-top-demo-field select {
+  height: 30px;
+  min-width: 120px;
+  max-width: 170px;
+  padding: 0 8px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f2329;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+
+.zxh-top-demo-field select:hover,
+.zxh-top-demo-field select:focus {
+  border-color: #01a239;
+}
+
+.zxh-top-demo-reset {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f2329;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.zxh-top-demo-reset:hover {
+  border-color: #01a239;
+  color: #01a239;
+  background: #f2fbf3;
+}
+
 .zxh-top-icon-btn {
   position: relative;
   display: inline-flex;

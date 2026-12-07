@@ -260,7 +260,7 @@ button{cursor:pointer}
     { group: '客服管理', items: ['新增客服', '编辑客服', '删除客服', '关联学校', '设置默认客服'] },
     { group: '用户反馈', items: ['回复学校反馈', '提交代理商反馈', '追问代理商反馈'] },
     { group: '客户与账号', items: ['新增学校客户', '编辑学校客户', '学校合同管理', '角色管理', '账号管理'] },
-    { group: '智能校徽与结算', items: ['确认下单', '取消办理', '申请退款', '提现申请', '撤回提现申请'] }
+    { group: '智能校徽与设备结算', items: ['确认下单', '取消办理', '申请退款', '考勤设备配置', '提现申请', '撤回提现申请'] }
   ];
 
   // 演示日志（全部为本代理商账号产生的操作；通知类新增/编辑/定时发送包含全量最新快照，删除类统一显示 删除通知“完整标题”）
@@ -686,6 +686,23 @@ button{cursor:pointer}
           object: l.module === '学校反馈问题' ? ('学校反馈 - ' + (l.source || '用户')) : (String(l.detail || '').slice(0, 20) || '代理商反馈'),
           detail: l.detail || l.type,
           ip: '115.236.18.42'
+        });
+      }
+    } catch {}
+    // 4. 统一框架全模块实时写操作日志（channel / yunying-agent 设备与系统设置等）
+    try {
+      const ul = JSON.parse(localStorage.getItem('zxh-unified-oplog-agent') || '[]');
+      for (let i = 0; i < ul.length; i++) {
+        const l = ul[i];
+        const a = normalizeActor(l.actorName, l.actorUser);
+        out.push({
+          id: 'LIVE-U-' + i,
+          time: String(l.time || '').slice(0, 19),
+          ...a,
+          type: l.type || '账号管理',
+          object: l.object || '系统操作',
+          detail: l.detail || l.type || '操作成功',
+          ip: l.ip || '115.236.18.42'
         });
       }
     } catch {}
@@ -1285,6 +1302,10 @@ button{cursor:pointer}
     }
   });
   window.addEventListener('storage', render);
+  window.addEventListener('message', e => {
+    if (e.data?.channel === 'zxh-shell-nav-v1' && e.data?.type === 'refresh') render();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   render();
 })();
 </script>

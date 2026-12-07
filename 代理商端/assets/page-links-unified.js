@@ -22,6 +22,7 @@ window.UnifiedPages={
         { "id": "agentProducts", "t": "产品与价格", "route": "agentProducts" },
         { "id": "statisticsHandle", "t": "办理统计", "route": "statisticsHandle" },
         { "id": "transactionDetails", "t": "办理明细", "route": "transactionDetails" },
+        { "id": "refundApply", "t": "退款申请", "route": "refundApply" },
         { "id": "refundTransaction", "t": "退款流水", "route": "refundTransaction" }
       ]
     },
@@ -30,7 +31,9 @@ window.UnifiedPages={
       "t": "资金结算",
       "ic": "money",
       "c": [
-        { "id": "withdrawals", "t": "提现管理", "route": "withdrawals" }
+        { "id": "settleDetails", "t": "结算明细", "route": "settleDetails" },
+        { "id": "withdrawals", "t": "提现申请", "route": "withdrawals" },
+        { "id": "bankAccounts", "t": "收款账户", "route": "bankAccounts" }
       ]
     },
     {
@@ -120,18 +123,26 @@ window.UnifiedPages={
     },
     "statisticsHandle": {
       "title": "办理统计",
-      "owner": "代理商渠道原型",
-      "url": "channel/index.html",
+      "owner": "代理商交易原型（agent-trade）",
+      "url": "agent-trade/index.html",
       "self": false,
-      "parameters": { "embed": "1", "agentPage": "statisticsHandle" },
+      "parameters": { "embed": "1", "target": "stat" },
       "readiness": "zxh-content-v1"
     },
     "transactionDetails": {
       "title": "办理明细",
-      "owner": "代理商渠道原型",
-      "url": "channel/index.html",
+      "owner": "代理商交易原型（agent-trade）",
+      "url": "agent-trade/index.html",
       "self": false,
-      "parameters": { "embed": "1", "agentPage": "transactionDetails" },
+      "parameters": { "embed": "1", "target": "order" },
+      "readiness": "zxh-content-v1"
+    },
+    "refundApply": {
+      "title": "退款申请",
+      "owner": "代理商交易原型（agent-trade）",
+      "url": "agent-trade/index.html",
+      "self": false,
+      "parameters": { "embed": "1", "target": "rapply" },
       "readiness": "zxh-content-v1"
     },
     "refundTransaction": {
@@ -142,12 +153,28 @@ window.UnifiedPages={
       "parameters": { "embed": "1", "agentPage": "refundTransaction" },
       "readiness": "zxh-content-v1"
     },
-    "withdrawals": {
-      "title": "提现管理",
-      "owner": "既有功能",
-      "url": null,
+    "settleDetails": {
+      "title": "结算明细",
+      "owner": "代理商交易原型（agent-trade）",
+      "url": "agent-trade/index.html",
       "self": false,
-      "parameters": {},
+      "parameters": { "embed": "1", "target": "settle" },
+      "readiness": "zxh-content-v1"
+    },
+    "withdrawals": {
+      "title": "提现申请",
+      "owner": "代理商交易原型（agent-trade）",
+      "url": "agent-trade/index.html",
+      "self": false,
+      "parameters": { "embed": "1", "target": "withdraw" },
+      "readiness": "zxh-content-v1"
+    },
+    "bankAccounts": {
+      "title": "收款账户",
+      "owner": "代理商交易原型（agent-trade）",
+      "url": "agent-trade/index.html",
+      "self": false,
+      "parameters": { "embed": "1", "target": "acct" },
       "readiness": "zxh-content-v1"
     },
     "family-notice": {
@@ -184,42 +211,42 @@ window.UnifiedPages={
     },
     "agentBadgeDevices": {
       "title": "校徽管理",
-      "owner": "代理商渠道原型",
-      "url": "channel/index.html",
+      "owner": "yunyinghoutai 代理商模式",
+      "url": "yunying-agent/agent/pages/device/device.html",
       "self": false,
-      "parameters": { "embed": "1", "agentPage": "agentBadgeDevices" },
+      "parameters": { "embed": "1", "target": "schoolBadgeMgmt" },
       "readiness": "zxh-content-v1"
     },
     "agentAttendanceEquipment": {
       "title": "考勤设备",
-      "owner": "代理商渠道原型",
-      "url": "channel/index.html",
+      "owner": "yunyinghoutai 代理商模式",
+      "url": "yunying-agent/agent/pages/device/device.html",
       "self": false,
-      "parameters": { "embed": "1", "agentPage": "agentAttendanceEquipment" },
+      "parameters": { "embed": "1", "target": "attendanceEquipment" },
       "readiness": "zxh-content-v1"
     },
     "agentPersonalCenter": {
       "title": "个人中心",
-      "owner": "代理商渠道原型",
-      "url": "channel/index.html",
+      "owner": "yunyinghoutai 代理商模式",
+      "url": "yunying-agent/agent/pages/system/system.html",
       "self": false,
-      "parameters": { "embed": "1", "agentPage": "agentPersonalCenter" },
+      "parameters": { "embed": "1", "target": "personalCenter" },
       "readiness": "zxh-content-v1"
     },
     "agentRoles": {
       "title": "角色管理",
-      "owner": "代理商渠道原型",
-      "url": "channel/index.html",
+      "owner": "yunyinghoutai 代理商模式",
+      "url": "yunying-agent/agent/pages/system/system.html",
       "self": false,
-      "parameters": { "embed": "1", "agentPage": "agentRoles" },
+      "parameters": { "embed": "1", "target": "operationRoleMgmt" },
       "readiness": "zxh-content-v1"
     },
     "agentUsers": {
       "title": "账号管理",
-      "owner": "代理商渠道原型",
-      "url": "channel/index.html",
+      "owner": "yunyinghoutai 代理商模式",
+      "url": "yunying-agent/agent/pages/system/system.html",
       "self": false,
-      "parameters": { "embed": "1", "agentPage": "agentUsers" },
+      "parameters": { "embed": "1", "target": "operationUserMgmt" },
       "readiness": "zxh-content-v1"
     },
     "op-log": {

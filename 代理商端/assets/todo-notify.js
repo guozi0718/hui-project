@@ -534,7 +534,7 @@
     applyDemoHeaderState(defaultDemoState());
 
     function postToChannelFrame(msg) {
-      const f = window.UnifiedShell?.frame;
+      const f = window.UnifiedShell?.getFrame?.('spa:channel/index.html') || window.UnifiedShell?.frame;
       if (!f || !f.contentWindow) return false;
       try {
         if (f.src && f.src.includes('channel/index.html')) {

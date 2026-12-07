@@ -86,6 +86,11 @@ window.EndpointRouter={render(q,options={}){
  clear();const q=QueryRouter.parameters();current=leaves.some(n=>n.id===q.page)?q.page:'';ws.hidden=false;paint();state('页面无法显示',message||'页面加载失败，请重试。',retry);
 }};
 window.addEventListener('message',e=>{
+ if(e.origin===location.origin&&e.data?.channel==='zxh-shell-nav-v1'&&e.data?.type==='refresh'){
+  const wf=ws.querySelector('.workspace-frame');
+  if(wf?.contentWindow){try{wf.contentWindow.postMessage({channel:'zxh-shell-nav-v1',type:'refresh'},'*')}catch{}}
+  return;
+ }
  const frame=ws.querySelector('.workspace-frame');if(!frame||e.source!==frame.contentWindow)return;const q=QueryRouter.parameters();if(q.page!=='op-log')return;
  if(e.data?.kind==='oplog-detail'){q.dialog='operation-log';q.id=String(e.data.index)}
  else if(e.data?.kind==='oplog-close'&&q.dialog==='operation-log'){delete q.dialog;delete q.id}

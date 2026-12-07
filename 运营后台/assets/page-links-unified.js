@@ -90,6 +90,10 @@ window.UnifiedPages={
           "t": "退款单"
         },
         {
+          "id": "adminTrade.refundAudit",
+          "t": "退款审核"
+        },
+        {
           "id": "legacy.refundTransaction",
           "t": "退款流水"
         },
@@ -146,6 +150,14 @@ window.UnifiedPages={
         {
           "id": "opsExtra.shareReconciliation",
           "t": "分润对账"
+        },
+        {
+          "id": "adminTrade.agentSettle",
+          "t": "代理商结算明细"
+        },
+        {
+          "id": "adminTrade.withdrawAudit",
+          "t": "提现审核"
         }
       ]
     },
@@ -182,6 +194,10 @@ window.UnifiedPages={
         {
           "id": "opsExtra.domainConfig",
           "t": "域名配置"
+        },
+        {
+          "id": "adminTrade.smsRemind",
+          "t": "短信提醒"
         },
         {
           "id": "legacy.holidaysConfig",
@@ -336,22 +352,22 @@ window.UnifiedPages={
     "legacy.statisticsHandle": {
       "title": "办理统计",
       "owner": "智能校徽",
-      "url": "dependencies/channel-ops/index.html",
+      "url": "dependencies/admin-trade/index.html",
       "self": false,
       "parameters": {
         "embedded": "1",
-        "page": "statisticsHandle"
+        "page": "stat"
       },
       "readiness": "zxh-content-v1"
     },
     "legacy.transactionDetails": {
       "title": "办理明细",
       "owner": "智能校徽",
-      "url": "dependencies/channel-ops/index.html",
+      "url": "dependencies/admin-trade/index.html",
       "self": false,
       "parameters": {
         "embedded": "1",
-        "page": "transactionDetails"
+        "page": "order"
       },
       "readiness": "zxh-content-v1"
     },
@@ -369,11 +385,11 @@ window.UnifiedPages={
     "legacy.refundOrder": {
       "title": "退款单",
       "owner": "智能校徽",
-      "url": "dependencies/channel-ops/index.html",
+      "url": "dependencies/admin-trade/index.html",
       "self": false,
       "parameters": {
         "embedded": "1",
-        "page": "refundOrder"
+        "page": "refund"
       },
       "readiness": "zxh-content-v1"
     },
@@ -501,11 +517,11 @@ window.UnifiedPages={
     "legacy.operationRoleMgmt": {
       "title": "角色管理",
       "owner": "系统设置",
-      "url": "dependencies/channel-ops/index.html",
+      "url": "dependencies/admin-trade/index.html",
       "self": false,
       "parameters": {
         "embedded": "1",
-        "page": "operationRoleMgmt"
+        "page": "role"
       },
       "readiness": "zxh-content-v1"
     },
@@ -582,7 +598,7 @@ window.UnifiedPages={
       "self": false,
       "parameters": {
         "embedded": "1",
-        "v": "20261204-09"
+        "v": "20261207-02"
       },
       "readiness": "zxh-content-v1"
     },
@@ -594,6 +610,50 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "schoolDataSync"
+      },
+      "readiness": "zxh-content-v1"
+    },
+    "adminTrade.refundAudit": {
+      "title": "退款审核",
+      "owner": "智能校徽",
+      "url": "dependencies/admin-trade/index.html",
+      "self": false,
+      "parameters": {
+        "embedded": "1",
+        "page": "raudit"
+      },
+      "readiness": "zxh-content-v1"
+    },
+    "adminTrade.agentSettle": {
+      "title": "代理商结算明细",
+      "owner": "财务结算",
+      "url": "dependencies/admin-trade/index.html",
+      "self": false,
+      "parameters": {
+        "embedded": "1",
+        "page": "settle"
+      },
+      "readiness": "zxh-content-v1"
+    },
+    "adminTrade.withdrawAudit": {
+      "title": "提现审核",
+      "owner": "财务结算",
+      "url": "dependencies/admin-trade/index.html",
+      "self": false,
+      "parameters": {
+        "embedded": "1",
+        "page": "wdaudit"
+      },
+      "readiness": "zxh-content-v1"
+    },
+    "adminTrade.smsRemind": {
+      "title": "短信提醒",
+      "owner": "系统设置",
+      "url": "dependencies/admin-trade/index.html",
+      "self": false,
+      "parameters": {
+        "embedded": "1",
+        "page": "smsrmd"
       },
       "readiness": "zxh-content-v1"
     }

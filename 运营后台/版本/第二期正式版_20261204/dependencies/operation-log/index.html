@@ -347,7 +347,7 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
     },
     {
       group: '订单与系统配置',
-      items: ['确认下单', '发起退款', '承运商启停', '角色管理', '账号管理']
+      items: ['确认下单', '发起退款', '承运商启停', '角色管理']
     }
   ];
 
@@ -357,7 +357,7 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
     '新增平台客服': 'tag-green', '新增代理商客服': 'tag-green', '编辑客服': 'tag-blue', '删除客服': 'tag-danger', '设置默认客服': 'tag-warn', '修改关联学校': 'tag-cyan', '修改关联代理商': 'tag-purple',
     '回复反馈': 'tag-green', '提出反馈': 'tag-blue', '反馈追问': 'tag-warn',
     '修改监管账号配置': 'tag-purple', '修改学校账号配置': 'tag-cyan',
-    '确认下单': 'tag-blue', '发起退款': 'tag-warn', '承运商启停': 'tag-gray', '角色管理': 'tag-purple', '账号管理': 'tag-purple'
+    '确认下单': 'tag-blue', '发起退款': 'tag-warn', '承运商启停': 'tag-gray', '角色管理': 'tag-purple'
   };
 
   // 全平台各端操作人目录
@@ -1068,21 +1068,21 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
         target: '运营角色：客服专员',
         detail: '调整角色权限：新增「客服管理-查看」「用户反馈-反馈回复」，移除旧「常见问题配置-客服电话配置」。',
         ip: '115.236.92.10'
-      },
-      {
-        time: ago(16, 15, 20, 4),
-        actorKey: 'ops_liu', actorName: '刘俊涛', username: 'ops_liu', end: '运营后台', org: '',
-        type: '账号管理',
-        target: '代理商账号：ag_wang（泉州代理商（演示））',
-        detail: '将代理商账号 ag_wang 状态由「启用」修改为「停用」，已强制下线当前登录会话。',
-        ip: '115.236.92.14'
       }
     ];
   }
 
-  // 合并本地原型实时产生的客服/反馈日志
+  // 合并本地原型实时产生的客服/反馈/全端业务写操作日志（保留全部示例数据不减少）
   function loadAllLogs() {
     const list = buildSeedLogs();
+    try {
+      const live = JSON.parse(localStorage.getItem('zxh-ops-live-logs-v1') || '[]');
+      if (Array.isArray(live)) {
+        for (const l of live.slice(0, 60)) {
+          if (l && l.time && l.type) list.push(l);
+        }
+      }
+    } catch {}
     try {
       const cs = JSON.parse(localStorage.getItem('zxh-cs-shared-v4') || 'null');
       if (cs && Array.isArray(cs.logs)) {

@@ -3,4 +3,34 @@
 body.unified-content{min-width:0!important;margin:0!important;overflow:auto!important}body.unified-content>.hd,body.unified-content #navigation,body.unified-content>.sd,body.unified-content #app>.sd,body.unified-content #app>.hd,body.unified-content .main>.tabs,body.unified-content #tabs{display:none!important}body.unified-content .page-sticky-header{display:flex!important;align-items:center!important;position:sticky!important;top:0!important;z-index:20!important;min-height:54px!important;padding:10px 24px!important;background:#fff!important;border-bottom:1px solid #e7e9ee!important;box-sizing:border-box!important}body.unified-content .page-sticky-header .r{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:10px!important;margin-left:auto!important}body.unified-content::after{display:none!important}body.unified-content .main{margin-left:0!important;padding-top:0!important}body.unified-content .content{padding:0!important;margin:0!important}body.unified-content .card{margin:0!important;border-radius:0!important;padding:24px}body.unified-content #workspace{margin:0!important;padding:0!important;min-width:0}body.unified-content .family-notice-open{min-width:0}body.unified-content .mask{z-index:3000}body.unified-content .cs-mask{z-index:3001}
 
 .unified-unread{float:right;color:#bb7d21;background:#fff5db;border-radius:10px;font-size:11px;padding:0 5px}
+.unified-dir-dot{position:fixed;left:16px;bottom:16px;z-index:900;width:14px;height:14px;border-radius:50%;background:#f59e0b;border:2px solid #fff;box-shadow:0 2px 8px rgba(245,158,11,.5);cursor:pointer;padding:0;transition:transform .16s ease,box-shadow .16s ease}
+.unified-dir-dot:hover{transform:scale(1.25);box-shadow:0 3px 12px rgba(245,158,11,.7)}
+.unified-dir-mask{position:fixed;inset:0;background:rgba(15,23,42,.38);z-index:3500;display:none;align-items:center;justify-content:center;padding:24px}
+.unified-dir-mask.show{display:flex}
+.unified-dir-dlg{width:720px;max-width:92vw;max-height:82vh;background:#fff;border-radius:8px;box-shadow:0 16px 44px rgba(0,0,0,.2);display:flex;flex-direction:column;overflow:hidden}
+.unified-dir-hd{padding:14px 20px;border-bottom:1px solid #e7e9ee;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;color:#1f2329}
+.unified-dir-hd button{border:0;background:transparent;font-size:18px;color:#86909c;cursor:pointer;line-height:1;padding:2px 6px;border-radius:4px}
+.unified-dir-hd button:hover{background:#f2f3f5;color:#1f2329}
+.unified-dir-bd{padding:16px 22px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.unified-dir-grp h4{font-size:12.5px;font-weight:500;color:#86909c;margin:0 0 8px}
+.unified-dir-links{display:flex;flex-wrap:wrap;gap:8px 16px}
+.unified-dir-links a{color:#01a239;font-size:13px;text-decoration:none;cursor:pointer}
+.unified-dir-links a:hover{text-decoration:underline;color:#008a2e}
+.unified-dir-links a.active{font-weight:600;text-decoration:underline}
+.unified-demo-btn{position:fixed;right:20px;bottom:16px;z-index:900;height:32px;padding:0 14px;border:1px solid #ffe58f;border-radius:18px;background:#fff9e8;color:#995a00;font:12.5px/1 'Microsoft YaHei',sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(173,104,0,.14);display:inline-flex;align-items:center;gap:5px}
+.unified-demo-btn:hover{background:#fff1c4;border-color:#ffd666;color:#7a4500}
+.unified-demo-pop{display:none;position:fixed;right:20px;bottom:56px;z-index:3400;width:380px;max-width:calc(100vw - 32px);max-height:calc(100vh - 120px);overflow-y:auto;background:#fffbf0;border:1px solid #ffe58f;border-radius:12px;box-shadow:0 14px 38px rgba(173,104,0,.18);padding:14px 16px 16px;color:#6b4e16;font-size:12.5px;line-height:1.7}
+.unified-demo-pop.show{display:block}
+.unified-demo-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid #fbe7b3}
+.unified-demo-hd b{font-size:14px;color:#ad6800}
+.unified-demo-hd button{border:0;background:transparent;color:#995a00;font-size:16px;cursor:pointer;width:24px;height:24px;border-radius:6px;line-height:1}
+.unified-demo-hd button:hover{background:#fff1c4}
+.unified-demo-acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.unified-demo-acts button{border:1px solid #ffe58f;border-radius:14px;background:#fff;color:#874d00;font-size:12px;padding:5px 12px;cursor:pointer}
+.unified-demo-acts button:hover{background:#fff1c4;border-color:#ffd666}
+.unified-demo-acts button.on{background:#ad6800;border-color:#ad6800;color:#fff;font-weight:500}
+.unified-demo-note{background:#fff;border:1px solid #fbe7b3;border-radius:8px;padding:10px 12px;color:#6b4e16;font-size:12px;line-height:1.75}
+body.unified-content #demo-fab{display:none!important}
+
+
 

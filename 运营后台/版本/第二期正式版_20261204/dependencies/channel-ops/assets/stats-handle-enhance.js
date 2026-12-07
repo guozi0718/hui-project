@@ -683,6 +683,7 @@
       const batch = today().replaceAll('-', '') + pad(++batchSequence, 5);
       os.forEach(o => { o.batch = batch; o.status = '生产中'; o.confirmTime = now(); });
       logDemo('确认下单', batch, `${SCH[ST.confirmCtx.school]}，${os.length} 单`);
+      window.ZxhChannel?.persist?.();
       ST.confirmCtx = null;
       closeLayer();
       render();
@@ -698,6 +699,7 @@
       if (c.orders.some(o => o.status !== '生产中')) return error('该批次已发货');
       c.orders.forEach(o => { o.status = '已发货'; o.carrier = c.carrier; o.tracking = c.tracking.trim(); o.shipTime = now(); });
       logDemo('批次发货', c.batch, `${c.carrier} ${c.tracking.trim()}`);
+      window.ZxhChannel?.persist?.();
       ST.shipCtx = null;
       closeLayer();
       render();

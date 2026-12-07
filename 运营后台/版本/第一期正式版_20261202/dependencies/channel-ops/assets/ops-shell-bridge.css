@@ -7,7 +7,8 @@ html.ops-embedded body {
 html.ops-embedded .hd,
 html.ops-embedded .sd,
 html.ops-embedded #tabs,
-html.ops-embedded .main > .tabs {
+html.ops-embedded .main > .tabs,
+html.ops-embedded .fab {
   display: none !important;
 }
 html.ops-embedded .main {

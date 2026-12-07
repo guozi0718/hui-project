@@ -330,7 +330,7 @@ window.UnifiedPages={
       "readiness": "zxh-content-v1"
     },
     "pickup": {
-      "title": "接送设置",
+      "title": "放学设置",
       "owner": "既有功能",
       "url": null,
       "parameters": {},

@@ -39,7 +39,6 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
       if(!/^版本\/(?:第[^\s/\\]+期正式版_\d{8}|v\d+(?:\.\d+)+)$/.test(relPath))throw new Error('正式版本路径无效');
       const target=new URL(encodeURI(relPath)+'/index.html',location.href);
       const q=new URLSearchParams(location.search);
-      if(!q.has('page'))q.set('page','school-feedback');
       target.search=q.toString();
       target.hash=location.hash;
       frame.onload=()=>{

@@ -789,6 +789,11 @@
 
   function mount(root) { host = root; draw(); }
 
+  window.addEventListener('storage', e => { if (e.key === KEY && host) draw(); });
+  window.addEventListener('message', e => {
+    if (e.origin === location.origin && e.data?.channel === 'zxh-content-v1' && e.data?.type === 'refresh' && host) draw();
+  });
+
   window.SchoolOperationLog = {
     mount,
     draw,

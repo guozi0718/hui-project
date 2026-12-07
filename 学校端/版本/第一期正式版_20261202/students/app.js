@@ -1,4 +1,4 @@
-/* 学生管理与批量导入（简洁紧凑版：仅按标红必填字段分组、勾选行直接合并/拆分、合并自动取前5位家长） */
+/* 学生管理与批量导入子页面（极简一页式：无边框返回箭头、无多余步骤条、全局顶部确认导入、后两Tab表格分页） */
 (() => {
   'use strict';
 
@@ -10,6 +10,19 @@
   const RELATIONS = ['妈妈', '爸爸', '奶奶', '爷爷', '外婆', '外公', '其他'];
   const RELATION_ALIAS = { '母亲': '妈妈', '父亲': '爸爸' };
 
+  const TEMPLATE_TITLE_ROW = '学生导入模板,,,,,,,,,,,,,,,,,,,,,';
+  const TEMPLATE_NOTE_ROW = '"1.标红为必填（学生姓名、年级、班级、性别、家长1姓名、家长1手机号）\n2.年级、班级请填写后台已创建的年级名称、班级名称（按名称精确匹配）\n3.家长关系不填的话默认为其他，下拉枚举值：妈妈、爸爸、奶奶、爷爷、外婆、外公、其他\n4.性别下拉枚举值：男、女\n5.批量导入限制一个学生只可以填写最多5个家长信息，且必须在该学生同一行填写家长1-5的相关信息，仅家长1为必填，其余均为非必填",,,,,,,,,,,,,,,,,,,,,';
+  const TEMPLATE_HEADER_COLS = [
+    '学生姓名','年级','班级','性别','学号','学生类型','出生日期',
+    '家长1关系','家长1姓名','家长1手机号',
+    '家长2关系','家长2姓名','家长2手机号',
+    '家长3关系','家长3姓名','家长3手机号',
+    '家长4关系','家长4姓名','家长4手机号',
+    '家长5关系','家长5姓名','家长5手机号'
+  ];
+
+  const BACK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
@@ -20,6 +33,10 @@
     return RELATION_ALIAS[v] || v;
   }
 
+  function fmtParent(p) {
+    return `${esc(p.name || '—')}（${esc(normRel(p.relation))}、${esc(p.phone || '漏填')}）`;
+  }
+
   function seedStudents() {
     return [
       { id: 'STU-001', name: '林小雨', grade: '三年级', className: '二班', gender: '女', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '妈妈', name: '赵敏', phone: '13800002001' }], tag: '已有在读' },
@@ -28,47 +45,42 @@
     ];
   }
 
+  // 模板真实行号：第1行标题、第2行说明、第3行列头、第4行示例，正式数据从第5行开始
   const DEMO_ROWS = [
-    // 分组1：4行同班同名同性别（默认演示第2、3行已合并，第4、5行独立不合并）
-    { rowNo: 2, name: '王小二', grade: '三年级', className: '二班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '爸爸', name: '王建国', phone: '13800001001' }], sceneNote: '同班4行同名' },
-    { rowNo: 3, name: '王小二', grade: '三年级', className: '二班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '妈妈', name: '李梅', phone: '13800001002' }], sceneNote: '同班4行同名' },
-    { rowNo: 4, name: '王小二', grade: '三年级', className: '二班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '爸爸', name: '王磊', phone: '13800001088' }], sceneNote: '同班4行同名' },
-    { rowNo: 5, name: '王小二', grade: '三年级', className: '二班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '妈妈', name: '孙悦', phone: '13800001099' }], sceneNote: '同班4行同名' },
+    { rowNo: 5, name: '王小二', grade: '三年级', className: '二班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '爸爸', name: '王建国', phone: '13800001001' }] },
+    { rowNo: 6, name: '王小二', grade: '三年级', className: '二班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '妈妈', name: '李梅', phone: '13800001002' }] },
+    { rowNo: 7, name: '王小二', grade: '三年级', className: '二班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '爸爸', name: '王磊', phone: '13800001088' }] },
+    { rowNo: 8, name: '王小二', grade: '三年级', className: '二班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '妈妈', name: '孙悦', phone: '13800001099' }] },
 
-    // 分组2：撞系统已有学生「林小雨」+ 本次2行
-    { rowNo: 6, name: '林小雨', grade: '三年级', className: '二班', gender: '女', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '奶奶', name: '陈桂芬', phone: '13800002009' }], sceneNote: '撞系统已有学生' },
-    { rowNo: 7, name: '林小雨', grade: '三年级', className: '二班', gender: '女', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '爸爸', name: '林涛', phone: '13800002088' }], sceneNote: '撞系统已有学生' },
+    { rowNo: 9, name: '林小雨', grade: '三年级', className: '二班', gender: '女', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '奶奶', name: '陈桂芬', phone: '13800002009' }] },
+    { rowNo: 10, name: '林小雨', grade: '三年级', className: '二班', gender: '女', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '爸爸', name: '林涛', phone: '13800002088' }] },
 
-    // 分组3：合并后超5位家长（自动只取前5位，第6位不展示）
     {
-      rowNo: 8, name: '赵子涵', grade: '一年级', className: '三班', gender: '男', studentNo: '', studentType: '走读生', birthday: '',
+      rowNo: 11, name: '赵子涵', grade: '一年级', className: '三班', gender: '男', studentNo: '', studentType: '走读生', birthday: '',
       parents: [
         { relation: '爸爸', name: '赵强', phone: '13600005001' },
         { relation: '妈妈', name: '孙静', phone: '13600005002' },
         { relation: '爷爷', name: '赵国华', phone: '13600005003' },
         { relation: '奶奶', name: '钱秀英', phone: '13600005004' }
-      ],
-      sceneNote: '合并自动取前5位家长'
+      ]
     },
     {
-      rowNo: 9, name: '赵子涵', grade: '一年级', className: '三班', gender: '男', studentNo: '', studentType: '走读生', birthday: '',
+      rowNo: 12, name: '赵子涵', grade: '一年级', className: '三班', gender: '男', studentNo: '', studentType: '走读生', birthday: '',
       parents: [
         { relation: '外公', name: '孙德福', phone: '13600005005' },
         { relation: '外婆', name: '郑兰', phone: '13600005006' }
-      ],
-      sceneNote: '合并自动取前5位家长'
+      ]
     },
 
-    // 直接通过
-    { rowNo: 10, name: '陈思琪', grade: '二年级', className: '一班', gender: '女', studentNo: '', studentType: '午托生', birthday: '', parents: [{ relation: '母亲', name: '陈丽', phone: '13900003001' }], sceneNote: '直接通过' },
-    { rowNo: 11, name: '徐乐乐', grade: '二年级', className: '二班', gender: '女', studentNo: '', studentType: '晚托生', birthday: '', parents: [{ relation: '父亲', name: '徐明', phone: '13900009001' }], sceneNote: '直接通过' },
+    { rowNo: 13, name: '陈思琪', grade: '二年级', className: '一班', gender: '女', studentNo: '20108', studentType: '午托生', birthday: '2018-05-12', parents: [{ relation: '母亲', name: '陈丽', phone: '13900003001' }] },
+    { rowNo: 14, name: '徐乐乐', grade: '二年级', className: '二班', gender: '女', studentNo: '20206', studentType: '晚托生', birthday: '2018-09-20', parents: [{ relation: '父亲', name: '徐明', phone: '13900009001' }] },
+    { rowNo: 15, name: '许嘉禾', grade: '一年级', className: '二班', gender: '男', studentNo: '10203', studentType: '走读生', birthday: '2019-03-15', parents: [{ relation: '妈妈', name: '许芳', phone: '13900003015' }, { relation: '爸爸', name: '许建军', phone: '13900003016' }] },
+    { rowNo: 16, name: '郑一诺', grade: '三年级', className: '三班', gender: '女', studentNo: '30311', studentType: '午晚托', birthday: '2017-11-08', parents: [{ relation: '妈妈', name: '郑敏', phone: '13900003019' }] },
 
-    // 校验异常（必填项/手机号）
-    { rowNo: 12, name: '周浩', grade: '三年级', className: '一班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '爸爸', name: '周涛', phone: '' }], sceneNote: '家长1手机号缺失' },
+    { rowNo: 17, name: '周浩', grade: '三年级', className: '一班', gender: '男', studentNo: '', studentType: '走读生', birthday: '', parents: [{ relation: '爸爸', name: '周涛', phone: '' }] },
     {
-      rowNo: 13, name: '吴朵朵', grade: '一年级', className: '一班', gender: '女', studentNo: '', studentType: '走读生', birthday: '',
-      parents: [{ relation: '妈妈', name: '吴燕', phone: '13500007001' }, { relation: '爸爸', name: '吴刚', phone: '' }],
-      sceneNote: '家长2漏填手机号'
+      rowNo: 18, name: '吴朵朵', grade: '一年级', className: '一班', gender: '女', studentNo: '', studentType: '走读生', birthday: '',
+      parents: [{ relation: '妈妈', name: '吴燕', phone: '13500007001' }, { relation: '爸爸', name: '吴刚', phone: '' }]
     }
   ];
 
@@ -84,7 +96,6 @@
 
   function saveStudents(list) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {} }
 
-  // 合并家长并严格限制只取前 5 位（第 6 位及以后不展示、不入库）
   function mergeTop5Parents(list) {
     const map = new Map();
     for (const p of list || []) {
@@ -98,7 +109,7 @@
 
   function parseCSV(text) {
     const clean = text.replace(/^\uFEFF/, '');
-    const lines = [];
+    const records = [];
     let cur = '', inQ = false;
     for (let i = 0; i < clean.length; i++) {
       const ch = clean[i];
@@ -107,11 +118,11 @@
         else inQ = !inQ;
       } else if ((ch === '\n' || ch === '\r') && !inQ) {
         if (ch === '\r' && clean[i + 1] === '\n') i++;
-        if (cur.trim()) lines.push(cur);
+        records.push(cur);
         cur = '';
       } else cur += ch;
     }
-    if (cur.trim()) lines.push(cur);
+    if (cur) records.push(cur);
 
     const splitLine = line => {
       const cols = [];
@@ -128,11 +139,12 @@
       return cols;
     };
 
-    const headerIdx = lines.findIndex(l => l.includes('学生姓名') && l.includes('家长1手机号'));
+    const headerIdx = records.findIndex(l => l.includes('学生姓名') && l.includes('家长1手机号'));
     const start = headerIdx >= 0 ? headerIdx + 1 : 1;
     const rows = [];
-    for (let i = start; i < lines.length; i++) {
-      const c = splitLine(lines[i]);
+    for (let i = start; i < records.length; i++) {
+      if (!records[i].trim()) continue;
+      const c = splitLine(records[i]);
       if (!c[0] || c[0].includes('（示例）')) continue;
       const parents = [];
       for (let k = 0; k < 5; k++) {
@@ -142,14 +154,14 @@
         if (rel || pname || phone) parents.push({ relation: rel, name: pname, phone });
       }
       rows.push({
-        rowNo: i + 1, name: c[0] || '', grade: c[1] || '', className: c[2] || '',
+        rowNo: i + 1,
+        name: c[0] || '', grade: c[1] || '', className: c[2] || '',
         gender: c[3] || '', studentNo: c[4] || '', studentType: c[5] || '', birthday: c[6] || '', parents
       });
     }
     return rows;
   }
 
-  // 严格仅按模板标红必填字段（年级+班级+学生姓名+性别）分组，组内采用「条目列表 + 勾选合并 / 拆分」直观模型
   function runPrecheck(rawRows, existingList) {
     const errors = [];
     const validRows = [];
@@ -220,26 +232,14 @@
       const existing = existingList.find(s => s.grade === grade && s.className === className && s.name === name && s.gender === gender) || null;
 
       if (list.length > 1 || existing) {
-        // 每组由若干「学生条目 items」构成，每条可包含 1 行（独立）或多行（已合并）或系统已有学生
         const items = [];
         if (existing) {
-          // 默认将第1行与系统已有学生合并，其余行各自独立（随时可拆分或再勾选合并）
-          items.push({
-            id: 'IT-' + (itemSeq++),
-            existingStudent: existing,
-            rows: [list[0]]
-          });
-          for (let i = 1; i < list.length; i++) {
-            items.push({ id: 'IT-' + (itemSeq++), existingStudent: null, rows: [list[i]] });
-          }
+          items.push({ id: 'IT-' + (itemSeq++), existingStudent: existing, rows: [list[0]] });
+          for (let i = 1; i < list.length; i++) items.push({ id: 'IT-' + (itemSeq++), existingStudent: null, rows: [list[i]] });
         } else if (list.length >= 4) {
-          // 演示：前2行合并为1人，第3、4行各自独立（直观展示部分合并+部分独立）
           items.push({ id: 'IT-' + (itemSeq++), existingStudent: null, rows: [list[0], list[1]] });
-          for (let i = 2; i < list.length; i++) {
-            items.push({ id: 'IT-' + (itemSeq++), existingStudent: null, rows: [list[i]] });
-          }
+          for (let i = 2; i < list.length; i++) items.push({ id: 'IT-' + (itemSeq++), existingStudent: null, rows: [list[i]] });
         } else {
-          // 2~3行默认合并为1人，点「拆分」即可拆开
           items.push({ id: 'IT-' + (itemSeq++), existingStudent: null, rows: [...list] });
         }
 
@@ -249,7 +249,8 @@
           existingStudent: existing,
           totalRows: list.length,
           items,
-          checkedIds: [] // 组内当前勾选的 item.id，勾选≥2条即可点「合并勾选行」
+          checkedIds: [],
+          confirmed: false
         });
       } else {
         directReady.push({ student: list[0], rowNo: list[0].rowNo });
@@ -259,10 +260,31 @@
     return { directReady, suspectGroups, errors };
   }
 
+  const DIRECT_IMPORT = new URLSearchParams(location.search).get('directImport') === '1';
+  const SCHOOL_YEARS = ['2026-2027学年', '2025-2026学年', '2024-2025学年'];
+
+  function createImpState() {
+    return {
+      schoolYear: '',
+      pendingFileName: '',
+      pendingRows: null,
+      fileName: '',
+      rawRows: [],
+      check: null,
+      activeTab: 'suspect',
+      emptyTabs: { suspect: false, error: false, ready: false },
+      errPage: 1,
+      errSize: 10,
+      readyPage: 1,
+      readySize: 10
+    };
+  }
+
   const state = {
+    view: DIRECT_IMPORT ? 'import' : 'list', // 'list' | 'import'
     students: loadStudents(),
     filters: { grade: '', className: '', keyword: '' },
-    modal: null,
+    imp: DIRECT_IMPORT ? createImpState() : null,
     confirmDialog: null
   };
 
@@ -272,7 +294,7 @@
     el.className = 'toast';
     el.textContent = msg;
     document.body.append(el);
-    setTimeout(() => el.remove(), 2400);
+    setTimeout(() => el.remove(), 2600);
   }
 
   function downloadCSV(filename, content) {
@@ -284,24 +306,40 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function csvCell(v) {
+    const s = String(v ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
   function downloadTemplate() {
-    const header = [
-      '学生导入模板,,,,,,,,,,,,,,,,,,,,,',
-      '"1.标红为必填（学生姓名、年级、班级、性别、家长1姓名、家长1手机号）\n2.年级、班级请填写后台已创建的年级名称、班级名称（按名称精确匹配）\n3.家长关系不填的话默认为其他，下拉枚举值：妈妈、爸爸、奶奶、爷爷、外婆、外公、其他\n4.性别下拉枚举值：男、女\n5.批量导入限制一个学生只可以填写最多5个家长信息，且必须在该学生同一行填写家长1-5的相关信息，仅家长1为必填，其余均为非必填",,,,,,,,,,,,,,,,,,,,,',
-      '学生姓名,年级,班级,性别,学号,学生类型,出生日期,家长1关系,家长1姓名,家长1手机号,家长2关系,家长2姓名,家长2手机号,家长3关系,家长3姓名,家长3手机号,家长4关系,家长4姓名,家长4手机号,家长5关系,家长5姓名,家长5手机号',
+    const lines = [
+      TEMPLATE_TITLE_ROW,
+      TEMPLATE_NOTE_ROW,
+      TEMPLATE_HEADER_COLS.join(','),
       '王小二（示例）,三年级,二班,男,101,走读生,2017-09-09,爸爸,王建国,13800001001,妈妈,李梅,13800001002,,,,,,,,,,'
-    ].join('\n');
-    downloadCSV('学生批量导入模板.csv', header);
+    ];
+    downloadCSV('学生批量导入模板.csv', lines.join('\r\n'));
     toast('已下载标准导入模板');
   }
 
   function downloadErrors(errors) {
-    const lines = ['原行号,学生姓名,年级,班级,性别,失败原因'];
-    for (const e of errors) {
-      lines.push([e.rowNo, e.row.name || '', e.row.grade || '', e.row.className || '', e.row.gender || '', `"${e.reasons.join('；').replace(/"/g, '""')}"`].join(','));
-    }
-    downloadCSV('学生导入异常明细.csv', lines.join('\n'));
-    toast('已导出异常明细表');
+    const headerRow = [...TEMPLATE_HEADER_COLS, '异常原因'].map(csvCell).join(',');
+    const dataLines = errors.map(e => {
+      const r = e.row || {};
+      const cols = [
+        r.name || '', r.grade || '', r.className || '', r.gender || '',
+        r.studentNo || '', r.studentType || '', r.birthday || ''
+      ];
+      for (let i = 0; i < 5; i++) {
+        const p = (r.parents || [])[i];
+        cols.push(p ? (p.relation || '') : '', p ? (p.name || '') : '', p ? (p.phone || '') : '');
+      }
+      cols.push(e.reasons.join('；'));
+      return cols.map(csvCell).join(',');
+    });
+    const content = [TEMPLATE_TITLE_ROW + ',', TEMPLATE_NOTE_ROW + ',', headerRow, ...dataLines].join('\r\n');
+    downloadCSV('学生导入异常清单.csv', content);
+    toast('已保存本次异常清单');
   }
 
   function filteredStudents() {
@@ -325,7 +363,24 @@
     ]);
   }
 
-  function renderMain() {
+  function calcExpectStats(ck) {
+    let expectNew = ck.directReady.length;
+    let expectUpdate = 0;
+    let savedDuplicates = 0;
+    for (const g of ck.suspectGroups) {
+      for (const it of g.items) {
+        if (it.existingStudent) {
+          if (it.rows.length > 0) { expectUpdate++; savedDuplicates += it.rows.length; }
+        } else {
+          expectNew++;
+          if (it.rows.length > 1) savedDuplicates += (it.rows.length - 1);
+        }
+      }
+    }
+    return { expectNew, expectUpdate, savedDuplicates, errorCount: ck.errors.length };
+  }
+
+  function renderMainList() {
     const rows = filteredStudents();
     const tbody = rows.length
       ? rows.map(s => `
@@ -346,7 +401,7 @@
           <td>${esc(s.birthday || '—')}</td>
           <td>
             <div class="parent-chips">
-              ${(s.parents || []).slice(0, 5).map(p => `<span class="parent-chip ${p._added ? 'added' : ''}"><b>${esc(p.relation)}</b> ${esc(p.name)} ${esc(p.phone)}</span>`).join('')}
+              ${(s.parents || []).slice(0, 5).map(p => `<span class="parent-chip ${p._added ? 'added' : ''}">${fmtParent(p)}</span>`).join('')}
             </div>
           </td>
           <td><span class="pill ${s._hl ? 'pill-g' : 'pill-gray'}">${esc(s.tag || '在读')}</span></td>
@@ -373,7 +428,7 @@
         </div>
         <div class="stu-table-wrap">
           <table class="stu-table">
-            <thead><tr><th>学生姓名</th><th>年级</th><th>班级</th><th>性别</th><th>学号</th><th>学生类型</th><th>出生日期</th><th>已绑定家长（最多5位）</th><th>状态</th></tr></thead>
+            <thead><tr><th>学生姓名</th><th>年级</th><th>班级</th><th>性别</th><th>学号</th><th>学生类型</th><th>出生日期</th><th>家长信息</th><th>状态</th></tr></thead>
             <tbody>${tbody}</tbody>
           </table>
         </div>
@@ -381,90 +436,84 @@
     `;
   }
 
-  function renderImportModal() {
-    const m = state.modal;
+  function renderImportSubpage() {
+    const m = state.imp;
     if (!m) return '';
 
-    const stepsHtml = `
-      <div class="steps">
-        <div class="step ${m.step === 1 ? 'active' : 'done'}"><i>1</i>上传学生表格</div>
-        <div class="step-line"></div>
-        <div class="step ${m.step === 2 ? 'active' : m.step > 2 ? 'done' : ''}"><i>2</i>疑似重复确认</div>
-        <div class="step-line"></div>
-        <div class="step ${m.step === 3 ? 'active' : ''}"><i>3</i>导入完成</div>
-      </div>
-    `;
+    const hasData = !!m.check;
+    const et = m.emptyTabs || { suspect: false, error: false, ready: false };
+    const viewCheck = hasData ? {
+      suspectGroups: et.suspect ? [] : m.check.suspectGroups,
+      errors: et.error ? [] : m.check.errors,
+      directReady: et.ready ? [] : m.check.directReady
+    } : null;
+    const stats = viewCheck ? calcExpectStats(viewCheck) : null;
 
-    let body = '', footLeft = '', footRight = '';
-
-    if (m.step === 1) {
-      const previewHtml = m.showPreview ? `
-        <div class="sample-preview-box">
-          <div class="sample-preview-hd"><span>示例表格（共 ${DEMO_ROWS.length} 行）</span><button type="button" class="btn sm" data-act="toggle-preview">收起</button></div>
-          <div class="sample-preview-table-wrap">
-            <table class="mini-table">
-              <thead><tr><th>行号</th><th>学生姓名*</th><th>年级班级*</th><th>性别*</th><th>家长信息*</th></tr></thead>
-              <tbody>${DEMO_ROWS.map(r => `<tr><td>第 ${r.rowNo} 行</td><td><b>${esc(r.name)}</b></td><td>${esc(r.grade + r.className)}</td><td>${esc(r.gender)}</td><td>${r.parents.map(p => `${esc(p.relation)}:${esc(p.name)}(${esc(p.phone || '漏填')})`).join('、')}</td></tr>`).join('')}</tbody>
-            </table>
+    let mainArea = '';
+    if (!hasData) {
+      const canSubmit = !!(m.schoolYear && m.pendingFileName && Array.isArray(m.pendingRows) && m.pendingRows.length);
+      mainArea = `
+        <div class="imp-form-card">
+          <div class="imp-form-row">
+            <label class="imp-form-lbl" for="imp-school-year"><span class="req">*</span>名单归属学年</label>
+            <div class="imp-form-ctrl">
+              <select id="imp-school-year" class="imp-year-sel ${m.schoolYear ? '' : 'is-empty'}" data-imp-year>
+                <option value="">请选择名单归属学年</option>
+                ${SCHOOL_YEARS.map(y => `<option value="${esc(y)}" ${m.schoolYear === y ? 'selected' : ''}>${esc(y)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="imp-form-row">
+            <span class="imp-form-lbl">下载模板</span>
+            <div class="imp-form-ctrl">
+              <button type="button" class="imp-tpl-link" data-act="download-tpl">学生信息模板.xlsx</button>
+            </div>
+          </div>
+          <div class="imp-form-row">
+            <span class="imp-form-lbl">上传文件</span>
+            <div class="imp-form-ctrl">
+              <div>
+                <button type="button" class="btn pri imp-upload-btn" data-act="choose-csv">上传</button>
+              </div>
+              ${m.pendingFileName ? `<div class="imp-file-item"><span>${esc(m.pendingFileName)}</span><button type="button" class="imp-file-clear" data-act="clear-file" title="移除文件" aria-label="移除文件">×</button></div>` : ''}
+              <div class="imp-upload-hint">只能上传xlsx文件，且不超过10M</div>
+            </div>
+          </div>
+          <div class="imp-form-ft">
+            <button type="button" class="btn" data-act="back-list">取消</button>
+            <button type="button" class="btn pri" data-act="start-precheck" ${canSubmit ? '' : 'disabled'}>导入</button>
           </div>
         </div>
-      ` : '';
-
-      body = `
-        ${stepsHtml}
-        <div class="rules-box">
-          <b>校验规则：</b>仅依据模板标红必填字段（<code>学生姓名</code>、<code>年级</code>、<code>班级</code>、<code>性别</code>、<code>家长1姓名</code>、<code>家长1手机号</code>）校验；同年级+同班级+同姓名+同性别归为「疑似重复」由人工勾选合并或拆分（不自动合并）；合并后每位学生仅保留前 5 位家长。
-        </div>
-        <div class="upload-zone">
-          <div style="font-size:14px;font-weight:600;color:#14263d">上传学生表格，或一键载入完整演示数据</div>
-          <div class="upload-actions">
-            <button type="button" class="btn pri" data-act="load-demo">一键载入演示表格（12行）</button>
-            <button type="button" class="btn" data-act="choose-csv">选择本地 CSV</button>
-            <input type="file" id="stu-csv-file" accept=".csv,text/csv" hidden>
-            <button type="button" class="btn" data-act="toggle-preview">${m.showPreview ? '收起示例' : '查看示例表格'}</button>
-          </div>
-        </div>
-        ${previewHtml}
       `;
-      footLeft = `<button type="button" class="btn" data-act="download-tpl">下载导入模板</button>`;
-      footRight = `<button type="button" class="btn" data-act="close-import">取消</button>`;
-    } else if (m.step === 2) {
-      const ck = m.check;
+    } else {
+      const ck = viewCheck;
       const tab = m.activeTab;
 
-      let expectNew = ck.directReady.length, expectUpdate = 0, savedDuplicates = 0;
-      for (const g of ck.suspectGroups) {
-        for (const it of g.items) {
-          if (it.existingStudent) {
-            if (it.rows.length > 0) { expectUpdate++; savedDuplicates += it.rows.length; }
-          } else {
-            expectNew++;
-            if (it.rows.length > 1) savedDuplicates += (it.rows.length - 1);
-          }
-        }
-      }
-
-      let content = '';
+      let tabBody = '';
       if (tab === 'suspect') {
-        content = ck.suspectGroups.length
-          ? `<div class="imp-tip">勾选同组内属于同一学生的行，点击「合并勾选行」即可合并；点击「拆分」可恢复为独立行；合并后仅保留前 5 位家长。</div>` +
+        tabBody = ck.suspectGroups.length
+          ? `<div class="imp-tip">请逐组核对疑似重复学生：勾选属于同一学生的行点击「合并勾选行」，或点击「拆分」恢复为独立行；若当前分组无误，点击「确认无误」即可。全部确认后方可提交导入，合并后仅保留前 5 位家长。</div>` +
             ck.suspectGroups.map(g => {
               const checkedCount = g.checkedIds.length;
               return `
-                <div class="dup-grp">
+                <div class="dup-grp ${g.confirmed ? '' : 'is-pending'}" id="dup-grp-${g.id}">
                   <div class="dup-grp-hd">
                     <div class="dup-grp-title">
                       <span>${esc(g.grade)}${esc(g.className)} · ${esc(g.name)}（${esc(g.gender)}）</span>
+                      <span class="pill ${g.confirmed ? 'pill-g' : 'pill-o'}">${g.confirmed ? '已确认' : '待确认'}</span>
                       <span class="dup-grp-sub">${g.existingStudent ? `系统已有 + 导入 ${g.totalRows} 行` : `导入 ${g.totalRows} 行`} → 当前 ${g.items.filter(it => it.rows.length > 0 || !it.existingStudent).length} 名学生</span>
                     </div>
-                    <button type="button" class="btn sm ${checkedCount >= 2 ? 'pri' : ''}" data-merge-grp="${g.id}" ${checkedCount < 2 ? 'disabled' : ''}>合并勾选行${checkedCount >= 2 ? ` (${checkedCount})` : ''}</button>
+                    <div class="dup-grp-acts">
+                      <button type="button" class="btn sm ${checkedCount >= 2 ? 'pri' : ''}" data-merge-grp="${g.id}" ${checkedCount < 2 ? 'disabled' : ''}>合并勾选行${checkedCount >= 2 ? ` (${checkedCount})` : ''}</button>
+                      ${g.confirmed ? '' : `<button type="button" class="btn sm" data-confirm-grp="${g.id}">确认无误</button>`}
+                    </div>
                   </div>
                   <table class="dup-tbl">
                     <thead>
                       <tr>
                         <th style="width:36px"></th>
-                        <th style="width:155px">来源 / 行号</th>
-                        <th>家长信息（最多保留前 5 位）</th>
+                        <th style="width:170px">表格所在位置</th>
+                        <th>家长信息</th>
                         <th style="width:136px">状态 / 操作</th>
                       </tr>
                     </thead>
@@ -483,7 +532,7 @@
                           <tr class="${it.existingStudent ? 'is-existing' : isMerged ? 'is-merged' : ''}">
                             <td><input type="checkbox" data-chk-grp="${g.id}" data-chk-it="${it.id}" ${isChecked ? 'checked' : ''} aria-label="勾选${esc(sourceLabel)}"></td>
                             <td><b>${esc(sourceLabel)}</b></td>
-                            <td class="dup-parents-txt">${parents.map(p => `${esc(p.relation)} ${esc(p.name)}（${esc(p.phone)}）`).join('、')}</td>
+                            <td class="dup-parents-txt">${parents.map(fmtParent).join('、')}</td>
                             <td>${statusHtml}</td>
                           </tr>
                         `;
@@ -493,56 +542,109 @@
                 </div>
               `;
             }).join('')
-          : `<div class="stu-empty">本次导入无疑似重复学生</div>`;
-      } else if (tab === 'ready') {
-        content = ck.directReady.length
-          ? `<table class="dup-tbl" style="border:1px solid #e5e8ef;border-radius:6px"><thead><tr><th style="width:80px">行号</th><th style="width:180px">学生信息</th><th>家长信息</th></tr></thead><tbody>${ck.directReady.map(x => `<tr><td>第 ${x.rowNo} 行</td><td><b>${esc(x.student.name)}</b>（${esc(x.student.grade + x.student.className)} · ${esc(x.student.gender)}）</td><td class="dup-parents-txt">${x.student.parents.map(p => `${esc(p.relation)} ${esc(p.name)}（${esc(p.phone)}）`).join('、')}</td></tr>`).join('')}</tbody></table>`
-          : `<div class="stu-empty">暂无直接通过记录</div>`;
+          : `<div class="tbl-card">` +
+              `<table class="dup-tbl">` +
+                `<thead><tr><th style="width:36px"></th><th style="width:170px">表格所在位置</th><th>家长信息</th><th style="width:136px">状态 / 操作</th></tr></thead>` +
+                `<tbody><tr><td colspan="4" class="stu-empty">暂无对应数据</td></tr></tbody>` +
+              `</table>` +
+            `</div>`;
+      } else if (tab === 'error') {
+        const total = ck.errors.length;
+        const pages = Math.max(1, Math.ceil(total / m.errSize));
+        m.errPage = Math.min(Math.max(1, m.errPage), pages);
+        const slice = ck.errors.slice((m.errPage - 1) * m.errSize, m.errPage * m.errSize);
+
+        tabBody = total
+          ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px">` +
+              `<span style="font-size:12px;color:#d93025">以下内容因存在必填项填写格式异常，本次将无法导入。请点击右侧按钮，保存本次异常清单。</span>` +
+              `<button type="button" class="btn sm" data-act="download-errors">导出异常明细</button>` +
+            `</div>` +
+            `<div class="tbl-card">` +
+              `<table class="dup-tbl">` +
+                `<thead><tr><th style="width:120px">表格所在位置</th><th style="width:180px">学生信息</th><th>异常原因</th></tr></thead>` +
+                `<tbody>${slice.map(e => `<tr><td>第 ${e.rowNo} 行</td><td>${esc(e.row.name || '未填')}（${esc((e.row.grade || '') + (e.row.className || ''))}）</td><td style="color:#d93025">${esc(e.reasons.join('；'))}</td></tr>`).join('')}</tbody>` +
+              `</table>` +
+              `<div class="tbl-pager">` +
+                `<span>共 ${total} 条 · 第 ${m.errPage} / ${pages} 页</span>` +
+                `<div class="tbl-pager-r">` +
+                  `<select data-pg-size="err" aria-label="每页条数">${[10, 20, 50].map(n => `<option value="${n}" ${n === m.errSize ? 'selected' : ''}>${n} 条/页</option>`).join('')}</select>` +
+                  `<button type="button" class="pg-btn" data-pg-go="err" data-pg-val="${m.errPage - 1}" ${m.errPage <= 1 ? 'disabled' : ''}>上一页</button>` +
+                  `<button type="button" class="pg-btn" data-pg-go="err" data-pg-val="${m.errPage + 1}" ${m.errPage >= pages ? 'disabled' : ''}>下一页</button>` +
+                `</div>` +
+              `</div>` +
+            `</div>`
+          : `<div class="tbl-card">` +
+              `<table class="dup-tbl">` +
+                `<thead><tr><th style="width:120px">表格所在位置</th><th style="width:180px">学生信息</th><th>异常原因</th></tr></thead>` +
+                `<tbody><tr><td colspan="3" class="stu-empty">暂无对应数据</td></tr></tbody>` +
+              `</table>` +
+            `</div>`;
       } else {
-        content = ck.errors.length
-          ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:12px;color:#d93025">以下 ${ck.errors.length} 行存在必填项或手机号异常，导入时将跳过。</span><button type="button" class="btn sm" data-act="download-errors">导出异常明细</button></div><table class="dup-tbl" style="border:1px solid #f5c2c0"><thead><tr><th style="width:80px">行号</th><th style="width:160px">学生信息</th><th>异常原因</th></tr></thead><tbody>${ck.errors.map(e => `<tr><td>第 ${e.rowNo} 行</td><td>${esc(e.row.name || '未填')}（${esc((e.row.grade || '') + (e.row.className || ''))}）</td><td style="color:#d93025">${esc(e.reasons.join('；'))}</td></tr>`).join('')}</tbody></table>`
-          : `<div class="stu-empty">无校验异常行</div>`;
+        const total = ck.directReady.length;
+        const pages = Math.max(1, Math.ceil(total / m.readySize));
+        m.readyPage = Math.min(Math.max(1, m.readyPage), pages);
+        const slice = ck.directReady.slice((m.readyPage - 1) * m.readySize, m.readyPage * m.readySize);
+
+        tabBody = total
+          ? `<div class="tbl-card">` +
+              `<table class="dup-tbl">` +
+                `<thead><tr><th style="width:120px">表格所在位置</th><th style="width:180px">学生信息</th><th>家长信息</th></tr></thead>` +
+                `<tbody>${slice.map(x => `<tr><td>第 ${x.rowNo} 行</td><td><b>${esc(x.student.name)}</b>（${esc(x.student.grade + x.student.className)} · ${esc(x.student.gender)}）</td><td class="dup-parents-txt">${x.student.parents.map(fmtParent).join('、')}</td></tr>`).join('')}</tbody>` +
+              `</table>` +
+              `<div class="tbl-pager">` +
+                `<span>共 ${total} 条 · 第 ${m.readyPage} / ${pages} 页</span>` +
+                `<div class="tbl-pager-r">` +
+                  `<select data-pg-size="ready" aria-label="每页条数">${[10, 20, 50].map(n => `<option value="${n}" ${n === m.readySize ? 'selected' : ''}>${n} 条/页</option>`).join('')}</select>` +
+                  `<button type="button" class="pg-btn" data-pg-go="ready" data-pg-val="${m.readyPage - 1}" ${m.readyPage <= 1 ? 'disabled' : ''}>上一页</button>` +
+                  `<button type="button" class="pg-btn" data-pg-go="ready" data-pg-val="${m.readyPage + 1}" ${m.readyPage >= pages ? 'disabled' : ''}>下一页</button>` +
+                `</div>` +
+              `</div>` +
+            `</div>`
+          : `<div class="tbl-card">` +
+              `<table class="dup-tbl">` +
+                `<thead><tr><th style="width:120px">表格所在位置</th><th style="width:180px">学生信息</th><th>家长信息</th></tr></thead>` +
+                `<tbody><tr><td colspan="3" class="stu-empty">暂无对应数据</td></tr></tbody>` +
+              `</table>` +
+            `</div>`;
       }
 
-      body = `
-        ${stepsHtml}
-        <div class="imp-tabs">
-          <button type="button" class="imp-tab ${tab === 'suspect' ? 'active' : ''}" data-tab="suspect">疑似重复 <span class="cnt">${ck.suspectGroups.length}组</span></button>
-          <button type="button" class="imp-tab ${tab === 'ready' ? 'active' : ''}" data-tab="ready">直接通过 <span class="cnt">${ck.directReady.length}名</span></button>
-          <button type="button" class="imp-tab ${tab === 'error' ? 'active' : ''}" data-tab="error">校验异常 <span class="cnt">${ck.errors.length}行</span></button>
-        </div>
-        ${content}
-      `;
+      const unconfirmedCnt = ck.suspectGroups.filter(g => !g.confirmed).length;
+      const suspectBadge = ck.suspectGroups.length
+        ? (unconfirmedCnt > 0 ? `${ck.suspectGroups.length}组 · ${unconfirmedCnt}待确认` : `${ck.suspectGroups.length}组 · 已核对`)
+        : '0组';
 
-      footLeft = `<span style="font-size:12px;color:#4e5969">预计新增 <b>${expectNew}</b> 名学生、追加 <b>${expectUpdate}</b> 名已有学生，去重合并 <b>${savedDuplicates}</b> 条</span>`;
-      footRight = `<button type="button" class="btn" data-act="back-step1">上一步</button><button type="button" class="btn pri" data-act="confirm-import">确认导入</button>`;
-    } else if (m.step === 3) {
-      const r = m.result;
-      body = `
-        ${stepsHtml}
-        <div class="done-box">
-          <div class="done-icon">✓</div>
-          <h3 class="done-title">学生批量导入完成</h3>
-          <p class="done-sub">已按确认结果入库，本次共去重合并 <b>${r.savedDuplicates}</b> 条重复记录。</p>
-          <div class="done-metrics">
-            <div><b>${r.addedCount}</b><span>新增学生</span></div>
-            <div><b>${r.updatedCount}</b><span>追加已有学生</span></div>
-            <div><b style="color:#01a239">${r.savedDuplicates}</b><span>去重合并</span></div>
-            <div><b style="color:#d93025">${r.skippedErrors}</b><span>跳过异常</span></div>
-          </div>
+      mainArea = `
+        <div style="margin-bottom:10px"><span class="subpage-file-pill">${esc(m.fileName)} · 共 ${m.rawRows.length} 行</span></div>
+        <div class="imp-tabs">
+          <button type="button" class="imp-tab ${tab === 'suspect' ? 'active' : ''}" data-tab="suspect">疑似重复 <span class="cnt">${suspectBadge}</span></button>
+          <button type="button" class="imp-tab ${tab === 'error' ? 'active' : ''}" data-tab="error">格式异常 <span class="cnt">${ck.errors.length}行</span></button>
+          <button type="button" class="imp-tab ${tab === 'ready' ? 'active' : ''}" data-tab="ready">校验无误 <span class="cnt">${ck.directReady.length}名</span></button>
         </div>
+        ${tabBody}
       `;
-      footLeft = r.skippedErrors > 0 ? `<button type="button" class="btn" data-act="download-errors">导出异常明细</button>` : '';
-      footRight = `<button type="button" class="btn pri" data-act="finish-import">完成</button>`;
     }
 
+    const stickyFooter = hasData
+      ? `<div class="subpage-sticky-ft">` +
+          `<span class="subpage-summary">本次预计新增学生 <b>${stats.expectNew}</b> 人（不含合并系统已有学生），无法导入的校验异常学生有 <b>${stats.errorCount}</b> 人</span>` +
+          `<div class="subpage-sticky-r">` +
+            `<button type="button" class="btn" data-act="reupload">重新上传</button>` +
+            `<button type="button" class="btn pri" data-act="confirm-import">确认导入</button>` +
+          `</div>` +
+        `</div>`
+      : '';
+
     return `
-      <div class="mask">
-        <section class="dlg" role="dialog" aria-modal="true" aria-label="批量导入学生">
-          <div class="dlg-hd"><span>批量导入学生</span><button type="button" class="dlg-x" data-act="close-import" aria-label="关闭">×</button></div>
-          <div class="dlg-bd">${body}</div>
-          <div class="dlg-ft"><div>${footLeft}</div><div class="dlg-ft-r">${footRight}</div></div>
-        </section>
+      <div class="subpage">
+        <input type="file" id="stu-csv-file" accept=".xlsx,.xls,.csv,text/csv" hidden>
+        <div class="subpage-hd">
+          <div class="subpage-hd-l">
+            <button type="button" class="subpage-back" data-act="back-list" title="返回" aria-label="返回">${BACK_ICON}</button>
+            <h2 class="subpage-title">批量导入学生</h2>
+          </div>
+        </div>
+        ${mainArea}
+        ${stickyFooter}
       </div>
     `;
   }
@@ -563,7 +665,7 @@
   }
 
   function executeImport() {
-    const ck = state.modal.check;
+    const ck = state.imp.check;
     state.students.forEach(s => { delete s._hl; (s.parents || []).forEach(p => delete p._added); });
 
     let addedCount = 0, updatedCount = 0, savedDuplicates = 0;
@@ -618,35 +720,66 @@
         actor: '刘婧老师（sch_liu）',
         type: '批量导入学生',
         object: '批量导入 ' + addedCount + ' 名学生',
-        detail: '批量导入学生完成：新增 ' + addedCount + ' 名学生、追加 ' + updatedCount + ' 名已有学生家长、去重合并 ' + savedDuplicates + ' 条重复记录、跳过 ' + ck.errors.length + ' 条异常行。',
+        detail: '批量导入学生完成：新增 ' + addedCount + ' 名学生、追加 ' + updatedCount + ' 名已有学生家长、去重合并 ' + savedDuplicates + ' 条重复记录、跳过 ' + ck.errors.length + ' 条格式异常行。',
         ip: '115.236.18.40',
         source: 'school-web'
       });
       localStorage.setItem('zxh-school-oplog-v2', JSON.stringify(opList.slice(0, 500)));
     } catch {}
 
-    state.modal.step = 3;
-    state.modal.result = { addedCount, updatedCount, savedDuplicates, skippedErrors: ck.errors.length };
+    // 直接返回学生管理列表并轻提示结果，省去多余的“完成页”点击
+    if (DIRECT_IMPORT && parent !== window) {
+      try {
+        parent.postMessage({
+          channel: 'zxh-batch-import', type: 'imported',
+          records: newRecords,
+          summary: `导入完成：新增 ${addedCount} 人，追加已有学生 ${updatedCount} 人，去重合并 ${savedDuplicates} 条`
+        }, location.origin);
+      } catch {}
+      return;
+    }
+    state.view = 'list';
+    state.imp = null;
     render(true);
+    toast(`导入完成：新增 ${addedCount} 人，追加已有学生 ${updatedCount} 人，去重合并 ${savedDuplicates} 条`);
   }
 
-  function render(resetModalScroll = false) {
-    const prevBdScroll = resetModalScroll ? 0 : (document.querySelector('.dlg-bd')?.scrollTop || 0);
-    const prevWinY = window.scrollY;
-    document.getElementById('app').innerHTML = renderMain() + renderImportModal() + renderConfirmDialog();
-    const bd = document.querySelector('.dlg-bd');
-    if (bd && !resetModalScroll) bd.scrollTop = prevBdScroll;
-    window.scrollTo(0, prevWinY);
+  function requestLeaveImport(onConfirm) {
+    if (state.view === 'import' && state.imp?.check) {
+      state.confirmDialog = {
+        title: '确认返回',
+        text: '确认放弃本次批量导入并返回吗？确认后当前操作将不会保存！',
+        onOk: () => { state.confirmDialog = null; onConfirm(); }
+      };
+      render(false);
+    } else {
+      onConfirm();
+    }
+  }
+
+  function render(resetScroll = false) {
+    const prevY = resetScroll ? 0 : window.scrollY;
+    document.getElementById('app').innerHTML = (state.view === 'import' ? renderImportSubpage() : renderMainList()) + renderConfirmDialog();
+    window.scrollTo(0, prevY);
   }
 
   document.addEventListener('click', e => {
     const tabEl = e.target.closest('[data-tab]');
-    if (tabEl && state.modal?.step === 2) { state.modal.activeTab = tabEl.dataset.tab; render(true); return; }
+    if (tabEl && state.imp?.check) { state.imp.activeTab = tabEl.dataset.tab; render(false); return; }
 
-    // 合并勾选行
+    const pgBtn = e.target.closest('[data-pg-go]');
+    if (pgBtn && state.imp) {
+      const kind = pgBtn.dataset.pgGo;
+      const val = Number(pgBtn.dataset.pgVal);
+      if (kind === 'err') state.imp.errPage = val;
+      else if (kind === 'ready') state.imp.readyPage = val;
+      render(false);
+      return;
+    }
+
     const mBtn = e.target.closest('[data-merge-grp]');
-    if (mBtn && state.modal?.check) {
-      const g = state.modal.check.suspectGroups.find(x => x.id === mBtn.dataset.mergeGrp);
+    if (mBtn && state.imp?.check) {
+      const g = state.imp.check.suspectGroups.find(x => x.id === mBtn.dataset.mergeGrp);
       if (g && g.checkedIds.length >= 2) {
         const picked = g.items.filter(it => g.checkedIds.includes(it.id));
         const kept = g.items.filter(it => !g.checkedIds.includes(it.id));
@@ -657,29 +790,36 @@
         kept.splice(Math.max(0, firstIdx), 0, mergedItem);
         g.items = kept;
         g.checkedIds = [];
+        g.confirmed = true;
         render(false);
       }
       return;
     }
 
-    // 拆分已合并行
+    const cBtn = e.target.closest('[data-confirm-grp]');
+    if (cBtn && state.imp?.check) {
+      const g = state.imp.check.suspectGroups.find(x => x.id === cBtn.dataset.confirmGrp);
+      if (g) {
+        g.confirmed = true;
+        render(false);
+      }
+      return;
+    }
+
     const sBtn = e.target.closest('[data-split-grp]');
-    if (sBtn && state.modal?.check) {
-      const g = state.modal.check.suspectGroups.find(x => x.id === sBtn.dataset.splitGrp);
+    if (sBtn && state.imp?.check) {
+      const g = state.imp.check.suspectGroups.find(x => x.id === sBtn.dataset.splitGrp);
       const itId = sBtn.dataset.splitIt;
       if (g) {
         const idx = g.items.findIndex(it => it.id === itId);
         if (idx >= 0) {
           const target = g.items[idx];
           const expanded = [];
-          if (target.existingStudent) {
-            expanded.push({ id: 'IT-S-' + Date.now() + '-e', existingStudent: target.existingStudent, rows: [] });
-          }
-          target.rows.forEach((r, k) => {
-            expanded.push({ id: 'IT-S-' + Date.now() + '-' + k, existingStudent: null, rows: [r] });
-          });
+          if (target.existingStudent) expanded.push({ id: 'IT-S-' + Date.now() + '-e', existingStudent: target.existingStudent, rows: [] });
+          target.rows.forEach((r, k) => expanded.push({ id: 'IT-S-' + Date.now() + '-' + k, existingStudent: null, rows: [r] }));
           g.items.splice(idx, 1, ...expanded);
           g.checkedIds = g.checkedIds.filter(id => id !== itId);
+          g.confirmed = true;
           render(false);
         }
       }
@@ -690,58 +830,138 @@
     if (!actEl) return;
     const act = actEl.dataset.act;
 
-    if (act === 'query') render();
-    else if (act === 'reset-filter') { state.filters = { grade: '', className: '', keyword: '' }; render(); }
+    if (act === 'query') render(false);
+    else if (act === 'reset-filter') { state.filters = { grade: '', className: '', keyword: '' }; render(false); }
     else if (act === 'download-tpl') downloadTemplate();
     else if (act === 'reset-data') {
       state.confirmDialog = {
         title: '确认恢复', text: '确认恢复初始示例数据吗？确认后不可取消！',
-        onOk: () => { state.students = seedStudents(); saveStudents(state.students); state.confirmDialog = null; toast('已恢复初始示例数据'); render(); }
+        onOk: () => { state.students = seedStudents(); saveStudents(state.students); state.confirmDialog = null; toast('已恢复初始示例数据'); render(false); }
       };
       render(false);
     } else if (act === 'open-import') {
-      state.modal = { step: 1, rawRows: [], showPreview: false, check: null, activeTab: 'suspect', result: null };
+      state.view = 'import';
+      state.imp = createImpState();
       render(true);
-    } else if (act === 'close-import' || act === 'finish-import') { state.modal = null; render(); }
-    else if (act === 'toggle-preview') { state.modal.showPreview = !state.modal.showPreview; render(false); }
-    else if (act === 'load-demo') {
-      const check = runPrecheck(DEMO_ROWS, state.students);
-      state.modal.rawRows = DEMO_ROWS; state.modal.check = check; state.modal.step = 2;
-      state.modal.activeTab = check.suspectGroups.length ? 'suspect' : 'ready';
+    } else if (act === 'back-list') {
+      requestLeaveImport(() => {
+        if (DIRECT_IMPORT && parent !== window) {
+          try { parent.postMessage({ channel: 'zxh-batch-import', type: 'close' }, location.origin); } catch {}
+          return;
+        }
+        state.view = 'list'; state.imp = null; render(true);
+      });
+    } else if (act === 'load-demo') {
+      loadDemoTable();
+    } else if (act === 'choose-csv') {
+      document.getElementById('stu-csv-file')?.click();
+    } else if (act === 'clear-file') {
+      if (state.imp) { state.imp.pendingFileName = ''; state.imp.pendingRows = null; render(false); }
+    } else if (act === 'start-precheck') {
+      if (!state.imp) return;
+      if (!state.imp.schoolYear) { toast('请选择名单归属学年'); return; }
+      if (!state.imp.pendingFileName || !state.imp.pendingRows?.length) { toast('请先上传xlsx文件'); return; }
+      const baseList = state.imp.pendingRows === DEMO_ROWS ? seedStudents() : state.students;
+      const check = runPrecheck(state.imp.pendingRows, baseList);
+      state.imp.fileName = state.imp.pendingFileName;
+      state.imp.rawRows = state.imp.pendingRows;
+      state.imp.check = check;
+      state.imp.emptyTabs = { suspect: false, error: false, ready: false };
+      state.imp.activeTab = check.suspectGroups.length ? 'suspect' : (check.errors.length ? 'error' : 'ready');
+      state.imp.errPage = 1;
+      state.imp.readyPage = 1;
       render(true);
-    } else if (act === 'choose-csv') document.getElementById('stu-csv-file')?.click();
-    else if (act === 'back-step1') { state.modal.step = 1; render(true); }
-    else if (act === 'download-errors') { if (state.modal?.check?.errors?.length) downloadErrors(state.modal.check.errors); }
-    else if (act === 'confirm-import') {
-      state.confirmDialog = { title: '确认导入', text: '确认按当前预检结果导入学生数据吗？确认后不可取消！', onOk: () => { state.confirmDialog = null; executeImport(); } };
+    } else if (act === 'reupload') {
+      state.confirmDialog = {
+        title: '确认重新上传',
+        text: '重新上传将清空当前已解析的数据与合并结果，确认继续吗？',
+        onOk: () => {
+          state.confirmDialog = null;
+          const prevYear = state.imp?.schoolYear || '';
+          state.imp = createImpState();
+          state.imp.schoolYear = prevYear;
+          render(true);
+        }
+      };
       render(false);
-    } else if (act === 'confirm-cancel') { state.confirmDialog = null; render(false); }
-    else if (act === 'confirm-ok') { state.confirmDialog?.onOk?.(); }
+    } else if (act === 'download-errors') {
+      if (state.imp?.check?.errors?.length) downloadErrors(state.imp.check.errors);
+    } else if (act === 'confirm-import') {
+      const et = state.imp.emptyTabs || { suspect: false, error: false, ready: false };
+      const activeSuspects = et.suspect ? [] : state.imp.check.suspectGroups;
+      const unconfirmed = activeSuspects.filter(g => !g.confirmed);
+      if (unconfirmed.length > 0) {
+        state.imp.activeTab = 'suspect';
+        render(false);
+        setTimeout(() => {
+          document.getElementById('dup-grp-' + unconfirmed[0].id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 40);
+        toast(`还有 ${unconfirmed.length} 组疑似重复学生待确认，请先核对确认后再导入`);
+        return;
+      }
+      const stats = calcExpectStats({
+        suspectGroups: activeSuspects,
+        errors: et.error ? [] : state.imp.check.errors,
+        directReady: et.ready ? [] : state.imp.check.directReady
+      });
+      state.confirmDialog = {
+        title: '确认导入',
+        text: `本次预计新增学生${stats.expectNew}人（不含合并系统已有学生），无法导入的校验异常学生有${stats.errorCount}人。确认按当前结果导入学生数据吗？确认后不可撤回！`,
+        onOk: () => { state.confirmDialog = null; executeImport(); }
+      };
+      render(false);
+    } else if (act === 'confirm-cancel') {
+      state.confirmDialog = null; render(false);
+    } else if (act === 'confirm-ok') {
+      state.confirmDialog?.onOk?.();
+    }
   });
 
   document.addEventListener('change', e => {
     const f = e.target.closest('[data-filter]');
-    if (f) { state.filters[f.dataset.filter] = f.value; if (f.tagName === 'SELECT') render(); return; }
+    if (f) { state.filters[f.dataset.filter] = f.value; if (f.tagName === 'SELECT') render(false); return; }
+
+    const sz = e.target.closest('[data-pg-size]');
+    if (sz && state.imp) {
+      if (sz.dataset.pgSize === 'err') { state.imp.errSize = Number(sz.value) || 10; state.imp.errPage = 1; }
+      else if (sz.dataset.pgSize === 'ready') { state.imp.readySize = Number(sz.value) || 10; state.imp.readyPage = 1; }
+      render(false);
+      return;
+    }
+
+    if (e.target.matches('[data-imp-year]') && state.imp) {
+      state.imp.schoolYear = e.target.value;
+      render(false);
+      return;
+    }
 
     if (e.target.id === 'stu-csv-file') {
       const file = e.target.files?.[0]; e.target.value = '';
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const rows = parseCSV(String(reader.result || ''));
-        if (!rows.length) { toast('未解析到有效学生数据行'); return; }
-        const check = runPrecheck(rows, state.students);
-        state.modal.rawRows = rows; state.modal.check = check; state.modal.step = 2;
-        state.modal.activeTab = check.suspectGroups.length ? 'suspect' : 'ready';
-        render(true);
-      };
-      reader.readAsText(file, 'utf-8');
+      if (!file || !state.imp) return;
+      if (file.size > 10 * 1024 * 1024) { toast('只能上传不超过10M的文件'); return; }
+      const lower = file.name.toLowerCase();
+      if (!/\.(xlsx|xls|csv)$/.test(lower)) { toast('只能上传xlsx文件'); return; }
+      if (/\.csv$/.test(lower)) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const rows = parseCSV(String(reader.result || ''));
+          if (!rows.length) { toast('未解析到有效学生数据行'); return; }
+          state.imp.pendingFileName = file.name;
+          state.imp.pendingRows = rows;
+          render(false);
+        };
+        reader.readAsText(file, 'utf-8');
+      } else {
+        state.imp.pendingFileName = file.name;
+        state.imp.pendingRows = DEMO_ROWS;
+        render(false);
+      }
       return;
     }
 
     const chkGrp = e.target.dataset.chkGrp;
-    if (chkGrp && state.modal?.check) {
-      const g = state.modal.check.suspectGroups.find(x => x.id === chkGrp);
+    if (chkGrp && state.imp?.check) {
+      const g = state.imp.check.suspectGroups.find(x => x.id === chkGrp);
       const itId = e.target.dataset.chkIt;
       if (g && itId) {
         if (e.target.checked) { if (!g.checkedIds.includes(itId)) g.checkedIds.push(itId); }
@@ -757,12 +977,51 @@
   });
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.matches('[data-filter="keyword"]')) render();
-    else if (e.key === 'Escape') {
-      if (state.confirmDialog) { state.confirmDialog = null; render(false); }
-      else if (state.modal) { state.modal = null; render(); }
+    if (e.key === 'Enter' && e.target.matches('[data-filter="keyword"]')) render(false);
+    else if (e.key === 'Escape' && state.confirmDialog) { state.confirmDialog = null; render(false); }
+  });
+
+  function loadDemoTable() {
+    if (!state.imp) state.imp = createImpState();
+    state.view = 'import';
+    if (!state.imp.schoolYear) state.imp.schoolYear = SCHOOL_YEARS[0];
+    const check = runPrecheck(DEMO_ROWS, seedStudents());
+    state.imp.pendingFileName = '学生信息模板_演示数据.xlsx';
+    state.imp.pendingRows = DEMO_ROWS;
+    state.imp.fileName = '学生信息模板_演示数据.xlsx';
+    state.imp.rawRows = DEMO_ROWS;
+    state.imp.check = check;
+    state.imp.emptyTabs = { suspect: false, error: false, ready: false };
+    state.imp.activeTab = check.suspectGroups.length ? 'suspect' : (check.errors.length ? 'error' : 'ready');
+    state.imp.errPage = 1;
+    state.imp.readyPage = 1;
+    render(true);
+  }
+
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data || e.data.channel !== 'zxh-batch-import') return;
+    const t = e.data.type;
+    if (t === 'load-demo') {
+      loadDemoTable();
+    } else if (t === 'empty-suspect' || t === 'empty-error' || t === 'empty-ready') {
+      if (!state.imp || !state.imp.check) loadDemoTable();
+      const tab = t.replace('empty-', '');
+      state.imp.emptyTabs = state.imp.emptyTabs || { suspect: false, error: false, ready: false };
+      state.imp.emptyTabs[tab] = true;
+      state.imp.activeTab = tab;
+      render(false);
+    } else if (t === 'restore-demo') {
+      if (!state.imp || !state.imp.check) { loadDemoTable(); return; }
+      state.imp.emptyTabs = { suspect: false, error: false, ready: false };
+      render(false);
     }
   });
+
+  window.UnifiedContent = {
+    requestLeave(fn) {
+      requestLeaveImport(() => { state.view = 'list'; state.imp = null; fn(); });
+    }
+  };
 
   render();
   try { if (parent !== window) parent.postMessage({ channel: 'zxh-content-v1', type: 'ready' }, location.origin); } catch {}

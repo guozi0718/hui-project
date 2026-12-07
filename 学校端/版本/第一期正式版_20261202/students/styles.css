@@ -68,7 +68,86 @@ html, body { margin: 0; padding: 0; background: #fff; color: var(--ink); font: 1
 
 .stu-empty { padding: 40px 16px; text-align: center; color: var(--ink-3); }
 
-/* 弹窗 */
+/* 批量导入独立子页面（成熟B端结构：极简顶栏 + 主内容区 + 底部固定操作栏） */
+.subpage { padding: 16px 24px 84px; max-width: 1140px; }
+.subpage-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #ebeff5;
+  flex-wrap: wrap;
+}
+.subpage-hd-l { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.subpage-hd-r { display: inline-flex; align-items: center; gap: 10px; }
+.subpage-back {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #4e5969;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.subpage-back:hover { background: #f2f5fa; color: var(--brand); }
+.subpage-title { margin: 0; font-size: 16px; font-weight: 600; color: #14263d; }
+.subpage-file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: #f2f5fa;
+  color: #4e5969;
+  font-size: 12px;
+}
+
+/* 底部固定操作栏 */
+.subpage-sticky-ft {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 200;
+  background: #fff;
+  border-top: 1px solid #e5e8ef;
+  box-shadow: 0 -4px 14px rgba(15, 23, 42, .06);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.subpage-summary { font-size: 13px; color: var(--ink-2); }
+.subpage-sticky-r { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+
+/* 标准表格分页栏（格式异常 / 校验无误 Tab） */
+.tbl-card { border: 1px solid #e5e8ef; border-radius: 6px; overflow: hidden; background: #fff; }
+.tbl-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border-top: 1px solid #eef1f6;
+  background: #fafbfd;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.tbl-pager-r { display: inline-flex; align-items: center; gap: 6px; }
+.tbl-pager select { height: 26px; padding: 0 6px; border: 1px solid #d5dce6; border-radius: 4px; background: #fff; font-size: 12px; }
+.tbl-pager .pg-btn { height: 26px; padding: 0 9px; border: 1px solid #d5dce6; border-radius: 4px; background: #fff; color: var(--ink); font-size: 12px; cursor: pointer; }
+.tbl-pager .pg-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+.tbl-pager .pg-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* 弹窗（仅用于二次确认框） */
 .mask { position: fixed; inset: 0; z-index: 3000; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .dlg { width: 880px; max-width: 96vw; max-height: 88vh; background: #fff; border-radius: 8px; box-shadow: 0 20px 54px rgba(15, 23, 42, .24); display: flex; flex-direction: column; overflow: hidden; }
 .dlg.sm { width: 432px; }
@@ -89,17 +168,97 @@ html, body { margin: 0; padding: 0; background: #fff; color: var(--ink); font: 1
 .step.done i { background: #e6f7ed; color: var(--brand); }
 .step-line { flex: 1; height: 1px; background: #e5e8ef; min-width: 16px; }
 
-/* Step 1 */
-.rules-box { background: #f8fafc; border: 1px solid #e6ebf2; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12px; color: var(--ink-2); line-height: 1.7; }
-.upload-zone { border: 1.5px dashed #c5d1e0; border-radius: 6px; padding: 22px 18px; text-align: center; background: #fcfdff; }
-.upload-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-.upload-sub { font-size: 12px; color: var(--ink-3); margin-top: 8px; }
-.sample-preview-box { margin-top: 14px; border: 1px solid #e5e8ef; border-radius: 6px; overflow: hidden; }
-.sample-preview-hd { padding: 8px 12px; background: #f5f7fa; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; color: #37465c; }
-.sample-preview-table-wrap { max-height: 200px; overflow: auto; }
-.mini-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.mini-table th, .mini-table td { padding: 7px 9px; border-bottom: 1px solid #eef1f6; text-align: left; white-space: nowrap; }
-.mini-table th { background: #f8fafc; color: #5c6b7f; position: sticky; top: 0; }
+/* Step 1：标准表单式导入配置（名单归属学年 + 下载模板 + 上传文件） */
+.imp-form-card { max-width: 680px; padding: 12px 4px 8px; }
+.imp-form-row { display: flex; align-items: flex-start; gap: 18px; margin-bottom: 24px; }
+.imp-form-lbl {
+  width: 112px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 14px;
+  line-height: 36px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.imp-form-lbl .req { color: #e34d59; margin-right: 4px; font-weight: 600; }
+.imp-form-ctrl { flex: 1; min-width: 0; }
+.imp-year-sel {
+  width: 100%;
+  max-width: 440px;
+  height: 36px;
+  padding: 0 32px 0 12px;
+  border: 1px solid #d5dce6;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.imp-year-sel.is-empty { color: #86909c; }
+.imp-year-sel:hover { border-color: #a6b2c2; }
+.imp-year-sel:focus { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(1, 162, 57, .14); }
+.imp-tpl-link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.imp-tpl-link:hover { color: var(--brand-hover); text-decoration: underline; }
+.imp-upload-btn {
+  min-width: 82px;
+  height: 36px;
+  padding: 0 22px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.imp-file-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: #f2fbf5;
+  border: 1px solid #cdeed7;
+  color: #14263d;
+  font-size: 13px;
+}
+.imp-file-clear {
+  border: 0;
+  background: transparent;
+  color: #86909c;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.imp-file-clear:hover { color: #d93025; }
+.imp-upload-hint {
+  margin-top: 12px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.imp-form-ft {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  max-width: 570px;
+  margin-top: 32px;
+  padding-top: 4px;
+}
+.imp-form-ft .btn { min-width: 76px; height: 34px; padding: 0 20px; font-size: 14px; }
+.imp-form-ft .btn.pri:disabled { background: #8fd6a8; border-color: #8fd6a8; opacity: 1; }
 
 /* Step 2：简洁 Tab + 紧凑分组表 */
 .imp-tabs { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #e5e8ef; margin-bottom: 12px; }
@@ -124,7 +283,9 @@ html, body { margin: 0; padding: 0; background: #fff; color: var(--ink); font: 1
   justify-content: space-between;
   gap: 10px;
 }
-.dup-grp-title { font-size: 13px; font-weight: 600; color: #14263d; display: inline-flex; align-items: center; gap: 8px; }
+.dup-grp-title { font-size: 13px; font-weight: 600; color: #14263d; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dup-grp-acts { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.dup-grp.is-pending { border-color: #f3d5a5; }
 .dup-grp-sub { font-size: 12px; font-weight: 400; color: var(--ink-3); }
 
 .dup-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }

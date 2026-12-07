@@ -1,0 +1,21 @@
+{
+  "release": "第二期正式版_20261207",
+  "releaseId": "school-phase2-20261207",
+  "date": "2026-12-07",
+  "endpoint": "school",
+  "repository": "guozi0718/hui-project",
+  "branch": "main",
+  "tag": "school-phase2-20261207",
+  "folder": "学校端/版本/第二期正式版_20261207",
+  "status": "第二期正式版",
+  "versionURL": "https://guozi0718.github.io/hui-project/%E5%AD%A6%E6%A0%A1%E7%AB%AF/%E7%89%88%E6%9C%AC/%E7%AC%AC%E4%BA%8C%E6%9C%9F%E6%AD%A3%E5%BC%8F%E7%89%88_20261207/index.html",
+  "routes": [
+    "school-feedback",
+    "family-notice",
+    "op-log",
+    "students",
+    "pickup",
+    "dismissal-records"
+  ],
+  "summary": "智小徽学校端第二期正式版（新增/优化：学生管理批量导入独立子页面与方案A防呆核对、考勤管理放学设置三级菜单与放学触发/记录三来源优先级规则）"
+}

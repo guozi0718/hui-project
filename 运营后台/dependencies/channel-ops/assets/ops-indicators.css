@@ -25,33 +25,18 @@
 .ops-indicators .oi-range label{display:flex;flex-direction:column;gap:4px;color:var(--t2)}
 .ops-indicators .oi-range small{color:var(--t3)}
 .ops-indicators .oi-error{color:var(--danger);width:100%}
-.ops-indicators .oi-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:16px 0}
-.ops-indicators .oi-metric{border:1px solid var(--line);border-left:3px solid var(--oi-color);border-radius:5px;padding:11px 10px;min-width:0;background:#fff}
-.ops-indicators .oi-metric.oi-cyan{--oi-color:var(--cyan)}.ops-indicators .oi-metric.oi-green{--oi-color:var(--brand)}.ops-indicators .oi-metric.oi-purple{--oi-color:var(--purple)}.ops-indicators .oi-metric.oi-blue{--oi-color:var(--blue)}.ops-indicators .oi-metric.oi-orange{--oi-color:var(--warn)}.ops-indicators .oi-metric.oi-teal{--oi-color:#0d9488}
-.ops-indicators .oi-metric-label{display:flex;align-items:center;color:var(--t2);gap:5px;white-space:nowrap;font-size:12px}
-.ops-indicators .oi-metric-label i{width:6px;height:6px;border-radius:50%;background:var(--oi-color);flex-shrink:0}
-.ops-indicators .oi-help{font-size:11.5px;color:var(--t3);cursor:help}
-.ops-indicators .oi-metric-value{margin:6px 0 3px;white-space:nowrap}
-.ops-indicators .oi-metric-value strong{font-size:21px;line-height:1.25}
-.ops-indicators .oi-metric-value small{margin-left:2px;color:var(--t2);font-size:12px}
-.ops-indicators .oi-metric p{font-size:11.5px;color:var(--t3);line-height:1.4;word-break:break-word}
-.ops-indicators .oi-subcard{border:1px solid var(--line);border-radius:6px;padding:15px;background:#fafbfd}
-.ops-indicators .oi-paid-groups{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
-.ops-indicators .oi-paid-group{background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px 14px}
-.ops-indicators .oi-paid-group-all{background:#fcfdff}
-.ops-indicators .oi-paid-group-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-.ops-indicators .oi-paid-group-hd strong{font-size:13px;color:var(--t1)}
-.ops-indicators .oi-scope-gray{border-color:#dcdfe6;color:var(--t2);background:#f2f5fa}
-.ops-indicators .oi-paid-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ops-indicators .oi-paid-card{background:#fafbfd;border:1px solid #eef0f4;border-radius:5px;padding:11px 12px;min-width:0}
-.ops-indicators .oi-paid-label{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:4px}
-.ops-indicators .oi-paid-main{font-size:20px;font-weight:700;color:var(--t1);margin:6px 0 6px;white-space:nowrap}
-.ops-indicators .oi-paid-split{font-size:11.5px;color:var(--t3);display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;line-height:1.5}
-.ops-indicators .oi-paid-ref b{color:#d93025;font-weight:600}
-.ops-indicators .oi-paid-ok b{color:var(--brand-d);font-weight:600}
-.ops-indicators .oi-paid-sep{color:#d0d5dd}
-@media(max-width:1180px){.ops-indicators .oi-paid-groups{grid-template-columns:1fr}}
-.ops-indicators .oi-summary-grid{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:0;margin-top:14px;overflow-x:auto}
+.ops-indicators .oi-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:18px 0}
+.ops-indicators .oi-metric{border:1px solid var(--line);border-left:3px solid var(--oi-color);border-radius:5px;padding:13px;min-width:0;background:#fff}
+.ops-indicators .oi-metric.oi-cyan{--oi-color:var(--cyan)}.ops-indicators .oi-metric.oi-green{--oi-color:var(--brand)}.ops-indicators .oi-metric.oi-purple{--oi-color:var(--purple)}.ops-indicators .oi-metric.oi-blue{--oi-color:var(--blue)}.ops-indicators .oi-metric.oi-orange{--oi-color:var(--warn)}
+.ops-indicators .oi-metric-label{display:flex;align-items:center;color:var(--t2);gap:6px;white-space:nowrap}
+.ops-indicators .oi-metric-label i{width:7px;height:7px;border-radius:50%;background:var(--oi-color)}
+.ops-indicators .oi-help{font-size:12px;color:var(--t3);cursor:help}
+.ops-indicators .oi-metric-value{margin:8px 0 3px;white-space:nowrap}
+.ops-indicators .oi-metric-value strong{font-size:25px;line-height:1.25}
+.ops-indicators .oi-metric-value small{margin-left:3px;color:var(--t2)}
+.ops-indicators .oi-metric p{font-size:12px;color:var(--t3);line-height:1.4}
+.ops-indicators .oi-subcard{border:1px solid var(--line);border-radius:5px;padding:15px;background:#fafbfd}
+.ops-indicators .oi-summary-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:14px}
 .ops-indicators .oi-summary-value{padding:10px 14px;border-right:1px solid var(--line);min-width:0}
 .ops-indicators .oi-summary-value:last-child{border-right:0}
 .ops-indicators .oi-summary-value>span{color:var(--t2);white-space:nowrap}
@@ -83,7 +68,8 @@
 .oi-modal-actions{display:flex;gap:8px;margin-left:auto}
 .oi-modal .oi-table{max-height:55vh;overflow:auto}
 .oi-modal .oi-table th,.oi-modal .oi-table td{white-space:nowrap}
-@media(max-width:1050px){.ops-indicators .oi-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-indicators .oi-state-grid{grid-template-columns:1fr}}
+@media(max-width:1450px){.ops-indicators .oi-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.ops-indicators .oi-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ops-indicators .oi-summary-value{border-bottom:1px solid var(--line)}}
+@media(max-width:1050px){.ops-indicators .oi-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-indicators .oi-state-grid{grid-template-columns:1fr}.ops-indicators .oi-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){body:has(.ops-indicators){min-width:0}body:has(.ops-indicators) .sd,body:has(.ops-indicators) .fab{display:none}body:has(.ops-indicators) .main{margin-left:0}body:has(.ops-indicators) .hd{padding:0 12px}body:has(.ops-indicators) .hd-r{display:none}body:has(.ops-indicators) .content{padding:0 10px 18px}body:has(.ops-indicators) .card{padding:14px}.ops-indicators .oi-title,.ops-indicators .oi-section-head{flex-direction:column}.ops-indicators .oi-filter-row{grid-template-columns:1fr}.ops-indicators .oi-metrics,.ops-indicators .oi-summary-grid,.ops-indicators .oi-claim-grid{grid-template-columns:1fr 1fr}.ops-indicators .oi-period-tools{justify-content:flex-start}.oi-modal-summary{flex-wrap:wrap}.oi-modal-actions{width:100%;margin-left:0}}
 
 .ops-indicators .oi-field .combo-select{width:100%;min-width:0;max-width:none}

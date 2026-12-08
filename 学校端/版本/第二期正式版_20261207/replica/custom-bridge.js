@@ -268,7 +268,9 @@
   // 4.5 恢复原「演示说明」浮窗（不展示任何网络相关异常按钮，按当前所在页面动态展示业务说明与必要演示操作）
   var lastDemoKey = '';
   function getDemoSpec() {
-    var h = (location.hash || '').replace(/^#/, '').split('?')[0] || '/home';
+    var rawH = (location.hash || '').replace(/^#/, '').split('?')[0] || '/home';
+    var h = rawH.replace(/^\/?https?:\/\/[^/]+/, '') || '/home';
+    if (h[0] !== '/') h = '/' + h;
     if (activeKind === 'batch-import') {
       return {
         key: 'batch-import',
@@ -297,7 +299,7 @@
         acts: ''
       };
     }
-    if (activeKind === 'op-log' || h === '/operationLog') {
+    if (activeKind === 'op-log' || /(^|\/)operationLog$/.test(h)) {
       return {
         key: 'op-log',
         t: '操作日志',
@@ -305,7 +307,15 @@
         acts: ''
       };
     }
-    if (h === '/transportSettings') {
+    if (/(^|\/)dossierMgmt$/.test(h)) {
+      return {
+        key: 'dossierMgmt',
+        t: '学校档案（第二期）',
+        d: '【收货信息默认规则（第二期优化）】\n1. 删除默认收货信息后，若列表已有其他收货信息，下一条自动变为默认收货信息；若列表已为空，后续新增的收货信息自动设为默认收货信息。\n2. 支持点击「设为默认」切换默认收货信息，默认状态互斥，列表非空时始终有且仅有 1 条默认收货信息。',
+        acts: ''
+      };
+    }
+    if (/(^|\/)transportSettings$/.test(h)) {
       return {
         key: 'transportSettings',
         t: '放学设置（第二期）',
@@ -313,7 +323,7 @@
         acts: ''
       };
     }
-    if (h === '/dismissalRecord') {
+    if (/(^|\/)dismissalRecord$/.test(h)) {
       return {
         key: 'dismissalRecord',
         t: '放学记录（第二期）',

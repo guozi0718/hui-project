@@ -531,8 +531,29 @@
       persistDB();
       return ok(DB.userInfo);
     }
+    // 收货信息默认状态一致性保障（第二期优化：默认互斥且列表非空时有且仅有一个默认）
+    function ensureSingleDefaultAddress(preferredId) {
+      if (!Array.isArray(DB.addresses) || DB.addresses.length === 0) return;
+      DB.addresses.forEach(function (a) {
+        if (!a.id || !String(a.id).trim()) a.id = nextId();
+      });
+      if (preferredId !== undefined && preferredId !== null && String(preferredId).trim()) {
+        var found = DB.addresses.find(function (a) { return String(a.id) === String(preferredId); });
+        if (found) {
+          DB.addresses.forEach(function (a) { a.defaulted = String(a.id) === String(found.id) ? '1' : '0'; });
+          return;
+        }
+      }
+      var firstDef = DB.addresses.find(function (a) { return String(a.defaulted) === '1' || a.defaulted === true; });
+      var winnerId = firstDef ? String(firstDef.id) : String(DB.addresses[0].id);
+      DB.addresses.forEach(function (a) {
+        a.defaulted = String(a.id) === winnerId ? '1' : '0';
+      });
+    }
+
     if (p === '/api/scReceiverAddress/schoolDetailById') return ok(DB.schoolDetail);
     if (p === '/api/scReceiverAddress/page') {
+      ensureSingleDefaultAddress();
       return ok(paginate(DB.addresses, params));
     }
     if (p.indexOf('/api/scReceiverAddress/detailById/') === 0) {
@@ -543,9 +564,18 @@
       if (!String(b.receiverName || '').trim()) return fail('收货人不能为空');
       if (!/^1\d{10}$/.test(String(b.receiverPhone || '').trim())) return fail('请输入正确的11位收货人联系方式');
       if (!String(b.receiverDetailAddr || '').trim()) return fail('收货地址不能为空');
-      if (String(b.defaulted) === '1' || b.defaulted === true) DB.addresses.forEach(function (a) { a.defaulted = '0'; });
-      var na = Object.assign({ id: nextId(), schoolId: '2094347208544206848', defaulted: DB.addresses.length ? '0' : '1' }, b);
-      DB.addresses.unshift(na);
+      var hasDefault = DB.addresses.some(function (a) { return String(a.defaulted) === '1' || a.defaulted === true; });
+      var wantDefault = DB.addresses.length === 0 || !hasDefault || String(b.defaulted) === '1' || b.defaulted === true;
+      var cleanPayload = Object.assign({}, b);
+      if (!cleanPayload.id || !String(cleanPayload.id).trim()) delete cleanPayload.id;
+      var na = Object.assign({ id: nextId(), schoolId: '2094347208544206848' }, cleanPayload, {
+        receiverName: String(b.receiverName).trim(),
+        receiverPhone: String(b.receiverPhone).trim(),
+        receiverDetailAddr: String(b.receiverDetailAddr).trim(),
+        defaulted: wantDefault ? '1' : '0'
+      });
+      DB.addresses.push(na);
+      ensureSingleDefaultAddress(wantDefault ? na.id : null);
       persistDB();
       return ok(na);
     }
@@ -553,17 +583,20 @@
       var targetAddr = DB.addresses.find(function (a) { return String(a.id) === String(b.id || tailId); });
       if (!targetAddr) return fail('未找到该收货地址');
       if (b.receiverPhone !== undefined && !/^1\d{10}$/.test(String(b.receiverPhone).trim())) return fail('请输入正确的11位手机号');
-      if (String(b.defaulted) === '1' || b.defaulted === true || p.indexOf('default') >= 0) {
-        DB.addresses.forEach(function (a) { a.defaulted = '0'; });
-        targetAddr.defaulted = '1';
-      }
-      Object.assign(targetAddr, b);
+      var isSetDefault = String(b.defaulted) === '1' || b.defaulted === true || p.indexOf('default') >= 0;
+      var prevDefaulted = targetAddr.defaulted;
+      var patch = Object.assign({}, b);
+      if (patch.defaulted === undefined || patch.defaulted === null || patch.defaulted === '') delete patch.defaulted;
+      Object.assign(targetAddr, patch);
+      if (!isSetDefault) targetAddr.defaulted = prevDefaulted;
+      ensureSingleDefaultAddress(isSetDefault ? targetAddr.id : null);
       persistDB();
       return ok(targetAddr);
     }
     if (p.indexOf('/api/scReceiverAddress/deleteById/') === 0 || p === '/api/scReceiverAddress/delete') {
       var delAid = tailId || b.id;
       DB.addresses = DB.addresses.filter(function (a) { return String(a.id) !== String(delAid); });
+      ensureSingleDefaultAddress();
       persistDB();
       return ok(true);
     }

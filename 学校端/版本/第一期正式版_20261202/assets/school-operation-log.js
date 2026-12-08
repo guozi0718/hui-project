@@ -15,7 +15,7 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
 
-  const isBizNo = t => /^(SS|RO|RT|PM|RA|WD|FH)\d|^VF-/.test(String(t || ''));
+  const isBizNo = t => /^(SS|RO|RT|PM|RA|WD|FH)\d|^VF-|^[PTSA][WJ]\d{8}$/.test(String(t || ''));
 
   const TAG_MAP = {
     '发布通知': 'tag-on',
@@ -180,7 +180,7 @@
         actorName: '赵先生',
         end: '家长端',
         type: '反馈追问',
-        target: `家长端 - 赵先生（${SCHOOL_NAME}）`,
+        target: 'PW26000018',
         detail: '追问产品体验反馈（第2轮）：今早07:55仍延迟至07:58收到到校推送，设备号已附截图。（附图1张）',
         ip: '112.97.62.145'
       },
@@ -220,7 +220,7 @@
         actorName: '赵先生',
         end: '家长端',
         type: '提出反馈',
-        target: `家长端 - 赵先生（${SCHOOL_NAME}）`,
+        target: 'PW26000018',
         detail: '提交产品体验反馈：校徽定位轨迹在早高峰进校门时偶尔延迟2分钟推送，麻烦排查。（附图1张）',
         ip: '112.97.62.145'
       },
@@ -230,7 +230,7 @@
         actorName: '陈校长',
         end: '学校端',
         type: '提出反馈',
-        target: `学校端 - 陈校长（${SCHOOL_NAME}）`,
+        target: 'SW26000012',
         detail: '提交异常问题：学校端查看已发通知未读名单时，筛选年级后翻页偶尔回到第一页。（附图1张）',
         ip: '183.129.160.44'
       },
@@ -240,7 +240,7 @@
         actorName: '王芳',
         end: '教师端',
         type: '提出反馈',
-        target: `教师端 - 王芳（${SCHOOL_NAME}）`,
+        target: 'TJ26000009',
         detail: '提交功能建议：希望教师端发布家校通知时支持按未读家长一键发送二次提醒。（附图0张）',
         ip: '223.104.212.88'
       },
@@ -250,7 +250,7 @@
         actorName: '孙女士',
         end: '家长端',
         type: '反馈追问',
-        target: `家长端 - 孙女士（${SCHOOL_NAME}）`,
+        target: 'PJ26000023',
         detail: '追问功能建议（第1轮）：希望家长端放学接送提醒能支持自定义提前10分钟播报。（附图0张）',
         ip: '112.97.65.19'
       },
@@ -260,7 +260,7 @@
         actorName: '孙女士',
         end: '家长端',
         type: '提出反馈',
-        target: `家长端 - 孙女士（${SCHOOL_NAME}）`,
+        target: 'PJ26000023',
         detail: '提交功能建议：家长端查看考勤打卡记录时，建议支持按月份切换统计视图。（附图1张）',
         ip: '112.97.65.19'
       }
@@ -848,9 +848,14 @@
         const end = normalizeEnd(entry.end, meta.v);
         let target = String(entry.target || entry.object || '').trim();
         if (!target) {
-          target = (type === '提出反馈' || type === '反馈追问')
-            ? `${end} - ${meta.n}（${SCHOOL_NAME}）`
-            : `${SCHOOL_NAME} - 未命名通知`;
+          if (type === '提出反馈' || type === '反馈追问') {
+            const pfx = end === '家长端' ? 'P' : end === '教师端' ? 'T' : 'S';
+            const kindCh = String(entry.detail || '').includes('功能建议') ? 'J' : 'W';
+            const yy = String(new Date().getFullYear()).slice(-2);
+            target = `${pfx}${kindCh}${yy}${String(Date.now() % 1000000).padStart(6, '0')}`;
+          } else {
+            target = `${SCHOOL_NAME} - 未命名通知`;
+          }
         } else if (
           ['发布通知', '发布定时通知', '修改通知', '删除通知', '删除定时通知'].includes(type) &&
           !target.includes(' - ')

@@ -58,7 +58,13 @@
   ['replied',{feedbackNo:'PW26000002',feedbackType:'问题反馈',content:'孩子明明 7:40 就进校了，到校提醒 8 点才收到，最近一周有两三次这样，麻烦看看。',status:'已回复',createdAt:'2026-07-02T19:45:00+08:00',displayTime:'07-02 19:45',studentName:'林晓宁',schoolName:'市实验二小',reply:'您好，经排查为雨天网络波动导致个别到校记录延迟上传，已于 7月3日优化重传策略；如再遇到延迟欢迎随时反馈。',replyAt:'2026-07-03T15:26:00+08:00',withImage:true}],
 
  ].map(([key,value])=>[key,makeRecord(value)]);
+ const FB_STORE_KEY='hui-project:miniapp:feedback:v1:'+role;
  const records=Object.fromEntries(seed.map(([,record])=>[record.feedbackNo,record])),order=seed.map(([,record])=>record.feedbackNo);
+ let submitting=false;
+ function persistFeedback(){try{localStorage.setItem(FB_STORE_KEY,JSON.stringify({order,records}));}catch{}}
+ function hydrateFeedback(){try{const saved=JSON.parse(localStorage.getItem(FB_STORE_KEY)||'null');if(!saved||!Array.isArray(saved.order)||!saved.records)return;const extra=[];for(const no of saved.order){const rec=saved.records[no];if(rec&&rec.feedbackNo){records[no]=rec;if(!order.includes(no))extra.push(no);}}if(extra.length)order.unshift(...extra);}catch{}}
+ hydrateFeedback();
+ window.addEventListener('storage',e=>{if(e.key===FB_STORE_KEY){hydrateFeedback();renderList();}});
  function notify(message){clearTimeout(timer);notice.textContent=message;notice.hidden=false;timer=setTimeout(()=>notice.hidden=true,2400);}
  function clearDialogMode(){overlay.classList.remove('hf-feedback-overlay');dialog.classList.remove('hf-feedback-page');}
  function show(title,body){clearDialogMode();previousFocus=document.activeElement;dialog.innerHTML='<div class="hf-dialog-head"><span id="hf-dialog-title">'+esc(title)+'</span><button class="hf-close" aria-label="关闭弹窗" onclick="hfClose()">×</button></div>'+'<div class="hf-dialog-body">'+body+'</div>';const footer=dialog.querySelector('.hf-form-actions');if(footer)dialog.append(footer);dialog.setAttribute('aria-labelledby','hf-dialog-title');overlay.hidden=false;dialog.focus();}
@@ -196,6 +202,7 @@ window.fbShot=function(){hfPreview(0);};
  window.hfCountContent=function(input,markDirty=true){const count=Array.from(input.value).length;const counter=$('fb-count');if(counter)counter.textContent=count+'/500';if(markDirty)formDirty=true;};
  function renderUploads(){$('hf-uploads').innerHTML=upload.map((item,i)=>'<div class="hf-upload-item"><img src="'+esc(item.previewSrc)+'" alt="待提交截图"><button aria-label="移除第'+(i+1)+'张图片" onclick="hfRemoveUpload('+i+')">×</button></div>').join('')+(upload.length<9?'<button class="hf-upload-add" aria-label="添加图片" onclick="document.getElementById(\'hf-file\').click()">＋</button>':'');} window.hfRemoveUpload=function(i){upload.splice(i,1);formDirty=true;renderUploads();};
  window.feedbackSubmit=function(){
+  if(submitting)return;
   const identity=currentSubmitIdentity();if(!identity.valid){notify(role==='parent'?(identity.studentStatus==='在读'?'当前家长或孩子关联信息不完整，暂不能提交':'所选孩子当前状态为'+identity.studentStatus+'，暂不能提交'):'无法读取当前教师信息，暂不能提交');return;}
   if($('hf-basic-school')?.textContent!==identity.schoolName||$('hf-basic-person')?.textContent!==identity.personName){notify('当前登录信息已变化，请重新打开表单');return;}
   const input=$('fb-txt'),text=input.value.trim();if(!text){notify('请填写反馈内容');input.focus();return;}if(Array.from(input.value).length>500){notify('反馈内容最多500字');input.focus();return;}
@@ -203,7 +210,7 @@ window.fbShot=function(){hfPreview(0);};
   const attachments=upload.map((item,index)=>attachmentRef({feedbackNo,messageId,index,fileName:item.fileName,mimeType:item.mimeType,byteSize:item.byteSize,previewSrc:item.previewSrc,localPreview:true},createdAt));
   const firstMessage={messageId,feedbackNo,messageType:'首条反馈',authorAccountId:actor.accountId,authorRole:role,authorNameSnapshot:actor.nameSnapshot,receiverAccountId:null,receiverOrganizationId:receiver.receiverOrganizationId,content:text,attachments,serverSequence:1,createdAt,displayTime:timeLabel(now),version:1,readFact:'已读',requestId};
   records[feedbackNo]={feedbackNo,sourceRole:role,sourceChannel:'mini-program',submitterAccountId:actor.accountId,submitterNameSnapshot:actor.nameSnapshot,submitterPhoneSnapshot:actor.phoneSnapshot,regionId:school.regionId,regionNameSnapshot:school.regionNameSnapshot,schoolId:school.schoolId,schoolNameSnapshot:school.schoolNameSnapshot,studentId:student?.studentId||null,studentNameSnapshot:student?.studentNameSnapshot||null,studentSnapshot:student,feedbackType:type,title:null,firstContent:text,attachments,createdAt,updatedAt:createdAt,status:'待回复',version:1,receiverRole:receiver.receiverRole,receiverOrganizationId:receiver.receiverOrganizationId,receiverOrganizationName:receiver.receiverOrganizationName,receiverAccountId:null,receiverHistory:[{assignmentId:feedbackNo+'-ASG-001',fromOrganizationId:null,toOrganizationId:receiver.receiverOrganizationId,toRole:receiver.receiverRole,schoolConfigVersion:'DEMO-SCHOOL-CONFIG-V1',reason:'首次提交受理分配',assignedAt:createdAt,eventId:feedbackNo+'-EVT-ASSIGN-001'}],messages:[firstMessage],notifications:[],auditEvents:[{eventId:feedbackNo+'-EVT-CREATE',feedbackNo,messageId,actorAccountId:actor.accountId,actorNameSnapshot:actor.nameSnapshot,actorRole:role,sourceChannel:'mini-program',action:'feedback_created',occurredAt:createdAt,result:'success',previousVersion:null,newVersion:1,requestId}],requestId};
-  order.unshift(feedbackNo);emptyPreview=false;filter='all';formDirty=false;hfClose(true);go('sc-fblist');renderList();notify('反馈已提交（离线演示，编号仅供原型展示）');
+  submitting=true;try{order.unshift(feedbackNo);persistFeedback();window.MiniappStateHub?.log('客户反馈','提交反馈',feedbackNo+' · '+type);emptyPreview=false;filter='all';formDirty=false;hfClose(true);go('sc-fblist');renderList();notify('反馈已提交，编号 '+feedbackNo);}finally{submitting=false;}
  }; const originalGo=window.go;window.go=function(id){if(!overlay.hidden&&!hfClose())return;originalGo(id);if(id==='sc-fblist')renderList();};
  window.hfBackToMe=()=>{
   if(typeof window.go!=='function')return;

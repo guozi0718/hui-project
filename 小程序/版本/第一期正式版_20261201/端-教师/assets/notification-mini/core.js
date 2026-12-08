@@ -92,7 +92,7 @@
     n.updated=old?.updated||!!(old?.status==='published'&&(counts(old).students.read+counts(old).teachers.read)>0);
     n.history=clone(old?.history||[]);
     writeLog(n,a,old?(old.status==='draft'&&n.status!=='draft'?'发布通知':'修改通知'):(n.status==='draft'?'保存草稿':'发布通知'),at,old?'跨端共用同一通知；保留创建来源与回执':'通知归属 '+school(n.schoolId).name);
-    const isEditPublished=!!(old&&old.status==='published');if(old)db.notices[db.notices.indexOf(old)]=n;else db.notices.unshift(n);if(!isEditPublished)syncMessages(db,at);db.revision++;return {ok:true,notice:clone(n)};
+    const isEditPublished=!!(old&&old.status==='published');if(old)db.notices[db.notices.indexOf(old)]=n;else db.notices.unshift(n);if(!isEditPublished)syncMessages(db,at);db.revision++;root.MiniappStateHub?.log('家校通知',old?(old.status==='draft'&&n.status!=='draft'?'发布通知':'修改通知'):(n.status==='draft'?'保存草稿':n.status==='scheduled'?'创建定时通知':'发布通知'),n.title||n.id);return {ok:true,notice:clone(n)};
   }
   function manage(db,id,a,version,action,payload={},at=Date.now()){
     const n=db.notices.find(x=>x.id===id),ownerAction=n&&a.role==='teacher'&&n.creator===a.id&&['delete','cancel'].includes(action);if(!n||(!canManage(a,n)&&!ownerAction))return fail('PERMISSION','无权执行此操作');if(['delete','cancel'].includes(action)&&!canDelete(a,n))return fail('PERMISSION','仅通知发布人可以删除或取消定时');if(n.version!==version)return fail('CONFLICT','通知已变化，请刷新后重试',{current:clone(n)});
@@ -105,7 +105,7 @@
       db.deletedArchive??=[];
       db.deletedArchive.push({id:n.id,schoolId:n.schoolId,sourceStatus:n.status,deletedAt:at,deletedBy:{id:a.id,name:a.name,role:a.role},snapshot});
       if(index>=0)db.notices.splice(index,1);
-      db.revision++;return {ok:true,notice:clone(snapshot)};
+      db.revision++;root.MiniappStateHub?.log('家校通知','删除通知',snapshot.title||snapshot.id);return {ok:true,notice:clone(snapshot)};
     }
     else if(action==='cancel'){if(n.status!=='scheduled')return fail('STATE','仅待发送通知可取消定时');n.status='draft';n.config.scheduledAt='';}
     else if(action==='remind'){
@@ -162,7 +162,7 @@
     r.receiptActions??={};
     if(firstRead&&!r.receiptActions.read)r.receiptActions.read=actionSnapshot(db,n,r,'read',r.readAt,a);
     if(['confirm','sign'].includes(action)&&!r.receiptActions[action]){r.receiptActions[action]=actionSnapshot(db,n,r,action,action==='confirm'?r.confirmAt:r.signatures[0].at,a);if(action==='sign')r.signatures[0].operationId=r.receiptActions.sign.operationId;}
-    n.receipts[key]=r;ensureReceiptActions(db);db.revision++;return {ok:true,notice:clone(n)};
+    n.receipts[key]=r;ensureReceiptActions(db);db.revision++;if(['confirm','sign'].includes(action))root.MiniappStateHub?.log('家校通知',action==='confirm'?'确认收到':'手写签字确认',n.title||n.id);return {ok:true,notice:clone(n)};
   }
   function due(db,at=Date.now(),schoolId=null) {let changed=false;db.notices.forEach(n=>{if((!schoolId||n.schoolId===schoolId)&&n.status==='scheduled'&&Date.parse(n.config.scheduledAt)<=at){n.status='published';n.version++;n.publishedAt=at;n.rosterSnapshot=rosterSnapshot(n,at);n.deliveryWindow={startedAt:at,untilAt:Number.isFinite(Date.parse(n.config.deadlineAt||''))?Date.parse(n.config.deadlineAt):at+30*DAY_MS};writeLog(n,{name:'定时任务',role:'system'},'定时发布',at);changed=true;}});if(changed){syncMessages(db,at);db.revision++;}return changed;}
 

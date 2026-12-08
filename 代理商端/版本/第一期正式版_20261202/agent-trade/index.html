@@ -3937,7 +3937,7 @@ function demoAgClaimReset(){try{localStorage.removeItem(CLAIM_KEY)}catch(e){}AG_
    数据见 assets/trade-data.js「代理商操作日志」（agLogs）
    ================================================================= */
 var LG={q:'',tp:'',ac:'',dt:'m'};   // 审计日志默认有界查询：默认近 30 天，不设「全部时间」
-const T_AGLOG={'查看手机号':'tag-blue','确认下单':'tag-blue','发起退款':'tag-warn','批次发货':'tag-cyan','取消办理':'tag-off','申请退款':'tag-warn','撤回退款申请':'tag-off','提现申请':'tag-purple','撤回提现申请':'tag-off','收款账户':'tag-cyan','角色管理':'tag-cyan','账号管理':'tag-cyan','导出数据':'tag-blue','查看证件照':'tag-blue','下载矢量文件':'tag-purple','代发通知':'tag-on','定时代发通知':'tag-blue','修改通知':'tag-warn','删除通知':'tag-danger','新增客服':'tag-on','编辑客服':'tag-blue','删除客服':'tag-danger','关联学校':'tag-cyan','设置默认客服':'tag-warn','回复学校反馈':'tag-blue','提交代理商反馈':'tag-on','追问代理商反馈':'tag-warn','新增学校客户':'tag-on','编辑学校客户':'tag-blue','学校合同管理':'tag-cyan','考勤设备配置':'tag-blue'};
+const T_AGLOG={'查看手机号':'tag-blue','确认下单':'tag-blue','发起退款':'tag-warn','批次发货':'tag-cyan','取消办理':'tag-off','申请退款':'tag-warn','撤回退款申请':'tag-off','提现申请':'tag-purple','撤回提现申请':'tag-off','收款账户':'tag-cyan','角色管理':'tag-cyan','账号管理':'tag-cyan','导出数据':'tag-blue','查看证件照':'tag-blue','下载矢量文件':'tag-purple','代发通知':'tag-on','代发定时通知':'tag-blue','修改通知':'tag-warn','删除通知':'tag-danger','删除定时通知':'tag-danger','新增代理商客服':'tag-on','编辑客服':'tag-blue','删除客服':'tag-danger','修改关联学校':'tag-cyan','设置默认客服':'tag-warn','回复反馈':'tag-on','提出反馈':'tag-blue','反馈追问':'tag-warn','新增学校客户':'tag-on','编辑学校客户':'tag-blue','学校合同管理':'tag-cyan','考勤设备配置':'tag-blue'};
 CB_CFG['lg-tp']={opts:logTypeOpts(AG_LOG_TYPES),empty:'无匹配操作类型',val:()=>LG.tp,onSet:v=>{LG.tp=v;renderLogs()}};
 const lgRank=o=>o.off?1:0,lgColl=new Intl.Collator('zh-CN');
 /* 操作人候选：本代理商的账号数据（不从日志去重；账号只有删除、没有停用），已删除的账号有过操作记录的排在末尾并标「已删除」；alias 为曾用名（日志里出现过的姓名快照） */

@@ -16,10 +16,17 @@
       'body.zxh-embed .sider, body.zxh-embed .topbar, body.zxh-embed .fab { display:none !important; }',
       'body.zxh-embed .layout { display:block !important; min-height:100vh !important; }',
       'body.zxh-embed .main { margin-left:0 !important; width:100% !important; min-height:100vh !important; }',
-      'body.zxh-embed .content, body.zxh-embed .pages { padding:16px 20px 28px !important; }'
+      'body.zxh-embed .content, body.zxh-embed .pages { padding:16px 20px 28px !important; }',
+      'body.zxh-embed > #demo-fab { position:fixed !important; top:14px !important; right:20px !important; z-index:900 !important; display:inline-flex !important; align-items:center; }',
+      'body.zxh-embed > #demo-fab .demo-pop { position:fixed !important; top:48px !important; right:20px !important; z-index:910 !important; }'
     ].join('\n');
     document.head.appendChild(style);
     document.body.classList.add('zxh-embed');
+    // 将原本放在 .topbar 内的 #demo-fab（演示说明）提升至 body，避免隐藏 .topbar 时把演示说明隐藏掉
+    const fab = document.getElementById('demo-fab');
+    if (fab && fab.parentElement !== document.body) {
+      document.body.appendChild(fab);
+    }
   }
 
   const OPLOG_KEY = 'zxh-unified-oplog-agent';
@@ -38,7 +45,7 @@
       ip: '115.236.18.57',
       type: '代发通知',
       target: '示范小学 - 2026年秋季校园开放日邀请函',
-      detail: '通知类型：美文通知；发布名义：示范小学（学校名义）；查收方式：签字；定时发送：关闭（立即发送）；正文：3块（含1图）；附件：2份（校园平面导览图.png、开放日日程安排链接）；发布对象：一年级1班等5个班（学生212人）、班主任组等2个教师组（教师28人）。'
+      detail: '通知类型：美文通知；发布名义：示范小学（学校名义）；查收方式：签字；定时发送：关闭（立即发送）；正文：3块（含1图）；附件：2份（校园平面导览图.png、开放日日程安排链接）；发布对象：学生212人，教师28人。'
     },
     {
       t: recentTs(0, 15, 22, 18),
@@ -46,7 +53,7 @@
       ip: '115.236.18.44',
       type: '修改通知',
       target: '阳光实验学校 - 关于召开2026年秋季期中家长会的通知',
-      detail: '修改通知“关于召开2026年秋季期中家长会的通知”：正文内容已修改（原1块→现2块）；附件新增《校园安全宣讲短片.mp4》（现共1份）；发布对象新增 二年级2班（43人）（现共学生363人、教师12人）；查收方式：普通→确认。'
+      detail: '修改通知“关于召开2026年秋季期中家长会的通知”：正文内容已修改（原1块→现2块）；附件新增《校园安全宣讲短片.mp4》（现共1份）；发布对象变更为学生363人，教师12人；查收方式：普通→确认。'
     },
     {
       t: recentTs(1, 14, 10, 9),
@@ -54,7 +61,7 @@
       ip: '115.236.18.57',
       type: '代发定时通知',
       target: '启航小学 - 元旦假期安全温馨提醒',
-      detail: '通知类型：美文通知；发布名义：启航小学（学校名义）；查收方式：确认；定时发送：预定 2026-12-30 09:00；正文：2块（含1图）；附件：1份（假期安全须知长图.png）；发布对象：全校10个班（学生410人）、全体教师（26人）。'
+      detail: '通知类型：美文通知；发布名义：启航小学（学校名义）；查收方式：确认；定时发送：预定 2026-12-30 09:00；正文：2块（含1图）；附件：1份（假期安全须知长图.png）；发布对象：学生410人，教师26人。'
     },
     {
       t: recentTs(1, 11, 20, 7),

@@ -127,29 +127,29 @@
         detail: '删除平台客服“华南临时值班客服（13900139088）”，名下0家关联代理商受影响。',
         ip: '115.236.92.22'
       },
-      // 用户反馈（3 类，含家长端、教师端、学校端、代理商端、运营后台）
+      // 用户反馈（3 类，操作对象展示 10 位反馈记录编号：来源端 P/T/S/A + 类型 W/J + 年份2位 + 6位流水号）
       {
         t: agoTs(2, 16, 12, 44), actor: 'par_zhao', actorName: '赵先生', end: '家长端', org: '示范小学',
-        type: '反馈追问', target: '家长端 - 赵先生（示范小学）',
-        detail: '追问产品体验反馈（第2轮）：今早07:55仍延迟至07:58收到到校推送，设备号已附截图。（附图1张）',
+        type: '反馈追问', target: 'PW26000012',
+        detail: '追问问题反馈（第2轮）：今早07:55仍延迟至07:58收到到校推送，设备号已附截图。（附图1张）',
         ip: '112.97.62.145'
       },
       {
         t: agoTs(2, 15, 37, 12), actor: 'ops_liu', actorName: '刘俊涛', end: '运营后台', org: '平台运营',
-        type: '回复反馈', target: '代理商端 - 陈经理（杭州启航教育）',
+        type: '回复反馈', target: 'AJ26000003',
         detail: '回复代理商功能建议（第1轮）：已收到建议，运营正在评估批量导出方案，后续版本优先支持。（附图0张）',
         ip: '115.236.92.14'
       },
       {
         t: agoTs(3, 11, 20, 8), actor: 'par_zhao', actorName: '赵先生', end: '家长端', org: '示范小学',
-        type: '提出反馈', target: '家长端 - 赵先生（示范小学）',
-        detail: '提交产品体验反馈：校徽定位轨迹在早高峰进校门时偶尔延迟2分钟推送，麻烦排查。（附图1张）',
+        type: '提出反馈', target: 'PW26000012',
+        detail: '提交问题反馈：校徽定位轨迹在早高峰进校门时偶尔延迟2分钟推送，麻烦排查。（附图1张）',
         ip: '112.97.62.145'
       },
       {
         t: agoTs(3, 10, 16, 33), actor: 'sch_qihang', actorName: '陈校长', end: '学校端', org: '启航小学',
-        type: '提出反馈', target: '学校端 - 陈校长（启航小学）',
-        detail: '提交异常问题：学校端查看已发通知未读名单时，筛选年级后翻页偶尔回到第一页。（附图1张）',
+        type: '提出反馈', target: 'SW26000008',
+        detail: '提交问题反馈：学校端查看已发通知未读名单时，筛选年级后翻页偶尔回到第一页。（附图1张）',
         ip: '183.129.160.44'
       },
       // 校徽文案配置（2 类）
@@ -260,12 +260,14 @@
             : info.end === '运营后台'
               ? kv('操作端', logEsc(info.end)) + kv('所属机构', logEsc(info.org))
               : kv('操作端', logEsc(info.end)) + kv('所属学校', logEsc(info.org));
+        const isNo = (typeof logIsNo === 'function' && logIsNo(l.target)) || /^[PTSA][WJ]\d{8}$/.test(String(l.target || ''));
+        const targetHtml = !l.target ? '—' : isNo ? '<span class="mono">' + logEsc(l.target) + '</span>' + cp(l.target) : logEsc(l.target);
         const html =
           kv('操作时间', '<span style="font-variant-numeric:tabular-nums">' + l.t + '</span>') +
           kv('操作人', logEsc(name)) +
           roleFields +
           kv('操作类型', tag(l.type, T_LOG)) +
-          kv('操作对象', logTargetTxt(l.target) + (logIsNo(l.target) ? cp(l.target) : '')) +
+          kv('操作对象', targetHtml) +
           kv('操作详情', '<span class="lg-full">' + logEsc(l.detail) + '</span>') +
           kv('来源 IP', l.ip && l.ip !== '—' ? '<span class="mono">' + logEsc(l.ip) + '</span>' : '—');
         openDrawer('操作日志详情', '', html);

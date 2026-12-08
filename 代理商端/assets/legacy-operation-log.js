@@ -263,7 +263,7 @@ button{cursor:pointer}
     { group: '智能校徽与设备结算', items: ['确认下单', '取消办理', '申请退款', '考勤设备配置', '提现申请', '撤回提现申请'] }
   ];
 
-  // 演示日志（全部为本代理商账号产生的操作；通知类新增/编辑/定时发送包含全量最新快照，删除类统一显示 删除通知“完整标题”）
+  // 演示日志（全部为本代理商账号产生的操作；所有类型均采用流水账详情展示，不展示通知原貌快照，删除类统一显示 删除通知“完整标题”）
   const SEED_LOGS = [
     {
       id: 'LG-001',
@@ -272,47 +272,7 @@ button{cursor:pointer}
       actorUser: 'ag_lin',
       type: '代发通知',
       object: '家校携手，赴一场秋日之约',
-      detail: '【明德小学】全体学生(120人)、全体教师(8人)｜需确认收到｜含封面、5个正文块、3份附件',
-      noticeSnapshot: {
-        title: '家校携手，赴一场秋日之约',
-        noticeKind: '美文通知',
-        theme: 'plain',
-        themeLabel: '简洁白底',
-        cover: 'notice/assets/campus.svg',
-        coverName: 'campus_open_day.jpg',
-        coverMeta: '900×383px · 420KB',
-        school: '明德小学',
-        senderName: '明德小学（学校名义）',
-        ack: '需确认收到',
-        scheduledAt: '',
-        publishSettings: {
-          ack: '需确认收到',
-          schedule: '关闭（立即发送）',
-          studentTotal: 120,
-          teacherTotal: 8,
-          studentGroups: [
-            { name: '一年级1班', count: 32 },
-            { name: '一年级2班', count: 30 },
-            { name: '三年级2班', count: 28 },
-            { name: '五年级2班', count: 30 }
-          ],
-          teacherGroups: [
-            { name: '全体教师', count: 8 }
-          ]
-        },
-        blocks: [
-          { type: 'text', text: '亲爱的家长：\\n教育是一场温暖的同行。诚邀您参加本周的校园开放日，一起走进孩子的学习日常。' },
-          { type: 'image', src: 'notice/assets/campus.svg', name: 'campus_autumn.png', caption: '秋日校园，期待与您相见' },
-          { type: 'text', text: '活动时间：本周五 14:30—16:30\\n活动地点：学校报告厅及各班教室\\n温馨提示：请提前10分钟到校，入校时出示预约信息。' },
-          { type: 'video', name: '校园安全课堂.mp4', duration: '02:15', size: '16.4MB', caption: '校园开放日安全入校指引' },
-          { type: 'link', title: '查看校园开放日活动安排', url: 'https://www.moe.gov.cn/' }
-        ],
-        attachments: [
-          { kind: 'image', name: '开放日校园导览图.png', size: '248KB', src: 'notice/assets/campus.svg' },
-          { kind: 'pdf', name: '校园开放日活动安排.pdf', size: '690KB' },
-          { kind: 'link', name: '校园开放日在线预约入口', url: 'https://www.moe.gov.cn/campus-open-day' }
-        ]
-      },
+      detail: '【明德小学】代发美文通知“家校携手，赴一场秋日之约”\\n发布名义：明德小学（学校名义） ｜ 全文背景：简洁白底 ｜ 查收方式：需确认收到 ｜ 定时发送：关闭（立即发送）\\n发布对象：全体学生（120人：一年级1班 32人、一年级2班 30人、三年级2班 28人、五年级2班 30人）、全体教师（8人）\\n正文内容：含封面图（campus_open_day.jpg）及 5 个正文块——亲爱的家长：教育是一场温暖的同行。诚邀您参加本周的校园开放日，一起走进孩子的学习日常。活动时间：本周五 14:30—16:30，活动地点：学校报告厅及各班教室。（含配图 1 张、视频《校园安全课堂.mp4》、链接 1 条）\\n附件清单：开放日校园导览图.png（248KB）、校园开放日活动安排.pdf（690KB）、校园开放日在线预约入口（https://www.moe.gov.cn/campus-open-day）',
       ip: '115.236.18.42'
     },
     {
@@ -322,42 +282,7 @@ button{cursor:pointer}
       actorUser: 'ag_chen',
       type: '修改通知',
       object: '冬季校园传染病防控安全须知',
-      detail: '【明德小学】全体学生(120人)、全体教师(8人)｜需签字确认｜含封面、2个正文块、1份附件',
-      noticeSnapshot: {
-        title: '冬季校园传染病防控安全须知',
-        noticeKind: '美文通知',
-        theme: 'fresh',
-        themeLabel: '清新绿底',
-        cover: 'notice/assets/campus.svg',
-        coverName: 'winter_health.jpg',
-        coverMeta: '900×383px · 380KB',
-        school: '明德小学',
-        senderName: '明德小学（学校名义）',
-        ack: '需签字确认',
-        scheduledAt: '',
-        publishSettings: {
-          ack: '需签字确认',
-          schedule: '关闭（已发布，定时开关锁定）',
-          studentTotal: 120,
-          teacherTotal: 8,
-          studentGroups: [
-            { name: '一年级1班', count: 32 },
-            { name: '一年级2班', count: 30 },
-            { name: '三年级2班', count: 28 },
-            { name: '五年级2班', count: 30 }
-          ],
-          teacherGroups: [
-            { name: '全体教师', count: 8 }
-          ]
-        },
-        blocks: [
-          { type: 'text', text: '各位家长、老师：\\n冬季为流感、诺如病毒等传染病高发期，请配合学校做好每日晨午检与居家通风，如孩子出现发热、呕吐等症状请及时就医并向班主任报备。' },
-          { type: 'image', src: 'notice/assets/campus.svg', name: 'handwash_guide.png', caption: '科学七步洗手法示意图' }
-        ],
-        attachments: [
-          { kind: 'pdf', name: '冬季传染病防控指南.pdf', size: '1.2MB' }
-        ]
-      },
+      detail: '【明德小学】修改美文通知“冬季校园传染病防控安全须知”\\n发布名义：明德小学（学校名义） ｜ 全文背景：清新绿底 ｜ 查收方式：需签字确认 ｜ 定时发送：关闭（已发布，定时开关锁定）\\n发布对象：全体学生（120人：一年级1班 32人、一年级2班 30人、三年级2班 28人、五年级2班 30人）、全体教师（8人）\\n正文内容：含封面图（winter_health.jpg）及 2 个正文块——各位家长、老师：冬季为流感、诺如病毒等传染病高发期，请配合学校做好每日晨午检与居家通风，如孩子出现发热、呕吐等症状请及时就医并向班主任报备。（含配图《科学七步洗手法示意图》）\\n附件清单：冬季传染病防控指南.pdf（1.2MB）',
       ip: '115.236.18.42'
     },
     {
@@ -367,36 +292,7 @@ button{cursor:pointer}
       actorUser: 'ag_lin',
       type: '定时代发通知',
       object: '期中家长会时间提醒',
-      detail: '【海棠小学】全体学生(96人)、全体教师(6人)｜需确认收到｜定时 2026-12-05 09:00:00｜1个正文块',
-      noticeSnapshot: {
-        title: '期中家长会时间提醒',
-        noticeKind: '美文通知',
-        theme: 'letter',
-        themeLabel: '暖色信纸',
-        cover: '',
-        school: '海棠小学',
-        senderName: '海棠小学（学校名义）',
-        ack: '需确认收到',
-        scheduledAt: '2026-12-05 09:00:00',
-        publishSettings: {
-          ack: '需确认收到',
-          schedule: '开启（2026-12-05 09:00:00）',
-          studentTotal: 96,
-          teacherTotal: 6,
-          studentGroups: [
-            { name: '二年级1班', count: 34 },
-            { name: '四年级1班', count: 32 },
-            { name: '六年级2班', count: 30 }
-          ],
-          teacherGroups: [
-            { name: '全体教师', count: 6 }
-          ]
-        },
-        blocks: [
-          { type: 'text', text: '尊敬的家长：\\n我校定于 2026 年 12 月 6 日（周六）上午 9:00 在各班教室召开期中家长会，请家长提前安排好时间准时参会，会议将反馈半学期学习情况与冬季安全注意事项。' }
-        ],
-        attachments: []
-      },
+      detail: '【海棠小学】定时代发美文通知“期中家长会时间提醒”\\n发布名义：海棠小学（学校名义） ｜ 全文背景：暖色信纸 ｜ 查收方式：需确认收到 ｜ 定时发送：开启（2026-12-05 09:00:00）\\n发布对象：全体学生（96人：二年级1班 34人、四年级1班 32人、六年级2班 30人）、全体教师（6人）\\n正文内容：无封面图，共 1 个正文块——尊敬的家长：我校定于 2026 年 12 月 6 日（周六）上午 9:00 在各班教室召开期中家长会，请家长提前安排好时间准时参会，会议将反馈半学期学习情况与冬季安全注意事项。\\n附件清单：无',
       ip: '115.236.18.42'
     },
     {
@@ -1022,41 +918,44 @@ button{cursor:pointer}
     '</div>';
   }
 
+  function formatLedgerDetail(row){
+    if (!row) return '—';
+    const base = String(row.detail || '').trim();
+    if (!row.noticeSnapshot || base.includes('\\n')) return base || '—';
+    const s = row.noticeSnapshot;
+    const ps = s.publishSettings || {};
+    const lines = [
+      '【' + (s.school || '学校') + '】' + (row.type || '代发通知') + '“' + (s.title || row.object || '') + '”',
+      '发布名义：' + (s.senderName || '以学校名义发送') + ' ｜ 全文背景：' + (s.themeLabel || '简洁白底') + ' ｜ 查收方式：' + (ps.ack || s.ack || '—') + ' ｜ 定时发送：' + (ps.schedule || (s.scheduledAt ? ('开启（' + s.scheduledAt + '）') : '关闭（立即发送）'))
+    ];
+    const stuTotal = ps.studentTotal ?? s.audience?.studentsTotal ?? 0;
+    const teaTotal = ps.teacherTotal ?? s.audience?.teachersTotal ?? 0;
+    lines.push('发布对象：学生 ' + stuTotal + ' 人、教师 ' + teaTotal + ' 人');
+    const txt = (s.blocks || []).filter(b => (b.type || b.kind) === 'text').map(b => String(b.text || '').replace(/\\s+/g, ' ').trim()).filter(Boolean).join(' ');
+    lines.push('正文内容：' + (txt || '共 ' + (s.blocks || []).length + ' 个正文块'));
+    const atts = (s.attachments || []).map(a => a.name || a.title || a.url).filter(Boolean);
+    lines.push('附件清单：' + (atts.length ? atts.join('、') : '无'));
+    return lines.join('\\n');
+  }
+
   function openDetailDrawer(row){
     if (!row) return;
     const objHtml = isIdLike(row.object)
       ? '<span class="mono">' + esc(row.object) + '</span><button type="button" class="copy-btn" data-copy="' + esc(row.object) + '">复制</button>'
       : esc(row.object);
     const stBadge = row.actorStatus === 'DISABLED' ? '<span class="actor-status">已停用</span>' : row.actorStatus === 'DELETED' ? '<span class="actor-status">已删除</span>' : '';
+    const detailText = formatLedgerDetail(row);
     const baseRows = [
       ['操作时间', '<span class="mono">' + esc(row.time) + '</span>'],
       ['操作人', esc(row.actorName) + '（<span class="mono">' + esc(row.actorUser) + '</span>）' + stBadge],
       ['操作类型', '<span class="tag ' + tagClass(row.type) + '">' + esc(row.type) + '</span>'],
       ['操作对象', objHtml],
-      ['操作详情', row.noticeSnapshot ? '<span style="color:var(--text-muted)">请查看下方内容</span>' : '<span class="lg-full">' + esc(row.detail) + '</span>'],
+      ['操作详情', '<span class="lg-full">' + esc(detailText) + '</span>'],
       ['来源 IP', '<span class="mono">' + esc(row.ip) + '</span>']
     ];
 
-    let bodyHtml = baseRows.map(([k, v]) => '<div class="kv"><span class="k">' + k + '</span><div class="v">' + v + '</div></div>').join('');
-    if (row.noticeSnapshot) {
-      bodyHtml += renderNoticeSnapshotHTML(row.noticeSnapshot);
-    }
-
     const bd = document.getElementById('drawer-bd');
-    bd.innerHTML = bodyHtml;
-
-    if (row.noticeSnapshot) {
-      const ps = normalizePublishSettings(row.noticeSnapshot);
-      if (ps) {
-        pmState.all = buildFullPersonnel(ps);
-        pmState.role = (ps.studentTotal || 0) > 0 ? 'student' : ((ps.teacherTotal || 0) > 0 ? 'teacher' : 'student');
-        pmState.q = '';
-        pmState.page = 1;
-        renderInlinePersonnel();
-        const qEl = document.getElementById('nb-pm-q');
-        if (qEl) qEl.addEventListener('input', e => { pmState.q = e.target.value; pmState.page = 1; renderInlinePersonnel(); });
-      }
-    }
+    bd.innerHTML = baseRows.map(([k, v]) => '<div class="kv"><span class="k">' + k + '</span><div class="v">' + v + '</div></div>').join('');
 
     document.getElementById('drawer-mask').classList.add('show');
     document.getElementById('drawer').classList.add('show');
@@ -1174,13 +1073,14 @@ button{cursor:pointer}
           (slice.length ? slice.map((r, idx) => {
             const stBadge = r.actorStatus === 'DISABLED' ? '<span class="actor-status">已停用</span>' : r.actorStatus === 'DELETED' ? '<span class="actor-status">已删除</span>' : '';
             const objCell = isIdLike(r.object) ? '<span class="mono">' + esc(r.object) + '</span>' : esc(r.object);
-            const oneLine = firstLineSummary(r.detail);
+            const fullDetail = formatLedgerDetail(r);
+            const oneLine = firstLineSummary(fullDetail);
             return '<tr class="clickable" data-detail-idx="' + idx + '">' +
               '<td class="col-time">' + esc(r.time) + '</td>' +
               '<td class="col-actor"><div class="actor-line">' + esc(r.actorName + '（' + r.actorUser + '）') + stBadge + '</div></td>' +
               '<td class="col-type"><span class="tag ' + tagClass(r.type) + '">' + esc(r.type) + '</span></td>' +
               '<td class="col-obj" title="' + esc(r.object) + '">' + objCell + '</td>' +
-              '<td class="lg-dc"><div class="lg-dt" title="' + esc(r.detail) + '">' + esc(oneLine) + '</div></td>' +
+              '<td class="lg-dc"><div class="lg-dt" title="' + esc(fullDetail) + '">' + esc(oneLine) + '</div></td>' +
               '<td class="col-ip"><span class="mono">' + esc(r.ip) + '</span></td>' +
               '<td class="col-act"><button type="button" class="act-btn" data-detail-idx="' + idx + '">详情</button></td>' +
             '</tr>';

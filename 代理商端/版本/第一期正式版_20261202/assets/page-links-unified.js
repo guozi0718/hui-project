@@ -251,10 +251,10 @@ window.UnifiedPages={
     },
     "op-log": {
       "title": "操作日志",
-      "owner": "代理商 Web 主基线",
-      "url": "index.html",
-      "self": true,
-      "parameters": {},
+      "owner": "代理商操作日志（对齐运营后台 admin-trade#log）",
+      "url": "agent-trade/index.html",
+      "self": false,
+      "parameters": { "embed": "1", "target": "log" },
       "readiness": "zxh-content-v1"
     }
   },

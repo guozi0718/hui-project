@@ -594,11 +594,11 @@ window.UnifiedPages={
     "legacy.operationLog": {
       "title": "操作日志",
       "owner": "系统设置",
-      "url": "dependencies/operation-log/index.html",
+      "url": "dependencies/admin-trade/index.html",
       "self": false,
       "parameters": {
         "embedded": "1",
-        "v": "20261207-02"
+        "page": "log"
       },
       "readiness": "zxh-content-v1"
     },

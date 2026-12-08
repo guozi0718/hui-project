@@ -28,7 +28,7 @@ window.UnifiedPages={
     },
     {
       "id": "menu.money",
-      "t": "资金结算",
+      "t": "财务管理",
       "ic": "money",
       "c": [
         { "id": "settleDetails", "t": "结算明细", "route": "settleDetails" },

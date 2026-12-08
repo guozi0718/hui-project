@@ -84,7 +84,7 @@
       actor: 'ag_lin',
       ip: '115.236.18.57',
       type: '回复反馈',
-      target: '学校端 - 陈校长（启航小学）',
+      target: 'SW26000001',
       detail: '回复学校端异常问题（第1轮）：已安排区域技术同事远程核查翻页筛选问题，预计今日18:00前修复同步。（附图0张）'
     },
     {
@@ -100,7 +100,7 @@
       actor: 'ag_zhou',
       ip: '115.236.18.42',
       type: '提出反馈',
-      target: '代理商端 - 周启航（杭州启航教育）',
+      target: 'AJ26000002',
       detail: '提交功能建议：希望在代理商端办理明细中支持按学校一键批量导出月度对账单，提升财务核对效率。（附图2张）'
     },
     {
@@ -108,7 +108,7 @@
       actor: 'ag_zhou',
       ip: '115.236.18.42',
       type: '反馈追问',
-      target: '代理商端 - 周启航（杭州启航教育）',
+      target: 'AJ26000001',
       detail: '追问功能建议（第2轮）：请问批量导出预计在哪个月份上线？我们下个月有12所学校集中对账需求。（附图1张）'
     },
     {
@@ -195,10 +195,21 @@
       }
     } catch {}
 
-    // 3. 用户反馈实时日志
+    // 3. 用户反馈实时日志（操作对象展示 10 位反馈记录编号：[P/T/S/A][W/J][YY][6位流水号]）
     try {
       const fb = JSON.parse(localStorage.getItem('zxh-feedback-oplog-agent') || '[]');
       const typeMap = { '回复反馈': '回复反馈', '提交反馈': '提出反馈', '追问反馈': '反馈追问', '提出反馈': '提出反馈', '反馈追问': '反馈追问' };
+      const toFeedbackCode = (l) => {
+        const raw = String(l.code || l.object || '').trim();
+        if (/^[PTSA][WJ]\d{8}$/.test(raw)) return raw;
+        const srcPrefix = l.module === '学校反馈问题'
+          ? (/家长/.test(String(l.source || '')) ? 'P' : /教师/.test(String(l.source || '')) ? 'T' : 'S')
+          : 'A';
+        const typeChar = /建议/.test(String(l.detail || '')) ? 'J' : 'W';
+        const yy = String(l.time || '2026').slice(2, 4).replace(/\D/g, '') || '26';
+        const digits = raw.replace(/\D/g, '').slice(-6).padStart(6, '0');
+        return raw ? (srcPrefix + typeChar + yy + (digits === '000000' ? '000001' : digits)) : '—';
+      };
       for (const l of fb) {
         if (!typeMap[l.type]) continue;
         out.push({
@@ -206,7 +217,7 @@
           actor: defaultActor,
           ip: '115.236.18.57',
           type: typeMap[l.type],
-          target: l.module === '学校反馈问题' ? ('学校端 - ' + (l.source || '用户')) : ('代理商端 - ' + (l.actor || '林佳怡')),
+          target: toFeedbackCode(l),
           detail: l.detail || l.type
         });
       }

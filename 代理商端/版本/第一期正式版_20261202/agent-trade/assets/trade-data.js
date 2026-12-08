@@ -889,8 +889,8 @@ const LOG_TYPE_GROUPS=[
    操作详情单行省略；点行（行末「详情」为主入口，见 assets/row-click.js）拉出日志详情抽屉，列全部字段与完整详情，编号可复制。
    想看单据现状：复制编号到对应页面搜索——不为每类对象各做一种打开方式 */
 const logEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* 操作对象是否为编号（办理记录、退款单、退款流水、支付单、退款申请、提现申请、订单批次、矢量文件编号） */
-const logIsNo=t=>/^(SS|RO|RT|PM|RA|WD|FH)\d|^VF-/.test(String(t||''));
+/* 操作对象是否为编号（办理记录、退款单、退款流水、支付单、退款申请、提现申请、订单批次、矢量文件编号、用户反馈记录编号） */
+const logIsNo=t=>/^(SS|RO|RT|PM|RA|WD|FH|[PTSA][WJ])\d|^VF-/.test(String(t||''));
 const logTargetTxt=t=>!t?'—':logIsNo(t)?'<span class="mono">'+logEsc(t)+'</span>':logEsc(t);
 /* 列表行（两端共用）：who 为操作人单元格内容，i 为当前页内的行号（详情按行号取） */
 function logRowHtml(l,i,who,tagMap){

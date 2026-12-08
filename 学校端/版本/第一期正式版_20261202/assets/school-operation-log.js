@@ -1,617 +1,873 @@
-/* 学校端操作日志（参考运营后台最新正式版样式与交互；统一展示流水账详情，不展示通知快照；列表与详情均不展示操作端与所属机构） */
+/* 学校端操作日志（严格对齐运营后台 admin-trade#log 框架、列表、分页与 640px 详情抽屉，以及 V1.2 PRD-OL-OP-20261207 文案规范）
+ * 规则要点：
+ * 1. 汇聚展示本校三端日志：学校端、教师端、家长端（端称谓统一不带“小程序”字样）
+ * 2. 列表「操作人」列：主行展示操作人姓名，副行仅展示「操作端」（不展示学校名称）
+ * 3. 详情抽屉（640px）：展示「操作端」，不展示「所属学校」/「所属机构」字段；无通知重快照与双 Tab
+ * 4. 「操作对象」与「操作详情」列表及详情页展示 100% 严格对齐 V1.2 文档 5.3.1 与 5.3.3 模板
+ */
 (() => {
   'use strict';
 
-  const KEY = 'zxh-school-oplog-v2';
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+  const KEY = 'zxh-school-oplog-v3';
+  const SCHOOL_NAME = '启航小学';
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
 
-  const SCHOOL_ACCOUNTS = [
-    { name: '陈老师', account: 'sch_chen', label: '陈老师（sch_chen）', status: '' },
-    { name: '刘婧老师', account: 'sch_liu', label: '刘婧老师（sch_liu）', status: '' },
-    { name: '王教务', account: 'sch_wang', label: '王教务（sch_wang）', status: '' },
-    { name: '张主任', account: 'sch_zhang', label: '张主任（sch_zhang）', status: '已停用' }
-  ];
+  const isBizNo = t => /^(SS|RO|RT|PM|RA|WD|FH)\d|^VF-/.test(String(t || ''));
+
+  const TAG_MAP = {
+    '发布通知': 'tag-on',
+    '发布定时通知': 'tag-blue',
+    '修改通知': 'tag-warn',
+    '删除通知': 'tag-off',
+    '删除定时通知': 'tag-off',
+    '提出反馈': 'tag-blue',
+    '反馈追问': 'tag-warn'
+  };
 
   const TYPE_GROUPS = [
-    { group: '家校通知', items: ['发布通知', '发布定时通知', '修改通知', '删除通知', '删除定时通知'] },
-    { group: '学校反馈', items: ['提出反馈'] }
+    ['家校通知', ['发布通知', '发布定时通知', '修改通知', '删除通知', '删除定时通知']],
+    ['用户反馈', ['提出反馈', '反馈追问']]
   ];
 
-  function tagClass(type) {
-    if (type === '发布通知' || type === '新增') return 'green';
-    if (type === '发布定时通知' || type === '定时发布' || type === '提出反馈') return 'blue';
-    if (type === '修改通知' || type === '编辑' || type === '修改') return 'warn';
-    if (type === '删除通知' || type === '删除定时通知' || type === '删除') return 'red';
-    if (type === '保存配置' || type === '设置') return 'purple';
-    return 'off';
-  }
+  // 本校三端操作人目录（按账号组划分：学校账号 / 教师账号 / 家长账号；不展示学校名称，保留历史已停用账号）
+  const ACTORS = [
+    { v: 'sch_chen', n: '陈校长', u: 'sch_chen', g: '学校账号', end: '学校端', off: '' },
+    { v: 'sch_liu', n: '刘婧', u: 'sch_liu', g: '学校账号', end: '学校端', off: '' },
+    { v: 'sch_zhang', n: '张主任', u: 'sch_zhang', g: '学校账号', end: '学校端', off: '已停用' },
+    { v: 'tea_li', n: '李明', u: 'tea_li', g: '教师账号', end: '教师端', off: '' },
+    { v: 'tea_wang', n: '王芳', u: 'tea_wang', g: '教师账号', end: '教师端', off: '' },
+    { v: 'par_sun', n: '孙女士', u: '139****4408', g: '家长账号', end: '家长端', off: '' },
+    { v: 'par_zhao', n: '赵先生', u: '138****6612', g: '家长账号', end: '家长端', off: '' }
+  ];
 
-  function normalizeActor(raw) {
-    const s = String(raw || '').trim();
-    if (!s) return '刘婧老师（sch_liu）';
-    if (s.includes('刘婧')) return '刘婧老师（sch_liu）';
-    if (s.includes('陈老师')) return '陈老师（sch_chen）';
-    if (s.includes('王教务')) return '王教务（sch_wang）';
-    if (s.includes('张主任')) return '张主任（sch_zhang）';
-    // 剔除可能混入的操作端或机构后缀（如 " · xxx"）
-    return s.split(/\s*[·|]\s*/)[0].trim();
-  }
+  const ACTOR_BY_V = Object.fromEntries(ACTORS.map(a => [a.v, a]));
 
-  function relTime(daysAgo, h, m, s) {
-    const d = new Date(Date.now() - daysAgo * 86400000);
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function agoTs(days, h, m, s) {
+    const d = new Date(Date.now() - days * 86400000);
     d.setHours(h, m, s, 0);
-    const p = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
   }
 
-  function fmtDate(d) {
-    const p = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  function nowTs() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
   }
 
-  // 将通知结构化数据转为纯文本流水账详情（不展示通知预览快照与人员明细表）
-  function formatNoticeLedger(s, actionType) {
+  function normalizeEnd(rawEnd, actorKey) {
+    const s = String(rawEnd || '').trim();
+    if (s.includes('教师') || s.includes('老师')) return '教师端';
+    if (s.includes('家长')) return '家长端';
+    if (s.includes('学校')) return '学校端';
+    const meta = ACTOR_BY_V[actorKey];
+    return meta ? meta.end : '学校端';
+  }
+
+  function resolveActor(rawActor, rawActorName, rawEnd) {
+    const k = String(rawActor || '').trim();
+    if (ACTOR_BY_V[k]) return ACTOR_BY_V[k];
+    const cleanName = String(rawActorName || k || '刘婧').split(/[（(·|]/)[0].trim() || '刘婧';
+    const hit = ACTORS.find(a => a.n === cleanName || cleanName.startsWith(a.n));
+    if (hit) return hit;
+    const end = normalizeEnd(rawEnd, k);
+    return {
+      v: k || cleanName,
+      n: cleanName,
+      u: k || cleanName,
+      g: end === '教师端' ? '教师账号' : end === '家长端' ? '家长账号' : '学校账号',
+      end,
+      off: ''
+    };
+  }
+
+  // 将实时触发的通知快照对象转换为严格对齐 V1.2 文档 5.3.1 的纯文本流水账
+  function formatNoticeSnapshotV12(s, type, actorName) {
     if (!s || typeof s !== 'object') return '';
-    const textBlocks = (s.blocks || []).filter(b => b.kind === 'text');
-    const imgBlocks = (s.blocks || []).filter(b => b.kind === 'image');
-    const vidBlocks = (s.blocks || []).filter(b => b.kind === 'video');
-    const lnkBlocks = (s.blocks || []).filter(b => b.kind === 'link');
-    const blockParts = [];
-    if (textBlocks.length) blockParts.push(`文字 ${textBlocks.length} 块`);
-    if (imgBlocks.length) blockParts.push(`图片 ${imgBlocks.length} 块`);
-    if (vidBlocks.length) blockParts.push(`视频 ${vidBlocks.length} 块`);
-    if (lnkBlocks.length) blockParts.push(`链接 ${lnkBlocks.length} 块`);
-
-    const firstText = textBlocks.length ? String(textBlocks[0].text || '').replace(/\s+/g, ' ').trim() : '';
-    const brief = firstText.length > 80 ? firstText.slice(0, 80) + '…' : firstText;
-
-    const atts = (s.attachments || []).map(a =>
-      a.kind === 'link' ? `链接「${a.title || a.url}」` : `${a.kind === 'video' ? '视频' : '图片'}「${a.name}」`
-    );
-
-    const lines = [
-      `操作动作：${actionType || '发布通知'}`,
-      `通知标题：${s.title || '—'}`,
-      `通知类型：${s.kind || '美文通知'}`,
-      `发布名义：${s.identity || '学校名义'}`,
-      `全文背景：${s.theme || '默认'}`,
-      `封面图：${s.cover ? s.cover.name : '未设置'}`,
-      `正文内容：共 ${(s.blocks || []).length} 块${blockParts.length ? '（' + blockParts.join('、') + '）' : ''}${brief ? '；摘要：' + brief : ''}`,
-      `附件清单：${atts.length ? `共 ${atts.length} 份（${atts.join('、')}）` : '无'}`
-    ];
-    if (s.publishSettings) {
-      const p = s.publishSettings;
-      lines.push(`查收方式：${p.ack || '无需确认'}`);
-      lines.push(`定时发送：${p.schedule || '关闭（立即发送）'}`);
-      lines.push(`发布对象：${p.audienceSummary || '—'}`);
+    const title = String(s.title || '未命名通知').trim();
+    const p = s.publishSettings || {};
+    if (type === '删除通知') {
+      return `删除通知“${title}”`;
     }
-    return lines.join('\n');
+    if (type === '删除定时通知') {
+      const sched = String(p.schedule || s.scheduleTime || '').replace(/^预定\s*/, '').trim() || '—';
+      return `删除定时通知“${title}”（原定发送：${sched}）`;
+    }
+    const kind = s.kind || '普通通知';
+    const identity = s.identity
+      ? (s.identity.includes('名义') ? s.identity : `${s.identity}`)
+      : (actorName ? `${actorName}（个人名义）` : `${SCHOOL_NAME}（学校名义）`);
+    const ackRaw = String(p.ack || '普通');
+    const ack = ackRaw.includes('签字') ? '签字' : (ackRaw.includes('确认') ? '确认' : '普通');
+    const isSched = type === '发布定时通知' || (p.schedule && !String(p.schedule).includes('关闭'));
+    const schedStr = isSched
+      ? `预定 ${String(p.schedule || '').replace(/^预定\s*/, '').trim() || agoTs(-1, 9, 0, 0).slice(0, 16)}`
+      : '关闭（立即发送）';
+    const blocks = Array.isArray(s.blocks) ? s.blocks : [];
+    const imgCount = blocks.filter(b => b.kind === 'image').length;
+    const blockDesc = imgCount > 0 ? `${blocks.length || 1}块（含${imgCount}图）` : `${blocks.length || 1}块（纯文字）`;
+    const atts = Array.isArray(s.attachments) ? s.attachments : [];
+    const attNames = atts.map(a => a.name || a.title || a.url).filter(Boolean);
+    const attDesc = atts.length ? `${atts.length}份（${attNames.join('、')}）` : '0份';
+    const audience = p.audienceSummary || '全校班级';
+    return `通知类型：${kind}；发布名义：${identity}；查收方式：${ack}；定时发送：${schedStr}；正文：${blockDesc}；附件：${attDesc}；发布对象：${audience}。`;
   }
 
-  function formatRowSummary(item) {
-    if (item.summary) return item.summary;
-    const lines = String(item.detail || '—').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    return lines.length ? lines.join(' ｜ ') : '—';
-  }
-
-  function buildSeed() {
+  // 种子数据（100% 严格对齐 V1.2 文档 5.3.1 与 5.3.3 的操作对象与操作详情模板，覆盖学校端 + 教师端 + 家长端）
+  function buildSeeds() {
     return [
       {
-        id: 'LOG-001',
-        time: relTime(0, 15, 22, 18),
-        actor: '陈老师（sch_chen）',
+        t: agoTs(0, 10, 42, 18),
+        actor: 'sch_chen',
+        actorName: '陈校长',
+        end: '学校端',
         type: '发布通知',
-        object: '家校携手，赴一场秋日之约',
-        summary: '发布美文通知《家校携手，赴一场秋日之约》 ｜ 正文3块、附件3份 ｜ 对象：五年级2班、三年级2班（学生20人，教师2人） ｜ 需确认收到',
-        detail: [
-          '操作动作：发布通知（立即发送）',
-          '通知标题：家校携手，赴一场秋日之约',
-          '通知类型：美文通知',
-          '发布名义：学校名义',
-          '全文背景：护眼绿',
-          '封面图：校园秋景.png',
-          '正文内容：共 3 块（文字 2 块、图片 1 块）；摘要：各位家长您好！为进一步加强家校沟通，我校定于本周五下午 14:30 在学校大礼堂举办“家校携手，赴一场秋日之约”家长开放日活动，欢迎各位家长准时参加。',
-          '附件清单：共 3 份（图片「活动流程示意图.png」、视频「安全课堂.mp4」、链接「秋季开放日活动报名表」）',
-          '查收方式：需确认收到',
-          '定时发送：关闭（立即发送）',
-          '发布对象：五年级2班、三年级2班（学生 20 人，教师 2 人，共 22 人）'
-        ].join('\n'),
-        ip: '115.236.18.42'
+        target: `${SCHOOL_NAME} - 关于开展2026年秋季校园开放日的通知`,
+        detail: `通知类型：美文通知；发布名义：${SCHOOL_NAME}（学校名义）；查收方式：签字；定时发送：关闭（立即发送）；正文：3块（含1图）；附件：2份（校园平面导览图.png、开放日日程安排链接）；发布对象：一年级1班等5个班（学生212人）、班主任组等2个教师组（教师28人）。`,
+        ip: '183.129.160.44'
       },
       {
-        id: 'LOG-002',
-        time: relTime(1, 10, 14, 35),
-        actor: '陈老师（sch_chen）',
+        t: agoTs(0, 9, 15, 4),
+        actor: 'sch_chen',
+        actorName: '陈校长',
+        end: '学校端',
         type: '修改通知',
-        object: '期中家长会时间与教室安排提醒',
-        summary: '修改通知《期中家长会时间与教室安排提醒》 ｜ 更新正文教室安排与附件1份 ｜ 对象：一年级1班等3个班（学生36人，教师4人） ｜ 需手写签字',
-        detail: [
-          '操作动作：修改通知（已发布且 0 人阅读状态下编辑保存）',
-          '通知标题：期中家长会时间与教室安排提醒',
-          '通知类型：美文通知',
-          '发布名义：学校名义',
-          '全文背景：素雅白',
-          '变更流水：更新正文说明（原定阶梯教室调整至各班本班教室进行）；更新图片附件「各班教室分布图.jpg」；重新选择发布对象。',
-          '查收方式：需手写签字',
-          '定时发送：关闭（已发布，定时开关锁定）',
-          '发布对象：一年级1班、二年级1班、三年级2班（学生 36 人，教师 4 人，共 40 人）'
-        ].join('\n'),
-        ip: '115.236.18.42'
+        target: `${SCHOOL_NAME} - 关于召开2026年秋季期中家长会的通知`,
+        detail: '修改通知“关于召开2026年秋季期中家长会的通知”：正文内容已修改（原1块→现2块）；附件新增《校园安全宣讲短片.mp4》（现共1份）；发布对象新增 二年级2班（43人）（现共学生363人、教师12人）；查收方式：普通→确认。',
+        ip: '183.129.160.44'
       },
       {
-        id: 'LOG-003',
-        time: relTime(2, 16, 40, 12),
-        actor: '王教务（sch_wang）',
+        t: agoTs(1, 16, 28, 55),
+        actor: 'sch_liu',
+        actorName: '刘婧',
+        end: '学校端',
         type: '发布定时通知',
-        object: '12月防寒保暖与错峰放学温馨提示',
-        summary: '发布定时通知《12月防寒保暖与错峰放学温馨提示》 ｜ 预定 2026-12-08 08:30 发送 ｜ 对象：全校班级（学生45人，教师6人）',
-        detail: [
-          '操作动作：发布定时通知',
-          '通知标题：12月防寒保暖与错峰放学温馨提示',
-          '通知类型：美文通知',
-          '发布名义：学校名义',
-          '全文背景：暖米色',
-          '封面图：冬日校园.jpg',
-          '正文内容：共 1 块（文字 1 块）；摘要：近期气温骤降，请家长提醒孩子及时增添衣物，注意防寒保暖。12 月起下午放学实行错峰离校：低年级 16:40、中年级 16:55、高年级 17:10。',
-          '附件清单：无',
-          '查收方式：无需确认（仅阅读）',
-          '定时发送：开启（预定 2026-12-08 08:30:00）',
-          '发布对象：全校班级（学生 45 人，教师 6 人，共 51 人）'
-        ].join('\n'),
-        ip: '115.236.18.45'
+        target: `${SCHOOL_NAME} - 关于元旦放假及假期安全提醒的通知`,
+        detail: `通知类型：美文通知；发布名义：${SCHOOL_NAME}（学校名义）；查收方式：确认；定时发送：预定 2026-12-30 09:00；正文：2块（含1图）；附件：1份（假期安全须知长图.png）；发布对象：全校10个班（学生410人）、全体教师（26人）。`,
+        ip: '183.129.160.52'
       },
       {
-        id: 'LOG-004',
-        time: relTime(3, 9, 20, 10),
-        actor: '陈老师（sch_chen）',
+        t: agoTs(1, 15, 12, 30),
+        actor: 'tea_li',
+        actorName: '李明',
+        end: '教师端',
+        type: '发布定时通知',
+        target: `${SCHOOL_NAME} - 二年级1班周一升旗仪式着装提醒`,
+        detail: '通知类型：普通通知；发布名义：李明老师（个人名义）；查收方式：普通；定时发送：预定 2026-12-09 19:30；正文：1块（纯文字）；附件：0份；发布对象：二年级1班（学生44人）。',
+        ip: '117.136.79.42'
+      },
+      {
+        t: agoTs(1, 14, 5, 31),
+        actor: 'sch_chen',
+        actorName: '陈校长',
+        end: '学校端',
         type: '删除通知',
-        object: '已取消的社团活动安排',
-        summary: '删除通知“已取消的社团活动安排”',
-        detail: '删除通知“已取消的社团活动安排”',
-        ip: '115.236.18.42'
+        target: `${SCHOOL_NAME} - 关于临时取消周五课后托管的紧急通知`,
+        detail: '删除通知“关于临时取消周五课后托管的紧急通知”',
+        ip: '183.129.160.44'
       },
       {
-        id: 'LOG-005',
-        time: relTime(4, 14, 5, 48),
-        actor: '王教务（sch_wang）',
+        t: agoTs(2, 16, 12, 44),
+        actor: 'par_zhao',
+        actorName: '赵先生',
+        end: '家长端',
+        type: '反馈追问',
+        target: `家长端 - 赵先生（${SCHOOL_NAME}）`,
+        detail: '追问产品体验反馈（第2轮）：今早07:55仍延迟至07:58收到到校推送，设备号已附截图。（附图1张）',
+        ip: '112.97.62.145'
+      },
+      {
+        t: agoTs(2, 11, 22, 9),
+        actor: 'sch_zhang',
+        actorName: '张主任',
+        end: '学校端',
         type: '删除定时通知',
-        object: '关于周三消防演练的临时调整通知（待发送定时任务）',
-        summary: '删除通知“关于周三消防演练的临时调整通知（待发送定时任务）”',
-        detail: '删除通知“关于周三消防演练的临时调整通知（待发送定时任务）”',
-        ip: '115.236.18.45'
+        target: `${SCHOOL_NAME} - 关于冬季作息时间调整的预发通知`,
+        detail: '删除定时通知“关于冬季作息时间调整的预发通知”（原定发送：2026-12-30 09:00）',
+        ip: '183.129.160.61'
       },
       {
-        id: 'LOG-006',
-        time: relTime(5, 16, 10, 0),
-        actor: '刘婧老师（sch_liu）',
-        type: '提出反馈',
-        object: 'SW26000001',
-        summary: '提出问题反馈：二层电子班牌反复黑屏，重启后仍无法恢复，烦请技术支持尽快排查。',
-        detail: [
-          '反馈编号：SW26000001',
-          '反馈类型：问题反馈',
-          '反馈正文：二层电子班牌反复黑屏，重启后仍无法恢复，烦请技术支持尽快排查。',
-          '附件数量：2 张图片'
-        ].join('\n'),
-        ip: '115.236.18.40'
+        t: agoTs(2, 10, 8, 40),
+        actor: 'tea_wang',
+        actorName: '王芳',
+        end: '教师端',
+        type: '发布通知',
+        target: `${SCHOOL_NAME} - 三年级2班语文默写及周末阅读打卡提醒`,
+        detail: '通知类型：普通通知；发布名义：王芳老师（个人名义）；查收方式：普通；定时发送：关闭（立即发送）；正文：1块（纯文字）；附件：0份；发布对象：三年级2班（学生42人）。',
+        ip: '223.104.212.88'
       },
       {
-        id: 'LOG-007',
-        time: relTime(12, 11, 5, 32),
-        actor: '张主任（sch_zhang）',
+        t: agoTs(3, 14, 18, 22),
+        actor: 'tea_wang',
+        actorName: '王芳',
+        end: '教师端',
+        type: '修改通知',
+        target: `${SCHOOL_NAME} - 三年级2班秋季研学集合时间提醒`,
+        detail: '修改通知“三年级2班秋季研学集合时间提醒”：标题：三年级2班研学通知→三年级2班秋季研学集合时间提醒；定时发送：预定 2026-12-10 08:00→预定 2026-12-10 07:30；查收方式：普通→签字。',
+        ip: '223.104.212.88'
+      },
+      {
+        t: agoTs(3, 11, 20, 8),
+        actor: 'par_zhao',
+        actorName: '赵先生',
+        end: '家长端',
         type: '提出反馈',
-        object: 'SW26000002',
-        summary: '提出问题反馈：学生名单导入后生僻字显示异常，导出表格中部分生僻字显示为问号。',
-        detail: [
-          '反馈编号：SW26000002',
-          '反馈类型：问题反馈',
-          '反馈正文：学生名单导入后生僻字显示异常，导出表格中部分生僻字显示为问号。',
-          '附件数量：1 张图片'
-        ].join('\n'),
-        ip: '115.236.18.51'
+        target: `家长端 - 赵先生（${SCHOOL_NAME}）`,
+        detail: '提交产品体验反馈：校徽定位轨迹在早高峰进校门时偶尔延迟2分钟推送，麻烦排查。（附图1张）',
+        ip: '112.97.62.145'
+      },
+      {
+        t: agoTs(3, 10, 16, 33),
+        actor: 'sch_chen',
+        actorName: '陈校长',
+        end: '学校端',
+        type: '提出反馈',
+        target: `学校端 - 陈校长（${SCHOOL_NAME}）`,
+        detail: '提交异常问题：学校端查看已发通知未读名单时，筛选年级后翻页偶尔回到第一页。（附图1张）',
+        ip: '183.129.160.44'
+      },
+      {
+        t: agoTs(4, 17, 6, 19),
+        actor: 'tea_wang',
+        actorName: '王芳',
+        end: '教师端',
+        type: '提出反馈',
+        target: `教师端 - 王芳（${SCHOOL_NAME}）`,
+        detail: '提交功能建议：希望教师端发布家校通知时支持按未读家长一键发送二次提醒。（附图0张）',
+        ip: '223.104.212.88'
+      },
+      {
+        t: agoTs(5, 16, 40, 11),
+        actor: 'par_sun',
+        actorName: '孙女士',
+        end: '家长端',
+        type: '反馈追问',
+        target: `家长端 - 孙女士（${SCHOOL_NAME}）`,
+        detail: '追问功能建议（第1轮）：希望家长端放学接送提醒能支持自定义提前10分钟播报。（附图0张）',
+        ip: '112.97.65.19'
+      },
+      {
+        t: agoTs(6, 9, 32, 50),
+        actor: 'par_sun',
+        actorName: '孙女士',
+        end: '家长端',
+        type: '提出反馈',
+        target: `家长端 - 孙女士（${SCHOOL_NAME}）`,
+        detail: '提交功能建议：家长端查看考勤打卡记录时，建议支持按月份切换统计视图。（附图1张）',
+        ip: '112.97.65.19'
       }
     ];
   }
 
-  let host = null;
-  let drawerEl = null;
-  let maskEl = null;
-  let openCombo = null;
-  let comboQuery = { type: '', actor: '' };
-  let q = { keyword: '', type: '', actor: '', range: '30d', d1: '', d2: '' };
-  let page = 1;
-  let size = 20;
-
-  function toast(msg) {
-    document.querySelector('.oplog-toast')?.remove();
-    const el = document.createElement('div');
-    el.className = 'oplog-toast';
-    el.textContent = msg;
-    document.body.append(el);
-    setTimeout(() => el.remove(), 2200);
-  }
-
-  function readAll() {
-    const seed = buildSeed();
-    let saved = [];
+  function loadStored() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
-      if (Array.isArray(raw)) saved = raw;
-    } catch {}
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
+  }
 
-    const merged = saved
-      .filter(x => !x.source || x.source === 'school' || x.source === 'school-web')
-      .map((x, idx) => {
-        const ledger = x.noticeSnapshot ? formatNoticeLedger(x.noticeSnapshot, x.type) : String(x.detail || '—');
-        const firstSum = x.noticeSnapshot
-          ? `${x.type || '发布通知'}《${x.noticeSnapshot.title || x.object || ''}》 ｜ 正文${(x.noticeSnapshot.blocks || []).length}块、附件${(x.noticeSnapshot.attachments || []).length}份${x.noticeSnapshot.publishSettings ? ' ｜ ' + x.noticeSnapshot.publishSettings.audienceSummary : ''}`
-          : '';
+  function allLogs() {
+    const liveTypes = new Set(TYPE_GROUPS.flatMap(g => g[1]));
+    const merged = [...loadStored(), ...buildSeeds()]
+      .filter(l => liveTypes.has(l.type))
+      .map(l => {
+        const meta = resolveActor(l.actor, l.actorName, l.end);
         return {
-          id: x.id || ('SAVED-' + idx),
-          time: x.time || '',
-          actor: normalizeActor(x.actor),
-          type: x.type || '操作记录',
-          object: x.object || '—',
-          summary: x.summary || firstSum,
-          detail: ledger,
-          ip: x.ip || '115.236.18.42'
+          t: l.t || l.time || nowTs(),
+          actor: meta.v,
+          actorName: l.actorName || meta.n,
+          end: normalizeEnd(l.end, meta.v),
+          type: l.type,
+          target: l.target || l.object || '—',
+          detail: l.detail || '—',
+          ip: l.ip || '—'
         };
-      })
-      .concat(seed);
-
-    merged.sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')));
+      });
+    merged.sort((a, b) => String(b.t).localeCompare(String(a.t)));
     return merged;
   }
 
-  function withinRange(timeStr) {
-    const ms = Date.parse(String(timeStr || '').replace(' ', 'T') + '+08:00');
-    if (!Number.isFinite(ms)) return true;
+  // 状态（默认近 30 天，每页 20 条，对齐 admin-trade#log）
+  const ST = { q: '', tp: '', ac: '', dt: 'm', d1: '', d2: '', page: 1, size: 20 };
+  let host = null;
+  let curPageRows = [];
+  let ovEl = null;
+  let drEl = null;
+  let toastTimer = null;
+
+  function showToast(msg) {
+    document.querySelectorAll('.oplog-toast').forEach(el => el.remove());
+    clearTimeout(toastTimer);
+    const d = document.createElement('div');
+    d.className = 'oplog-toast';
+    d.textContent = msg;
+    document.body.appendChild(d);
+    toastTimer = setTimeout(() => d.remove(), 2200);
+  }
+
+  function inTimeRange(ts) {
+    if (!ts) return true;
+    const day = String(ts).slice(0, 10);
     const now = new Date();
-    if (q.range === 'today') {
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      return ms >= start;
+    const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    if (ST.dt === 'today') return day === today;
+    if (ST.dt === 'w') {
+      const start = new Date(now.getTime() - 6 * 86400000);
+      const s = `${start.getFullYear()}-${pad2(start.getMonth() + 1)}-${pad2(start.getDate())}`;
+      return day >= s && day <= today;
     }
-    if (q.range === '7d') return Date.now() - ms <= 7 * 86400000;
-    if (q.range === '30d') return Date.now() - ms <= 30 * 86400000;
-    if (q.range === 'custom') {
-      if (q.d1) {
-        const s = Date.parse(q.d1 + 'T00:00:00+08:00');
-        if (Number.isFinite(s) && ms < s) return false;
-      }
-      if (q.d2) {
-        const e = Date.parse(q.d2 + 'T23:59:59+08:00');
-        if (Number.isFinite(e) && ms > e) return false;
-      }
+    if (ST.dt === 'm') {
+      const start = new Date(now.getTime() - 29 * 86400000);
+      const s = `${start.getFullYear()}-${pad2(start.getMonth() + 1)}-${pad2(start.getDate())}`;
+      return day >= s && day <= today;
+    }
+    if (ST.dt === 'custom') {
+      if (ST.d1 && day < ST.d1) return false;
+      if (ST.d2 && day > ST.d2) return false;
       return true;
     }
     return true;
   }
 
-  function isMonoObject(obj) {
-    return /^[A-Z]{2,4}\d{6,}$/.test(String(obj || '').trim());
-  }
-
-  function exportCSV(rows) {
-    if (!rows.length) { toast('当前无数据可导出'); return; }
-    const head = ['操作时间', '操作人', '操作类型', '操作对象', '操作详情', '来源 IP'];
-    const csv = [head, ...rows.map(r => [
-      r.time, r.actor, r.type, r.object, r.detail, r.ip || '115.236.18.42'
-    ])].map(cols => cols.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `操作日志_${fmtDate(new Date())}.csv`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    toast('已导出当前筛选结果');
-  }
-
-  function ensureOverlays() {
-    if (!drawerEl || !drawerEl.isConnected) {
-      maskEl = document.createElement('div');
-      maskEl.className = 'oplog-drawer-mask';
-      drawerEl = document.createElement('aside');
-      drawerEl.className = 'oplog-drawer';
-      drawerEl.setAttribute('role', 'dialog');
-      drawerEl.setAttribute('aria-modal', 'true');
-      drawerEl.setAttribute('aria-label', '操作日志详情');
-      document.body.append(maskEl, drawerEl);
-      maskEl.addEventListener('click', closeDrawer);
+  function dtTipLabel() {
+    if (ST.dt === 'today') return '今天';
+    if (ST.dt === 'w') return '近 7 天';
+    if (ST.dt === 'm') return '近 30 天';
+    if (ST.dt === 'custom') {
+      if (ST.d1 && ST.d2) return `${ST.d1} ~ ${ST.d2}`;
+      if (ST.d1) return `${ST.d1} 起`;
+      if (ST.d2) return `至 ${ST.d2}`;
+      return '自定义区间';
     }
+    return '';
+  }
+
+  function filteredRows() {
+    const kw = ST.q.trim().toLowerCase();
+    return allLogs().filter(l => {
+      if (kw && !(`${l.target} ${l.detail} ${l.actorName} ${l.end}`).toLowerCase().includes(kw)) return false;
+      if (ST.tp && l.type !== ST.tp) return false;
+      if (ST.ac && l.actor !== ST.ac) return false;
+      if (!inTimeRange(l.t)) return false;
+      return true;
+    });
+  }
+
+  function filterParts() {
+    const parts = [];
+    if (ST.tp) parts.push(ST.tp);
+    if (ST.ac) {
+      const a = ACTOR_BY_V[ST.ac];
+      parts.push('操作人：' + (a ? a.n : ST.ac));
+    }
+    if (ST.q.trim()) parts.push(`关键词「${ST.q.trim()}」`);
+    if (ST.dt !== 'm') {
+      const dt = dtTipLabel();
+      if (dt) parts.push('时间：' + dt);
+    }
+    return parts;
+  }
+
+  function tagHtml(type) {
+    const cls = TAG_MAP[type] || 'tag-off';
+    return `<span class="tag ${cls}">${esc(type)}</span>`;
+  }
+
+  function targetHtml(target) {
+    if (!target || target === '—') return '—';
+    return isBizNo(target) ? `<span class="mono">${esc(target)}</span>` : esc(target);
+  }
+
+  // 分组下拉数据与交互（完全对齐 admin-trade#log cbOpen/cbList/cbSet）
+  const TYPE_OPTS = TYPE_GROUPS.flatMap(([g, list]) => list.map(t => ({ v: t, n: t, g })));
+  const ACTOR_OPTS = [...ACTORS]
+    .sort((a, b) => {
+      const order = { '学校账号': 0, '教师账号': 1, '家长账号': 2 };
+      const gd = (order[a.g] ?? 9) - (order[b.g] ?? 9);
+      if (gd !== 0) return gd;
+      const od = (a.off ? 1 : 0) - (b.off ? 1 : 0);
+      if (od !== 0) return od;
+      return a.n.localeCompare(b.n, 'zh-CN');
+    });
+
+  const CB = {
+    'lg-tp': {
+      opts: () => TYPE_OPTS,
+      empty: '无匹配操作类型',
+      val: () => ST.tp,
+      label: o => o.n,
+      onSet: v => { ST.tp = v; ST.page = 1; renderTable(); }
+    },
+    'lg-ac': {
+      opts: () => ACTOR_OPTS,
+      empty: '无匹配操作人',
+      val: () => ST.ac,
+      label: o => `${o.n}（${o.u}）`,
+      onSet: v => { ST.ac = v; ST.page = 1; renderTable(); }
+    }
+  };
+
+  function el(id) { return host ? host.querySelector('#' + id) : null; }
+
+  function cbClose(key) {
+    const wrap = el(key + '-cb');
+    if (wrap) wrap.classList.remove('open');
+  }
+
+  function cbCloseAll(exceptKey) {
+    Object.keys(CB).forEach(k => { if (k !== exceptKey) cbClose(k); });
+  }
+
+  function cbOpen(key) {
+    cbCloseAll(key);
+    const wrap = el(key + '-cb');
+    const inp = el(key + '-in');
+    const dd = el(key + '-dd');
+    if (!wrap || !inp || !dd) return;
+    wrap.classList.add('open');
+    const r = inp.getBoundingClientRect();
+    dd.style.left = r.left + 'px';
+    dd.style.top = (r.bottom + 4) + 'px';
+    dd.style.maxHeight = Math.max(160, Math.min(420, window.innerHeight - r.bottom - 16)) + 'px';
+    cbList(key);
+  }
+
+  function cbList(key) {
+    const c = CB[key];
+    const dd = el(key + '-dd');
+    const inp = el(key + '-in');
+    if (!c || !dd || !inp) return;
+    const opts = c.opts();
+    const cur = c.val();
+    const q = cur ? '' : inp.value.trim().toLowerCase();
+    const hits = opts.filter(o =>
+      !q || (`${o.n} ${o.u || ''} ${o.g || ''} ${o.end || ''}`).toLowerCase().includes(q)
+    );
+    let lastG = '';
+    dd.innerHTML = hits.length
+      ? hits.map(o => {
+          const grpHtml = o.g && o.g !== lastG ? ((lastG = o.g), `<div class="cb-grp">${esc(o.g)}</div>`) : '';
+          const offHtml = o.off ? `<i class="cb-off">${esc(o.off)}</i>` : '';
+          const uHtml = o.u ? `<span class="u mono">${esc(o.u)}</span>` : '';
+          return `${grpHtml}<div class="cb-opt${cur && o.v === cur ? ' cur' : ''}" data-cb-key="${key}" data-cb-val="${esc(o.v)}"><span>${esc(o.n)}${offHtml}</span>${uHtml}</div>`;
+        }).join('')
+      : `<div class="cb-empty">${esc(c.empty)}</div>`;
+    const curEl = dd.querySelector('.cur');
+    dd.scrollTop = curEl ? Math.max(0, curEl.offsetTop - dd.clientHeight / 2) : 0;
+  }
+
+  function cbSet(key, v) {
+    const c = CB[key];
+    const wrap = el(key + '-cb');
+    const inp = el(key + '-in');
+    if (!c || !wrap || !inp) return;
+    const o = c.opts().find(x => x.v === v);
+    inp.value = o ? c.label(o) : '';
+    inp.title = v ? inp.value : '';
+    wrap.classList.toggle('has-val', !!v);
+    cbClose(key);
+    c.onSet(v);
+  }
+
+  function cbClear(key) {
+    const wrap = el(key + '-cb');
+    const inp = el(key + '-in');
+    if (inp) { inp.value = ''; inp.title = ''; }
+    if (wrap) wrap.classList.remove('has-val');
+  }
+
+  function buildPageButtons(page, pages) {
+    const items = [];
+    const pushBtn = (p, label, disabled, active) => {
+      items.push(`<button type="button" class="pg${active ? ' on' : ''}${disabled ? ' disabled' : ''}" data-pg="${p}" ${disabled ? 'disabled' : ''}>${label}</button>`);
+    };
+    pushBtn(page - 1, '‹', page <= 1, false);
+    const nums = [];
+    for (let i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || Math.abs(i - page) <= 2) nums.push(i);
+      else if (nums[nums.length - 1] !== '...') nums.push('...');
+    }
+    nums.forEach(n => {
+      if (n === '...') items.push('<span class="pg-dots">…</span>');
+      else pushBtn(n, String(n), false, n === page);
+    });
+    pushBtn(page + 1, '›', page >= pages, false);
+    return items.join('');
+  }
+
+  function renderTable() {
+    if (!host) return;
+    const rows = filteredRows();
+    const total = rows.length;
+    const pages = Math.max(1, Math.ceil(total / ST.size));
+    if (ST.page > pages) ST.page = pages;
+    if (ST.page < 1) ST.page = 1;
+    const start = (ST.page - 1) * ST.size;
+    curPageRows = rows.slice(start, start + ST.size);
+
+    // 表格主体（列表操作人副行仅展示操作端，不展示学校名称；操作详情固定单行省略）
+    const tb = el('lg-tb');
+    if (tb) {
+      tb.innerHTML = total
+        ? curPageRows.map((l, idx) => `
+            <tr data-row-idx="${idx}">
+              <td style="white-space:nowrap;font-variant-numeric:tabular-nums"><span class="mono">${esc(l.t)}</span></td>
+              <td style="white-space:nowrap">${esc(l.actorName)}<div class="sub2">${esc(l.end)}</div></td>
+              <td style="white-space:nowrap">${tagHtml(l.type)}</td>
+              <td class="lg-obj-td" title="${esc(l.target)}">${targetHtml(l.target)}</td>
+              <td class="lg-dc"><div class="lg-dt" title="${esc(l.detail)}">${esc(l.detail)}</div></td>
+              <td style="white-space:nowrap"><span class="mono" style="color:var(--color-text-muted)">${esc(l.ip || '—')}</span></td>
+              <td style="white-space:nowrap"><button type="button" class="act row-main" data-open-idx="${idx}">详情</button></td>
+            </tr>`).join('')
+        : '<tr><td colspan="7" class="empty">暂无对应数据</td></tr>';
+    }
+
+    // 筛选回显胶囊条
+    const tip = el('lg-tip');
+    const tipTxt = el('lg-tip-txt');
+    const parts = filterParts();
+    if (tip && tipTxt) {
+      if (parts.length) {
+        tipTxt.textContent = `已筛选：${parts.join(' · ')}（共 ${total} 条）`;
+        tip.style.display = 'inline-flex';
+      } else {
+        tip.style.display = 'none';
+      }
+    }
+
+    // 分页栏（无数据时隐藏底部分页栏，对齐全局无数据规范 3.3）
+    const pager = el('lg-pager');
+    const pgInfo = el('lg-pginfo');
+    const pgList = el('lg-pglist');
+    const pgJump = el('lg-pgjump');
+    if (pager) {
+      pager.style.display = total ? 'flex' : 'none';
+      if (pgInfo) pgInfo.textContent = `共 ${total} 条`;
+      if (pgList) pgList.innerHTML = buildPageButtons(ST.page, pages);
+      if (pgJump) { pgJump.max = String(pages); pgJump.value = ''; }
+    }
+  }
+
+  // 右侧 640px 详情抽屉（展示「操作端」，不展示「所属学校」/「所属机构」；无通知重快照与双 Tab）
+  function ensureDrawer() {
+    if (ovEl && drEl) return;
+    ovEl = document.createElement('div');
+    ovEl.className = 'oplog-overlay';
+    ovEl.addEventListener('click', closeDrawer);
+
+    drEl = document.createElement('div');
+    drEl.className = 'oplog-drawer';
+    drEl.setAttribute('role', 'dialog');
+    drEl.setAttribute('aria-label', '操作日志详情');
+    drEl.innerHTML = `
+      <div class="drawer-hd">
+        <h3>操作日志详情</h3>
+        <button type="button" class="x" aria-label="关闭">✕</button>
+      </div>
+      <div class="drawer-bd"></div>
+    `;
+    drEl.querySelector('.x').addEventListener('click', closeDrawer);
+    document.body.append(ovEl, drEl);
   }
 
   function closeDrawer() {
-    maskEl?.classList.remove('open');
-    drawerEl?.classList.remove('open');
+    if (ovEl) ovEl.classList.remove('show');
+    if (drEl) drEl.classList.remove('show');
+  }
+
+  function kvRow(k, vHtml) {
+    return `<div class="kv"><div class="k">${esc(k)}</div><div class="v">${vHtml}</div></div>`;
   }
 
   function openDetail(item) {
-    ensureOverlays();
-    const isCode = isMonoObject(item.object);
-    // 严格按学校端规范：不展示操作端与所属机构字段，统一以流水账文本展示操作详情（无通知快照 Tab）
-    const baseRows = [
-      ['操作时间', `<span class="oplog-mono">${esc(item.time || '—')}</span>`],
-      ['操作人', esc(item.actor || '—')],
-      ['操作类型', `<span class="oplog-tag ${tagClass(item.type)}">${esc(item.type || '—')}</span>`],
-      ['操作对象', isCode ? `<span class="oplog-mono">${esc(item.object)}</span><button type="button" class="oplog-copy-btn" data-copy="${esc(item.object)}">复制</button>` : esc(item.object || '—')],
-      ['操作详情', `<span class="oplog-full-detail">${esc(item.detail || '—')}</span>`],
-      ['来源 IP', `<span class="oplog-mono">${esc(item.ip || '115.236.18.42')}</span>`]
-    ];
+    if (!item) return;
+    ensureDrawer();
+    const body = drEl.querySelector('.drawer-bd');
+    const copyHtml = isBizNo(item.target)
+      ? `<button type="button" class="cp-btn" data-cp="${esc(item.target)}">复制</button>`
+      : '';
+    body.innerHTML =
+      kvRow('操作时间', `<span class="mono" style="font-variant-numeric:tabular-nums">${esc(item.t)}</span>`) +
+      kvRow('操作人', esc(item.actorName)) +
+      kvRow('操作端', esc(item.end)) +
+      kvRow('操作类型', tagHtml(item.type)) +
+      kvRow('操作对象', targetHtml(item.target) + copyHtml) +
+      kvRow('操作详情', `<div class="lg-full-box"><span class="lg-full">${esc(item.detail)}</span></div>`) +
+      kvRow('来源 IP', item.ip && item.ip !== '—' ? `<span class="mono">${esc(item.ip)}</span>` : '—');
 
-    const bodyHtml = baseRows.map(([k, v]) => `<div class="oplog-kv"><span class="k">${k}</span><div class="v">${v}</div></div>`).join('');
-
-    drawerEl.innerHTML =
-      `<div class="oplog-drawer-hd">` +
-        `<h3>操作日志详情</h3>` +
-        `<button type="button" class="oplog-drawer-x" data-oplog-dclose aria-label="关闭">✕</button>` +
-      `</div>` +
-      `<div class="oplog-drawer-bd" id="oplog-dd-body">${bodyHtml}</div>`;
-
-    drawerEl.querySelector('[data-oplog-dclose]')?.addEventListener('click', closeDrawer);
-    drawerEl.querySelector('#oplog-dd-body')?.addEventListener('click', e => {
-      const cp = e.target.closest('[data-copy]');
-      if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).catch(() => {}); toast('已复制'); }
-    });
-
-    maskEl.classList.add('open');
-    drawerEl.classList.add('open');
-  }
-
-  function renderTypeDropdown(allTypes) {
-    const kw = comboQuery.type.trim().toLowerCase();
-    const known = new Set(TYPE_GROUPS.flatMap(g => g.items));
-    const extras = allTypes.filter(t => !known.has(t));
-    const groups = extras.length ? [...TYPE_GROUPS, { group: '其他业务操作', items: extras }] : TYPE_GROUPS;
-    let html = '';
-    for (const g of groups) {
-      const hits = g.items.filter(item => !kw || item.toLowerCase().includes(kw) || g.group.toLowerCase().includes(kw));
-      if (!hits.length) continue;
-      html += `<div class="oplog-combo-grp">${esc(g.group)}</div>`;
-      html += hits.map(t => `<button type="button" class="oplog-combo-opt ${q.type === t ? 'selected' : ''}" data-pick-type="${esc(t)}"><span>${esc(t)}</span></button>`).join('');
-    }
-    return html || '<div class="oplog-combo-empty">无匹配操作类型</div>';
-  }
-
-  function renderActorDropdown(allActors) {
-    const kw = comboQuery.actor.trim().toLowerCase();
-    const list = [...SCHOOL_ACCOUNTS];
-    const knownLabels = new Set(list.map(a => a.label));
-    for (const a of allActors) {
-      if (!knownLabels.has(a)) {
-        const m = a.match(/^(.+?)（(.+?)）$/);
-        list.push({ name: m ? m[1] : a, account: m ? m[2] : '', label: a, status: '' });
-      }
-    }
-    const hits = list.filter(a => !kw || a.label.toLowerCase().includes(kw) || a.account.toLowerCase().includes(kw));
-    if (!hits.length) return '<div class="oplog-combo-empty">无匹配操作人</div>';
-    return hits.map(a =>
-      `<button type="button" class="oplog-combo-opt ${q.actor === a.label ? 'selected' : ''}" data-pick-actor="${esc(a.label)}">` +
-        `<span>${esc(a.name)}${a.status ? `<span class="oplog-combo-off">${esc(a.status)}</span>` : ''}</span>` +
-        `<span class="acc">${esc(a.account)}</span>` +
-      `</button>`
-    ).join('');
-  }
-
-  function draw() {
-    if (!host?.isConnected) return;
-    const all = readAll();
-    const allTypes = [...new Set(all.map(x => x.type).filter(Boolean))];
-    const allActors = [...new Set(all.map(x => x.actor).filter(Boolean))];
-
-    const rows = all.filter(x => {
-      if (q.type && x.type !== q.type) return false;
-      if (q.actor && x.actor !== q.actor) return false;
-      if (!withinRange(x.time)) return false;
-      if (q.keyword) {
-        const kw = q.keyword.toLowerCase();
-        return [x.object, x.detail, x.summary, x.actor, x.type, x.ip].join(' ').toLowerCase().includes(kw);
-      }
-      return true;
-    });
-
-    const pages = Math.max(1, Math.ceil(rows.length / size));
-    page = Math.min(Math.max(1, page), pages);
-    const current = rows.slice((page - 1) * size, page * size);
-
-    const tbody = current.length
-      ? current.map((x, i) => {
-          const line = formatRowSummary(x);
-          return `
-            <tr data-row-idx="${i}">
-              <td class="oplog-time oplog-mono">${esc(x.time || '—')}</td>
-              <td class="oplog-actor">${esc(x.actor || '—')}</td>
-              <td><span class="oplog-tag ${tagClass(x.type)}">${esc(x.type || '—')}</span></td>
-              <td><div class="oplog-obj ${isMonoObject(x.object) ? 'oplog-mono' : ''}" title="${esc(x.object || '—')}">${esc(x.object || '—')}</div></td>
-              <td class="oplog-detail-cell"><div class="oplog-detail-line" title="${esc(line)}">${esc(line)}</div></td>
-              <td class="oplog-ip oplog-mono">${esc(x.ip || '115.236.18.42')}</td>
-              <td><button type="button" class="oplog-act-btn" data-open-detail="${i}">详情</button></td>
-            </tr>
-          `;
-        }).join('')
-      : `<tr><td colspan="7" class="oplog-empty">暂无对应数据</td></tr>`;
-
-    const activeParts = [];
-    if (q.keyword) activeParts.push(`关键词：${q.keyword}`);
-    if (q.type) activeParts.push(`操作类型：${q.type}`);
-    if (q.actor) activeParts.push(`操作人：${q.actor}`);
-    if (q.range !== '30d') {
-      const rLabel = q.range === 'today' ? '今天' : q.range === '7d' ? '近 7 天' : `${q.d1 || '不限'} ~ ${q.d2 || '不限'}`;
-      activeParts.push(`时间：${rLabel}`);
-    }
-
-    host.innerHTML =
-      `<div class="school-oplog">` +
-        `<div class="oplog-card">` +
-          `<div class="oplog-title-bar"><h1>操作日志</h1><span class="oplog-title-sub">本校业务操作流水留痕</span></div>` +
-          `<div class="oplog-filter-bar">` +
-            `<input type="text" class="oplog-search" data-oplog-kw value="${esc(q.keyword)}" placeholder="操作对象 / 详情关键词" aria-label="搜索操作日志">` +
-            `<div class="oplog-combo ${openCombo === 'type' ? 'open' : ''}" data-combo="type">` +
-              `<input type="text" class="oplog-combo-in" data-combo-in="type" value="${esc(openCombo === 'type' ? comboQuery.type : q.type)}" placeholder="全部操作类型" aria-label="操作类型">` +
-              (q.type ? `<button type="button" class="oplog-combo-clear" data-combo-clear="type" aria-label="清空操作类型">×</button>` : `<button type="button" class="oplog-combo-arrow" data-combo-toggle="type" aria-label="展开操作类型">${openCombo === 'type' ? '▴' : '▾'}</button>`) +
-              `<div class="oplog-combo-dd">${renderTypeDropdown(allTypes)}</div>` +
-            `</div>` +
-            `<div class="oplog-combo ${openCombo === 'actor' ? 'open' : ''}" data-combo="actor">` +
-              `<input type="text" class="oplog-combo-in" data-combo-in="actor" value="${esc(openCombo === 'actor' ? comboQuery.actor : q.actor)}" placeholder="全部操作人" aria-label="操作人">` +
-              (q.actor ? `<button type="button" class="oplog-combo-clear" data-combo-clear="actor" aria-label="清空操作人">×</button>` : `<button type="button" class="oplog-combo-arrow" data-combo-toggle="actor" aria-label="展开操作人">${openCombo === 'actor' ? '▴' : '▾'}</button>`) +
-              `<div class="oplog-combo-dd">${renderActorDropdown(allActors)}</div>` +
-            `</div>` +
-            `<select class="oplog-select" data-oplog-range title="按操作时间筛选" aria-label="按操作时间筛选">` +
-              [['today', '今天'], ['7d', '近 7 天'], ['30d', '近 30 天'], ['custom', '自定义区间']].map(([v, t]) => `<option value="${v}" ${q.range === v ? 'selected' : ''}>${t}</option>`).join('') +
-            `</select>` +
-            (q.range === 'custom'
-              ? `<span class="oplog-custom-dates"><input type="date" class="oplog-date" data-oplog-d1 value="${esc(q.d1)}" aria-label="开始日期"><span>~</span><input type="date" class="oplog-date" data-oplog-d2 value="${esc(q.d2)}" aria-label="结束日期"></span>`
-              : '') +
-            `<div class="oplog-grow"></div>` +
-            `<button type="button" class="oplog-exp-btn" data-oplog-export>导出当前结果</button>` +
-          `</div>` +
-          (activeParts.length ? `<div class="oplog-active-tip"><span>已筛选：${esc(activeParts.join(' ｜ '))}</span><button type="button" class="clear-all" data-oplog-clear-all aria-label="清除全部筛选">×</button></div>` : '') +
-          `<div class="oplog-table-wrap">` +
-            `<table class="oplog-table">` +
-              `<thead><tr>` +
-                `<th style="width:152px">操作时间</th>` +
-                `<th style="width:152px">操作人</th>` +
-                `<th style="width:112px">操作类型</th>` +
-                `<th style="width:176px">操作对象</th>` +
-                `<th>操作详情</th>` +
-                `<th style="width:116px">来源 IP</th>` +
-                `<th style="width:62px">操作</th>` +
-              `</tr></thead>` +
-              `<tbody>${tbody}</tbody>` +
-            `</table>` +
-          `</div>` +
-          (rows.length
-            ? `<div class="oplog-pager">` +
-                `<span>共 ${rows.length} 条 · 第 ${page} / ${pages} 页</span>` +
-                `<div class="oplog-pg-right">` +
-                  `<select class="oplog-size-sel" data-oplog-size aria-label="每页条数">${[10, 20, 50, 100].map(n => `<option value="${n}" ${n === size ? 'selected' : ''}>${n} 条/页</option>`).join('')}</select>` +
-                  `<button type="button" class="oplog-pg" data-oplog-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>` +
-                  `<span class="oplog-pg-info">${page} / ${pages}</span>` +
-                  `<button type="button" class="oplog-pg" data-oplog-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>` +
-                `</div>` +
-              `</div>`
-            : '') +
-        `</div>` +
-      `</div>`;
-
-    const kwInput = host.querySelector('[data-oplog-kw]');
-    kwInput?.addEventListener('input', e => {
-      q.keyword = e.target.value;
-      page = 1;
-      const pos = e.target.selectionStart;
-      draw();
-      const next = host.querySelector('[data-oplog-kw]');
-      if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch {} }
-    });
-
-    host.querySelectorAll('[data-combo-in]').forEach(inp => {
-      const kind = inp.dataset.comboIn;
-      inp.addEventListener('focus', () => {
-        if (openCombo !== kind) {
-          openCombo = kind;
-          comboQuery[kind] = '';
-          draw();
-          host.querySelector(`[data-combo-in="${kind}"]`)?.focus();
+    body.querySelectorAll('[data-cp]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const text = btn.dataset.cp || '';
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('已复制')).catch(() => showToast('已复制'));
+        } else {
+          showToast('已复制');
         }
       });
-      inp.addEventListener('input', e => {
-        openCombo = kind;
-        comboQuery[kind] = e.target.value;
-        const dd = host.querySelector(`[data-combo="${kind}"] .oplog-combo-dd`);
-        if (dd) dd.innerHTML = kind === 'type' ? renderTypeDropdown(allTypes) : renderActorDropdown(allActors);
-      });
     });
 
-    host.querySelectorAll('[data-combo-toggle]').forEach(btn => {
-      btn.addEventListener('click', e => {
+    ovEl.classList.add('show');
+    drEl.classList.add('show');
+  }
+
+  function exportCSV() {
+    const rows = filteredRows();
+    if (!rows.length) {
+      showToast('当前无数据可导出');
+      return;
+    }
+    const headers = ['操作时间', '操作人', '操作端', '操作类型', '操作对象', '操作详情', '来源 IP'];
+    const cell = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const lines = [headers.join(',')].concat(
+      rows.map(r => [r.t, r.actorName, r.end, r.type, r.target, r.detail, r.ip].map(cell).join(','))
+    );
+    const ts = nowTs();
+    const fname = `操作日志_${ts.slice(0, 10)}_${ts.slice(11).replace(/:/g, '')}.csv`;
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    showToast(`已导出 ${rows.length} 条 · ${fname}`);
+  }
+
+  function resetAll() {
+    ST.q = '';
+    ST.tp = '';
+    ST.ac = '';
+    ST.dt = 'm';
+    ST.d1 = '';
+    ST.d2 = '';
+    ST.page = 1;
+    const qIn = el('lg-q'); if (qIn) qIn.value = '';
+    cbClear('lg-tp');
+    cbClear('lg-ac');
+    const dtSel = el('lg-dt'); if (dtSel) dtSel.value = 'm';
+    const d1 = el('lg-d1'); if (d1) { d1.value = ''; d1.style.display = 'none'; }
+    const d2 = el('lg-d2'); if (d2) { d2.value = ''; d2.style.display = 'none'; }
+    renderTable();
+  }
+
+  function mount(root) {
+    host = root;
+    host.innerHTML = `
+      <div class="school-oplog">
+        <div class="page-head">
+          <div><h1>操作日志</h1></div>
+        </div>
+        <div class="lg-card">
+          <div class="filter-bar">
+            <input class="search" id="lg-q" placeholder="操作对象 / 详情关键词" autocomplete="off">
+            <div class="fb-combo" id="lg-tp-cb">
+              <input id="lg-tp-in" placeholder="全部操作类型" autocomplete="off">
+              <i class="cb-x" id="lg-tp-x" title="清除操作类型筛选">×</i>
+              <div class="fb-combo-dd tall" id="lg-tp-dd"></div>
+            </div>
+            <div class="fb-combo" id="lg-ac-cb">
+              <input id="lg-ac-in" placeholder="全部操作人" autocomplete="off">
+              <i class="cb-x" id="lg-ac-x" title="清除操作人筛选">×</i>
+              <div class="fb-combo-dd tall" id="lg-ac-dd"></div>
+            </div>
+            <select id="lg-dt" title="按操作时间筛选">
+              <option value="today">今天</option>
+              <option value="w">近 7 天</option>
+              <option value="m" selected>近 30 天</option>
+              <option value="custom">自定义区间</option>
+            </select>
+            <input type="date" id="lg-d1" style="display:none" aria-label="开始日期">
+            <input type="date" id="lg-d2" style="display:none" aria-label="结束日期">
+            <div class="fb-grow"></div>
+            <button type="button" class="btn" id="lg-exp-btn">导出当前结果</button>
+          </div>
+          <span class="fb-active-tip" id="lg-tip" style="display:none"><span id="lg-tip-txt"></span><i id="lg-tip-x" title="清除全部筛选">×</i></span>
+          <div class="lg-table-wrap">
+            <table class="lg-table">
+              <thead>
+                <tr>
+                  <th>操作时间</th>
+                  <th>操作人</th>
+                  <th>操作类型</th>
+                  <th>操作对象</th>
+                  <th>操作详情</th>
+                  <th>来源 IP</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="lg-tb"></tbody>
+            </table>
+          </div>
+          <div class="pager" id="lg-pager">
+            <div id="lg-pginfo">共 0 条</div>
+            <div class="pg-right">
+              <div class="pgs" id="lg-pglist"></div>
+              <select class="size-sel" id="lg-pgsize" aria-label="每页条数">
+                <option value="10">10 条/页</option>
+                <option value="20" selected>20 条/页</option>
+                <option value="50">50 条/页</option>
+                <option value="100">100 条/页</option>
+              </select>
+              <span class="pg-jump">跳至 <input type="number" id="lg-pgjump" min="1" aria-label="跳转页码"> 页</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 绑定事件（输入框保持 DOM 稳定，输入不失焦）
+    const qIn = el('lg-q');
+    qIn.addEventListener('input', () => {
+      ST.q = qIn.value;
+      ST.page = 1;
+      renderTable();
+    });
+
+    ['lg-tp', 'lg-ac'].forEach(key => {
+      const inp = el(key + '-in');
+      const clr = el(key + '-x');
+      inp.addEventListener('focus', () => { inp.select(); cbOpen(key); });
+      inp.addEventListener('input', () => {
+        const c = CB[key];
+        if (c.val()) {
+          el(key + '-cb').classList.remove('has-val');
+          inp.title = '';
+          c.onSet('');
+        }
+        cbOpen(key);
+      });
+      inp.addEventListener('keydown', e => { if (e.key === 'Escape') cbClose(key); });
+      clr.addEventListener('click', e => { e.stopPropagation(); cbSet(key, ''); });
+    });
+
+    host.addEventListener('mousedown', e => {
+      const opt = e.target.closest('.cb-opt[data-cb-key]');
+      if (opt) {
+        e.preventDefault();
+        cbSet(opt.dataset.cbKey, opt.dataset.cbVal);
+      }
+    });
+
+    const dtSel = el('lg-dt');
+    const d1 = el('lg-d1');
+    const d2 = el('lg-d2');
+    dtSel.addEventListener('change', () => {
+      ST.dt = dtSel.value;
+      const custom = ST.dt === 'custom';
+      d1.style.display = custom ? '' : 'none';
+      d2.style.display = custom ? '' : 'none';
+      if (!custom) { ST.d1 = ''; ST.d2 = ''; d1.value = ''; d2.value = ''; }
+      ST.page = 1;
+      renderTable();
+    });
+    d1.addEventListener('change', () => { ST.d1 = d1.value; ST.page = 1; renderTable(); });
+    d2.addEventListener('change', () => { ST.d2 = d2.value; ST.page = 1; renderTable(); });
+
+    el('lg-exp-btn').addEventListener('click', exportCSV);
+    el('lg-tip-x').addEventListener('click', resetAll);
+
+    el('lg-tb').addEventListener('click', e => {
+      const btn = e.target.closest('[data-open-idx]');
+      if (btn) {
         e.stopPropagation();
-        const kind = btn.dataset.comboToggle;
-        openCombo = openCombo === kind ? null : kind;
-        comboQuery[kind] = '';
-        draw();
-      });
+        openDetail(curPageRows[Number(btn.dataset.openIdx)]);
+        return;
+      }
+      const tr = e.target.closest('tr[data-row-idx]');
+      if (tr) openDetail(curPageRows[Number(tr.dataset.rowIdx)]);
     });
 
-    host.querySelectorAll('[data-combo-clear]').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const kind = btn.dataset.comboClear;
-        q[kind] = '';
-        comboQuery[kind] = '';
-        openCombo = null;
-        page = 1;
-        draw();
-      });
+    el('lg-pglist').addEventListener('click', e => {
+      const btn = e.target.closest('button.pg[data-pg]');
+      if (!btn || btn.disabled) return;
+      ST.page = Number(btn.dataset.pg) || 1;
+      renderTable();
     });
 
-    host.querySelector('.oplog-filter-bar')?.addEventListener('click', e => {
-      const pt = e.target.closest('[data-pick-type]');
-      if (pt) { q.type = pt.dataset.pickType; openCombo = null; comboQuery.type = ''; page = 1; draw(); return; }
-      const pa = e.target.closest('[data-pick-actor]');
-      if (pa) { q.actor = pa.dataset.pickActor; openCombo = null; comboQuery.actor = ''; page = 1; draw(); }
+    el('lg-pgsize').addEventListener('change', e => {
+      ST.size = Number(e.target.value) || 20;
+      ST.page = 1;
+      renderTable();
     });
 
-    host.querySelector('[data-oplog-range]')?.addEventListener('change', e => { q.range = e.target.value; page = 1; draw(); });
-    host.querySelector('[data-oplog-d1]')?.addEventListener('change', e => { q.d1 = e.target.value; page = 1; draw(); });
-    host.querySelector('[data-oplog-d2]')?.addEventListener('change', e => { q.d2 = e.target.value; page = 1; draw(); });
-    host.querySelector('[data-oplog-export]')?.addEventListener('click', () => exportCSV(rows));
-    host.querySelector('[data-oplog-clear-all]')?.addEventListener('click', () => {
-      q = { keyword: '', type: '', actor: '', range: '30d', d1: '', d2: '' };
-      page = 1;
-      draw();
-    });
+    const pgJump = el('lg-pgjump');
+    const doJump = () => {
+      const v = parseInt(pgJump.value, 10);
+      if (!isNaN(v) && v >= 1) {
+        ST.page = v;
+        renderTable();
+      } else {
+        pgJump.value = '';
+      }
+    };
+    pgJump.addEventListener('keydown', e => { if (e.key === 'Enter') { doJump(); pgJump.blur(); } });
+    pgJump.addEventListener('blur', doJump);
 
-    host.querySelectorAll('[data-row-idx]').forEach(tr => {
-      tr.addEventListener('click', () => {
-        const item = current[Number(tr.dataset.rowIdx)];
-        if (item) openDetail(item);
-      });
-    });
-
-    host.querySelector('[data-oplog-size]')?.addEventListener('change', e => { size = Number(e.target.value) || 20; page = 1; draw(); });
-    host.querySelectorAll('[data-oplog-page]').forEach(b => b.addEventListener('click', () => {
-      const p = Number(b.dataset.oplogPage);
-      if (p >= 1 && p <= pages) { page = p; draw(); }
-    }));
+    renderTable();
   }
 
   document.addEventListener('click', e => {
-    if (openCombo && !e.target.closest('.oplog-combo')) { openCombo = null; draw(); }
+    if (!e.target.closest('.fb-combo')) cbCloseAll();
   });
+  window.addEventListener('scroll', e => {
+    if (!(e.target && e.target.closest && e.target.closest('.fb-combo-dd'))) cbCloseAll();
+  }, true);
+  window.addEventListener('resize', () => cbCloseAll());
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && drawerEl?.classList.contains('open')) closeDrawer();
+    if (e.key === 'Escape' && drEl && drEl.classList.contains('show')) closeDrawer();
   });
 
-  function mount(root) { host = root; draw(); }
-
-  window.addEventListener('storage', e => { if (e.key === KEY && host) draw(); });
+  window.addEventListener('storage', e => { if (e.key === KEY && host) renderTable(); });
   window.addEventListener('message', e => {
-    if (e.origin === location.origin && e.data?.channel === 'zxh-content-v1' && e.data?.type === 'refresh' && host) draw();
+    if (e.origin === location.origin && e.data?.channel === 'zxh-content-v1' && e.data?.type === 'refresh' && host) {
+      renderTable();
+    }
   });
 
   window.SchoolOperationLog = {
     mount,
-    draw,
+    draw: renderTable,
     append(entry) {
       try {
-        const list = JSON.parse(localStorage.getItem(KEY) || '[]');
-        const detailText = entry.noticeSnapshot
-          ? formatNoticeLedger(entry.noticeSnapshot, entry.type)
+        if (!entry || typeof entry !== 'object') return;
+        const type = entry.type || '提出反馈';
+        const allowed = new Set(TYPE_GROUPS.flatMap(g => g[1]));
+        if (!allowed.has(type)) return;
+        const meta = resolveActor(entry.actor, entry.actorName, entry.end);
+        const end = normalizeEnd(entry.end, meta.v);
+        let target = String(entry.target || entry.object || '').trim();
+        if (!target) {
+          target = (type === '提出反馈' || type === '反馈追问')
+            ? `${end} - ${meta.n}（${SCHOOL_NAME}）`
+            : `${SCHOOL_NAME} - 未命名通知`;
+        } else if (
+          ['发布通知', '发布定时通知', '修改通知', '删除通知', '删除定时通知'].includes(type) &&
+          !target.includes(' - ')
+        ) {
+          target = `${SCHOOL_NAME} - ${target}`;
+        }
+        const detail = entry.noticeSnapshot
+          ? formatNoticeSnapshotV12(entry.noticeSnapshot, type, meta.n)
           : String(entry.detail || '—');
+        const list = loadStored();
         list.unshift({
-          id: 'LOG-' + Date.now(),
-          time: entry.time || new Date().toLocaleString('sv-SE', { hour12: false }),
-          actor: normalizeActor(entry.actor),
-          type: entry.type || '提出反馈',
-          object: entry.object || '—',
-          detail: detailText,
-          ip: entry.ip || '115.236.18.42',
-          source: 'school-web'
+          t: entry.t || entry.time || nowTs(),
+          actor: meta.v,
+          actorName: meta.n,
+          end,
+          type,
+          target,
+          detail,
+          ip: entry.ip || '183.129.160.44'
         });
         localStorage.setItem(KEY, JSON.stringify(list.slice(0, 500)));
-        draw();
+        if (host) renderTable();
       } catch {}
     }
   };

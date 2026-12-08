@@ -30,8 +30,8 @@
     },
     {
       "path": "版本说明.md",
-      "bytes": 4270,
-      "sha256": "56c699034494ab634b43281732323e83b31f8ebc75f4a651d0a16aebd0bad59b"
+      "bytes": 4699,
+      "sha256": "2c0c1aa0e5ec5e2001433d22aac21fe1ebd5f96332a3e5dc54cf32db16e0ff6d"
     },
     {
       "path": "端-家长/addchild.html",
@@ -46,7 +46,7 @@
     {
       "path": "端-家长/assets/app-shell.js",
       "bytes": 428643,
-      "sha256": "0b1415c81f3e8e9d6bcd9d36d962e7d77035ea0824784e1fdcb1928c6e6b0827"
+      "sha256": "67a4c79519d360e14597029ad8735c1999fb0528ef71790803c9b73db1d54847"
     },
     {
       "path": "端-家长/assets/avatar-boy.png",
@@ -225,8 +225,8 @@
     },
     {
       "path": "端-家长/assets/miniapp-state-hub.js",
-      "bytes": 23222,
-      "sha256": "b64e422f1cf27a5f2c5544167c8228d66f3dbea8e7aa59cdd110c29f75daf890"
+      "bytes": 23064,
+      "sha256": "86edbb6efcd6880cc17fd147d98c7f71f3688015db5f38c1638b32d6b39c9949"
     },
     {
       "path": "端-家长/assets/notice-entry.js",
@@ -6946,7 +6946,7 @@
     {
       "path": "端-教师/assets/app-shell.js",
       "bytes": 322002,
-      "sha256": "1a63a6a9ef521dddc70ce8d5d30d873330f77e38d48e929adf6742ee67bbecbb"
+      "sha256": "014e45f48dc908ce2dbe614a0ea6ea634a3f4d91e8e1e87df8cfb22d7c4d22c6"
     },
     {
       "path": "端-教师/assets/avatar-boy.png",
@@ -7125,8 +7125,8 @@
     },
     {
       "path": "端-教师/assets/miniapp-state-hub.js",
-      "bytes": 22958,
-      "sha256": "ddaa53f05abbe1f014a6e5c1045c82c141154123354f8e70d49c4b9d0dace520"
+      "bytes": 22907,
+      "sha256": "0167c47787da5bb6cc538e35e3ba2515204a4dc3a3bdb16322c1dd28b21b3b44"
     },
     {
       "path": "端-教师/assets/notice-entry.js",

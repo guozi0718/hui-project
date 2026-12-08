@@ -183,7 +183,6 @@
     const style = document.createElement('style');
     style.id = 'zxh-hub-style';
     style.textContent = `
-      #demo-fab .demo-chip{display:none!important}
       .zxh-dot-btn{position:fixed;left:18px;bottom:18px;z-index:99990;width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.92);background:#F5B400;box-shadow:0 2px 10px rgba(245,180,0,.55),0 0 0 3px rgba(245,180,0,.18);cursor:pointer;padding:0;transition:transform .16s ease,box-shadow .16s ease}
       .zxh-dot-btn:hover{transform:scale(1.22);box-shadow:0 4px 14px rgba(245,180,0,.7),0 0 0 5px rgba(245,180,0,.22)}
       .zxh-dot-btn::after{content:'原型页面目录';position:absolute;left:24px;top:50%;transform:translateY(-50%) translateX(-4px);opacity:0;pointer-events:none;white-space:nowrap;background:#1f2937;color:#fff;font-size:12px;line-height:1;padding:6px 10px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.2);transition:opacity .15s ease,transform .15s ease}

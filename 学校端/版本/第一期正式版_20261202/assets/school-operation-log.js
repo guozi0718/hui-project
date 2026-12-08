@@ -1,4 +1,4 @@
-/* 学校端操作日志（仅展示学校 Web 端操作日志；详情抽屉 100% 对齐运营后台双 Tab 快照预览与人员明细样式） */
+/* 学校端操作日志（参考运营后台最新正式版样式与交互；统一展示流水账详情，不展示通知快照；列表与详情均不展示操作端与所属机构） */
 (() => {
   'use strict';
 
@@ -6,16 +6,6 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
-
-  const svgImg = (title, bg1, bg2, sub = '点击查看大图') => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="260" viewBox="0 0 600 260"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="600" height="260" rx="12" fill="url(#g)"/><circle cx="520" cy="48" r="56" fill="rgba(255,255,255,0.16)"/><circle cx="80" cy="220" r="70" fill="rgba(255,255,255,0.12)"/><text x="36" y="128" fill="#ffffff" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="28" font-weight="600">${title}</text><text x="36" y="168" fill="rgba(255,255,255,0.88)" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="16">${sub}</text></svg>`;
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  };
-
-  const IMG_AUTUMN = svgImg('家校携手，赴一场秋日之约', '#059669', '#10b981', '阳光实验学校 · 封面图 900×383px');
-  const IMG_MAP = svgImg('校园开放日流程与导览图', '#2563eb', '#38bdf8', '正文配图 · 宽 1080px');
-  const IMG_ROOM = svgImg('期中家长会教室分布图', '#0284c7', '#22c55e', '附件图片 · 点击查看大图');
-  const IMG_WINTER = svgImg('12月防寒保暖与错峰放学提示', '#d97706', '#f59e0b', '阳光实验学校 · 封面图 900×383px');
 
   const SCHOOL_ACCOUNTS = [
     { name: '陈老师', account: 'sch_chen', label: '陈老师（sch_chen）', status: '' },
@@ -26,17 +16,15 @@
 
   const TYPE_GROUPS = [
     { group: '家校通知', items: ['发布通知', '发布定时通知', '修改通知', '删除通知', '删除定时通知'] },
-    { group: '学校反馈', items: ['提出反馈'] },
-    { group: '学生管理', items: ['批量导入学生'] }
+    { group: '学校反馈', items: ['提出反馈'] }
   ];
 
   function tagClass(type) {
-    if (type === '发布通知') return 'green';
-    if (type === '发布定时通知' || type === '定时发布') return 'blue';
-    if (type === '修改通知') return 'warn';
-    if (type === '删除通知' || type === '删除定时通知') return 'red';
-    if (type === '提出反馈') return 'cyan';
-    if (type === '批量导入学生') return 'purple';
+    if (type === '发布通知' || type === '新增') return 'green';
+    if (type === '发布定时通知' || type === '定时发布' || type === '提出反馈') return 'blue';
+    if (type === '修改通知' || type === '编辑' || type === '修改') return 'warn';
+    if (type === '删除通知' || type === '删除定时通知' || type === '删除') return 'red';
+    if (type === '保存配置' || type === '设置') return 'purple';
     return 'off';
   }
 
@@ -47,7 +35,8 @@
     if (s.includes('陈老师')) return '陈老师（sch_chen）';
     if (s.includes('王教务')) return '王教务（sch_wang）';
     if (s.includes('张主任')) return '张主任（sch_zhang）';
-    return s;
+    // 剔除可能混入的操作端或机构后缀（如 " · xxx"）
+    return s.split(/\s*[·|]\s*/)[0].trim();
   }
 
   function relTime(daysAgo, h, m, s) {
@@ -57,183 +46,183 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   }
 
-  function noticeRowSummary(s) {
-    const blkCount = (s.blocks || []).length;
-    const attCount = (s.attachments || []).length;
-    const parts = [`[${s.kind}] ${s.title}`, `正文${blkCount}块`, `附件${attCount}份`];
-    if (s.publishSettings) {
-      parts.push(`对象：${s.publishSettings.audienceSummary}`);
-      parts.push(`${s.publishSettings.ack}`);
-      if (s.publishSettings.schedule && s.publishSettings.schedule.startsWith('开启')) {
-        parts.push(s.publishSettings.schedule);
-      }
-    }
-    return parts.join(' ｜ ');
+  function fmtDate(d) {
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
-  function noticePlainText(s) {
+  // 将通知结构化数据转为纯文本流水账详情（不展示通知预览快照与人员明细表）
+  function formatNoticeLedger(s, actionType) {
+    if (!s || typeof s !== 'object') return '';
+    const textBlocks = (s.blocks || []).filter(b => b.kind === 'text');
+    const imgBlocks = (s.blocks || []).filter(b => b.kind === 'image');
+    const vidBlocks = (s.blocks || []).filter(b => b.kind === 'video');
+    const lnkBlocks = (s.blocks || []).filter(b => b.kind === 'link');
+    const blockParts = [];
+    if (textBlocks.length) blockParts.push(`文字 ${textBlocks.length} 块`);
+    if (imgBlocks.length) blockParts.push(`图片 ${imgBlocks.length} 块`);
+    if (vidBlocks.length) blockParts.push(`视频 ${vidBlocks.length} 块`);
+    if (lnkBlocks.length) blockParts.push(`链接 ${lnkBlocks.length} 块`);
+
+    const firstText = textBlocks.length ? String(textBlocks[0].text || '').replace(/\s+/g, ' ').trim() : '';
+    const brief = firstText.length > 80 ? firstText.slice(0, 80) + '…' : firstText;
+
+    const atts = (s.attachments || []).map(a =>
+      a.kind === 'link' ? `链接「${a.title || a.url}」` : `${a.kind === 'video' ? '视频' : '图片'}「${a.name}」`
+    );
+
     const lines = [
-      `【通知标题】${s.title}`,
-      `【通知类型】${s.kind}`,
-      `【发布名义】${s.identity}`,
-      `【全文背景】${s.theme}`,
-      `【封面图】${s.cover ? s.cover.name : '未设置'}`
+      `操作动作：${actionType || '发布通知'}`,
+      `通知标题：${s.title || '—'}`,
+      `通知类型：${s.kind || '美文通知'}`,
+      `发布名义：${s.identity || '学校名义'}`,
+      `全文背景：${s.theme || '默认'}`,
+      `封面图：${s.cover ? s.cover.name : '未设置'}`,
+      `正文内容：共 ${(s.blocks || []).length} 块${blockParts.length ? '（' + blockParts.join('、') + '）' : ''}${brief ? '；摘要：' + brief : ''}`,
+      `附件清单：${atts.length ? `共 ${atts.length} 份（${atts.join('、')}）` : '无'}`
     ];
-    (s.blocks || []).forEach((b, i) => {
-      if (b.kind === 'text') lines.push(`正文块${i + 1}[文字]：${b.text}`);
-      else if (b.kind === 'image') lines.push(`正文块${i + 1}[图片]：${b.name}`);
-      else if (b.kind === 'video') lines.push(`正文块${i + 1}[视频]：${b.name}`);
-      else if (b.kind === 'link') lines.push(`正文块${i + 1}[链接]：${b.title}（${b.url}）`);
-    });
-    const atts = (s.attachments || []).map(a => a.kind === 'link' ? `[链接]${a.title}(${a.url})` : `[${a.kind === 'video' ? '视频' : '图片'}]${a.name}`);
-    lines.push(`【附件】${atts.length ? atts.join('、') : '无'}`);
     if (s.publishSettings) {
       const p = s.publishSettings;
-      lines.push(`【发布设置】查收方式：${p.ack}；定时发送：${p.schedule}；发布对象：${p.audienceSummary}`);
+      lines.push(`查收方式：${p.ack || '无需确认'}`);
+      lines.push(`定时发送：${p.schedule || '关闭（立即发送）'}`);
+      lines.push(`发布对象：${p.audienceSummary || '—'}`);
     }
     return lines.join('\n');
   }
 
-  // 生成抽屉 Tab 2 全部人员明细（学生：序号/姓名/所属年级班级；教师：序号/姓名/主职务）
-  const SUR = ['王','李','张','刘','陈','杨','赵','黄','周','吴','徐','孙','胡','朱','高','林','何','郭','马','罗'];
-  const GIV = ['子轩','梓涵','一诺','浩然','雨桐','宇航','思琪','欣怡','晨曦','嘉豪','可欣','明轩','沐宸','语桐','致远','乐乐'];
-  const DUTIES = ['班主任', '年级组长', '教务主任', '学科教师', '德育干事'];
-  function buildFullPersonnel(p) {
-    const out = [];
-    let seed = 17;
-    const next = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-    for (const g of p.studentGroups || []) {
-      const count = g.count || 0;
-      for (let i = 0; i < count; i++) {
-        const name = (g.members && g.members[i]) || (SUR[Math.floor(next() * SUR.length)] + GIV[Math.floor(next() * GIV.length)]);
-        out.push({ name, role: 'student', gradeClass: g.name });
-      }
-    }
-    for (const g of p.teacherGroups || []) {
-      const count = g.count || 0;
-      for (let i = 0; i < count; i++) {
-        const name = (g.members && g.members[i]) || (SUR[Math.floor(next() * SUR.length)] + (i % 2 === 0 ? '敏' : '刚'));
-        const duty = (g.duties && g.duties[i]) || g.duty || DUTIES[i % DUTIES.length];
-        out.push({ name, role: 'teacher', duty });
-      }
-    }
-    return out;
+  function formatRowSummary(item) {
+    if (item.summary) return item.summary;
+    const lines = String(item.detail || '—').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    return lines.length ? lines.join(' ｜ ') : '—';
   }
 
   function buildSeed() {
-    const snap1 = {
-      title: '家校携手，赴一场秋日之约',
-      kind: '美文通知',
-      identity: '阳光实验学校（学校名义）',
-      theme: '护眼绿',
-      themeClass: 'theme-green',
-      cover: { name: '校园秋景.png', src: IMG_AUTUMN },
-      blocks: [
-        { kind: 'text', text: '各位家长您好！为进一步加强家校沟通，我校定于本周五下午 14:30 在学校大礼堂举办“家校携手，赴一场秋日之约”家长开放日活动，欢迎各位家长准时参加。' },
-        { kind: 'image', name: '开放日流程导览图.png', src: IMG_MAP, caption: '校园开放日签到与入场动线指引' },
-        { kind: 'text', text: '请提前 15 分钟签到入场，绿色出行，车辆请有序停放至校外指定区域。' }
-      ],
-      attachments: [
-        { kind: 'image', name: '活动流程示意图.png', size: '1.4 MB', src: IMG_MAP },
-        { kind: 'video', name: '安全课堂.mp4', size: '18.6 MB', duration: '02:15' },
-        { kind: 'link', title: '秋季开放日活动报名表', url: 'https://example.school.cn/autumn-open-day' }
-      ],
-      publishSettings: {
-        ack: '需确认收到',
-        schedule: '关闭（立即发送）',
-        audienceSummary: '五年级2班、三年级2班（学生 20 人，教师 2 人）',
-        studentTotal: 20,
-        teacherTotal: 2,
-        studentGroups: [
-          { name: '五年级2班', count: 10 },
-          { name: '三年级2班', count: 10 }
-        ],
-        teacherGroups: [
-          { name: '教务处', count: 2, members: ['陈老师', '刘婧老师'] }
-        ]
-      }
-    };
-
-    const snap2 = {
-      title: '期中家长会时间与教室安排提醒',
-      kind: '美文通知',
-      identity: '阳光实验学校（学校名义）',
-      theme: '素雅白',
-      themeClass: 'theme-white',
-      cover: null,
-      blocks: [
-        { kind: 'text', text: '各位家长：本周六上午 09:00 召开 2026 秋季期中家长会，原定阶梯教室调整至各班本班教室进行，请各位家长知悉并准时到场。' }
-      ],
-      attachments: [
-        { kind: 'image', name: '各班教室分布图.jpg', size: '860 KB', src: IMG_ROOM }
-      ],
-      publishSettings: {
-        ack: '需手写签字',
-        schedule: '关闭（立即发送）',
-        audienceSummary: '一年级1班、二年级1班、三年级2班（学生 36 人，教师 4 人）',
-        studentTotal: 36,
-        teacherTotal: 4,
-        studentGroups: [
-          { name: '一年级1班', count: 12 },
-          { name: '二年级1班', count: 12 },
-          { name: '三年级2班', count: 12 }
-        ],
-        teacherGroups: [
-          { name: '年级组长', count: 4, members: ['陈老师', '王教务', '刘婧老师', '张主任'] }
-        ]
-      }
-    };
-
-    const snap3 = {
-      title: '12月防寒保暖与错峰放学温馨提示',
-      kind: '美文通知',
-      identity: '阳光实验学校（学校名义）',
-      theme: '暖米色',
-      themeClass: 'theme-warm',
-      cover: { name: '冬日校园.jpg', src: IMG_WINTER },
-      blocks: [
-        { kind: 'text', text: '近期气温骤降，请家长提醒孩子及时增添衣物，注意防寒保暖。12 月起下午放学实行错峰离校：低年级 16:40、中年级 16:55、高年级 17:10，请按时到指定接送区等候。' }
-      ],
-      attachments: [],
-      publishSettings: {
-        ack: '无需确认（仅阅读）',
-        schedule: '开启（2026-12-08 08:30:00）',
-        audienceSummary: '全校班级（学生 45 人，教师 6 人）',
-        studentTotal: 45,
-        teacherTotal: 6,
-        studentGroups: [
-          { name: '一年级（全）', count: 15 },
-          { name: '二年级（全）', count: 15 },
-          { name: '三年级（全）', count: 15 }
-        ],
-        teacherGroups: [
-          { name: '全体班主任', count: 6 }
-        ]
-      }
-    };
-
     return [
-      { id: 'LOG-001', time: relTime(0, 15, 22, 18), actor: '陈老师（sch_chen）', type: '发布通知', object: snap1.title, detail: noticeRowSummary(snap1), noticeSnapshot: snap1, ip: '115.236.18.42' },
-      { id: 'LOG-002', time: relTime(1, 10, 14, 35), actor: '陈老师（sch_chen）', type: '修改通知', object: snap2.title, detail: noticeRowSummary(snap2), noticeSnapshot: snap2, ip: '115.236.18.42' },
-      { id: 'LOG-003', time: relTime(2, 16, 40, 12), actor: '王教务（sch_wang）', type: '发布定时通知', object: snap3.title, detail: noticeRowSummary(snap3), noticeSnapshot: snap3, ip: '115.236.18.45' },
-      { id: 'LOG-004', time: relTime(3, 9, 20, 10), actor: '陈老师（sch_chen）', type: '删除通知', object: '已取消的社团活动安排', detail: '删除通知“已取消的社团活动安排”', ip: '115.236.18.42' },
-      { id: 'LOG-005', time: relTime(4, 14, 5, 48), actor: '王教务（sch_wang）', type: '删除定时通知', object: '关于周三消防演练的临时调整通知（待发送定时任务）', detail: '删除通知“关于周三消防演练的临时调整通知（待发送定时任务）”', ip: '115.236.18.45' },
-      { id: 'LOG-006', time: relTime(5, 16, 10, 0), actor: '刘婧老师（sch_liu）', type: '提出反馈', object: 'SW26000001', detail: '学校端提出问题反馈：二层电子班牌反复黑屏，重启后仍无法恢复，烦请技术支持尽快排查。', ip: '115.236.18.40' },
-      { id: 'LOG-007', time: relTime(7, 11, 28, 19), actor: '刘婧老师（sch_liu）', type: '批量导入学生', object: '三年级二班等 6 个班级', detail: '批量导入学生完成：新增 7 名学生、追加 1 名已有学生家长、人工确认去重合并 4 条重复学生记录、跳过 2 条异常行。', ip: '115.236.18.40' },
-      { id: 'LOG-008', time: relTime(12, 11, 5, 32), actor: '张主任（sch_zhang）', type: '提出反馈', object: 'SW26000002', detail: '学校端提出问题反馈：学生名单导入后生僻字显示异常，导出表格中部分生僻字显示为问号。', ip: '115.236.18.51' }
+      {
+        id: 'LOG-001',
+        time: relTime(0, 15, 22, 18),
+        actor: '陈老师（sch_chen）',
+        type: '发布通知',
+        object: '家校携手，赴一场秋日之约',
+        summary: '发布美文通知《家校携手，赴一场秋日之约》 ｜ 正文3块、附件3份 ｜ 对象：五年级2班、三年级2班（学生20人，教师2人） ｜ 需确认收到',
+        detail: [
+          '操作动作：发布通知（立即发送）',
+          '通知标题：家校携手，赴一场秋日之约',
+          '通知类型：美文通知',
+          '发布名义：学校名义',
+          '全文背景：护眼绿',
+          '封面图：校园秋景.png',
+          '正文内容：共 3 块（文字 2 块、图片 1 块）；摘要：各位家长您好！为进一步加强家校沟通，我校定于本周五下午 14:30 在学校大礼堂举办“家校携手，赴一场秋日之约”家长开放日活动，欢迎各位家长准时参加。',
+          '附件清单：共 3 份（图片「活动流程示意图.png」、视频「安全课堂.mp4」、链接「秋季开放日活动报名表」）',
+          '查收方式：需确认收到',
+          '定时发送：关闭（立即发送）',
+          '发布对象：五年级2班、三年级2班（学生 20 人，教师 2 人，共 22 人）'
+        ].join('\n'),
+        ip: '115.236.18.42'
+      },
+      {
+        id: 'LOG-002',
+        time: relTime(1, 10, 14, 35),
+        actor: '陈老师（sch_chen）',
+        type: '修改通知',
+        object: '期中家长会时间与教室安排提醒',
+        summary: '修改通知《期中家长会时间与教室安排提醒》 ｜ 更新正文教室安排与附件1份 ｜ 对象：一年级1班等3个班（学生36人，教师4人） ｜ 需手写签字',
+        detail: [
+          '操作动作：修改通知（已发布且 0 人阅读状态下编辑保存）',
+          '通知标题：期中家长会时间与教室安排提醒',
+          '通知类型：美文通知',
+          '发布名义：学校名义',
+          '全文背景：素雅白',
+          '变更流水：更新正文说明（原定阶梯教室调整至各班本班教室进行）；更新图片附件「各班教室分布图.jpg」；重新选择发布对象。',
+          '查收方式：需手写签字',
+          '定时发送：关闭（已发布，定时开关锁定）',
+          '发布对象：一年级1班、二年级1班、三年级2班（学生 36 人，教师 4 人，共 40 人）'
+        ].join('\n'),
+        ip: '115.236.18.42'
+      },
+      {
+        id: 'LOG-003',
+        time: relTime(2, 16, 40, 12),
+        actor: '王教务（sch_wang）',
+        type: '发布定时通知',
+        object: '12月防寒保暖与错峰放学温馨提示',
+        summary: '发布定时通知《12月防寒保暖与错峰放学温馨提示》 ｜ 预定 2026-12-08 08:30 发送 ｜ 对象：全校班级（学生45人，教师6人）',
+        detail: [
+          '操作动作：发布定时通知',
+          '通知标题：12月防寒保暖与错峰放学温馨提示',
+          '通知类型：美文通知',
+          '发布名义：学校名义',
+          '全文背景：暖米色',
+          '封面图：冬日校园.jpg',
+          '正文内容：共 1 块（文字 1 块）；摘要：近期气温骤降，请家长提醒孩子及时增添衣物，注意防寒保暖。12 月起下午放学实行错峰离校：低年级 16:40、中年级 16:55、高年级 17:10。',
+          '附件清单：无',
+          '查收方式：无需确认（仅阅读）',
+          '定时发送：开启（预定 2026-12-08 08:30:00）',
+          '发布对象：全校班级（学生 45 人，教师 6 人，共 51 人）'
+        ].join('\n'),
+        ip: '115.236.18.45'
+      },
+      {
+        id: 'LOG-004',
+        time: relTime(3, 9, 20, 10),
+        actor: '陈老师（sch_chen）',
+        type: '删除通知',
+        object: '已取消的社团活动安排',
+        summary: '删除通知“已取消的社团活动安排”',
+        detail: '删除通知“已取消的社团活动安排”',
+        ip: '115.236.18.42'
+      },
+      {
+        id: 'LOG-005',
+        time: relTime(4, 14, 5, 48),
+        actor: '王教务（sch_wang）',
+        type: '删除定时通知',
+        object: '关于周三消防演练的临时调整通知（待发送定时任务）',
+        summary: '删除通知“关于周三消防演练的临时调整通知（待发送定时任务）”',
+        detail: '删除通知“关于周三消防演练的临时调整通知（待发送定时任务）”',
+        ip: '115.236.18.45'
+      },
+      {
+        id: 'LOG-006',
+        time: relTime(5, 16, 10, 0),
+        actor: '刘婧老师（sch_liu）',
+        type: '提出反馈',
+        object: 'SW26000001',
+        summary: '提出问题反馈：二层电子班牌反复黑屏，重启后仍无法恢复，烦请技术支持尽快排查。',
+        detail: [
+          '反馈编号：SW26000001',
+          '反馈类型：问题反馈',
+          '反馈正文：二层电子班牌反复黑屏，重启后仍无法恢复，烦请技术支持尽快排查。',
+          '附件数量：2 张图片'
+        ].join('\n'),
+        ip: '115.236.18.40'
+      },
+      {
+        id: 'LOG-007',
+        time: relTime(12, 11, 5, 32),
+        actor: '张主任（sch_zhang）',
+        type: '提出反馈',
+        object: 'SW26000002',
+        summary: '提出问题反馈：学生名单导入后生僻字显示异常，导出表格中部分生僻字显示为问号。',
+        detail: [
+          '反馈编号：SW26000002',
+          '反馈类型：问题反馈',
+          '反馈正文：学生名单导入后生僻字显示异常，导出表格中部分生僻字显示为问号。',
+          '附件数量：1 张图片'
+        ].join('\n'),
+        ip: '115.236.18.51'
+      }
     ];
   }
 
   let host = null;
   let drawerEl = null;
   let maskEl = null;
-  let lbEl = null;
   let openCombo = null;
   let comboQuery = { type: '', actor: '' };
   let q = { keyword: '', type: '', actor: '', range: '30d', d1: '', d2: '' };
   let page = 1;
   let size = 20;
-  let pmState = { all: [], role: 'student', q: '', page: 1, size: 10 };
 
   function toast(msg) {
     document.querySelector('.oplog-toast')?.remove();
@@ -254,16 +243,22 @@
 
     const merged = saved
       .filter(x => !x.source || x.source === 'school' || x.source === 'school-web')
-      .map((x, idx) => ({
-        id: x.id || ('SAVED-' + idx),
-        time: x.time || '',
-        actor: normalizeActor(x.actor),
-        type: x.type || '操作记录',
-        object: x.object || '—',
-        detail: x.noticeSnapshot ? noticeRowSummary(x.noticeSnapshot) : (x.detail || '—'),
-        noticeSnapshot: x.noticeSnapshot || null,
-        ip: x.ip || '115.236.18.42'
-      }))
+      .map((x, idx) => {
+        const ledger = x.noticeSnapshot ? formatNoticeLedger(x.noticeSnapshot, x.type) : String(x.detail || '—');
+        const firstSum = x.noticeSnapshot
+          ? `${x.type || '发布通知'}《${x.noticeSnapshot.title || x.object || ''}》 ｜ 正文${(x.noticeSnapshot.blocks || []).length}块、附件${(x.noticeSnapshot.attachments || []).length}份${x.noticeSnapshot.publishSettings ? ' ｜ ' + x.noticeSnapshot.publishSettings.audienceSummary : ''}`
+          : '';
+        return {
+          id: x.id || ('SAVED-' + idx),
+          time: x.time || '',
+          actor: normalizeActor(x.actor),
+          type: x.type || '操作记录',
+          object: x.object || '—',
+          summary: x.summary || firstSum,
+          detail: ledger,
+          ip: x.ip || '115.236.18.42'
+        };
+      })
       .concat(seed);
 
     merged.sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')));
@@ -294,31 +289,24 @@
     return true;
   }
 
-  function firstLine(text) {
-    const lines = String(text || '—').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    return lines.length ? lines[0] : '—';
-  }
-
   function isMonoObject(obj) {
     return /^[A-Z]{2,4}\d{6,}$/.test(String(obj || '').trim());
   }
 
   function exportCSV(rows) {
-    if (!rows.length) { toast('暂无可导出数据'); return; }
+    if (!rows.length) { toast('当前无数据可导出'); return; }
     const head = ['操作时间', '操作人', '操作类型', '操作对象', '操作详情', '来源 IP'];
-    const csv = [['学校端操作日志'], head, ...rows.map(r => [
-      r.time, r.actor, r.type, r.object,
-      r.noticeSnapshot ? noticePlainText(r.noticeSnapshot) : r.detail,
-      r.ip || '115.236.18.42'
+    const csv = [head, ...rows.map(r => [
+      r.time, r.actor, r.type, r.object, r.detail, r.ip || '115.236.18.42'
     ])].map(cols => cols.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = '学校端操作日志.csv';
+    a.download = `操作日志_${fmtDate(new Date())}.csv`;
     document.body.append(a);
     a.click();
     a.remove();
-    toast(`已导出当前结果（共 ${rows.length} 条）`);
+    toast('已导出当前筛选结果');
   }
 
   function ensureOverlays() {
@@ -333,177 +321,27 @@
       document.body.append(maskEl, drawerEl);
       maskEl.addEventListener('click', closeDrawer);
     }
-    if (!lbEl || !lbEl.isConnected) {
-      lbEl = document.createElement('div');
-      lbEl.className = 'oplog-lb-mask';
-      lbEl.innerHTML = `<div class="oplog-lb-box"><img id="oplog-lb-img" alt="图片预览"><div class="oplog-lb-ft"><span id="oplog-lb-cap"></span><button type="button" class="oplog-lb-close" data-lb-close>关闭预览</button></div></div>`;
-      document.body.append(lbEl);
-      lbEl.addEventListener('click', e => {
-        if (e.target === lbEl || e.target.closest('[data-lb-close]')) closeLightbox();
-      });
-    }
   }
 
-  function openLightbox(src, cap) {
-    ensureOverlays();
-    lbEl.querySelector('#oplog-lb-img').src = src;
-    lbEl.querySelector('#oplog-lb-cap').textContent = cap || '图片预览';
-    lbEl.classList.add('show');
-  }
-
-  function closeLightbox() { lbEl?.classList.remove('show'); }
-  function closeDrawer() { maskEl?.classList.remove('open'); drawerEl?.classList.remove('open'); }
-
-  function renderInlinePersonnel() {
-    if (!drawerEl) return;
-    const kw = pmState.q.trim().toLowerCase();
-    const list = pmState.all.filter(p => {
-      if (p.role !== pmState.role) return false;
-      if (kw && !String(p.name || '').toLowerCase().includes(kw)) return false;
-      return true;
-    });
-    const pages = Math.max(1, Math.ceil(list.length / pmState.size));
-    pmState.page = Math.min(Math.max(1, pmState.page), pages);
-    const slice = list.slice((pmState.page - 1) * pmState.size, pmState.page * pmState.size);
-
-    const col3Th = drawerEl.querySelector('#nb-pm-col3');
-    if (col3Th) col3Th.textContent = pmState.role === 'teacher' ? '主职务' : '所属年级班级';
-
-    const tbody = drawerEl.querySelector('#nb-pm-tbody');
-    if (tbody) {
-      tbody.innerHTML = slice.length
-        ? slice.map((p, idx) => `
-            <tr>
-              <td class="oplog-mono" style="color:#86909c">${(pmState.page - 1) * pmState.size + idx + 1}</td>
-              <td>${esc(p.name)}</td>
-              <td>${esc(pmState.role === 'teacher' ? (p.duty || '班主任') : (p.gradeClass || '—'))}</td>
-            </tr>
-          `).join('')
-        : `<tr><td colspan="3" style="text-align:center;color:#86909c;padding:20px">暂无匹配人员</td></tr>`;
-    }
-    const tot = drawerEl.querySelector('#nb-pm-total');
-    if (tot) tot.textContent = `共 ${list.length} 人 · 第 ${pmState.page} / ${pages} 页`;
-    const prev = drawerEl.querySelector('#nb-pm-prev');
-    const next = drawerEl.querySelector('#nb-pm-next');
-    if (prev) prev.disabled = pmState.page <= 1;
-    if (next) next.disabled = pmState.page >= pages;
-  }
-
-  function renderNoticeSnapshotHTML(s) {
-    const blocksHtml = (s.blocks || []).map(b => {
-      if (b.kind === 'text') return `<p class="nb-pv-p">${esc(b.text)}</p>`;
-      if (b.kind === 'image') {
-        return `<figure class="nb-pv-fig"><img src="${esc(b.src)}" alt="${esc(b.name)}" data-preview-src="${esc(b.src)}" data-preview-cap="${esc(b.caption || b.name)}">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>`;
-      }
-      if (b.kind === 'video') {
-        return `<div class="nb-pv-video"><span class="nb-pv-play">▶</span><div class="nb-pv-vname">${esc(b.name)}</div><div class="nb-pv-vsub">${esc(b.duration || '')} ${b.size ? '· ' + esc(b.size) : ''}</div></div>`;
-      }
-      if (b.kind === 'link') {
-        return `<div class="nb-att-item"><span class="nb-att-ico lnk">链接</span><div class="nb-att-body"><div class="nb-att-name">${esc(b.title || '外部链接')}</div><div class="nb-att-sub"><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a></div></div><button type="button" class="nb-copy-btn" data-copy-link="${esc(b.url)}">复制链接</button></div>`;
-      }
-      return '';
-    }).join('');
-
-    const attHtml = (s.attachments && s.attachments.length) ? `
-      <div class="nb-pv-att-hd">附件（${s.attachments.length} 份）</div>
-      <div class="nb-att-list">
-        ${s.attachments.map(a => {
-          if (a.kind === 'image') {
-            return `<div class="nb-att-item"><img class="nb-att-thumb" src="${esc(a.src)}" alt="${esc(a.name)}" data-preview-src="${esc(a.src)}" data-preview-cap="${esc(a.name)}"><div class="nb-att-body"><div class="nb-att-name">${esc(a.name)}</div><div class="nb-att-sub">图片附件 ${a.size ? '· ' + esc(a.size) : ''}</div></div></div>`;
-          }
-          if (a.kind === 'video') {
-            return `<div class="nb-att-item"><span class="nb-att-ico vid">MP4</span><div class="nb-att-body"><div class="nb-att-name">${esc(a.name)}</div><div class="nb-att-sub">视频附件 ${a.duration ? '· ' + esc(a.duration) : ''} ${a.size ? '· ' + esc(a.size) : ''}</div></div></div>`;
-          }
-          return `<div class="nb-att-item"><span class="nb-att-ico lnk">链接</span><div class="nb-att-body"><div class="nb-att-name">${esc(a.title || '链接')}</div><div class="nb-att-sub"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a></div></div><button type="button" class="nb-copy-btn" data-copy-link="${esc(a.url)}">复制链接</button></div>`;
-        }).join('')}
-      </div>
-    ` : '';
-
-    const tab1Html = `
-      <div class="nb-preview ${esc(s.themeClass || 'theme-white')}">
-        ${s.cover ? `<img class="nb-pv-cover" src="${esc(s.cover.src)}" alt="${esc(s.cover.name)}" data-preview-src="${esc(s.cover.src)}" data-preview-cap="${esc(s.cover.name)}">` : ''}
-        <div class="nb-pv-inner">
-          <div class="nb-pv-title">${esc(s.title)}</div>
-          <div class="nb-pv-meta">
-            <span class="oplog-tag green">${esc(s.kind)}</span>
-            <span>${esc(s.identity)}</span>
-            <span>背景：${esc(s.theme)}</span>
-          </div>
-          <div class="nb-pv-body">${blocksHtml}</div>
-          ${attHtml}
-        </div>
-      </div>`;
-
-    const hasPublish = !!s.publishSettings;
-    let tab2Html = '';
-    let totalPeople = 0;
-    if (hasPublish) {
-      const p = s.publishSettings;
-      const stuGroups = p.studentGroups || [];
-      const teaGroups = p.teacherGroups || [];
-      totalPeople = (p.studentTotal || 0) + (p.teacherTotal || 0);
-      tab2Html = `
-        <div class="nb-set-card">
-          <div class="nb-kv-list">
-            <div class="nb-kv"><span class="k">背景</span><span class="v">${esc(s.theme)}</span></div>
-            <div class="nb-kv"><span class="k">查收方式</span><span class="v">${esc(p.ack)}</span></div>
-            <div class="nb-kv"><span class="k">发布名义</span><span class="v">${esc(s.identity)}</span></div>
-            <div class="nb-kv"><span class="k">定时发送</span><span class="v">${esc(p.schedule)}</span></div>
-          </div>
-        </div>
-        <div class="nb-set-card">
-          <div class="nb-aud-hd">
-            <div class="nb-aud-title">发布对象全部人员明细（共 ${totalPeople} 人）</div>
-            <span style="font-size:12px;color:#86909c">学生 ${p.studentTotal || 0} 人 · 教师 ${p.teacherTotal || 0} 人</span>
-          </div>
-          <div class="nb-pm-bar">
-            <div class="pm-role-tabs">
-              <button type="button" data-nb-role="student" class="active">学生 (${p.studentTotal || 0})</button>
-              <button type="button" data-nb-role="teacher">教师 (${p.teacherTotal || 0})</button>
-            </div>
-            <input class="pm-search" id="nb-pm-q" placeholder="请输入姓名搜索" autocomplete="off">
-          </div>
-          <div class="nb-pm-wrap">
-            <table class="pm-tbl">
-              <thead><tr><th style="width:68px">序号</th><th style="width:140px">姓名</th><th id="nb-pm-col3">所属年级班级</th></tr></thead>
-              <tbody id="nb-pm-tbody"></tbody>
-            </table>
-            <div class="nb-pm-ft">
-              <span id="nb-pm-total"></span>
-              <div style="display:flex;gap:6px">
-                <button type="button" class="pg-btn" id="nb-pm-prev">上一页</button>
-                <button type="button" class="pg-btn" id="nb-pm-next">下一页</button>
-              </div>
-            </div>
-          </div>
-        </div>`;
-    }
-
-    return `
-      <div class="nb-wrap">
-        <div class="nb-tabs">
-          <button type="button" class="nb-tab active" data-nb-tab="content">通知内容快照</button>
-          ${hasPublish ? `<button type="button" class="nb-tab" data-nb-tab="publish">发布设置与对象明细 <span class="cnt">${totalPeople}人</span></button>` : ''}
-        </div>
-        <div class="nb-pane active" data-nb-pane="content">${tab1Html}</div>
-        ${hasPublish ? `<div class="nb-pane" data-nb-pane="publish">${tab2Html}</div>` : ''}
-      </div>`;
+  function closeDrawer() {
+    maskEl?.classList.remove('open');
+    drawerEl?.classList.remove('open');
   }
 
   function openDetail(item) {
     ensureOverlays();
     const isCode = isMonoObject(item.object);
+    // 严格按学校端规范：不展示操作端与所属机构字段，统一以流水账文本展示操作详情（无通知快照 Tab）
     const baseRows = [
       ['操作时间', `<span class="oplog-mono">${esc(item.time || '—')}</span>`],
       ['操作人', esc(item.actor || '—')],
       ['操作类型', `<span class="oplog-tag ${tagClass(item.type)}">${esc(item.type || '—')}</span>`],
       ['操作对象', isCode ? `<span class="oplog-mono">${esc(item.object)}</span><button type="button" class="oplog-copy-btn" data-copy="${esc(item.object)}">复制</button>` : esc(item.object || '—')],
-      ['操作详情', item.noticeSnapshot ? `<span style="color:#86909c">请查看下方内容</span>` : `<span class="oplog-full-detail">${esc(item.detail || '—')}</span>`],
+      ['操作详情', `<span class="oplog-full-detail">${esc(item.detail || '—')}</span>`],
       ['来源 IP', `<span class="oplog-mono">${esc(item.ip || '115.236.18.42')}</span>`]
     ];
 
-    let bodyHtml = baseRows.map(([k, v]) => `<div class="oplog-kv"><span class="k">${k}</span><div class="v">${v}</div></div>`).join('');
-    if (item.noticeSnapshot) bodyHtml += renderNoticeSnapshotHTML(item.noticeSnapshot);
+    const bodyHtml = baseRows.map(([k, v]) => `<div class="oplog-kv"><span class="k">${k}</span><div class="v">${v}</div></div>`).join('');
 
     drawerEl.innerHTML =
       `<div class="oplog-drawer-hd">` +
@@ -513,52 +351,9 @@
       `<div class="oplog-drawer-bd" id="oplog-dd-body">${bodyHtml}</div>`;
 
     drawerEl.querySelector('[data-oplog-dclose]')?.addEventListener('click', closeDrawer);
-
-    const ddBody = drawerEl.querySelector('#oplog-dd-body');
-    if (item.noticeSnapshot && item.noticeSnapshot.publishSettings) {
-      const hasStu = (item.noticeSnapshot.publishSettings.studentTotal || 0) > 0;
-      pmState = { all: buildFullPersonnel(item.noticeSnapshot.publishSettings), role: hasStu ? 'student' : 'teacher', q: '', page: 1, size: 10 };
-      ddBody.querySelectorAll('[data-nb-role]').forEach(b => b.classList.toggle('active', b.dataset.nbRole === pmState.role));
-      renderInlinePersonnel();
-      ddBody.querySelector('#nb-pm-q')?.addEventListener('input', e => {
-        pmState.q = e.target.value;
-        pmState.page = 1;
-        renderInlinePersonnel();
-      });
-    }
-
-    ddBody.addEventListener('click', e => {
-      const tab = e.target.closest('[data-nb-tab]');
-      if (tab) {
-        const t = tab.dataset.nbTab;
-        ddBody.querySelectorAll('[data-nb-tab]').forEach(b => b.classList.toggle('active', b.dataset.nbTab === t));
-        ddBody.querySelectorAll('[data-nb-pane]').forEach(p => p.classList.toggle('active', p.dataset.nbPane === t));
-        return;
-      }
-      const grp = e.target.closest('[data-nb-grp]');
-      if (grp) {
-        pmState.group = grp.dataset.nbGrp || '';
-        pmState.page = 1;
-        ddBody.querySelectorAll('[data-nb-grp]').forEach(c => c.classList.toggle('active', c === grp));
-        renderInlinePersonnel();
-        return;
-      }
-      const role = e.target.closest('[data-nb-role]');
-      if (role) {
-        pmState.role = role.dataset.nbRole || 'all';
-        pmState.page = 1;
-        ddBody.querySelectorAll('[data-nb-role]').forEach(b => b.classList.toggle('active', b === role));
-        renderInlinePersonnel();
-        return;
-      }
-      if (e.target.closest('#nb-pm-prev')) { pmState.page = Math.max(1, pmState.page - 1); renderInlinePersonnel(); return; }
-      if (e.target.closest('#nb-pm-next')) { pmState.page++; renderInlinePersonnel(); return; }
+    drawerEl.querySelector('#oplog-dd-body')?.addEventListener('click', e => {
       const cp = e.target.closest('[data-copy]');
-      if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).catch(() => {}); toast('已复制'); return; }
-      const lnk = e.target.closest('[data-copy-link]');
-      if (lnk) { navigator.clipboard?.writeText(lnk.dataset.copyLink).catch(() => {}); toast('链接已复制'); return; }
-      const img = e.target.closest('[data-preview-src]');
-      if (img) { openLightbox(img.dataset.previewSrc, img.dataset.previewCap); }
+      if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).catch(() => {}); toast('已复制'); }
     });
 
     maskEl.classList.add('open');
@@ -569,7 +364,7 @@
     const kw = comboQuery.type.trim().toLowerCase();
     const known = new Set(TYPE_GROUPS.flatMap(g => g.items));
     const extras = allTypes.filter(t => !known.has(t));
-    const groups = extras.length ? [...TYPE_GROUPS, { group: '其他操作', items: extras }] : TYPE_GROUPS;
+    const groups = extras.length ? [...TYPE_GROUPS, { group: '其他业务操作', items: extras }] : TYPE_GROUPS;
     let html = '';
     for (const g of groups) {
       const hits = g.items.filter(item => !kw || item.toLowerCase().includes(kw) || g.group.toLowerCase().includes(kw));
@@ -591,14 +386,13 @@
       }
     }
     const hits = list.filter(a => !kw || a.label.toLowerCase().includes(kw) || a.account.toLowerCase().includes(kw));
-    if (!hits.length) return '<div class="oplog-combo-empty">无匹配学校端账号</div>';
-    return `<div class="oplog-combo-grp">学校 Web 端账号</div>` +
-      hits.map(a =>
-        `<button type="button" class="oplog-combo-opt ${q.actor === a.label ? 'selected' : ''}" data-pick-actor="${esc(a.label)}">` +
-          `<span>${esc(a.name)}${a.status ? `<span class="oplog-combo-off">${esc(a.status)}</span>` : ''}</span>` +
-          `<span class="acc">${esc(a.account)}</span>` +
-        `</button>`
-      ).join('');
+    if (!hits.length) return '<div class="oplog-combo-empty">无匹配操作人</div>';
+    return hits.map(a =>
+      `<button type="button" class="oplog-combo-opt ${q.actor === a.label ? 'selected' : ''}" data-pick-actor="${esc(a.label)}">` +
+        `<span>${esc(a.name)}${a.status ? `<span class="oplog-combo-off">${esc(a.status)}</span>` : ''}</span>` +
+        `<span class="acc">${esc(a.account)}</span>` +
+      `</button>`
+    ).join('');
   }
 
   function draw() {
@@ -613,7 +407,7 @@
       if (!withinRange(x.time)) return false;
       if (q.keyword) {
         const kw = q.keyword.toLowerCase();
-        return [x.object, x.detail, x.actor, x.type, x.ip].join(' ').toLowerCase().includes(kw);
+        return [x.object, x.detail, x.summary, x.actor, x.type, x.ip].join(' ').toLowerCase().includes(kw);
       }
       return true;
     });
@@ -623,32 +417,35 @@
     const current = rows.slice((page - 1) * size, page * size);
 
     const tbody = current.length
-      ? current.map((x, i) => `
-          <tr data-row-idx="${i}">
-            <td class="oplog-time oplog-mono">${esc(x.time || '—')}</td>
-            <td class="oplog-actor">${esc(x.actor || '—')}</td>
-            <td><span class="oplog-tag ${tagClass(x.type)}">${esc(x.type || '—')}</span></td>
-            <td><div class="oplog-obj ${isMonoObject(x.object) ? 'oplog-mono' : ''}" title="${esc(x.object || '—')}">${esc(x.object || '—')}</div></td>
-            <td class="oplog-detail-cell"><div class="oplog-detail-line" title="${esc(x.detail || '—')}">${esc(firstLine(x.detail))}</div></td>
-            <td class="oplog-ip oplog-mono">${esc(x.ip || '115.236.18.42')}</td>
-            <td><button type="button" class="oplog-act-btn" data-open-detail="${i}">详情</button></td>
-          </tr>
-        `).join('')
-      : `<tr><td colspan="7" class="oplog-empty">暂无匹配的操作日志</td></tr>`;
+      ? current.map((x, i) => {
+          const line = formatRowSummary(x);
+          return `
+            <tr data-row-idx="${i}">
+              <td class="oplog-time oplog-mono">${esc(x.time || '—')}</td>
+              <td class="oplog-actor">${esc(x.actor || '—')}</td>
+              <td><span class="oplog-tag ${tagClass(x.type)}">${esc(x.type || '—')}</span></td>
+              <td><div class="oplog-obj ${isMonoObject(x.object) ? 'oplog-mono' : ''}" title="${esc(x.object || '—')}">${esc(x.object || '—')}</div></td>
+              <td class="oplog-detail-cell"><div class="oplog-detail-line" title="${esc(line)}">${esc(line)}</div></td>
+              <td class="oplog-ip oplog-mono">${esc(x.ip || '115.236.18.42')}</td>
+              <td><button type="button" class="oplog-act-btn" data-open-detail="${i}">详情</button></td>
+            </tr>
+          `;
+        }).join('')
+      : `<tr><td colspan="7" class="oplog-empty">暂无对应数据</td></tr>`;
 
     const activeParts = [];
-    if (q.keyword) activeParts.push(`关键词「${q.keyword}」`);
-    if (q.type) activeParts.push(`操作类型「${q.type}」`);
-    if (q.actor) activeParts.push(`操作人「${q.actor}」`);
+    if (q.keyword) activeParts.push(`关键词：${q.keyword}`);
+    if (q.type) activeParts.push(`操作类型：${q.type}`);
+    if (q.actor) activeParts.push(`操作人：${q.actor}`);
     if (q.range !== '30d') {
-      const rLabel = q.range === 'today' ? '今天' : q.range === '7d' ? '近 7 天' : `自定义区间 ${q.d1 || '不限'} ~ ${q.d2 || '不限'}`;
-      activeParts.push(`时间「${rLabel}」`);
+      const rLabel = q.range === 'today' ? '今天' : q.range === '7d' ? '近 7 天' : `${q.d1 || '不限'} ~ ${q.d2 || '不限'}`;
+      activeParts.push(`时间：${rLabel}`);
     }
 
     host.innerHTML =
       `<div class="school-oplog">` +
         `<div class="oplog-card">` +
-          `<div class="oplog-title-bar"><h1>操作日志</h1><span class="oplog-title-sub">本校操作留痕（仅展示学校 Web 端产生的全部业务操作日志）</span></div>` +
+          `<div class="oplog-title-bar"><h1>操作日志</h1><span class="oplog-title-sub">本校业务操作流水留痕</span></div>` +
           `<div class="oplog-filter-bar">` +
             `<input type="text" class="oplog-search" data-oplog-kw value="${esc(q.keyword)}" placeholder="操作对象 / 详情关键词" aria-label="搜索操作日志">` +
             `<div class="oplog-combo ${openCombo === 'type' ? 'open' : ''}" data-combo="type">` +
@@ -670,7 +467,7 @@
             `<div class="oplog-grow"></div>` +
             `<button type="button" class="oplog-exp-btn" data-oplog-export>导出当前结果</button>` +
           `</div>` +
-          (activeParts.length ? `<div class="oplog-active-tip"><span>当前筛选：${esc(activeParts.join(' · '))}</span><button type="button" class="clear-all" data-oplog-clear-all aria-label="清除全部筛选">×</button></div>` : '') +
+          (activeParts.length ? `<div class="oplog-active-tip"><span>已筛选：${esc(activeParts.join(' ｜ '))}</span><button type="button" class="clear-all" data-oplog-clear-all aria-label="清除全部筛选">×</button></div>` : '') +
           `<div class="oplog-table-wrap">` +
             `<table class="oplog-table">` +
               `<thead><tr>` +
@@ -685,14 +482,17 @@
               `<tbody>${tbody}</tbody>` +
             `</table>` +
           `</div>` +
-          `<div class="oplog-pager">` +
-            `<span>共 ${rows.length} 条 · 第 ${page} / ${pages} 页</span>` +
-            `<div class="oplog-pg-right">` +
-              `<select class="oplog-size-sel" data-oplog-size aria-label="每页条数">${[10, 20, 50, 100].map(n => `<option value="${n}" ${n === size ? 'selected' : ''}>${n} 条/页</option>`).join('')}</select>` +
-              `<button type="button" class="oplog-pg" data-oplog-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>` +
-              `<button type="button" class="oplog-pg" data-oplog-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>` +
-            `</div>` +
-          `</div>` +
+          (rows.length
+            ? `<div class="oplog-pager">` +
+                `<span>共 ${rows.length} 条 · 第 ${page} / ${pages} 页</span>` +
+                `<div class="oplog-pg-right">` +
+                  `<select class="oplog-size-sel" data-oplog-size aria-label="每页条数">${[10, 20, 50, 100].map(n => `<option value="${n}" ${n === size ? 'selected' : ''}>${n} 条/页</option>`).join('')}</select>` +
+                  `<button type="button" class="oplog-pg" data-oplog-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>` +
+                  `<span class="oplog-pg-info">${page} / ${pages}</span>` +
+                  `<button type="button" class="oplog-pg" data-oplog-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>` +
+                `</div>` +
+              `</div>`
+            : '') +
         `</div>` +
       `</div>`;
 
@@ -781,10 +581,7 @@
     if (openCombo && !e.target.closest('.oplog-combo')) { openCombo = null; draw(); }
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      if (lbEl?.classList.contains('show')) closeLightbox();
-      else if (drawerEl?.classList.contains('open')) closeDrawer();
-    }
+    if (e.key === 'Escape' && drawerEl?.classList.contains('open')) closeDrawer();
   });
 
   function mount(root) { host = root; draw(); }
@@ -800,14 +597,16 @@
     append(entry) {
       try {
         const list = JSON.parse(localStorage.getItem(KEY) || '[]');
+        const detailText = entry.noticeSnapshot
+          ? formatNoticeLedger(entry.noticeSnapshot, entry.type)
+          : String(entry.detail || '—');
         list.unshift({
           id: 'LOG-' + Date.now(),
           time: entry.time || new Date().toLocaleString('sv-SE', { hour12: false }),
           actor: normalizeActor(entry.actor),
           type: entry.type || '提出反馈',
           object: entry.object || '—',
-          detail: entry.detail || '—',
-          noticeSnapshot: entry.noticeSnapshot || null,
+          detail: detailText,
           ip: entry.ip || '115.236.18.42',
           source: 'school-web'
         });

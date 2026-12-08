@@ -111,7 +111,7 @@
   }
 
   function mount(q) {
-    if (typeof restoreDemoEmpty === 'function') restoreDemoEmpty();
+    if (window.UnifiedDemo?.reset) window.UnifiedDemo.reset();
     try { if (frame) carryNotes = !!frame.contentDocument?.querySelector('#demo-pop.show'); } catch {}
     clearTimeout(timer);
     generation++;
@@ -318,84 +318,10 @@
     }
   });
 
-  // 常驻「演示说明」悬浮面板（覆盖全部页面；提供「预览 · 无数据」与「恢复默认」，不展示网络异常按钮）
-  const demoBtn = document.getElementById('unified-demo-btn');
+  // 演示说明交互由 assets/unified-demo-panel.js 独立接管（上下文感知页面/子页/弹窗）
   const demoPop = document.getElementById('unified-demo-pop');
-  let demoUndo = [];
-  let demoEmptyActive = false;
 
-  function restoreDemoEmpty() {
-    while (demoUndo.length) {
-      try { demoUndo.pop()(); } catch {}
-    }
-    demoEmptyActive = false;
-    if (demoPop?.classList.contains('show')) renderUnifiedDemo();
-  }
-
-  function applyDemoEmpty() {
-    restoreDemoEmpty();
-    try {
-      const doc = frame?.contentDocument;
-      if (!doc) return;
-      const isVis = el => !!el && el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
-      const tables = [...doc.querySelectorAll('table')].filter(t => isVis(t) && t.querySelector('tbody'));
-      if (tables.length) {
-        tables.forEach(t => {
-          const tb = t.querySelector('tbody');
-          const cols = Math.max(1, t.querySelectorAll('thead th').length || t.querySelectorAll('tr:first-child td').length || 1);
-          const origHtml = tb.innerHTML;
-          tb.innerHTML = '<tr class="demo-empty-row"><td colspan="' + cols + '" style="text-align:center;padding:40px 16px;color:#86909c;background:#fff;font-size:13px">暂无对应数据</td></tr>';
-          demoUndo.push(() => { if (tb.isConnected) tb.innerHTML = origHtml; });
-        });
-      } else {
-        // 卡片/指标页兜底：保留页面标题与筛选，主体展示“暂无对应数据”
-        const target = doc.querySelector('.ops-indicators, .card, main, body');
-        if (target) {
-          const tip = doc.createElement('div');
-          tip.style.cssText = 'text-align:center;padding:48px 16px;margin:16px 0;background:#fff;border:1px solid #e5e8ef;border-radius:8px;color:#86909c;font-size:13.5px';
-          tip.textContent = '暂无对应数据';
-          target.appendChild(tip);
-          demoUndo.push(() => tip.remove());
-        }
-      }
-      // 无数据时同步隐藏分页栏
-      [...doc.querySelectorAll('.pager, .cs-pager, .v5-pager, .pg-bar, #lg-pager, .pagination')].filter(isVis).forEach(pg => {
-        const oldDisp = pg.style.display;
-        pg.style.display = 'none';
-        demoUndo.push(() => { if (pg.isConnected) pg.style.display = oldDisp; });
-      });
-      demoEmptyActive = true;
-    } catch {}
-    renderUnifiedDemo();
-  }
-
-  function renderUnifiedDemo() {
-    if (!demoPop) return;
-    const entry = R.pages[active] || { title: '运营后台', owner: '系统' };
-    demoPop.innerHTML =
-      '<div class="unified-demo-hd"><b>演示说明 · ' + esc(entry.title) + '</b><button type="button" id="unified-demo-close" aria-label="关闭">✕</button></div>' +
-      '<div style="font-size:12px;color:#874d00;margin-bottom:4px">当前菜单：' + esc(entry.owner || '运营后台') + ' / ' + esc(entry.title) + '</div>' +
-      '<div class="unified-demo-acts">' +
-        '<button type="button" id="unified-demo-empty" class="' + (demoEmptyActive ? 'on' : '') + '">预览 · 无数据' + (demoEmptyActive ? ' ✓' : '') + '</button>' +
-        '<button type="button" id="unified-demo-reset">恢复默认</button>' +
-      '</div>' +
-      '<div class="unified-demo-note">' +
-        '<div><b>无数据展示规范：</b>点击「预览 · 无数据」后，保留当前页面框架、筛选区、工具栏与完整表头，在表格首行合并单元格居中展示「暂无对应数据」，并隐藏分页栏。</div>' +
-        '<div style="margin-top:6px"><b>演示范围：</b>全部操作仅作用于本地演示数据，不接入生产数据库；点击「恢复默认」或切换菜单即可还原原有示例数据。</div>' +
-      '</div>';
-  }
-
-  demoBtn?.addEventListener('click', () => {
-    const show = demoPop.classList.toggle('show');
-    if (show) renderUnifiedDemo();
-  });
-  demoPop?.addEventListener('click', e => {
-    if (e.target.id === 'unified-demo-close') { demoPop.classList.remove('show'); return; }
-    if (e.target.id === 'unified-demo-empty') { applyDemoEmpty(); return; }
-    if (e.target.id === 'unified-demo-reset') { restoreDemoEmpty(); return; }
-  });
-
-  window.UnifiedShell = { navigate, closeTab, registry: R, get frame() { return frame; } };
+  window.UnifiedShell = { navigate, closeTab, registry: R, get active() { return active; }, get frame() { return frame; } };
   window.QueryRouter = { navigate, parameters, write, retry: () => mount(parameters()) };
   paint();
   mount(parameters());

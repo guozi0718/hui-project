@@ -881,7 +881,7 @@
         : '';
       state.confirmDialog = {
         title: '确认导入',
-        text: `本次预计新增学生${stats.expectNew}人（不计算合并到系统已有学生），无法导入的校验异常学生有${stats.errorCount}人。${suspectReminder}确认后将按当前结果导入学生数据，不可撤回！`,
+        text: `本次预计新增学生${stats.expectNew}人（不计算合并到系统已有学生），无法导入的校验异常学生有${stats.errorCount}人。\n${suspectReminder}确认后将按当前结果导入学生数据，不可撤回！`,
         onOk: () => { state.confirmDialog = null; executeImport(); }
       };
       render(false);

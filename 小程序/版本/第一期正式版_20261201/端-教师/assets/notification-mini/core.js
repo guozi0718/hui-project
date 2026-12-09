@@ -11,10 +11,10 @@
     { id: 's5', name: '远山小学', mode: 'agency', partner: '其他代理商', authorized: false }
   ];
   const classes = [{id:'c52',name:'五年级2班',count:12},{id:'c51',name:'五年级1班',count:8},{id:'c32',name:'三年级2班',count:8},{id:'c11',name:'一年级1班',count:6}];
-  const teachers = [{id:'t1',name:'王雅琴',dept:'五年级组'},{id:'t2',name:'李建国',dept:'五年级组'},{id:'t3',name:'孙丽华',dept:'德育处'},{id:'t4',name:'周敏',dept:'教务处'},{id:'t5',name:'陈晓峰',dept:'三年级组'},{id:'t6',name:'刘芳',dept:'三年级组'},{id:'t7',name:'赵明',dept:'一年级组'},{id:'t8',name:'马志远',dept:'校领导'}];
+  const teachers = [{id:'t1',name:'王贵贵老师',dept:'五年级组'},{id:'t2',name:'李建国',dept:'五年级组'},{id:'t3',name:'孙丽华',dept:'德育处'},{id:'t4',name:'周敏',dept:'教务处'},{id:'t5',name:'陈晓峰',dept:'三年级组'},{id:'t6',name:'刘芳',dept:'三年级组'},{id:'t7',name:'赵明',dept:'一年级组'},{id:'t8',name:'马志远',dept:'校领导'}];
   const students = classes.flatMap(c=>Array.from({length:c.count},(_,i)=>({id:c.id+'-'+(i+1),classId:c.id,name:(c.id==='c52'&&i===0?'周子豪':c.id==='c32'&&i===0?'周子萱':c.id==='c52'&&i===1?'王子轩':c.id==='c52'&&i===2?'刘欣怡':c.id==='c52'&&i===3?'徐明轩':['陈','李','张','林','刘','吴','赵','徐'][i%8]+['思远','可欣','明轩','雨桐','梓涵','欣悦','沐阳','嘉宁'][Math.floor(i/2)%8])}))); 
   const children = [{id:'c52-1',name:'周子豪',classId:'c52'},{id:'c32-1',name:'周子萱',classId:'c32'}];
-  const accounts = {school:{name:'陈老师',label:'学校管理员',id:'admin'},teacher:{name:'王雅琴',label:'任课老师',id:'t1'},agent:{name:'林悦',label:'代理商',id:'agent1'},ops:{name:'陈晨',label:'平台运营',id:'ops1'},parent:{name:'周女士',label:'学生家长',id:'p1'}};
+  const accounts = {school:{name:'陈老师',label:'学校管理员',id:'admin'},teacher:{name:'王贵贵老师',label:'任课老师',id:'t1'},agent:{name:'林悦',label:'代理商',id:'agent1'},ops:{name:'陈晨',label:'平台运营',id:'ops1'},parent:{name:'周女士',label:'学生家长',id:'p1'}};
   const ackNames={read:'只需阅读查看',confirm:'需确认收到',sign:'需签字确认'};
   const stateNames={published:'已发布',scheduled:'待发送',draft:'草稿',deleted:'已删除',expired:'已截止'};
   const roleNames={school:'学校 Web',teacher:'老师小程序',agent:'代理商后台',ops:'运营后台',parent:'家长小程序'};
@@ -215,7 +215,7 @@
   }
 
   function seed(){
-    const at=Date.now(),db={schema:8,revision:1,notices:[],deletedArchive:[],templates:[]};
+    const at=Date.now(),db={schema:9,revision:1,notices:[],deletedArchive:[],templates:[]};
     for(const s of schools.filter(s=>s.authorized)){
       const proxyRole= s.mode==='agency'?'agent':'ops';
       const examples=[
@@ -227,23 +227,43 @@
         ['期中家长会时间提醒','confirm','teacher',['c52'],'scheduled',false],
         ['冬季校服订购通知','confirm','school',['c52'],'draft',false],
         ['教职工家校沟通培训','sign','school',[],'published',true],
-        ['已取消的社团活动安排','read','school',['c52'],'deleted',false]
+        ['已取消的社团活动安排','read','school',['c52'],'deleted',false],
+        ['五年级2班家长开放日暨随堂听课确认','confirm','teacher',['c52'],'published',false],
+        ['教师师德师风承诺书签字通知','sign','teacher',[],'published',true]
       ];
       examples.forEach((ex,i)=>{
-        const [title,ack,role,cls,status,withReceipt]=ex,a=actor(role,s.id),n=empty(a);n.id=s.id+'-n'+(i+1);n.title=title;n.version=1;n.status=status;n.createdAt=at-(i+1)*3600000;n.updatedAt=n.createdAt;n.publishedAt=n.createdAt;n.config={classes:cls,studentIds:[],teachers:i===0?['t1','t2']:i===7?teachers.map(t=>t.id):[],ack,schoolName:role!=='teacher',scheduledAt:status==='scheduled'?new Date(at+86400000).toISOString():'',deadlineAt:''};
+        const [title,ack,role,cls,status,withReceipt]=ex,a=actor(role,s.id),n=empty(a);n.id=s.id+'-n'+(i+1);n.title=title;n.version=1;n.status=status;
+        const createdOffset=i===9?15*60000:i===10?35*60000:(i+1)*3600000;
+        n.createdAt=at-createdOffset;n.updatedAt=n.createdAt;n.publishedAt=n.createdAt;
+        const tList=i===0?['t1','t2']:i===7?teachers.map(t=>t.id):i===9?['t1','t2','t3','t4']:i===10?['t1','t2','t5','t6']:[];
+        n.config={classes:cls,studentIds:[],teachers:tList,ack,schoolName:role!=='teacher',scheduledAt:status==='scheduled'?new Date(at+86400000).toISOString():'',deadlineAt:''};
         if(i===0){n.cover='assets/campus.svg';n.blocks=[textBlock('亲爱的家长：\n教育是一场温暖的同行。诚邀您参加本周的校园开放日，一起走进孩子的学习日常。'),{id:uid('b'),type:'image',src:'assets/campus.svg',caption:'秋日校园，期待与您相见'},textBlock('活动时间：本周五 14:30—16:30\n活动地点：学校报告厅及各班教室\n温馨提示：请提前10分钟到校，入校时出示预约信息。'),{id:uid('b'),type:'link',title:'查看校园开放日活动安排',url:'https://www.moe.gov.cn/'}];n.attachments=[{id:uid('f'),name:'校园开放日活动安排.pdf',size:690,src:'assets/活动安排.pdf'}];}
         if(i===1)n.blocks=[textBlock('为保障研学活动顺利开展，请家长和孩子共同阅读安全须知：\n1. 按时集合，服从带队老师安排。\n2. 文明出行，不独自离队。\n3. 如有身体不适，请及时告知班主任。\n请阅读后签字确认。')];
         if(i===2)n.blocks=[textBlock('用一分钟，和孩子一起学习课间与出行安全。'),{id:uid('b'),type:'video',src:'assets/安全课堂.mp4',poster:'assets/campus.svg',caption:'校园安全小课堂 · 演示视频'}];
         if(i===3)n.blocks=[textBlock('各位家长，明日美术课请为孩子准备：\n• 一盒彩笔\n• 两个干净的废旧纸盒\n• 一把儿童安全剪刀\n材料装入收纳袋并写好姓名，谢谢配合。')];
         if(i===4)n.blocks=[{id:uid('b'),type:'link',title:'家庭教育公益课 · 点击查看',url:'https://www.moe.gov.cn/'}];
-        if(i>=5)n.blocks=[textBlock(i===5?'本周五召开期中家长会，请合理安排时间。具体教室安排以班主任后续通知为准。':i===7?'本周三16:30开展家校沟通专题培训，请各位教师阅读并签字确认。':'请各位家长查看本次安排，感谢您的支持与配合。')];
+        if(i>=5&&i<=8)n.blocks=[textBlock(i===5?'本周五召开期中家长会，请合理安排时间。具体教室安排以班主任后续通知为准。':i===7?'本周三16:30开展家校沟通专题培训，请各位教师阅读并签字确认。':'请各位家长查看本次安排，感谢您的支持与配合。')];
+        if(i===9){n.cover='assets/campus.svg';n.blocks=[textBlock('各位家长、相关任课及随堂听课老师：\n本周四上午第2—3节课将在五年级2班开展家长开放日暨教学观摩活动：\n1. 请本班家长确认是否到校参与观摩；\n2. 请本班任课及听课教师（含发布教师本人）同步点击“确认收到”确认到场安排。')];}
+        if(i===10){n.blocks=[textBlock('各位老师：\n为进一步加强师德师风建设，规范日常教育教学行为，请本组及跨年级结对教师（含发布教师本人）认真阅读《新时代中小学教师职业行为十项准则》，并在下方完成本人手写签字确认。')];}
         if(['published','deleted'].includes(status)){n.rosterSnapshot=rosterSnapshot(n,n.publishedAt);n.deliveryWindow={startedAt:n.publishedAt,untilAt:n.publishedAt+30*DAY_MS};}
         if(i<5&&i!==3){recipients(n).students.slice(0,4).forEach((id,j)=>{n.receipts[id+':seed']={kind:'student',recipientId:id,guardianId:'other',guardian:j?'家长':'爸爸',readAt:at-1200000,signatures:withReceipt?[{at:at-900000,version:1,image:'assets/signature.svg'}]:[]};});}
         if(i===7)n.receipts['t2:seed']={kind:'teacher',recipientId:'t2',guardianId:'t2',guardian:'李建国',readAt:at-600000,signatures:[{at:at-600000,version:1,image:'assets/signature.svg'}]};
+        if(i===9){
+          recipients(n).students.slice(1,6).forEach((id,j)=>{n.receipts[id+':seed']={kind:'student',recipientId:id,guardianId:'guardian-'+id,guardian:'家长',guardianNameSnapshot:['王女士','刘女士','徐先生','张女士','林先生'][j]||'家长',guardianRelationSnapshot:j%2?'爸爸':'妈妈',readAt:at-10*60000,confirmAt:at-8*60000};});
+          recipients(n).students.slice(6,8).forEach(id=>{n.receipts[id+':seed']={kind:'student',recipientId:id,guardianId:'guardian-'+id,guardian:'家长',readAt:at-7*60000};});
+          n.receipts['t2:t2']={kind:'teacher',recipientId:'t2',guardianId:'t2',guardian:'李建国',teacherNameSnapshot:'李建国',readAt:at-9*60000,confirmAt:at-8*60000};
+        }
+        if(i===10){
+          n.receipts['t1:t1']={kind:'teacher',recipientId:'t1',guardianId:'t1',guardian:'王贵贵老师',teacherNameSnapshot:'王贵贵老师',readAt:at-28*60000,signatures:[{at:at-25*60000,version:1,image:'assets/signature.svg'}]};
+          n.receipts['t2:t2']={kind:'teacher',recipientId:'t2',guardianId:'t2',guardian:'李建国',teacherNameSnapshot:'李建国',readAt:at-22*60000,signatures:[{at:at-20*60000,version:1,image:'assets/signature.svg'}]};
+          n.receipts['t5:t5']={kind:'teacher',recipientId:'t5',guardianId:'t5',guardian:'陈晓峰',teacherNameSnapshot:'陈晓峰',readAt:at-16*60000,signatures:[]};
+        }
         writeLog(n,a,status==='draft'?'保存草稿':'发布通知',n.createdAt,'原型示例数据');
         if(status==='deleted')db.deletedArchive.push({id:n.id,schoolId:n.schoolId,sourceStatus:'已删除示例记录',deletedAt:n.updatedAt,deletedBy:{id:'seed',name:'演示数据',role:'system'},snapshot:clone(n)});else db.notices.push(n);
       });
     }
+    ensureReceiptActions(db);
+    syncMessages(db,at);
     return db;
   }
   const api={ACTION_LABELS,ensureReceiptActions,receiptActions,clone,uid,schools,school,classes,teachers,students,children,accounts,ackNames,stateNames,roleNames,actor,recipients,allowedSchool,allowedAudience,canView,canManage,canDelete,canEdit,counts,unreadRecipientIds,locked,deliveryUntil,bindings,syncMessages,empty,save,manage,receipt,due,seed,textBlock};

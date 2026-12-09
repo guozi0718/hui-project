@@ -1,8 +1,13 @@
-/* 学校端操作日志（严格对齐运营后台 admin-trade#log 框架、列表、分页与 640px 详情抽屉，结合学校端品牌主色） */
+/* 学校端操作日志（参考原生 TDesign 5 列无详情框架：标题 + 3 控件筛选栏 + 5 列带框表格 + 分页） */
+body:has(.school-oplog) {
+  min-width: 0 !important;
+  overflow-x: hidden !important;
+}
+
 body.unified-content #workspace:has(.school-oplog),
 #workspace:has(.school-oplog) {
   background: #f5f7fb !important;
-  padding: 20px 24px 48px !important;
+  padding: 16px 20px 36px !important;
   border: 0 !important;
   box-shadow: none !important;
   min-height: 100vh;
@@ -13,17 +18,13 @@ body.unified-content #workspace:has(.school-oplog),
   --color-primary-hover: #008a30;
   --color-primary-bg: #eef9f2;
   --color-primary-border: #bfe8ce;
-  --color-bg-page: #f5f7fb;
   --color-surface: #ffffff;
   --color-text-primary: #1f2937;
   --color-text-secondary: #667085;
   --color-text-muted: #8a93a2;
-  --color-border: #e7ebf3;
-  --color-divider: #eef1f5;
-  --color-row-border: #f1f3f7;
-  --color-input-border: #d9deea;
-  --color-neutral-bg: #f5f6f8;
-  --color-neutral-border: #e3e7ee;
+  --color-border: #e5e8ef;
+  --color-grid-border: #e7ebf3;
+  --color-input-border: #dcdcdc;
   color: var(--color-text-primary);
   font-family: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   font-size: 13px;
@@ -37,78 +38,73 @@ body.unified-content #workspace:has(.school-oplog),
   box-sizing: border-box;
 }
 
-/* 页头（对齐 admin-trade#log） */
+/* 白色主容器卡片（对齐参考图白底内边距布局） */
+.school-oplog .lg-card {
+  background: var(--color-surface);
+  border-radius: 6px;
+  padding: 20px 24px 22px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+}
+
+/* 卡片内标题 */
 .school-oplog .page-head {
   display: flex;
-  align-items: flex-start;
-  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 16px;
 }
 
 .school-oplog .page-head h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 700;
-  color: var(--color-text-primary);
-  line-height: 1.35;
+  color: #1f2329;
+  line-height: 1.4;
 }
 
-/* 主卡片（card flush） */
-.school-oplog .lg-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0;
-  overflow: hidden;
-}
-
-/* 顶部组合筛选条 */
+/* 单行筛选条（对齐参考图：搜索框 + 全部操作类型 + 近 30 天） */
 .school-oplog .filter-bar {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-divider);
-  background: var(--color-surface);
-}
-
-.school-oplog .fb-grow {
-  flex: 1;
+  margin-bottom: 16px;
 }
 
 .school-oplog .search {
   border: 1px solid var(--color-input-border);
-  border-radius: 8px;
-  height: 30px;
+  border-radius: 4px;
+  height: 32px;
   padding: 0 12px;
-  font-size: 12.5px;
-  min-width: 220px;
+  font-size: 13px;
+  width: 240px;
   font-family: inherit;
   color: var(--color-text-primary);
   background: #fff;
+  transition: border-color .15s, box-shadow .15s;
 }
 
 .school-oplog .search::placeholder {
-  color: var(--color-text-muted);
+  color: #a6adb8;
 }
 
 .school-oplog .search:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(1, 162, 57, .12);
+  box-shadow: 0 0 0 2px rgba(1, 162, 57, .12);
 }
 
 .school-oplog .filter-bar select,
 .school-oplog .filter-bar input[type="date"] {
-  height: 30px;
+  height: 32px;
   border: 1px solid var(--color-input-border);
-  border-radius: 8px;
-  font-size: 12px;
-  color: #374151;
-  padding: 0 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #1f2329;
+  padding: 0 10px;
   background: #fff;
   font-family: inherit;
+  cursor: pointer;
 }
 
 .school-oplog .filter-bar select:focus,
@@ -117,50 +113,27 @@ body.unified-content #workspace:has(.school-oplog),
   border-color: var(--color-primary);
 }
 
-/* 通用按钮 */
-.school-oplog .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 14px;
-  border: 1px solid var(--color-input-border);
-  background: #fff;
-  border-radius: 8px;
-  font-size: 12px;
-  color: #374151;
-  cursor: pointer;
-  font-family: inherit;
-  white-space: nowrap;
-  transition: all .15s;
-}
-
-.school-oplog .btn:hover {
-  border-color: var(--color-primary-border);
-  color: var(--color-primary);
-  background: var(--color-primary-bg);
-}
-
-/* 分组联想下拉 combobox（严格对齐 admin-trade#log .fb-combo） */
+/* 分组联想下拉 combobox（全部操作类型） */
 .school-oplog .fb-combo {
   position: relative;
 }
 
 .school-oplog .fb-combo input {
-  height: 30px;
-  width: 158px;
+  height: 32px;
+  width: 152px;
   border: 1px solid var(--color-input-border);
-  border-radius: 8px;
-  font-size: 12px;
-  color: #374151;
-  padding: 0 30px 0 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #1f2329;
+  padding: 0 28px 0 10px;
   background: #fff;
   font-family: inherit;
   text-overflow: ellipsis;
+  cursor: pointer;
 }
 
 .school-oplog .fb-combo input::placeholder {
-  color: #374151;
+  color: #1f2329;
 }
 
 .school-oplog .fb-combo input:focus,
@@ -177,7 +150,7 @@ body.unified-content #workspace:has(.school-oplog),
   cursor: pointer;
   color: #9aa3b2;
   font-style: normal;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
   display: none;
   user-select: none;
@@ -194,7 +167,7 @@ body.unified-content #workspace:has(.school-oplog),
 .school-oplog .fb-combo::after {
   content: "";
   position: absolute;
-  right: 10px;
+  right: 9px;
   top: 50%;
   width: 12px;
   height: 12px;
@@ -213,15 +186,15 @@ body.unified-content #workspace:has(.school-oplog),
 
 .school-oplog .fb-combo-dd {
   position: fixed;
-  min-width: 224px;
+  min-width: 184px;
   background: #fff;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(15, 30, 80, .12);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(15, 30, 80, .12);
   padding: 4px;
   display: none;
   z-index: 1500;
-  max-height: 420px;
+  max-height: 360px;
   overflow: auto;
 }
 
@@ -230,7 +203,7 @@ body.unified-content #workspace:has(.school-oplog),
 }
 
 .school-oplog .fb-combo-dd .cb-grp {
-  padding: 8px 9px 3px;
+  padding: 6px 9px 3px;
   font-size: 11px;
   color: #9aa3b2;
   white-space: nowrap;
@@ -243,13 +216,13 @@ body.unified-content #workspace:has(.school-oplog),
 
 .school-oplog .fb-combo-dd .cb-opt {
   padding: 7px 9px;
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: 4px;
+  font-size: 12.5px;
   color: #374151;
   cursor: pointer;
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
   white-space: nowrap;
 }
@@ -264,22 +237,6 @@ body.unified-content #workspace:has(.school-oplog),
   background: var(--color-primary-bg);
 }
 
-.school-oplog .fb-combo-dd .cb-opt .u {
-  color: #9aa3b2;
-  font-size: 11px;
-}
-
-.school-oplog .fb-combo-dd .cb-opt .cb-off {
-  margin-left: 6px;
-  padding: 0 4px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 400;
-  font-style: normal;
-  color: #9aa3b2;
-}
-
 .school-oplog .fb-combo-dd .cb-empty {
   padding: 9px;
   font-size: 12px;
@@ -287,233 +244,232 @@ body.unified-content #workspace:has(.school-oplog),
   text-align: center;
 }
 
-/* 已筛选条件胶囊条（独立成行，不挤压导出按钮） */
-.school-oplog .fb-active-tip {
-  display: inline-flex;
-  margin: 10px 0 2px 16px;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--color-primary);
-  background: var(--color-primary-bg);
-  border: 1px solid var(--color-primary-border);
-  border-radius: 12px;
-  padding: 3px 9px;
-}
-
-.school-oplog .fb-active-tip i {
-  font-style: normal;
-  cursor: pointer;
-  opacity: .75;
-  font-size: 13px;
-  line-height: 1;
-}
-
-.school-oplog .fb-active-tip i:hover {
-  opacity: 1;
-}
-
-/* 7 列数据表格（严格对齐 admin-trade#log） */
+/* 5 列带网格描边表格（严格对齐参考图，显式覆盖 fixed-ui.css 的单行截断规则） */
 .school-oplog .lg-table-wrap {
   width: 100%;
   overflow-x: auto;
+  border: 1px solid var(--color-grid-border);
+  border-radius: 4px;
+  background: #fff;
 }
 
 .school-oplog table.lg-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12.5px;
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: fixed !important;
+  border-collapse: collapse !important;
+  font-size: 13px;
+  background: #fff;
 }
 
 .school-oplog table.lg-table th {
   text-align: left !important;
-  background: #fafbfe;
-  padding: 10px 10px;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  font-weight: 500;
-  border-bottom: 1px solid var(--color-divider);
-  white-space: nowrap;
+  background: #f5f7fa !important;
+  padding: 11px 14px !important;
+  font-size: 13px !important;
+  color: #667085 !important;
+  font-weight: 500 !important;
+  border-bottom: 1px solid var(--color-grid-border) !important;
+  border-right: 1px solid var(--color-grid-border) !important;
+  white-space: nowrap !important;
+}
+
+.school-oplog table.lg-table th:nth-child(1) { width: 136px; }
+.school-oplog table.lg-table th:nth-child(2) { width: 132px; }
+.school-oplog table.lg-table th:nth-child(3) { width: 116px; }
+.school-oplog table.lg-table th:nth-child(4) { width: 200px; }
+.school-oplog table.lg-table th:nth-child(5) { width: auto; }
+
+.school-oplog table.lg-table th:last-child,
+.school-oplog table.lg-table td:last-child {
+  border-right: none !important;
 }
 
 .school-oplog table.lg-table td {
   text-align: left !important;
-  padding: 10px 10px;
-  border-bottom: 1px solid var(--color-row-border);
-  vertical-align: middle;
-  color: var(--color-text-primary);
+  padding: 12px 14px !important;
+  border-bottom: 1px solid var(--color-grid-border) !important;
+  border-right: 1px solid var(--color-grid-border) !important;
+  vertical-align: middle !important;
+  color: #1f2329 !important;
+  line-height: 1.6 !important;
+  background: #fff !important;
+  white-space: normal !important;
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
 }
 
 .school-oplog table.lg-table tbody tr {
-  cursor: pointer;
+  cursor: default;
   transition: background .12s;
 }
 
-.school-oplog table.lg-table tbody tr:hover {
-  background: #f7fcf9;
+.school-oplog table.lg-table tbody tr:hover td {
+  background: #f9fbfd !important;
 }
 
 .school-oplog table.lg-table tbody tr:last-child td {
-  border-bottom: none;
+  border-bottom: none !important;
 }
 
 .school-oplog table.lg-table td.empty {
-  padding: 40px;
+  padding: 40px 14px !important;
   text-align: center !important;
-  color: var(--color-text-muted);
-  cursor: default;
+  color: var(--color-text-muted) !important;
+  border-right: none !important;
 }
 
-.school-oplog table.lg-table tbody tr:has(td.empty):hover {
-  background: transparent;
+.school-oplog table.lg-table tbody tr:has(td.empty):hover td {
+  background: #fff !important;
 }
 
-.school-oplog .mono,
-.oplog-drawer .mono {
-  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 12px;
-  color: #374151;
+.school-oplog table.lg-table td.lg-time {
+  white-space: nowrap !important;
   font-variant-numeric: tabular-nums;
+  color: #374151 !important;
 }
 
-.school-oplog .sub2 {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  margin-top: 2px;
+.school-oplog table.lg-table td.lg-actor {
+  white-space: nowrap !important;
+  color: #1f2329 !important;
 }
 
-/* 操作详情列吃掉剩余宽度，固定单行省略 */
-.school-oplog td.lg-dc {
-  max-width: 0;
-  width: 100%;
-  min-width: 140px;
+.school-oplog .lg-actor-src {
+  color: #667085;
+  font-size: 12.5px;
 }
 
-.school-oplog .lg-dt {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text-primary);
+.school-oplog table.lg-table td:nth-child(3) {
+  white-space: nowrap !important;
 }
 
-.school-oplog td.lg-obj-td {
-  white-space: nowrap;
-  max-width: 210px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.school-oplog table.lg-table td.lg-obj-td {
+  font-weight: 600;
+  color: #1f2329 !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
 }
 
-/* 语义圆角标签（完全对齐 admin-trade#log） */
-.school-oplog .tag,
-.oplog-drawer .tag {
+.school-oplog .lg-obj-mono {
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-weight: 600;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: #1f2329;
+}
+
+/* 变更内容列：无详情抽屉，直接完整换行展示，绝不截断 */
+.school-oplog table.lg-table td.lg-content-td {
+  color: #374151 !important;
+  white-space: normal !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  line-height: 1.65 !important;
+}
+
+/* 圆角描边语义标签（对齐参考图样式） */
+.school-oplog .tag {
   display: inline-block;
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: 10px;
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
   white-space: nowrap;
   border: 1px solid transparent;
-  line-height: 1.5;
+  line-height: 1.45;
+  font-weight: 400;
 }
 
-.school-oplog .tag-on,
-.oplog-drawer .tag-on {
-  background: #f6ffed;
-  color: #52c41a;
-  border-color: #b7eb8f;
+.school-oplog .tag-on {
+  background: #f0faf3;
+  color: #01a239;
+  border-color: #a7e3bc;
 }
 
-.school-oplog .tag-off,
-.oplog-drawer .tag-off {
-  background: #f5f6f8;
-  color: #667085;
-  border-color: #e3e7ee;
+.school-oplog .tag-blue {
+  background: #edf5ff;
+  color: #1677ff;
+  border-color: #9dc5ff;
 }
 
-.school-oplog .tag-warn,
-.oplog-drawer .tag-warn {
+.school-oplog .tag-warn {
   background: #fff7e6;
-  color: #fa8c16;
+  color: #d97706;
   border-color: #ffd591;
 }
 
-.school-oplog .tag-danger,
-.oplog-drawer .tag-danger {
-  background: #fff1f0;
-  color: #f5222d;
-  border-color: #ffa39e;
+.school-oplog .tag-danger {
+  background: #fff2f0;
+  color: #e34d59;
+  border-color: #ffaca8;
 }
 
-.school-oplog .tag-blue,
-.oplog-drawer .tag-blue {
-  background: #e6f7ff;
-  color: #1890ff;
-  border-color: #91d5ff;
+.school-oplog .tag-off {
+  background: #f5f6f8;
+  color: #667085;
+  border-color: #dcdfe6;
 }
 
-.school-oplog .tag-cyan,
-.oplog-drawer .tag-cyan {
-  background: #e6fffb;
-  color: #13c2c2;
-  border-color: #87e8de;
-}
-
-.school-oplog .tag-purple,
-.oplog-drawer .tag-purple {
-  background: #f9f0ff;
-  color: #722ed1;
-  border-color: #d3adf7;
-}
-
-.school-oplog .act {
-  font-size: 12px;
-  color: var(--color-primary);
-  padding: 2px 5px;
-  white-space: nowrap;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.school-oplog .act:hover {
-  text-decoration: underline;
-}
-
-/* 底部分页栏（完全对齐 admin-trade#log .pager） */
+/* 底部分页栏（严格对齐参考图：左 共 X 条数据 ｜ 右 10 条/页 < [1] > 跳至 [1] / N 页） */
 .school-oplog .pager {
-  padding: 12px 16px;
+  padding: 16px 0 2px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid var(--color-divider);
-  font-size: 12px;
-  color: #666;
-  background: #fff;
+  font-size: 13px;
+  color: #667085;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
+}
+
+.school-oplog .pager .pg-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.school-oplog .size-sel {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 4px;
+  font-size: 13px;
+  background: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  color: #1f2329;
 }
 
 .school-oplog .pager .pgs {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
 }
 
 .school-oplog .pager .pg {
-  min-width: 28px;
-  height: 28px;
+  min-width: 30px;
+  height: 30px;
   padding: 0 8px;
-  border: 1px solid var(--color-input-border);
-  border-radius: 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  background: #fff;
+  background: transparent;
   color: #374151;
   user-select: none;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 13px;
   font-family: inherit;
   transition: all .12s;
 }
@@ -522,16 +478,17 @@ body.unified-content #workspace:has(.school-oplog),
   background: var(--color-primary);
   color: #fff;
   border-color: var(--color-primary);
+  font-weight: 500;
 }
 
 .school-oplog .pager .pg.disabled {
-  opacity: .4;
+  opacity: .35;
   cursor: not-allowed;
 }
 
 .school-oplog .pager .pg:not(.on):not(.disabled):hover {
   color: var(--color-primary);
-  border-color: var(--color-primary-border);
+  background: var(--color-primary-bg);
 }
 
 .school-oplog .pager .pg-dots {
@@ -539,198 +496,26 @@ body.unified-content #workspace:has(.school-oplog),
   color: #9aa3b2;
 }
 
-.school-oplog .pager .pg-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .school-oplog .pager .pg-jump {
-  color: #374151;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #667085;
 }
 
 .school-oplog .pager .pg-jump input {
-  width: 48px;
-  height: 28px;
+  width: 52px;
+  height: 30px;
   padding: 0 6px;
   border: 1px solid var(--color-input-border);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: 4px;
+  font-size: 13px;
   text-align: center;
-  margin: 0 4px;
   font-family: inherit;
+  color: #1f2329;
 }
 
 .school-oplog .pager .pg-jump input:focus {
   outline: none;
   border-color: var(--color-primary);
-}
-
-.school-oplog .size-sel {
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--color-input-border);
-  border-radius: 6px;
-  font-size: 12px;
-  background: #fff;
-  cursor: pointer;
-  font-family: inherit;
-  color: #374151;
-}
-
-/* 右侧 640px 详情抽屉（严格对齐 admin-trade#log .overlay + .drawer + .kv） */
-.oplog-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, .4);
-  z-index: 3200;
-  display: none;
-}
-
-.oplog-overlay.show {
-  display: block;
-}
-
-.oplog-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  width: 640px;
-  max-width: 94vw;
-  height: 100vh;
-  background: #fff;
-  z-index: 3210;
-  box-shadow: -12px 0 30px rgba(0, 0, 0, .12);
-  transform: translateX(100%);
-  visibility: hidden;
-  transition: transform .22s ease-out, visibility 0s linear .22s;
-  display: flex;
-  flex-direction: column;
-  font-family: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  font-size: 13px;
-  color: #1f2937;
-}
-
-.oplog-drawer.show {
-  transform: none;
-  visibility: visible;
-  transition: transform .22s ease-out;
-}
-
-.oplog-drawer .drawer-hd {
-  padding: 16px 24px;
-  border-bottom: 1px solid #e7ebf3;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.oplog-drawer .drawer-hd h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.oplog-drawer .drawer-hd .x {
-  margin-left: auto;
-  font-size: 16px;
-  color: #8a93a2;
-  padding: 2px 8px;
-  border-radius: 6px;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  transition: all .12s;
-}
-
-.oplog-drawer .drawer-hd .x:hover {
-  background: #f5f6f8;
-  color: #1f2937;
-}
-
-.oplog-drawer .drawer-bd {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px 24px;
-}
-
-.oplog-drawer .kv {
-  display: flex;
-  font-size: 13px;
-  padding: 8px 0;
-  border-bottom: 1px dashed #f1f3f7;
-  align-items: flex-start;
-}
-
-.oplog-drawer .kv:last-child {
-  border-bottom: none;
-}
-
-.oplog-drawer .kv .k {
-  width: 118px;
-  color: #8a93a2;
-  flex-shrink: 0;
-  line-height: 1.6;
-}
-
-.oplog-drawer .kv .v {
-  color: #1f2937;
-  min-width: 0;
-  flex: 1;
-  word-break: break-all;
-  line-height: 1.6;
-}
-
-.oplog-drawer .lg-full-box {
-  background: #f7f8fa;
-  border: 1px solid #eef1f5;
-  border-radius: 6px;
-  padding: 10px 12px;
-  margin-top: 2px;
-}
-
-.oplog-drawer .lg-full {
-  display: block;
-  word-break: normal;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  line-height: 1.7;
-  color: #1f2937;
-  font-size: 13px;
-}
-
-.oplog-drawer .cp-btn {
-  margin-left: 8px;
-  padding: 1px 7px;
-  font-size: 11px;
-  border: 1px solid #d9deea;
-  border-radius: 4px;
-  background: #fff;
-  color: #667085;
-  cursor: pointer;
-  vertical-align: middle;
-}
-
-.oplog-drawer .cp-btn:hover {
-  border-color: #01a239;
-  color: #01a239;
-  background: #eef9f2;
-}
-
-.oplog-toast {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #1f2937;
-  color: #fff;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  z-index: 4000;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, .22);
-  pointer-events: none;
 }

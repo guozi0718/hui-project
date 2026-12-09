@@ -175,8 +175,8 @@
           const rec = (cs.records || []).find(x => x.id === l.record);
           if (rec && rec.deleted) continue;
           if (l.type === 'platform') {
-            const isSchoolBind = l.action === '关联学校' || String(l.module || '').endsWith('-关联学校');
-            if (!isSchoolBind) continue;
+            const isAllowedPlatform = l.action === '关联学校' || l.action === '设置默认客服' || String(l.module || '').endsWith('-关联学校') || String(l.module || '').endsWith('-默认设置客服');
+            if (!isAllowedPlatform || (l.scopeAgent && l.scopeAgent !== 'A1')) continue;
           } else if (l.type === 'agent' && l.owner !== 'A1' && l.scopeAgent !== 'A1') {
             continue;
           }

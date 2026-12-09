@@ -1,6 +1,6 @@
 /* 操作日志全端轻量流水账增强脚本（挂载于 admin-trade#log）
  * 1. 通知类去掉重快照，全部改为轻量流水账摘要 / 字段级变更 Diff，并移除草稿/模板5类及账号管理
- * 2. 不同角色展示规则：运营后台无副行、详情展示「操作端」「所属机构」；代理商列表副行仅展示代理商名称、详情展示「所属代理商」；学校/教师/家长列表副行展示「学校端/教师端/家长端 · 学校名称」、详情展示「操作端」与「所属学校」
+ * 2. 不同角色展示规则：运营后台列表无副行、详情不展示操作端与所属机构；代理商列表副行仅展示代理商公司名称、详情仅展示「所属代理商」；学校/教师/家长列表副行展示「学校端/教师端/家长端 · 学校名称」、详情展示「操作端」与「所属学校」
  * 3. 端名称统一规范：运营后台 / 代理商端 / 学校端 / 教师端 / 家长端（不带“小程序”字样）
  */
 (() => {
@@ -253,7 +253,7 @@
       window.renderLogs.__enhanced = true;
     }
 
-    // 5. 重写 openLog：代理商展示「所属代理商」；学校/教师/家长展示「操作端」+「所属学校」；运营后台展示「操作端」+「所属机构」
+    // 5. 重写 openLog：运营后台不展示操作端/所属机构；代理商仅展示「所属代理商」；学校/教师/家长展示「操作端」+「所属学校」
     if (typeof window.openLog === 'function' && !window.openLog.__enhanced) {
       window.openLog = function (i) {
         const l = window.LG_PAGE[i];
@@ -261,10 +261,10 @@
         const info = resolveEndAndOrg(l);
         const name = l.actorName || (typeof logActorName === 'function' ? logActorName(l) : l.actor);
         const roleFields =
-          info.end === '代理商端'
-            ? kv('所属代理商', logEsc(info.org))
-            : info.end === '运营后台'
-              ? kv('操作端', logEsc(info.end)) + kv('所属机构', logEsc(info.org))
+          info.end === '运营后台'
+            ? ''
+            : info.end === '代理商端'
+              ? kv('所属代理商', logEsc(info.org))
               : kv('操作端', logEsc(info.end)) + kv('所属学校', logEsc(info.org));
         const isNo = (typeof logIsNo === 'function' && logIsNo(l.target)) || /^[PTSA][WJ]\d{8}$/.test(String(l.target || ''));
         const targetHtml = !l.target ? '—' : isNo ? '<span class="mono">' + logEsc(l.target) + '</span>' + cp(l.target) : logEsc(l.target);

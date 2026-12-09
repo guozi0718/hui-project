@@ -139,40 +139,13 @@
     }
   });
 
-  // 1. 拦截学生管理页「批量导入学生信息」按钮 -> 打开定制的一页式批量导入子页面（复用常驻 iframe）
-  document.addEventListener('click', function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest('button') : null;
-    if (!btn) return;
-    var txt = (btn.textContent || '').replace(/\s+/g, '');
-    if (txt === '批量导入学生信息' && location.hash.indexOf('studentMgmt') >= 0) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      showOverlay('batch-import', 'students/index.html?directImport=1&v=local-20261204', true);
+  // 1. 批量导入恢复原样弹窗（不再拦截「批量导入学生信息」跳转 iframe）
+  window.__zxhDownloadDemoImportXlsx = function () {
+    if (window.__SchoolMockDB && typeof window.__SchoolMockDB.downloadDemoImportXlsx === 'function') {
+      window.__SchoolMockDB.downloadDemoImportXlsx();
+      showToast('已下载含异常场景的演示导入表（可直接上传测试）');
     }
-  }, true);
-
-  window.addEventListener('message', function (e) {
-    if (e.origin !== location.origin || !e.data) return;
-    if (e.data.channel === 'zxh-batch-import') {
-      if (e.data.type === 'close') {
-        hideAllOverlays();
-      } else if (e.data.type === 'imported') {
-        if (window.__SchoolMockDB && Array.isArray(e.data.records)) {
-          window.__SchoolMockDB.importStudents(e.data.records);
-        }
-        hideAllOverlays();
-        showToast(e.data.summary || '批量导入完成');
-        window.dispatchEvent(new CustomEvent('zxh-oplog-updated'));
-        setTimeout(function () {
-          var resetBtn = Array.prototype.find.call(document.querySelectorAll('.t-layout__content button'), function (b) {
-            return (b.textContent || '').trim() === '重置';
-          });
-          if (resetBtn) resetBtn.click();
-        }, 120);
-      }
-    }
-  });
+  };
 
   // 2. 路由联动：进入操作日志时显示常驻操作日志 iframe，离开时仅 hidden 隐藏
   function syncRouteOverlay() {
@@ -319,7 +292,7 @@
       return {
         key: 'transportSettings',
         t: '放学设置（第二期）',
-        d: '【放学触发设置】当教师端未主动点击放学时，系统自动识别各班排班的考勤时段，在每个考勤时段的下课时间后至对应时段的离校时间截止前，同一班级学生打卡人数达到设定人数即触发该班级自动放学，形成放学记录并播报&显示接送信息。\n【播报与显示配置】支持配置播报时间段（按每天/按自定义）、音响播报内容、LED显示内容（含待机显示内容）及循环次数。',
+        d: '【放学触发设置】当教师端未主动点击放学时，同一班级学生打卡人数达到设定人数（1-100 整数，支持滑动选择与手动输入，输入小数自动去掉小数变为整数，无效数字输入无效），表示该班级正在放学；仅在各班排班考勤时段的下课时间后至对应时段的离校时间截止前生效。\n【播报时间段】不论教师点击放学、触发放学或自动放学，均仅在设置的播报时间段内可播报显示接送信息，时段外均不可播报显示（待机显示永远例外）。',
         acts: ''
       };
     }
@@ -331,12 +304,12 @@
         acts: ''
       };
     }
-    if (h === '/studentMgmt') {
+    if (/(^|\/)studentMgmt$/.test(h)) {
       return {
         key: 'studentMgmt',
-        t: '学生管理',
-        d: '【分标签管理】支持在读学生、家长信息、注册审核、毕业学生、离校学生五类台账切换查询与操作。\n【批量导入（第二期）】点击页面中的「批量导入学生信息」可进入批量导入子页面；在导入子页的「演示说明」浮窗内可一键载入 12 行示例数据。',
-        acts: ''
+        t: '学生管理 · 批量导入（第二期）',
+        d: '【原样弹窗导入】点击「批量导入学生信息」打开原样弹窗，选择名单归属学年并上传 .xlsx 后点击「导入」，展示新增条数与错误条数，并提供下载（年-月-日时间）错误数据.xlsx（保留模板22列+末尾异常原因列，多项异常用中文分号分隔）。\n【校验与防重】校验必填项6列、家长2-5关系/姓名/手机号组合错误、学生必填项与系统或表内重复、同一学生与系统或表内家长信息重复；任一异常均不可导入。\n【快捷演示】可点击下方按钮下载含多类异常与正常行的演示表，直接上传即可体验完整结果弹窗与错误数据导出。',
+        acts: '<button type="button" onclick="window.__zxhDownloadDemoImportXlsx()">下载含异常演示表.xlsx</button>'
       };
     }
     return {

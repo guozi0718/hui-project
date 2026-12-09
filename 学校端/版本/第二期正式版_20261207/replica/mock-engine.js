@@ -885,6 +885,16 @@
       var apd = DB.studentApproves.find(function (x) { return String(x.id) === String(tailId); }) || DB.studentApproves[0] || {};
       return ok(apd);
     }
+    if (p === '/api/scStudent/downloadStudentImportTemplate') {
+      var tplBlob = buildStudentImportXlsx(STUDENT_TEMPLATE_SAMPLE_ROWS, false);
+      return { status: 200, body: '', blob: tplBlob, contentType: XLSX_MIME };
+    }
+    if (p.indexOf('/api/scStudent/importExcelError') === 0) {
+      var errKey = p.replace('/api/scStudent/importExcelError', '').replace(/^\//, '');
+      var errRows = STUDENT_IMPORT_ERROR_STORE[errKey] || STUDENT_IMPORT_ERROR_STORE.__latest__ || [];
+      var errBlob = buildStudentImportXlsx(errRows, true);
+      return { status: 200, body: '', blob: errBlob, contentType: XLSX_MIME };
+    }
     if (p === '/api/scStudent/checkStudent') {
       var ap = DB.studentApproves.find(function (x) { return String(x.id) === String(b.id || b.studentId); });
       if (!ap) return fail('未找到审核记录');
@@ -1495,12 +1505,568 @@
     return method === 'GET' ? ok([]) : ok({});
   }
 
+  // ---------- 学生批量导入：纯 JS 真实 .xlsx 读写与全量校验引擎 ----------
+  var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  var STUDENT_IMPORT_ERROR_STORE = {};
+  var STUDENT_TPL_TITLE = '学生批量导入模板';
+  var STUDENT_TPL_NOTE = '填表说明：1、标红6列（学生姓名、年级、班级、性别、家长1姓名、家长1手机号）为必填项；2、年级和班级须与系统已创建的名称一致，性别仅填“男”或“女”；3、家长2-5若填写任一项，则该组“关系+姓名+手机号”须同时完整有效；4、学生必填项与系统或表内重复、或同一学生与系统/表内家长信息重复均不可导入；5、请从第4行（正式数据行）起填写。';
+  var STUDENT_TPL_HEADERS = [
+    '学生姓名', '年级', '班级', '性别', '学号', '学生类型', '出生日期',
+    '家长1关系', '家长1姓名', '家长1手机号',
+    '家长2关系', '家长2姓名', '家长2手机号',
+    '家长3关系', '家长3姓名', '家长3手机号',
+    '家长4关系', '家长4姓名', '家长4手机号',
+    '家长5关系', '家长5姓名', '家长5手机号'
+  ];
+  var STUDENT_TEMPLATE_SAMPLE_ROWS = [
+    ['王小二（示例）', '一年级', '1班', '男', '101', '走读生', '2019-09-01', '爸爸', '王建国', '13800001001', '妈妈', '李梅', '13800001002', '', '', '', '', '', '', '', '', '']
+  ];
+  var VALID_STUDENT_TYPES = ['走读生', '外宿生', '午托生', '晚托生', '午晚托', '其他'];
+  var VALID_RELATIONS = ['妈妈', '爸爸', '奶奶', '爷爷', '外婆', '外公', '其他', '母亲', '父亲'];
+
+  function normRel(r) {
+    var s = String(r || '').trim();
+    if (s === '母亲') return '妈妈';
+    if (s === '父亲') return '爸爸';
+    return s;
+  }
+
+  function xmlEsc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+
+  function colLetter(idx) {
+    var s = '', n = idx + 1;
+    while (n > 0) {
+      var m = (n - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  var CRC32_TBL = (function () {
+    var t = new Uint32Array(256);
+    for (var i = 0; i < 256; i++) {
+      var c = i;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) c = CRC32_TBL[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function u16(v) { return [v & 0xFF, (v >>> 8) & 0xFF]; }
+  function u32(v) { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+
+  function buildZipStore(entries) {
+    var enc = new TextEncoder();
+    var localParts = [], centralParts = [], offset = 0;
+    entries.forEach(function (ent) {
+      var nameBytes = enc.encode(ent.name);
+      var dataBytes = typeof ent.data === 'string' ? enc.encode(ent.data) : ent.data;
+      var crc = crc32(dataBytes);
+      var localHdr = new Uint8Array(
+        [0x50, 0x4B, 0x03, 0x04].concat(
+          u16(20), u16(0x0800), u16(0), u16(0), u16(0),
+          u32(crc), u32(dataBytes.length), u32(dataBytes.length),
+          u16(nameBytes.length), u16(0)
+        )
+      );
+      localParts.push(localHdr, nameBytes, dataBytes);
+      var centralHdr = new Uint8Array(
+        [0x50, 0x4B, 0x01, 0x02].concat(
+          u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0),
+          u32(crc), u32(dataBytes.length), u32(dataBytes.length),
+          u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset)
+        )
+      );
+      centralParts.push(centralHdr, nameBytes);
+      offset += localHdr.length + nameBytes.length + dataBytes.length;
+    });
+    var centralSize = centralParts.reduce(function (s, a) { return s + a.length; }, 0);
+    var eocd = new Uint8Array(
+      [0x50, 0x4B, 0x05, 0x06].concat(
+        u16(0), u16(0), u16(entries.length), u16(entries.length),
+        u32(centralSize), u32(offset), u16(0)
+      )
+    );
+    return new Blob(localParts.concat(centralParts, [eocd]), { type: XLSX_MIME });
+  }
+
+  function buildStudentImportXlsx(dataRows, includeErrorCol) {
+    var headers = includeErrorCol ? STUDENT_TPL_HEADERS.concat(['异常原因']) : STUDENT_TPL_HEADERS.slice();
+    var reqIdx = { 0: 1, 1: 1, 2: 1, 3: 1, 8: 1, 9: 1 };
+    var allRows = [
+      [includeErrorCol ? '学生批量导入错误数据明细' : STUDENT_TPL_TITLE],
+      [STUDENT_TPL_NOTE],
+      headers
+    ].concat(dataRows || []);
+    var rowsXml = allRows.map(function (row, rIdx) {
+      var rNo = rIdx + 1;
+      var cells = (row || []).map(function (val, cIdx) {
+        var styleIdx = 0;
+        if (rNo === 1) styleIdx = 1;
+        else if (rNo === 2) styleIdx = 2;
+        else if (rNo === 3) styleIdx = (reqIdx[cIdx] || (includeErrorCol && cIdx === headers.length - 1)) ? 3 : 4;
+        else if (includeErrorCol && cIdx === headers.length - 1) styleIdx = 5;
+        return '<c r="' + colLetter(cIdx) + rNo + '" t="inlineStr" s="' + styleIdx + '"><is><t>' + xmlEsc(val == null ? '' : val) + '</t></is></c>';
+      }).join('');
+      return '<row r="' + rNo + '">' + cells + '</row>';
+    }).join('');
+    var colsXml = headers.map(function (h, i) {
+      var w = i === headers.length - 1 && includeErrorCol ? 56 : (i === 9 || i === 12 || i === 15 || i === 18 || i === 21 ? 16 : 13);
+      return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
+    }).join('');
+    var lastCol = colLetter(headers.length - 1);
+    var sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<cols>' + colsXml + '</cols>' +
+      '<sheetData>' + rowsXml + '</sheetData>' +
+      '<mergeCells count="2"><mergeCell ref="A1:' + lastCol + '1"/><mergeCell ref="A2:' + lastCol + '2"/></mergeCells>' +
+      '</worksheet>';
+    var stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="5">' +
+      '<font><sz val="11"/><name val="Microsoft YaHei"/></font>' +
+      '<font><b/><sz val="14"/><color rgb="FF1F2329"/><name val="Microsoft YaHei"/></font>' +
+      '<font><sz val="10"/><color rgb="FF667085"/><name val="Microsoft YaHei"/></font>' +
+      '<font><b/><sz val="11"/><color rgb="FFD93025"/><name val="Microsoft YaHei"/></font>' +
+      '<font><b/><sz val="11"/><color rgb="FF1F2329"/><name val="Microsoft YaHei"/></font>' +
+      '</fonts>' +
+      '<fills count="4">' +
+      '<fill><patternFill patternType="none"/></fill>' +
+      '<fill><patternFill patternType="gray125"/></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFF2F5FA"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF7E6"/></patternFill></fill>' +
+      '</fills>' +
+      '<borders count="2">' +
+      '<border><left/><right/><top/><bottom/><diagonal/></border>' +
+      '<border><left style="thin"><color rgb="FFDCE2EC"/></left><right style="thin"><color rgb="FFDCE2EC"/></right><top style="thin"><color rgb="FFDCE2EC"/></top><bottom style="thin"><color rgb="FFDCE2EC"/></bottom></border>' +
+      '</borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="6">' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+      '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0"><alignment wrapText="1" vertical="center"/></xf>' +
+      '<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+      '<xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
+      '<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0"><alignment wrapText="1" vertical="center"/></xf>' +
+      '</cellXfs>' +
+      '</styleSheet>';
+    var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      '</Types>';
+    var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>';
+    var workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets><sheet name="' + (includeErrorCol ? '错误数据明细' : '学生信息导入模板') + '" sheetId="1" r:id="rId1"/></sheets>' +
+      '</workbook>';
+    var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+    return buildZipStore([
+      { name: '[Content_Types].xml', data: contentTypes },
+      { name: '_rels/.rels', data: rootRels },
+      { name: 'xl/workbook.xml', data: workbookXml },
+      { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
+      { name: 'xl/styles.xml', data: stylesXml },
+      { name: 'xl/worksheets/sheet1.xml', data: sheetXml }
+    ]);
+  }
+
+  function colToIndex(ref) {
+    var letters = String(ref || '').replace(/\d+/g, '').toUpperCase();
+    var idx = 0;
+    for (var i = 0; i < letters.length; i++) idx = idx * 26 + (letters.charCodeAt(i) - 64);
+    return idx - 1;
+  }
+
+  function inflateRawBytes(bytes) {
+    if (typeof DecompressionStream === 'undefined') return Promise.resolve(null);
+    try {
+      var ds = new DecompressionStream('deflate-raw');
+      var w = ds.writable.getWriter();
+      w.write(bytes);
+      w.close();
+      return new Response(ds.readable).arrayBuffer().then(function (ab) { return new Uint8Array(ab); }).catch(function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+
+  function parseXlsxBufferAsync(arrayBuffer) {
+    var u8 = new Uint8Array(arrayBuffer);
+    var dv = new DataView(arrayBuffer);
+    var files = {};
+    var dec = new TextDecoder('utf-8');
+    var eocdPos = -1;
+    for (var p = u8.length - 22; p >= Math.max(0, u8.length - 65557); p--) {
+      if (dv.getUint32(p, true) === 0x06054b50) { eocdPos = p; break; }
+    }
+    var promises = [];
+    if (eocdPos >= 0) {
+      var cdCount = dv.getUint16(eocdPos + 10, true);
+      var cdOff = dv.getUint32(eocdPos + 16, true);
+      var ptr = cdOff;
+      for (var i = 0; i < cdCount && ptr + 46 <= u8.length; i++) {
+        if (dv.getUint32(ptr, true) !== 0x02014b50) break;
+        var method = dv.getUint16(ptr + 10, true);
+        var compSize = dv.getUint32(ptr + 20, true);
+        var nameLen = dv.getUint16(ptr + 28, true);
+        var extraLen = dv.getUint16(ptr + 30, true);
+        var cmtLen = dv.getUint16(ptr + 32, true);
+        var locOff = dv.getUint32(ptr + 42, true);
+        var fname = dec.decode(u8.subarray(ptr + 46, ptr + 46 + nameLen));
+        ptr += 46 + nameLen + extraLen + cmtLen;
+        if (fname === 'xl/sharedStrings.xml' || fname === 'xl/worksheets/sheet1.xml') {
+          var lNameLen = dv.getUint16(locOff + 26, true);
+          var lExtraLen = dv.getUint16(locOff + 28, true);
+          var dataStart = locOff + 30 + lNameLen + lExtraLen;
+          var slice = u8.subarray(dataStart, dataStart + compSize);
+          (function (nm, m, sl) {
+            if (m === 0) {
+              files[nm] = dec.decode(sl);
+            } else if (m === 8) {
+              promises.push(inflateRawBytes(sl).then(function (out) { if (out) files[nm] = dec.decode(out); }));
+            }
+          })(fname, method, slice);
+        }
+      }
+    }
+    return Promise.all(promises).then(function () {
+      var sheetXml = files['xl/worksheets/sheet1.xml'];
+      if (!sheetXml) return [];
+      var parser = new DOMParser();
+      var sst = [];
+      if (files['xl/sharedStrings.xml']) {
+        var ssDoc = parser.parseFromString(files['xl/sharedStrings.xml'], 'application/xml');
+        Array.prototype.forEach.call(ssDoc.getElementsByTagName('si'), function (si) {
+          var txt = Array.prototype.map.call(si.getElementsByTagName('t'), function (t) { return t.textContent || ''; }).join('');
+          sst.push(txt);
+        });
+      }
+      var doc = parser.parseFromString(sheetXml, 'application/xml');
+      var rows = [];
+      Array.prototype.forEach.call(doc.getElementsByTagName('row'), function (rEl) {
+        var rNo = parseInt(rEl.getAttribute('r'), 10) || (rows.length + 1);
+        var arr = new Array(22).fill('');
+        Array.prototype.forEach.call(rEl.getElementsByTagName('c'), function (cEl) {
+          var ci = colToIndex(cEl.getAttribute('r'));
+          if (ci < 0 || ci >= 22) return;
+          var t = cEl.getAttribute('t') || '';
+          var val = '';
+          if (t === 's') {
+            var vEl = cEl.getElementsByTagName('v')[0];
+            val = sst[parseInt(vEl && vEl.textContent, 10)] || '';
+          } else if (t === 'inlineStr') {
+            val = Array.prototype.map.call(cEl.getElementsByTagName('t'), function (x) { return x.textContent || ''; }).join('');
+          } else {
+            var vEl2 = cEl.getElementsByTagName('v')[0];
+            val = vEl2 ? (vEl2.textContent || '') : '';
+          }
+          arr[ci] = String(val).trim();
+        });
+        rows.push({ rowNo: rNo, cols: arr });
+      });
+      return rows;
+    }).catch(function () { return []; });
+  }
+
+  function buildDemoImportRows() {
+    var existingStu = DB.students[0] || { name: '张家辉', gradeName: '三年级', className: '1班', sex: '1' };
+    var existingSex = existingStu.sex === '2' ? '女' : '男';
+    var existingPar = DB.parents.find(function (p) { return String(p.studentId) === String(existingStu.id); }) || { relationName: '爸爸', name: '张斌', phone: '15504497463' };
+    var g1 = (DB.grades[0] && DB.grades[0].gradeName) || '一年级';
+    var c1Obj = DB.classes.find(function (c) { return c.gradeName === g1; }) || DB.classes[0] || { gradeName: '一年级', className: '1班' };
+    var c1 = c1Obj.className || '1班';
+    return [
+      // 第4行：正常可导入（2位完整家长）
+      ['陈思语', g1, c1, '女', '202601', '走读生', '2019-05-12', '爸爸', '陈建华', '13900110001', '妈妈', '林雪', '13900110002', '', '', '', '', '', '', '', '', ''],
+      // 第5行：正常可导入（仅填家长1）
+      ['苏沐阳', g1, c1, '男', '202602', '午托生', '2019-08-21', '妈妈', '吴晓红', '13900110003', '', '', '', '', '', '', '', '', '', '', '', ''],
+      // 第6行：必填项缺失 + 班级不存在 + 性别非法 + 出生日期非法 + 家长1缺姓名且手机号不完整 + 家长2缺姓名且手机号不完整
+      ['', g1, '99班', '未知', '202603', '走读生', '2019-13-45', '爸爸', '', '13800', '妈妈', '', '1391234', '', '', '', '', '', '', '', '', ''],
+      // 第7行：家长2-5组合错误（家长2缺关系和手机号；家长3缺姓名且手机号不完整）
+      ['赵子涵', g1, c1, '男', '202604', '走读生', '2019-03-11', '爸爸', '赵强', '13900110004', '', '孙丽', '', '奶奶', '', '139001', '', '', '', '', '', ''],
+      // 第8行：学生信息必填项与系统已有学生完全一致 + 同一学生家长信息与系统一致
+      [existingStu.name, existingStu.gradeName || '三年级', existingStu.className || '1班', existingSex, '', '走读生', '', normRel(existingPar.relationName) || '爸爸', existingPar.name || '张斌', existingPar.phone || '15504497463', '', '', '', '', '', '', '', '', '', '', '', ''],
+      // 第9行 & 第10行：表格内两行学生信息必填项完全一致 + 同一学生家长信息一致（两行均不可导入）
+      ['周明轩', g1, c1, '男', '202606', '走读生', '2019-05-12', '爸爸', '周建国', '13900110008', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['周明轩', g1, c1, '男', '202606', '走读生', '2019-05-12', '爸爸', '周建国', '13900110008', '妈妈', '李梅', '13900110018', '', '', '', '', '', '', '', '', ''],
+      // 第11行：同一行内家长1与家长2手机号重复
+      ['林宇辰', g1, c1, '男', '202607', '走读生', '2019-06-18', '爸爸', '林涛', '13900110009', '妈妈', '王芳', '13900110009', '', '', '', '', '', '', '', '', '']
+    ];
+  }
+
+  function formatErrorFileTimestamp() {
+    var d = new Date(), pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+      pad(d.getHours()) + '-' + pad(d.getMinutes()) + '-' + pad(d.getSeconds());
+  }
+
+  function isValidDateStr(s) {
+    if (!s) return true;
+    var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(s);
+    if (!m) return false;
+    var y = +m[1], mo = +m[2], da = +m[3];
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) return false;
+    var dt = new Date(y, mo - 1, da);
+    return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === da;
+  }
+
+  function runStudentBatchImportValidation(rawRows, schoolYear) {
+    // 识别表头行，过滤标题/说明/表头/示例行
+    var dataRows = [];
+    var headerSeen = false;
+    (rawRows || []).forEach(function (r, idx) {
+      var cols = Array.isArray(r) ? r : (r && r.cols) || [];
+      var rowNo = Array.isArray(r) ? (idx + 4) : (r.rowNo || (idx + 1));
+      var c0 = String(cols[0] || '').trim();
+      var joined = cols.join('').trim();
+      if (!joined) return;
+      if (c0 === '学生姓名' && String(cols[9] || '').trim().indexOf('家长1手机号') >= 0) { headerSeen = true; return; }
+      if (!headerSeen && (c0.indexOf('导入模板') >= 0 || c0.indexOf('错误数据') >= 0 || c0.indexOf('填表说明') >= 0)) return;
+      if (c0.indexOf('（示例）') >= 0) return;
+      var padded = new Array(22).fill('');
+      for (var k = 0; k < 22; k++) padded[k] = String(cols[k] == null ? '' : cols[k]).trim();
+      dataRows.push({ rowNo: rowNo, cols: padded });
+    });
+
+    // 若用户上传的测试 xlsx 不含可识别数据行，则使用内置多场景演示数据以完整展示弹窗与导出
+    if (!dataRows.length) {
+      dataRows = buildDemoImportRows().map(function (cols, idx) { return { rowNo: idx + 4, cols: cols }; });
+    }
+
+    // 预构建系统已有学生索引与家长索引
+    var sysStuMap = {}; // key: grade|class|name|sex -> [student]
+    (DB.students || []).forEach(function (s) {
+      var sexTxt = String(s.sex) === '2' ? '女' : '男';
+      var key = [s.gradeName || '', s.className || '', s.name || '', sexTxt].join('|');
+      (sysStuMap[key] || (sysStuMap[key] = [])).push(s);
+    });
+    var sysParByStuId = {};
+    (DB.parents || []).forEach(function (pr) {
+      var sid = String(pr.studentId || '');
+      if (!sid) return;
+      (sysParByStuId[sid] || (sysParByStuId[sid] = [])).push({
+        relation: normRel(pr.relationName || pr.relation || '其他'),
+        name: String(pr.name || '').trim(),
+        phone: String(pr.phone || '').trim()
+      });
+    });
+
+    // 预构建表内所有行的学生键与家长列表（双遍索引：表格内任意两行互重时，双方均拦截不可导入并标明对方行号）
+    var sheetStuMap = {}; // key -> [{ rowNo, parents }]
+    dataRows.forEach(function (item) {
+      var c = item.cols;
+      var name = c[0], grade = c[1], className = c[2], gender = c[3];
+      if (!name || !grade || !className || (gender !== '男' && gender !== '女')) return;
+      var ps = [];
+      if (c[8] || c[9] || c[7]) ps.push({ relation: normRel(c[7]) || '其他', name: c[8], phone: c[9] });
+      for (var pi = 2; pi <= 5; pi++) {
+        var base = 10 + (pi - 2) * 3;
+        if (c[base] || c[base + 1] || c[base + 2]) ps.push({ relation: normRel(c[base]) || '其他', name: c[base + 1], phone: c[base + 2] });
+      }
+      var k = [grade, className, name, gender].join('|');
+      (sheetStuMap[k] || (sheetStuMap[k] = [])).push({ rowNo: item.rowNo, parents: ps });
+    });
+    var validRows = [];
+    var errorRows = [];
+
+    dataRows.forEach(function (item) {
+      var c = item.cols;
+      var reasons = [];
+      var name = c[0], grade = c[1], className = c[2], gender = c[3], studentNo = c[4], studentType = c[5], birthday = c[6];
+      var p1Rel = c[7], p1Name = c[8], p1Phone = c[9];
+
+      // 1. 必填项 6 项校验
+      if (!name) reasons.push('学生姓名不能为空');
+      var gObj = null;
+      if (!grade) {
+        reasons.push('年级不能为空');
+      } else {
+        gObj = findGrade(grade);
+        if (!gObj) reasons.push('年级“' + grade + '”不存在');
+      }
+      var cObj = null;
+      if (!className) {
+        reasons.push('班级不能为空');
+      } else if (gObj) {
+        cObj = findClass(className, gObj.id);
+        if (!cObj) reasons.push('班级“' + className + '”在' + grade + '中不存在');
+      }
+      if (!gender) reasons.push('性别不能为空');
+      else if (gender !== '男' && gender !== '女') reasons.push('性别格式错误（仅支持填“男”或“女”）');
+
+      if (!p1Name) reasons.push('家长1姓名不能为空');
+      if (!p1Phone) reasons.push('家长1手机号不能为空');
+      else if (!/^1[3-9]\d{9}$/.test(p1Phone)) reasons.push('家长1手机号格式错误（需为11位有效手机号）');
+
+      // 2. 选填项格式校验
+      if (studentType && VALID_STUDENT_TYPES.indexOf(studentType) < 0) {
+        reasons.push('学生类型格式错误（仅支持走读生/外宿生/午托生/晚托生/午晚托/其他）');
+      }
+      if (birthday && !isValidDateStr(birthday)) {
+        reasons.push('出生日期格式错误（需为YYYY-MM-DD格式）');
+      }
+      if (p1Rel && VALID_RELATIONS.indexOf(p1Rel) < 0) {
+        reasons.push('家长1关系格式错误（仅支持妈妈/爸爸/奶奶/爷爷/外婆/外公/其他）');
+      }
+
+      // 3. 家长 2-5 关系+姓名+手机号 组合校验
+      var rowParents = [];
+      if (p1Name || p1Phone || p1Rel) {
+        rowParents.push({ idx: 1, relation: normRel(p1Rel) || '其他', name: p1Name, phone: p1Phone });
+      }
+      for (var pi = 2; pi <= 5; pi++) {
+        var base = 10 + (pi - 2) * 3;
+        var rel = c[base], pn = c[base + 1], ph = c[base + 2];
+        if (!rel && !pn && !ph) continue;
+        if (!rel) reasons.push('家长' + pi + '关系不能为空');
+        else if (VALID_RELATIONS.indexOf(rel) < 0) reasons.push('家长' + pi + '关系格式错误（仅支持妈妈/爸爸/奶奶/爷爷/外婆/外公/其他）');
+        if (!pn) reasons.push('家长' + pi + '姓名不能为空');
+        if (!ph) reasons.push('家长' + pi + '手机号不能为空');
+        else if (!/^1[3-9]\d{9}$/.test(ph)) reasons.push('家长' + pi + '手机号格式错误（手机号不完整或非11位有效手机号）');
+        rowParents.push({ idx: pi, relation: normRel(rel) || '其他', name: pn, phone: ph });
+      }
+
+      // 4. 同一行内家长手机号重复校验
+      var seenInRow = {};
+      rowParents.forEach(function (rp) {
+        if (!rp.phone || !/^1[3-9]\d{9}$/.test(rp.phone)) return;
+        if (seenInRow[rp.phone]) {
+          reasons.push('行内家长' + seenInRow[rp.phone] + '与家长' + rp.idx + '信息重复（' + rp.phone + '），不可导入');
+        } else {
+          seenInRow[rp.phone] = rp.idx;
+        }
+      });
+
+      // 5. 重复校验：学生信息必填项重复 & 同一学生家长信息重复（系统已有 + 表内其他行）
+      if (name && grade && className && (gender === '男' || gender === '女')) {
+        var stuKey = [grade, className, name, gender].join('|');
+        var sysMatches = sysStuMap[stuKey] || [];
+        if (sysMatches.length) {
+          reasons.push('学生信息与系统已有学生重复（' + grade + className + '-' + name + '-' + gender + '），不可导入');
+          var sysPars = [];
+          sysMatches.forEach(function (sm) { (sysParByStuId[String(sm.id)] || []).forEach(function (sp) { sysPars.push(sp); }); });
+          var dupSysPar = [];
+          rowParents.forEach(function (rp) {
+            if (!rp.phone) return;
+            var hit = sysPars.some(function (sp) {
+              return (sp.phone && sp.phone === rp.phone) || (sp.relation === rp.relation && sp.name === rp.name && sp.phone === rp.phone);
+            });
+            if (hit) dupSysPar.push((rp.relation || '其他') + '-' + (rp.name || '') + '-' + rp.phone);
+          });
+          if (dupSysPar.length) {
+            reasons.push('同一学生与系统已有学生的家长信息重复（' + dupSysPar.join('、') + '），不可导入');
+          }
+        }
+        var peerRows = (sheetStuMap[stuKey] || []).filter(function (x) { return x.rowNo !== item.rowNo; });
+        if (peerRows.length) {
+          var peerNos = peerRows.map(function (x) { return '第' + x.rowNo + '行'; }).join('、');
+          reasons.push('学生信息与表格' + peerNos + '重复（' + grade + className + '-' + name + '-' + gender + '），不可导入');
+          var dupSheetPar = [];
+          peerRows.forEach(function (prItem) {
+            rowParents.forEach(function (rp) {
+              if (!rp.phone) return;
+              var hit = prItem.parents.some(function (sp) {
+                return (sp.phone && sp.phone === rp.phone) || (sp.relation === rp.relation && sp.name === rp.name && sp.phone === rp.phone);
+              });
+              var lbl = '第' + prItem.rowNo + '行（' + (rp.relation || '其他') + '-' + (rp.name || '') + '-' + rp.phone + '）';
+              if (hit && dupSheetPar.indexOf(lbl) < 0) dupSheetPar.push(lbl);
+            });
+          });
+          if (dupSheetPar.length) {
+            reasons.push('同一学生与表格' + dupSheetPar.join('、') + '的家长信息重复，不可导入');
+          }
+        }
+      }
+
+      if (reasons.length) {
+        errorRows.push(c.concat([reasons.join('；')]));
+      } else {
+        validRows.push({
+          name: name, grade: grade, className: className, gender: gender,
+          studentNo: studentNo, studentType: studentType || '走读生', birthday: birthday,
+          schoolYear: schoolYear,
+          parents: rowParents.filter(function (rp) { return rp.name && /^1[3-9]\d{9}$/.test(rp.phone); })
+        });
+      }
+    });
+
+    // 将校验通过的新增学生实时写入在读学生与家长表
+    if (validRows.length && window.__SchoolMockDB) {
+      window.__SchoolMockDB.importStudents(validRows);
+    }
+
+    var taskId = 'IMP_' + Date.now();
+    STUDENT_IMPORT_ERROR_STORE[taskId] = errorRows;
+    STUDENT_IMPORT_ERROR_STORE.__latest__ = errorRows;
+    var errFileName = '（' + formatErrorFileTimestamp() + '）错误数据';
+
+    try {
+      autoLogWrite('POST', '/api/scStudent/studentImport', {
+        schoolYear: schoolYear,
+        successCount: validRows.length,
+        failCount: errorRows.length
+      });
+    } catch (e) {}
+
+    return ok({
+      successCount: validRows.length,
+      failCount: errorRows.length,
+      taskId: taskId,
+      errorFileName: errFileName
+    });
+  }
+
+  function handleStudentImportAsync(formData, done) {
+    var file = formData && typeof formData.get === 'function' ? formData.get('file') : null;
+    var schoolYear = formData && typeof formData.get === 'function' ? (formData.get('schoolYearStartYear') || '2026') : '2026';
+    if (!file || typeof file.arrayBuffer !== 'function') {
+      done(runStudentBatchImportValidation([], schoolYear));
+      return;
+    }
+    var fname = String(file.name || '').toLowerCase();
+    file.arrayBuffer().then(function (ab) {
+      if (fname.endsWith('.csv')) {
+        var txt = new TextDecoder('utf-8').decode(ab).replace(/^\uFEFF/, '');
+        var lines = txt.split(/\r?\n/).filter(function (l) { return l.trim(); });
+        var rows = lines.map(function (line, i) { return { rowNo: i + 1, cols: line.split(',').map(function (s) { return s.replace(/^"|"$/g, '').trim(); }) }; });
+        done(runStudentBatchImportValidation(rows, schoolYear));
+      } else {
+        parseXlsxBufferAsync(ab).then(function (rows) {
+          done(runStudentBatchImportValidation(rows, schoolYear));
+        });
+      }
+    }).catch(function () {
+      done(runStudentBatchImportValidation([], schoolYear));
+    });
+  }
+
   // ---------- FakeXHR & fetch 拦截 ----------
   function FakeXHR() {
     this._h = {}; this.readyState = 0; this.status = 0; this.statusText = '';
     this.responseText = ''; this.response = ''; this.responseURL = ''; this.responseType = '';
     this.withCredentials = false; this.timeout = 0; this.upload = {};
     this._method = 'GET'; this._url = ''; this._async = true;
+    this._resCT = 'application/json; charset=utf-8';
     this.onreadystatechange = null; this.onload = null; this.onloadend = null; this.onerror = null;
     this.ontimeout = null; this.onabort = null; this.onprogress = null; this._ev = {};
   }
@@ -1510,11 +2076,11 @@
     if (this.onreadystatechange) try { this.onreadystatechange.call(this); } catch (e) {}
   };
   FakeXHR.prototype.setRequestHeader = function (k, v) { this._h[k] = v; };
-  FakeXHR.prototype.getAllResponseHeaders = function () { return 'content-type: application/json; charset=utf-8\r\n'; };
+  FakeXHR.prototype.getAllResponseHeaders = function () { return 'content-type: ' + (this._resCT || 'application/json; charset=utf-8') + '\r\n'; };
   FakeXHR.prototype.getResponseHeader = function (k) {
     k = String(k || '').toLowerCase();
-    if (k === 'content-type') return 'application/json; charset=utf-8';
-    if (k === 'content-length') return String(this.responseText.length);
+    if (k === 'content-type') return this._resCT || 'application/json; charset=utf-8';
+    if (k === 'content-length') return String((this.responseText || '').length);
     return null;
   };
   FakeXHR.prototype.abort = function () { if (this.onabort) this.onabort.call(this); };
@@ -1525,20 +2091,34 @@
     var self = this, u = this._url;
     var path = u.replace(/^https?:\/\/[^/]+/, '');
     var isApi = path.indexOf('/api/') >= 0 || path === '/api' || /^\/(?:sc|sd|attendance|client|sys|payment|school|comment|leaveOff|deviceManage|domainConfig|pickupSetting|operation|login)/.test(path);
+    function deliver(r0) {
+      setTimeout(function () {
+        self.readyState = 4; self.status = r0.status; self.statusText = 'OK';
+        self._resCT = r0.contentType || 'application/json; charset=utf-8';
+        self.responseText = r0.blob ? '' : (r0.body || '');
+        self.response = r0.blob ? r0.blob : (r0.body || '');
+        self.responseURL = location.href;
+        if (self.responseType === 'json' && !r0.blob) { try { self.response = JSON.parse(r0.body); } catch (e) {} }
+        if (self.responseType === 'blob') {
+          if (r0.blob) { self.response = r0.blob; }
+          else { try { self.response = new Blob([r0.body], { type: 'application/json' }); } catch (e) {} }
+        }
+        var sz = r0.blob ? r0.blob.size : (r0.body || '').length;
+        function fire(name, list) { (list || []).forEach(function (f) { try { f.call(self, { type: name, target: self, loaded: sz, total: sz }); } catch (e) {} }); }
+        if (self.onreadystatechange) try { self.onreadystatechange.call(self); } catch (e) {}
+        fire('readystatechange', self._ev.readystatechange);
+        if (self.onload) try { self.onload.call(self); } catch (e) {}
+        fire('load', self._ev.load);
+        if (self.onloadend) try { self.onloadend.call(self); } catch (e) {}
+        fire('loadend', self._ev.loadend);
+      }, 0);
+    }
+    if (isApi && normPath(path) === '/api/scStudent/studentImport' && typeof FormData !== 'undefined' && body instanceof FormData) {
+      handleStudentImportAsync(body, deliver);
+      return;
+    }
     var r0 = isApi ? responseFor(self._method, path, body) : ok({});
-    setTimeout(function () {
-      self.readyState = 4; self.status = r0.status; self.statusText = 'OK';
-      self.responseText = r0.body; self.response = r0.body; self.responseURL = location.href;
-      if (self.responseType === 'json') { try { self.response = JSON.parse(r0.body); } catch (e) {} }
-      if (self.responseType === 'blob') { try { self.response = new Blob([r0.body], { type: 'application/json' }); } catch (e) {} }
-      function fire(name, list) { (list || []).forEach(function (f) { try { f.call(self, { type: name, target: self, loaded: r0.body.length, total: r0.body.length }); } catch (e) {} }); }
-      if (self.onreadystatechange) try { self.onreadystatechange.call(self); } catch (e) {}
-      fire('readystatechange', self._ev.readystatechange);
-      if (self.onload) try { self.onload.call(self); } catch (e) {}
-      fire('load', self._ev.load);
-      if (self.onloadend) try { self.onloadend.call(self); } catch (e) {}
-      fire('loadend', self._ev.loadend);
-    }, 0);
+    deliver(r0);
   };
   FakeXHR.UNSENT = 0; FakeXHR.OPENED = 1; FakeXHR.HEADERS_RECEIVED = 2; FakeXHR.LOADING = 3; FakeXHR.DONE = 4;
   window.XMLHttpRequest = FakeXHR;
@@ -1549,8 +2129,8 @@
     var path = String(u).replace(/^https?:\/\/[^/]+/, '');
     if (path.indexOf('/api/') >= 0 || /^\/(?:sc|sd|attendance|client|sys|payment|school|comment|leaveOff|deviceManage|domainConfig|pickupSetting|operation|login)/.test(path)) {
       var r = responseFor((init && init.method) || (input && input.method) || 'GET', path, init && init.body);
-      if (window.Response) return Promise.resolve(new Response(r.body, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }));
-      return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(JSON.parse(r.body)); }, text: function () { return Promise.resolve(r.body); } });
+      if (window.Response) return Promise.resolve(new Response(r.blob || r.body, { status: 200, headers: { 'Content-Type': r.contentType || 'application/json; charset=utf-8' } }));
+      return Promise.resolve({ ok: true, status: 200, blob: function () { return Promise.resolve(r.blob || new Blob([r.body])); }, json: function () { return Promise.resolve(JSON.parse(r.body)); }, text: function () { return Promise.resolve(r.body); } });
     }
     return NativeFetch.apply(this, arguments);
   };
@@ -1603,11 +2183,22 @@
   }, 300);
   window.addEventListener('load', function () { setTimeout(ensureValidRoute, 300); });
 
-  // 暴露给定制桥接层（用于批量导入学生直接写入真实端学生表）
+  // 暴露给定制桥接层（用于批量导入学生直接写入真实端学生表与下载演示表）
   window.__SchoolMockDB = {
     get db() { return DB; },
     persist: persistDB,
     recordFinishSchool: recordFinishSchool,
+    downloadDemoImportXlsx: function () {
+      var blob = buildStudentImportXlsx(buildDemoImportRows(), false);
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '学生信息批量导入演示表（含多类异常）.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    },
     importStudents: function (newRecords) {
       var now = nowStr();
       (newRecords || []).forEach(function (r) {

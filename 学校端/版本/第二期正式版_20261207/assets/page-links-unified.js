@@ -97,7 +97,7 @@ window.UnifiedPages={
         },
         {
           "id": "menu.2.3",
-          "t": "放学设置",
+          "t": "放学管理",
           "c": [
             {
               "id": "pickup",

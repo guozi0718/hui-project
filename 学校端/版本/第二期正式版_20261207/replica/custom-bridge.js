@@ -244,18 +244,6 @@
     var rawH = (location.hash || '').replace(/^#/, '').split('?')[0] || '/home';
     var h = rawH.replace(/^\/?https?:\/\/[^/]+/, '') || '/home';
     if (h[0] !== '/') h = '/' + h;
-    if (activeKind === 'batch-import') {
-      return {
-        key: 'batch-import',
-        t: '批量导入学生（第二期）',
-        d: '【校验规则】仅依据模板标红必填项（学生姓名、年级、班级、性别、家长1姓名、家长1手机号）进行校验。\n【疑似重复与合并】同年级+同班级+同姓名+同性别归为「疑似重复」，支持人工勾选合并或拆分；合并后每位学生最多保留前 5 位家长。\n【空状态与示例】可点击下方按钮载入 14 行示例数据（覆盖疑似重复 3 组、格式异常 2 行、校验无误 4 名），也可分别切换三个 Tab 的无数据状态（表头保留，首行合并展示「暂无对应数据」）。',
-        acts: '<button type="button" onclick="window.__zxhBatchDemo(\'load-demo\')">一键载入演示表格</button>' +
-          '<button type="button" onclick="window.__zxhBatchDemo(\'empty-suspect\')">疑似重复 · 无数据</button>' +
-          '<button type="button" onclick="window.__zxhBatchDemo(\'empty-error\')">格式异常 · 无数据</button>' +
-          '<button type="button" onclick="window.__zxhBatchDemo(\'empty-ready\')">校验无误 · 无数据</button>' +
-          '<button type="button" onclick="window.__zxhBatchDemo(\'restore-demo\')">恢复默认数据</button>'
-      };
-    }
     if (activeKind === 'school-feedback') {
       return {
         key: 'school-feedback',

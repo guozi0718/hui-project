@@ -91,7 +91,7 @@
     if (!found.length) return null;
     const topEl = found[found.length - 1];
     const titleEl = topEl.querySelector(
-      '#dd-title, .modal-title, .dlg-hd, .dlg-title, .cs-mh, .drawer-title, header h2, header h3, h2, h3, .title, .hd b'
+      '#dd-title, .modal-hd, .dh, .modal-title, .dlg-hd, .dlg-title, .cs-mh, .drawer-title, header h2, header h3, h2, h3, .title, .hd b'
     );
     const title = (titleEl?.textContent || topEl.getAttribute('aria-label') || '').replace(/[×✕]/g, '').trim();
     return { el: topEl, title };
@@ -617,7 +617,217 @@
       };
     }
 
-    // ===== 6. 其余通用页面 / 弹窗兜底 =====
+    // ===== 6. 运营指标（二期 PRD 原文对齐） =====
+    if (active === 'channel.opsIndicators') {
+      if (overlay) {
+        return {
+          label: '运营指标 · ' + (ovTitle || '当前待认领明细弹窗'),
+          allowEmpty: true,
+          groups: [
+            {
+              title: '导出校验与权限拦截（二期 PRD 原文）',
+              items: [
+                { t: '筛选结果为空点导出', msg: '当前筛选结果为空，无可导出记录', lv: 'warn' },
+                { t: '无报表导出权限', msg: '暂无导出权限', lv: 'perm' },
+                { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              ],
+            },
+            {
+              title: '账号与登录校验（二期 PRD 原文）',
+              items: [
+                { t: '账号停用/异常', msg: '当前账号异常，请联系管理员', lv: 'err' },
+                { t: '登录会话过期', msg: '当前登录状态失效，请重新登录', lv: 'warn' },
+              ],
+            },
+          ],
+        };
+      }
+      return {
+        label: '运营指标 · 概览看板',
+        allowEmpty: true,
+        groups: [
+          {
+            title: '筛选与导出校验失败（二期 PRD 原文）',
+            items: [
+              { t: '自定义日期未选齐', msg: '请选择完整的开始日期和结束日期', lv: 'warn' },
+              { t: '开始日期晚于结束日期', msg: '开始日期不能晚于结束日期', lv: 'warn' },
+              { t: '结束日期晚于数据更新时间', msg: '结束日期不能晚于数据更新时间 2026-10-10', lv: 'warn' },
+              { t: '自定义日期超 366 天', msg: '自定义日期最长支持 366 个自然日', lv: 'warn' },
+              { t: '筛选结果为空点导出', msg: '当前筛选结果为空，无可导出记录', lv: 'warn' },
+            ],
+          },
+          {
+            title: '账号与权限拦截（二期 PRD 原文）',
+            items: [
+              { t: '无运营指标查看权限', msg: '暂无运营指标权限', lv: 'perm' },
+              { t: '无报表导出权限', msg: '暂无导出权限', lv: 'perm' },
+              { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              { t: '账号停用/异常', msg: '当前账号异常，请联系管理员', lv: 'err' },
+              { t: '登录会话过期', msg: '当前登录状态失效，请重新登录', lv: 'warn' },
+            ],
+          },
+        ],
+      };
+    }
+
+    // ===== 7. 办理统计（二期 PRD 原文对齐） =====
+    if (active === 'legacy.statisticsHandle') {
+      if (overlay && /制作明细|制作包/.test(ovTitle)) {
+        return {
+          label: '办理统计 · 导出制作明细弹窗',
+          allowEmpty: true,
+          groups: [
+            {
+              title: '制作包生成 / 下载 / 权限（二期 PRD 原文）',
+              items: [
+                { t: '按最新规则重生成制作包', msg: '已按最新校徽编号规则重新生成制作包', lv: 'ok' },
+                { t: '下载原制作包', msg: '已下载原制作包（.zip）', lv: 'ok' },
+                { t: '无明细导出权限', msg: '暂无明细导出权限', lv: 'perm' },
+                { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              ],
+            },
+          ],
+        };
+      }
+      if (overlay && /确认下单/.test(ovTitle)) {
+        return {
+          label: '办理统计 · 确认下单弹窗',
+          allowEmpty: false,
+          groups: [
+            {
+              title: '并发复核 / 权限拦截（二期 PRD 原文）',
+              items: [
+                { t: '已被同事抢先确认下单', msg: '该单刚被其他人员确认下单，请刷新后查看', lv: 'err' },
+                { t: '无满足生产条件记录', msg: '当前无满足生产条件的有效记录', lv: 'warn' },
+                { t: '无确认下单权限', msg: '暂无确认下单权限', lv: 'perm' },
+                { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              ],
+            },
+          ],
+        };
+      }
+      if (overlay && /发货/.test(ovTitle)) {
+        return {
+          label: '办理统计 · 发货弹窗',
+          allowEmpty: false,
+          groups: [
+            {
+              title: '表单校验 / 并发复核（二期 PRD 原文）',
+              items: [
+                { t: '未选择承运商', msg: '请选择承运商', lv: 'warn' },
+                { t: '未填写物流单号', msg: '请输入物流单号', lv: 'warn' },
+                { t: '已被同事抢先发货', msg: '该批次刚被其他人员发货，请刷新后查看', lv: 'err' },
+                { t: '无发货权限', msg: '暂无发货权限', lv: 'perm' },
+              ],
+            },
+          ],
+        };
+      }
+      if (overlay && /订单详情|办理详情|未办学生/.test(ovTitle)) {
+        return {
+          label: '办理统计 · ' + ovTitle,
+          allowEmpty: true,
+          groups: [
+            {
+              title: '筛选校验 / 权限拦截（二期 PRD 原文）',
+              items: [
+                { t: '开始日期晚于结束日期', msg: '开始日期不能晚于结束日期', lv: 'warn' },
+                { t: '无查看权限', msg: '暂无查看权限', lv: 'perm' },
+                { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              ],
+            },
+          ],
+        };
+      }
+      return {
+        label: '办理统计 · 列表页',
+        allowEmpty: true,
+        groups: [
+          {
+            title: '筛选校验 / 并发复核（二期 PRD 原文）',
+            items: [
+              { t: '下单时间开始晚于结束', msg: '开始日期不能晚于结束日期', lv: 'warn' },
+              { t: '已被同事抢先确认下单', msg: '该单刚被其他人员确认下单，请刷新后查看', lv: 'err' },
+              { t: '已被同事抢先发货', msg: '该批次刚被其他人员发货，请刷新后查看', lv: 'err' },
+            ],
+          },
+          {
+            title: '账号与权限拦截（二期 PRD 原文）',
+            items: [
+              { t: '无办理统计查看权限', msg: '暂无办理统计权限', lv: 'perm' },
+              { t: '无确认下单权限', msg: '暂无确认下单权限', lv: 'perm' },
+              { t: '无明细导出权限', msg: '暂无明细导出权限', lv: 'perm' },
+              { t: '无发货权限', msg: '暂无发货权限', lv: 'perm' },
+              { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              { t: '账号停用/异常', msg: '当前账号异常，请联系管理员', lv: 'err' },
+              { t: '登录会话过期', msg: '当前登录状态失效，请重新登录', lv: 'warn' },
+            ],
+          },
+        ],
+      };
+    }
+
+    // ===== 7b. 批次订单（二期新增二级页面，PRD 原文对齐） =====
+    if (active === 'adminTrade.batchOrders') {
+      if (overlay && /制作明细|制作包/.test(ovTitle)) {
+        return {
+          label: '批次订单 · 导出制作明细弹窗',
+          allowEmpty: true,
+          groups: [
+            {
+              title: '制作包生成 / 下载 / 权限（二期 PRD 原文）',
+              items: [
+                { t: '按最新规则重生成制作包', msg: '已按最新校徽编号规则重新生成制作包', lv: 'ok' },
+                { t: '下载原制作包', msg: '已下载原制作包（.zip）', lv: 'ok' },
+                { t: '无明细导出权限', msg: '暂无明细导出权限', lv: 'perm' },
+                { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              ],
+            },
+          ],
+        };
+      }
+      if (overlay && /批次订单详情/.test(ovTitle)) {
+        return {
+          label: '批次订单 · 批次订单详情弹窗',
+          allowEmpty: true,
+          groups: [
+            {
+              title: '筛选校验 / 权限拦截（二期 PRD 原文）',
+              items: [
+                { t: '开始日期晚于结束日期', msg: '开始日期不能晚于结束日期', lv: 'warn' },
+                { t: '无查看详情权限', msg: '暂无查看权限', lv: 'perm' },
+                { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              ],
+            },
+          ],
+        };
+      }
+      return {
+        label: '批次订单 · 列表页',
+        allowEmpty: true,
+        groups: [
+          {
+            title: '筛选校验与业务前置保护（二期 PRD 原文）',
+            items: [
+              { t: '下单时间开始晚于结束', msg: '开始日期不能晚于结束日期', lv: 'warn' },
+              { t: '未确认下单前明细导出提示', msg: '待确认下单生成正式批次后可导出制作明细', lv: 'info' },
+            ],
+          },
+          {
+            title: '账号与权限拦截（二期 PRD 原文）',
+            items: [
+              { t: '无批次订单查看权限', msg: '暂无批次订单权限', lv: 'perm' },
+              { t: '无明细导出权限', msg: '暂无明细导出权限', lv: 'perm' },
+              { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
+              { t: '账号停用/异常', msg: '当前账号异常，请联系管理员', lv: 'err' },
+              { t: '登录会话过期', msg: '当前登录状态失效，请重新登录', lv: 'warn' },
+            ],
+          },
+        ],
+      };
+    }
+
+    // ===== 8. 其余通用页面 / 弹窗兜底 =====
     return {
       label: entry.title + (ovTitle ? ' · ' + ovTitle : ''),
       allowEmpty: !overlay || !!overlay.el.querySelector('table'),
@@ -692,13 +902,29 @@
           demoUndo.push(() => { if (tb.isConnected) tb.innerHTML = oldHtml; });
         });
       } else {
-        const target = scope.querySelector('.panel-body, .card-body, .list-wrap, .content, main') || doc.body;
-        if (target) {
-          const tip = doc.createElement('div');
-          tip.style.cssText = 'margin:16px 0;padding:40px 16px;text-align:center;color:#8c8c8c;font-size:13px;background:#fff;border:1px solid #f0f0f0;border-radius:8px;';
-          tip.textContent = '暂无对应数据';
-          target.appendChild(tip);
-          demoUndo.push(() => tip.remove());
+        const oiRoot = scope.querySelector ? scope.querySelector('[data-ops-indicators]') : null;
+        if (oiRoot) {
+          const blocks = [...oiRoot.querySelectorAll('.oi-block, .oi-current, .oi-state-grid')];
+          blocks.forEach(el => {
+            const oldDisp = el.style.display;
+            el.style.display = 'none';
+            demoUndo.push(() => { if (el.isConnected) el.style.display = oldDisp; });
+          });
+          const tblWrap = doc.createElement('div');
+          tblWrap.className = 'tw';
+          tblWrap.style.marginTop = '12px';
+          tblWrap.innerHTML = '<table><thead><tr><th>统计维度 / 学校名称</th><th>应考勤人数</th><th>参与考勤人数</th><th>校徽使用人数</th><th>校徽使用人次</th><th>校徽使用率</th><th>出勤率</th></tr></thead><tbody><tr><td colspan="7" style="text-align:center;padding:42px 16px;color:#8c8c8c;font-size:13px;background:#fff;">暂无对应数据</td></tr></tbody></table>';
+          oiRoot.appendChild(tblWrap);
+          demoUndo.push(() => tblWrap.remove());
+        } else {
+          const target = scope.querySelector('.panel-body, .card-body, .list-wrap, .content, main') || doc.body;
+          if (target) {
+            const tip = doc.createElement('div');
+            tip.style.cssText = 'margin:16px 0;padding:40px 16px;text-align:center;color:#8c8c8c;font-size:13px;background:#fff;border:1px solid #f0f0f0;border-radius:8px;';
+            tip.textContent = '暂无对应数据';
+            target.appendChild(tip);
+            demoUndo.push(() => tip.remove());
+          }
         }
       }
       [...scope.querySelectorAll('.pager, .cs-pager, .v5-pager, .pg-bar, #lg-pager, .pagination')].filter(isVis).forEach(pg => {

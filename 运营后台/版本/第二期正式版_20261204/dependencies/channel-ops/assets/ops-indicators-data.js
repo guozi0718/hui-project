@@ -13,13 +13,19 @@ export const MAX_CUSTOM_RANGE_DAYS = 366;
 
 const BADGE_UNIT_PRICE = 30;
 
-function computePaidFromRows(rows, periodScale = 1) {
+function computePaidFromRows(rows, periodScale = 1, isLifetime = false) {
   const totalBadges = rows.reduce((sum, r) => sum + Math.round(((r.enabled || 0) + (r.refunded || 0)) * 0.62 * periodScale), 0);
-  const refundedBadges = rows.reduce((sum, r) => sum + Math.min(Math.round(((r.enabled || 0) + (r.refunded || 0)) * 0.62 * periodScale), Math.round((r.refunded || 0) * 1.6 * periodScale)), 0);
-  const validBadges = Math.max(0, totalBadges - refundedBadges);
+  // 筛选周期内全部订单中已退款的校徽数（用于计算有效付费）
+  const cohortRefundedBadges = rows.reduce((sum, r) => sum + Math.min(Math.round(((r.enabled || 0) + (r.refunded || 0)) * 0.62 * periodScale), Math.round((r.refunded || 0) * 1.6 * periodScale)), 0);
+  // 有效付费保持原公式：周期内全部订单付费总数 − 周期内全部订单中退款的校徽数
+  const validBadges = Math.max(0, totalBadges - cohortRefundedBadges);
+  // 周期内「已退款」按退款时间统计（含往期订单在本周期退款的部分，不限原订单是否在当前周期）
+  const crossPeriodRefunds = isLifetime || !totalBadges ? 0 : Math.max(1, Math.round(cohortRefundedBadges * 0.25));
+  const refundedBadges = cohortRefundedBadges + crossPeriodRefunds;
   const totalAmount = totalBadges * BADGE_UNIT_PRICE;
+  const cohortRefundedAmount = cohortRefundedBadges * BADGE_UNIT_PRICE;
   const refundedAmount = refundedBadges * BADGE_UNIT_PRICE;
-  const validAmount = Math.max(0, totalAmount - refundedAmount);
+  const validAmount = Math.max(0, totalAmount - cohortRefundedAmount);
   return {
     paidBadgeTotal: totalBadges,
     paidBadgeRefunded: refundedBadges,
@@ -57,7 +63,7 @@ export const COHORTS = Object.freeze([
 ]);
 
 // 全平台历史全量付费汇总（不受任何筛选条件与统计周期影响）
-export const LIFETIME_PAYMENT_ALL = Object.freeze(computePaidFromRows(COHORTS, 1.45));
+export const LIFETIME_PAYMENT_ALL = Object.freeze(computePaidFromRows(COHORTS, 1.45, true));
 export const PAYMENT_METRICS = LIFETIME_PAYMENT_ALL;
 
 export const STUDENT_TYPE_ORDER = Object.freeze(["走读生", "住宿生", "半寄宿生", "其他"]);

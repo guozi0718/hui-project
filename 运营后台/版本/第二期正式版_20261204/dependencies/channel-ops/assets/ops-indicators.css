@@ -45,7 +45,9 @@
 .ops-indicators .oi-paid-group-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .ops-indicators .oi-paid-group-hd strong{font-size:13px;color:var(--t1)}
 .ops-indicators .oi-scope-gray{border-color:#dcdfe6;color:var(--t2);background:#f2f5fa}
-.ops-indicators .oi-paid-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ops-indicators .oi-paid-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ops-indicators .oi-lifetime-block .oi-paid-card{background:#fafbfd}
+.ops-indicators .oi-subcard .oi-paid-card{background:#fff}
 .ops-indicators .oi-paid-card{background:#fafbfd;border:1px solid #eef0f4;border-radius:5px;padding:11px 12px;min-width:0}
 .ops-indicators .oi-paid-label{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:4px}
 .ops-indicators .oi-paid-main{font-size:20px;font-weight:700;color:var(--t1);margin:6px 0 6px;white-space:nowrap}

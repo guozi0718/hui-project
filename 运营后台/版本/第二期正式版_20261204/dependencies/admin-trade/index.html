@@ -2896,7 +2896,7 @@ function openStConfirm(sc,force){
   const sh=stSchool(sc).ship||{name:'',tel:'',addr:''};
   /* 收货信息由学校维护，这里只读；有误时联系学校修改 */
   const f=(lb,v,ta)=>'<div class="ok-row"><label><i>*</i>'+lb+'</label><div class="ok-v">'+(ta?'<textarea readonly aria-label="'+lb+'">'+v+'</textarea><div class="ok-cnt">'+v.length+'/50</div>':'<input type="text" readonly value="'+v+'" aria-label="'+lb+'">')+'</div></div>';
-  document.getElementById('msok-bd').innerHTML='<div class="ok-tip">请确认学校收货地址，若地址有误，请联系学校进行更改</div>'+f('收货人',sh.name)+f('收货人联系方式',sh.tel)+f('收货地址',sh.addr,1)+'<div style="margin-top:10px;font-size:12px;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px">排序说明：确认下单后，本批次记录将按「年级固定顺序 → 班级编号递增」稳定排列并锁定顺序，后续明细导出的制作包保持完全一致。</div>';
+  document.getElementById('msok-bd').innerHTML='<div class="ok-tip">请确认学校收货地址，若地址有误，请联系学校进行更改</div>'+f('收货人',sh.name)+f('收货人联系方式',sh.tel)+f('收货地址',sh.addr,1);
   document.getElementById('msok-ft').innerHTML='<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="stConfirmDo()">确认</button>';
   ov(true);document.getElementById('m-stok').classList.add('show');
 }
@@ -5260,5 +5260,5 @@ function showMenuPopup(group){
 <script src="assets/update-check.js"></script>
 <!-- 关键词搜索框的查询时机：停顿 300ms / 回车 / 清空时过滤，输入法拼写中不过滤（四端共用） -->
 <script src="assets/search-input.js"></script>
-<script src="assets/admin-trade-bridge.js?v=20261208-01"></script><script src="assets/stat-phase2-patch.js?v=20261208-08"></script><script src="assets/log-enhance.js?v=20261208-04"></script></body>
+<script src="assets/admin-trade-bridge.js?v=20261208-01"></script><script src="assets/stat-phase2-patch.js?v=20261209-05"></script><script src="assets/batch-orders-phase2.js?v=20261209-03"></script><script src="assets/log-enhance.js?v=20261208-04"></script></body>
 </html>

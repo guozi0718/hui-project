@@ -78,6 +78,10 @@ window.UnifiedPages={
           "t": "办理统计"
         },
         {
+          "id": "adminTrade.batchOrders",
+          "t": "批次订单"
+        },
+        {
           "id": "legacy.transactionDetails",
           "t": "办理明细"
         },
@@ -357,6 +361,17 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "stat"
+      },
+      "readiness": "zxh-content-v1"
+    },
+    "adminTrade.batchOrders": {
+      "title": "批次订单",
+      "owner": "智能校徽",
+      "url": "dependencies/admin-trade/index.html",
+      "self": false,
+      "parameters": {
+        "embedded": "1",
+        "page": "batchOrders"
       },
       "readiness": "zxh-content-v1"
     },

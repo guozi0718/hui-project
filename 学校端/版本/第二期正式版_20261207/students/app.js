@@ -249,8 +249,7 @@
           existingStudent: existing,
           totalRows: list.length,
           items,
-          checkedIds: [],
-          confirmed: false
+          checkedIds: []
         });
       } else {
         directReady.push({ student: list[0], rowNo: list[0].rowNo });
@@ -492,20 +491,18 @@
       let tabBody = '';
       if (tab === 'suspect') {
         tabBody = ck.suspectGroups.length
-          ? `<div class="imp-tip">请逐组核对疑似重复学生：勾选属于同一学生的行点击「合并勾选行」，或点击「拆分」恢复为独立行；若当前分组无误，点击「确认无误」即可。全部确认后方可提交导入，合并后仅保留前 5 位家长。</div>` +
+          ? `<div class="imp-tip">请逐组核对疑似重复学生：勾选属于同一学生的行点击「合并勾选行」，或点击「拆分」恢复为独立行；合并后每位学生仅保留前 5 位家长。</div>` +
             ck.suspectGroups.map(g => {
               const checkedCount = g.checkedIds.length;
               return `
-                <div class="dup-grp ${g.confirmed ? '' : 'is-pending'}" id="dup-grp-${g.id}">
+                <div class="dup-grp" id="dup-grp-${g.id}">
                   <div class="dup-grp-hd">
                     <div class="dup-grp-title">
                       <span>${esc(g.grade)}${esc(g.className)} · ${esc(g.name)}（${esc(g.gender)}）</span>
-                      <span class="pill ${g.confirmed ? 'pill-g' : 'pill-o'}">${g.confirmed ? '已确认' : '待确认'}</span>
                       <span class="dup-grp-sub">${g.existingStudent ? `系统已有 + 导入 ${g.totalRows} 行` : `导入 ${g.totalRows} 行`} → 当前 ${g.items.filter(it => it.rows.length > 0 || !it.existingStudent).length} 名学生</span>
                     </div>
                     <div class="dup-grp-acts">
                       <button type="button" class="btn sm ${checkedCount >= 2 ? 'pri' : ''}" data-merge-grp="${g.id}" ${checkedCount < 2 ? 'disabled' : ''}>合并勾选行${checkedCount >= 2 ? ` (${checkedCount})` : ''}</button>
-                      ${g.confirmed ? '' : `<button type="button" class="btn sm" data-confirm-grp="${g.id}">确认无误</button>`}
                     </div>
                   </div>
                   <table class="dup-tbl">
@@ -608,10 +605,7 @@
             `</div>`;
       }
 
-      const unconfirmedCnt = ck.suspectGroups.filter(g => !g.confirmed).length;
-      const suspectBadge = ck.suspectGroups.length
-        ? (unconfirmedCnt > 0 ? `${ck.suspectGroups.length}组 · ${unconfirmedCnt}待确认` : `${ck.suspectGroups.length}组 · 已核对`)
-        : '0组';
+      const suspectBadge = `${ck.suspectGroups.length}组`;
 
       mainArea = `
         <div style="margin-bottom:10px"><span class="subpage-file-pill">${esc(m.fileName)} · 共 ${m.rawRows.length} 行</span></div>
@@ -626,7 +620,7 @@
 
     const stickyFooter = hasData
       ? `<div class="subpage-sticky-ft">` +
-          `<span class="subpage-summary">本次预计新增学生 <b>${stats.expectNew}</b> 人（不含合并系统已有学生），无法导入的校验异常学生有 <b>${stats.errorCount}</b> 人</span>` +
+          `<span class="subpage-summary">本次预计新增学生 <b>${stats.expectNew}</b> 人（不计算合并到系统已有学生），无法导入的校验异常学生有 <b>${stats.errorCount}</b> 人</span>` +
           `<div class="subpage-sticky-r">` +
             `<button type="button" class="btn" data-act="reupload">重新上传</button>` +
             `<button type="button" class="btn pri" data-act="confirm-import">确认导入</button>` +
@@ -790,17 +784,6 @@
         kept.splice(Math.max(0, firstIdx), 0, mergedItem);
         g.items = kept;
         g.checkedIds = [];
-        g.confirmed = true;
-        render(false);
-      }
-      return;
-    }
-
-    const cBtn = e.target.closest('[data-confirm-grp]');
-    if (cBtn && state.imp?.check) {
-      const g = state.imp.check.suspectGroups.find(x => x.id === cBtn.dataset.confirmGrp);
-      if (g) {
-        g.confirmed = true;
         render(false);
       }
       return;
@@ -819,7 +802,6 @@
           target.rows.forEach((r, k) => expanded.push({ id: 'IT-S-' + Date.now() + '-' + k, existingStudent: null, rows: [r] }));
           g.items.splice(idx, 1, ...expanded);
           g.checkedIds = g.checkedIds.filter(id => id !== itId);
-          g.confirmed = true;
           render(false);
         }
       }
@@ -889,24 +871,17 @@
     } else if (act === 'confirm-import') {
       const et = state.imp.emptyTabs || { suspect: false, error: false, ready: false };
       const activeSuspects = et.suspect ? [] : state.imp.check.suspectGroups;
-      const unconfirmed = activeSuspects.filter(g => !g.confirmed);
-      if (unconfirmed.length > 0) {
-        state.imp.activeTab = 'suspect';
-        render(false);
-        setTimeout(() => {
-          document.getElementById('dup-grp-' + unconfirmed[0].id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 40);
-        toast(`还有 ${unconfirmed.length} 组疑似重复学生待确认，请先核对确认后再导入`);
-        return;
-      }
       const stats = calcExpectStats({
         suspectGroups: activeSuspects,
         errors: et.error ? [] : state.imp.check.errors,
         directReady: et.ready ? [] : state.imp.check.directReady
       });
+      const suspectReminder = activeSuspects.length > 0
+        ? `请再次确认疑似重复的${activeSuspects.length}组都已经处理完成？`
+        : '';
       state.confirmDialog = {
         title: '确认导入',
-        text: `本次预计新增学生${stats.expectNew}人（不含合并系统已有学生），无法导入的校验异常学生有${stats.errorCount}人。确认按当前结果导入学生数据吗？确认后不可撤回！`,
+        text: `本次预计新增学生${stats.expectNew}人（不计算合并到系统已有学生），无法导入的校验异常学生有${stats.errorCount}人。${suspectReminder}确认后将按当前结果导入学生数据，不可撤回！`,
         onOk: () => { state.confirmDialog = null; executeImport(); }
       };
       render(false);

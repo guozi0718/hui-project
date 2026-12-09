@@ -495,3 +495,9 @@ body.notice-embedded-web-print .school-notice-print-actions{flex:0 0 auto;positi
   object-fit:contain !important;
   display:block !important;
 }
+
+.stats-state.is-pending{background:#eef4ff;color:#2b5fc4}
+
+.stats-progress-cell{display:inline-flex;flex-direction:column;align-items:center;gap:2px;line-height:1.35}
+.stats-progress-count{display:block;font-weight:700;color:#243b57;font-size:13.5px}
+.stats-progress-sub{display:block;color:#9aa5b2;font-size:11.5px;font-weight:400}

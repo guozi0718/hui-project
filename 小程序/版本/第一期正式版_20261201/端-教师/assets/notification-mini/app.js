@@ -275,7 +275,7 @@ function activityDemo(changed=false){
 
 /* ---------- 详情 ---------- */
 function statLine(n){const c=C.counts(n),ack=n.config.ack;
- const groups=[['学生',c.students],['教师',c.teachers]].filter(([,v])=>v.total),cell=(label,v)=>{const unread=Math.max(0,v.total-v.read),readOnly=Math.max(0,v.read-v.done);const cols=ack==='confirm'?[['未读',unread],['已读未确认',readOnly],['已确认',v.done]]:ack==='sign'?[['未读',unread],['已读未签字',readOnly],['已签字',v.done]]:[['未读',unread],['已读',v.read]];return '<div class="nm-stat-summary-line">'+(groups.length>1?'<small>'+label+'：</small>':'')+cols.map(([t,num])=>'<span>'+t+'<em>'+num+'</em>人</span>').join('')+'</div>';};
+ const groups=[['学生',c.students],['教师',c.teachers]].filter(([,v])=>v.total),cell=(label,v)=>{const unread=Math.max(0,v.total-v.read),readOnly=Math.max(0,v.read-v.done);const cols=ack==='confirm'?[['未读',unread],['已读未确认',readOnly],['已确认',v.done]]:ack==='sign'?[['未读',unread],['已读未签字',readOnly],['已签字',v.done]]:[['未读',unread],['已读',v.read]];return '<div class="nm-stat-summary-line"><small>'+label+'：</small>'+cols.map(([t,num])=>'<span>'+t+'<em>'+num+'</em>人</span>').join('')+'</div>';};
  return '<button type="button" class="nm-statcard nm-stat-summary" data-a="stats"><div class="nm-stat-h"><b>阅读统计</b><span>点击查看'+ico('right','sm')+'</span></div><div class="nm-stat-summary-body">'+groups.map(([label,v])=>cell(label,v)).join('')+'</div></button>';}
 function detailPage(){S._otherNote=false;const live=get(S.id),n=live||(role==='parent'&&S.viewingNotice?.id===S.id?S.viewingNotice:null);if(!n)return '<div class="nm-page"><div class="nm-scroll">'+(role==='parent'?emptyHtml('该通知已由发布老师删除，内容不可查看'):emptyHtml('通知已不存在','可能已被发布人删除'))+'</div></div>';
  const mine=role==='teacher'&&isMine(n),recv=isReceiver(n),st=own(n),late=expired(n);

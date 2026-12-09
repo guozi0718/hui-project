@@ -1,6 +1,6 @@
 {
   "version": "第一期正式版_20261201",
-  "generatedAt": "2026-12-07T18:02:00-08:00",
+  "generatedAt": "2026-12-08T19:09:00-08:00",
   "count": 2129,
   "files": [
     {
@@ -20,8 +20,8 @@
     },
     {
       "path": "文档/通知功能产品需求文档.md",
-      "bytes": 85145,
-      "sha256": "ea9c9e6c4685841a3b0a9c09b87823570bdf13fdb7bba9f84c0c7c81d1893ce1"
+      "bytes": 85377,
+      "sha256": "5aab96852a6876fcbc3f8104b6360be14847eea68949c4aa30b4aed7fe55e3c1"
     },
     {
       "path": "版本信息.json",
@@ -30,8 +30,8 @@
     },
     {
       "path": "版本说明.md",
-      "bytes": 4699,
-      "sha256": "2c0c1aa0e5ec5e2001433d22aac21fe1ebd5f96332a3e5dc54cf32db16e0ff6d"
+      "bytes": 4997,
+      "sha256": "7b7aac9fc9923db3dc2e28200398f6f94eb93b02c5a4f914d94ae61bdb6e3636"
     },
     {
       "path": "端-家长/addchild.html",
@@ -6946,7 +6946,7 @@
     {
       "path": "端-教师/assets/app-shell.js",
       "bytes": 322002,
-      "sha256": "014e45f48dc908ce2dbe614a0ea6ea634a3f4d91e8e1e87df8cfb22d7c4d22c6"
+      "sha256": "85ca9fe2a7f531ab12cd429f5da99ddf1d210979b89bded961024faffc101262"
     },
     {
       "path": "端-教师/assets/avatar-boy.png",
@@ -7215,13 +7215,13 @@
     },
     {
       "path": "端-教师/assets/notification-mini.css",
-      "bytes": 54629,
-      "sha256": "bbb79e209595a9bce316cdae47fffa64b7eac9e058957cefd615915d8d018344"
+      "bytes": 54733,
+      "sha256": "dd7e6db761efa488478dfa32239119006823f11394ceabc5a3b6174387bdf917"
     },
     {
       "path": "端-教师/assets/notification-mini/app.js",
-      "bytes": 141157,
-      "sha256": "2b38009dc7316f578e3da423606b47fac627d1a8435e30d2544aceb72d4d8ecf"
+      "bytes": 141133,
+      "sha256": "9931091af254078024b677ec40dfcfe596113f72d49600f68a419037f3c6db5b"
     },
     {
       "path": "端-教师/assets/notification-mini/catalog.js",
@@ -10155,8 +10155,8 @@
     },
     {
       "path": "端-教师/assets/notification-page.js",
-      "bytes": 3680,
-      "sha256": "edb1363010a3358bfaf450290c9d990871034c5368a78f2aa777d9f427a3f437"
+      "bytes": 3687,
+      "sha256": "6bb4fd1e7ecdfbd0dd70caf884c1a6fb5e62d1be232559c4f89364e51f51c864"
     },
     {
       "path": "端-教师/assets/page-router.js",

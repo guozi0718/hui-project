@@ -465,11 +465,11 @@
 #notification-mini-root .nm-sign-thumb{display:block;margin-top:10px;width:140px;min-height:64px;padding:4px;border:1px solid #e1e9f5;border-radius:8px;background:#fff}#notification-mini-root .nm-sign-thumb img{width:100%;height:64px;object-fit:contain}#notification-mini-root .nm-sign-viewer{width:calc(100% - 24px);max-height:90%;background:white;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}#notification-mini-root .nm-sign-viewer header{display:flex;align-items:center;justify-content:space-between;padding:14px;font-size:14px;color:#233047}#notification-mini-root .nm-sign-viewer header button{border:0;background:none;color:#8492a6;padding:4px}#notification-mini-root .nm-sign-original{overflow:auto;padding:12px}#notification-mini-root .nm-sign-original img{display:block;max-width:100%;max-height:60vh;object-fit:contain;margin:auto}
 
 /* 阅读动态：沿用原卡片、字号与颜色，时间和动作分列。 */
-#notification-mini-root .nm-reading-activity{margin:14px 0;padding:12px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px rgba(35,48,71,.04)}
+#notification-mini-root .nm-reading-activity{width:calc(100% - 24px);margin:12px 12px 0;padding:12px 14px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px rgba(35,48,71,.04);box-sizing:border-box}
 #notification-mini-root .nm-reading-activity h3{margin:0 0 10px;font-size:14px;line-height:1.5;font-weight:600;color:var(--ink)}
-#notification-mini-root .nm-reading-event{display:flex;align-items:flex-start;gap:14px;padding:4px 0;color:var(--mute);font-size:12px;line-height:1.6}
+#notification-mini-root .nm-reading-event{display:flex;align-items:flex-start;gap:12px;padding:4px 0;color:var(--mute);font-size:12px;line-height:1.6}
 #notification-mini-root .nm-reading-event time{flex:none;white-space:nowrap;font-size:12px}
-#notification-mini-root .nm-reading-event>span{min-width:0;overflow-wrap:anywhere}
+#notification-mini-root .nm-reading-event>span{flex:1;min-width:0;white-space:normal;word-break:break-word;overflow-wrap:anywhere}
 #notification-mini-root .nm-reading-empty{margin:0;color:var(--mute);font-size:12px;line-height:1.6}
 
 /* 统计卡片与班级分组：仅调整通知统计，保留原蓝色框架。 */

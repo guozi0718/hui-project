@@ -951,12 +951,30 @@ textarea:focus {
   line-height: 1.5;
 }
 
-/* 学校端同款阅读统计样式 */
+/* 学校端同款阅读统计样式：子页纯白无边框，与其余菜单内容区完全对齐 */
+body.notice-embedded-web-stats {
+  background: #ffffff !important;
+}
+
+body.notice-embedded-web-stats .workspace {
+  padding: 0 !important;
+  max-width: none !important;
+  background: #ffffff !important;
+}
+
+body.notice-embedded-web-stats .panel {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 20px 24px 24px !important;
+  background: #ffffff !important;
+}
+
 .stats-page {
   border: 0 !important;
   border-radius: 0 !important;
-  padding: 12px 4px 28px !important;
-  background: #fff;
+  padding: 0 0 24px !important;
+  background: #fff !important;
   box-shadow: none !important;
 }
 
@@ -1040,21 +1058,63 @@ textarea:focus {
 .stats-metric-card.tone-unread strong,
 .stats-metric-card.tone-pending strong { color: #c17a24; }
 
-.stats-metric-label { color: #4e5969; font-size: 12px !important; font-weight: 500; white-space: nowrap; }
-.stats-metric-value { display: flex; align-items: baseline; gap: 3px; margin-top: 6px; }
-.stats-metric-card strong { font-size: 24px !important; font-weight: 600; line-height: 1.15 !important; font-variant-numeric: tabular-nums; }
-.stats-metric-card small { color: #86909c; font-size: 12px !important; }
+.stats-metric-label { order: 1 !important; color: #4e5969; font-size: 12px !important; font-weight: 500; white-space: nowrap; }
+.stats-metric-value { order: 2 !important; display: flex; align-items: baseline; gap: 3px; margin-top: 6px; }
+.stats-metric-card strong { order: unset !important; font-size: 24px !important; font-weight: 600; line-height: 1.15 !important; font-variant-numeric: tabular-nums; }
+.stats-metric-card small { order: unset !important; color: #86909c; font-size: 12px !important; }
 
 .stats-filterbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin: 0 0 18px;
-  padding: 14px 16px;
-  border: 1px solid #e7e9ee;
-  border-radius: 8px;
-  background: #f8fafc;
+  display: flex !important;
+  align-items: center !important;
+  gap: 16px !important;
+  flex-wrap: wrap !important;
+  margin: 0 0 18px !important;
+  padding: 12px 16px !important;
+  border: 1px solid #e7e9ee !important;
+  border-radius: 8px !important;
+  background: #f8fafc !important;
+}
+
+.stats-filterbar .stats-filter-field {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  color: #4e5969 !important;
+  font-size: 13px !important;
+}
+
+.stats-filterbar .stats-filter-field > span {
+  white-space: nowrap !important;
+  line-height: 34px !important;
+  color: #4e5969 !important;
+}
+
+.stats-filterbar .stats-filter-field select,
+.stats-filterbar .stats-filter-field input {
+  height: 34px !important;
+  min-height: 34px !important;
+  line-height: 32px !important;
+  padding: 0 10px !important;
+  min-width: 140px !important;
+  width: 170px !important;
+  box-sizing: border-box !important;
+}
+
+.stats-filterbar .stats-filter-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.stats-filterbar .btn {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 16px !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
 }
 
 .stats-table thead th,

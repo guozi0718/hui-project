@@ -6946,7 +6946,7 @@
     {
       "path": "端-教师/assets/app-shell.js",
       "bytes": 322002,
-      "sha256": "85ca9fe2a7f531ab12cd429f5da99ddf1d210979b89bded961024faffc101262"
+      "sha256": "b9a435881c059775280acb0d88558819f081284368619d1626644f79ec6e37fe"
     },
     {
       "path": "端-教师/assets/avatar-boy.png",
@@ -7215,8 +7215,8 @@
     },
     {
       "path": "端-教师/assets/notification-mini.css",
-      "bytes": 54733,
-      "sha256": "dd7e6db761efa488478dfa32239119006823f11394ceabc5a3b6174387bdf917"
+      "bytes": 54822,
+      "sha256": "dba8d7ae8133d76c5ce4e98a4538acf65eeae23f13b36aec7a827b42f797b3d7"
     },
     {
       "path": "端-教师/assets/notification-mini/app.js",
@@ -10155,8 +10155,8 @@
     },
     {
       "path": "端-教师/assets/notification-page.js",
-      "bytes": 3687,
-      "sha256": "6bb4fd1e7ecdfbd0dd70caf884c1a6fb5e62d1be232559c4f89364e51f51c864"
+      "bytes": 3690,
+      "sha256": "a7887aad27040eb764d27127e19d305a5ddc3b7163903f8c1c56f8c279e3849b"
     },
     {
       "path": "端-教师/assets/page-router.js",

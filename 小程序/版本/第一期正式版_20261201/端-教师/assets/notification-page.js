@@ -1,4 +1,4 @@
-(()=>{'use strict';
+﻿(()=>{'use strict';
 const screen=document.getElementById('sc-notification');
 const body=screen?.querySelector('.body');
 const heading=screen?.querySelector('.sub-hd b');

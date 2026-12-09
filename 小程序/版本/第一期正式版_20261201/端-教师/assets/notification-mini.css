@@ -473,11 +473,11 @@
 #notification-mini-root .nm-reading-empty{margin:0;color:var(--mute);font-size:12px;line-height:1.6}
 
 /* 统计卡片与班级分组：仅调整通知统计，保留原蓝色框架。 */
-#notification-mini-root .nm-stat-summary{display:block!important;background:#fff;border-radius:12px;margin:14px 0;overflow:hidden}
-#notification-mini-root .nm-stat-summary .nm-stat-h{padding:12px 12px 6px;border:0}
+#notification-mini-root .nm-stat-summary{display:block!important;background:#fff;border-radius:12px;margin:12px 12px 0!important;padding:12px 14px!important;overflow:hidden;box-shadow:0 0 0 1px rgba(35,48,71,.04);box-sizing:border-box}
+#notification-mini-root .nm-stat-summary .nm-stat-h{padding:0 0 8px;border:0}
 #notification-mini-root .nm-stat-summary .nm-stat-h b{font-size:14px;font-weight:600}
 #notification-mini-root .nm-stat-summary .nm-stat-h>span{color:var(--nb);font-size:12px;display:flex;align-items:center}
-#notification-mini-root .nm-stat-summary-body{padding:0 12px 12px}
+#notification-mini-root .nm-stat-summary-body{padding:0}
 #notification-mini-root .nm-stat-summary-line{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;line-height:1.7;color:var(--sub)}
 #notification-mini-root .nm-stat-summary-line small{font-size:12px}.nm-stat-summary-line em{font-style:normal;color:var(--nb)}
 #notification-mini-root .nm-stat-class{background:#fff;margin:0 0 10px}

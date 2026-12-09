@@ -23,13 +23,12 @@
     '修改通知': 'tag-warn',
     '删除通知': 'tag-off',
     '删除定时通知': 'tag-off',
-    '提出反馈': 'tag-blue',
-    '反馈追问': 'tag-warn'
+    '提出反馈': 'tag-blue'
   };
 
   const TYPE_GROUPS = [
     ['家校通知', ['发布通知', '发布定时通知', '修改通知', '删除通知', '删除定时通知']],
-    ['用户反馈', ['提出反馈', '反馈追问']]
+    ['用户反馈', ['提出反馈']]
   ];
 
   // 本校三端操作人目录（按账号组划分：学校账号 / 教师账号 / 家长账号；不展示学校名称，保留历史已停用账号）
@@ -175,16 +174,6 @@
         ip: '183.129.160.44'
       },
       {
-        t: agoTs(2, 16, 12, 44),
-        actor: 'par_zhao',
-        actorName: '赵先生',
-        end: '家长端',
-        type: '反馈追问',
-        target: 'PW26000018',
-        detail: '追问产品体验反馈（第2轮）：今早07:55仍延迟至07:58收到到校推送，设备号已附截图。（附图1张）',
-        ip: '112.97.62.145'
-      },
-      {
         t: agoTs(2, 11, 22, 9),
         actor: 'sch_zhang',
         actorName: '张主任',
@@ -243,16 +232,6 @@
         target: 'TJ26000009',
         detail: '提交功能建议：希望教师端发布家校通知时支持按未读家长一键发送二次提醒。（附图0张）',
         ip: '223.104.212.88'
-      },
-      {
-        t: agoTs(5, 16, 40, 11),
-        actor: 'par_sun',
-        actorName: '孙女士',
-        end: '家长端',
-        type: '反馈追问',
-        target: 'PJ26000023',
-        detail: '追问功能建议（第1轮）：希望家长端放学接送提醒能支持自定义提前10分钟播报。（附图0张）',
-        ip: '112.97.65.19'
       },
       {
         t: agoTs(6, 9, 32, 50),
@@ -848,7 +827,7 @@
         const end = normalizeEnd(entry.end, meta.v);
         let target = String(entry.target || entry.object || '').trim();
         if (!target) {
-          if (type === '提出反馈' || type === '反馈追问') {
+          if (type === '提出反馈') {
             const pfx = end === '家长端' ? 'P' : end === '教师端' ? 'T' : 'S';
             const kindCh = String(entry.detail || '').includes('功能建议') ? 'J' : 'W';
             const yy = String(new Date().getFullYear()).slice(-2);

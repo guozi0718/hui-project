@@ -660,7 +660,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
 <script defer src="assets/admin-userbar.js"></script>
 <link rel="stylesheet" href="assets/demo-panel.css">
 <script src="assets/demo-panel.js"></script>
-<script>if(/[?&](embedded|content)=1/.test(location.search))document.documentElement.classList.add("ops-embedded");</script><link rel="stylesheet" href="assets/admin-trade-bridge.css?v=20261207-01"></head>
+<script>if(/[?&](embedded|content)=1/.test(location.search))document.documentElement.classList.add("ops-embedded");</script><link rel="stylesheet" href="assets/admin-trade-bridge.css?v=20261208-01"></head>
 <body>
 
 <div class="layout">
@@ -2831,9 +2831,27 @@ const PKG_COLS=[['订单批次号',x=>x.o.batch],['学校名称',x=>x.o.sc],['�
 /* 制作包在首次打开时生成（演示），文件保留 7 天；「重新生成」按当前有效订单重算并重新计时。原型的「下载」导出制作明细 CSV，代表压缩包 */
 const PKG={};
 const pkgTs=d=>d.getFullYear()+'-'+_p2(d.getMonth()+1)+'-'+_p2(d.getDate())+' '+_p2(d.getHours())+':'+_p2(d.getMinutes());
+/* 批次稳定排序：按年级固定顺序 → 班级编号递增 → 办理记录编号递增（确认下单锁定批次顺序，明细导出制作包保持一致） */
+const ST_GRADE_ORDER=['小班','中班','大班','一年级','二年级','三年级','四年级','五年级','六年级','七年级','八年级','九年级','初一','初二','初三','高一','高二','高三','一','二','三','四','五','六','七','八','九'];
+function stGradeRank(cls){
+  const s=String(cls||'').trim();
+  const g0=typeof gradeOf==='function'?gradeOf(s):-1;
+  if(g0>=0)return g0+3;
+  for(let i=0;i<ST_GRADE_ORDER.length;i++){if(s.startsWith(ST_GRADE_ORDER[i]))return i}
+  return 999;
+}
+function stClassNo(cls){
+  const s=String(cls||'');
+  const m=s.match(/[（(](\d+)[)）]/)||s.match(/(\d+)\s*班/)||s.match(/(\d+)/);
+  return m?parseInt(m[1],10):9999;
+}
+function stBatchSortCmp(a,b){
+  return stGradeRank(a.cls)-stGradeRank(b.cls)||stClassNo(a.cls)-stClassNo(b.cls)||String(a.no||'').localeCompare(String(b.no||''));
+}
 function pkgList(b){
   const g={};
-  ORDERS.filter(o=>o.batch===b).forEach(o=>o.items.forEach((it,i)=>{(g[o.style]=g[o.style]||[]).push({o:o,it:it,i:i})}));
+  const sorted=ORDERS.filter(o=>o.batch===b).slice().sort((a,c)=>((a.batchSeq??1e9)-(c.batchSeq??1e9))||stBatchSortCmp(a,c));
+  sorted.forEach(o=>o.items.forEach((it,i)=>{(g[o.style]=g[o.style]||[]).push({o:o,it:it,i:i})}));
   return Object.keys(g).map(st=>{const stus=new Set(g[st].map(x=>x.o.stu)).size;return {style:st,rows:g[st],stus:stus,mb:(stus*0.893).toFixed(2),name:b+'_【'+st+'】智能校徽_完整字段版.zip'}});
 }
 function openPkg(b){
@@ -2878,22 +2896,22 @@ function openStConfirm(sc,force){
   const sh=stSchool(sc).ship||{name:'',tel:'',addr:''};
   /* 收货信息由学校维护，这里只读；有误时联系学校修改 */
   const f=(lb,v,ta)=>'<div class="ok-row"><label><i>*</i>'+lb+'</label><div class="ok-v">'+(ta?'<textarea readonly aria-label="'+lb+'">'+v+'</textarea><div class="ok-cnt">'+v.length+'/50</div>':'<input type="text" readonly value="'+v+'" aria-label="'+lb+'">')+'</div></div>';
-  document.getElementById('msok-bd').innerHTML='<div class="ok-tip">请确认学校收货地址，若地址有误，请联系学校进行更改</div>'+f('收货人',sh.name)+f('收货人联系方式',sh.tel)+f('收货地址',sh.addr,1);
+  document.getElementById('msok-bd').innerHTML='<div class="ok-tip">请确认学校收货地址，若地址有误，请联系学校进行更改</div>'+f('收货人',sh.name)+f('收货人联系方式',sh.tel)+f('收货地址',sh.addr,1)+'<div style="margin-top:10px;font-size:12px;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px">排序说明：确认下单后，本批次记录将按「年级固定顺序 → 班级编号递增」稳定排列并锁定顺序，后续明细导出的制作包保持完全一致。</div>';
   document.getElementById('msok-ft').innerHTML='<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="stConfirmDo()">确认</button>';
   ov(true);document.getElementById('m-stok').classList.add('show');
 }
 function stConfirmDo(){
   if(!opCan('stConfirm'))return;
-  const os=stProdOrders(stOkSc),cards=os.reduce((a,o)=>a+stProdItems(o).length,0),sh=stSchool(stOkSc).ship||{};
+  const os=stProdOrders(stOkSc).slice().sort(stBatchSortCmp),cards=os.reduce((a,o)=>a+stProdItems(o).length,0),sh=stSchool(stOkSc).ship||{};
   if(!os.length){closeModal();rerenderAll();return}
   /* 订单批次号：FH + 确认下单日期 yyyyMMdd + 8 位随机数字，共 18 位（newBatchNo 见 assets/trade-data.js，两端共用） */
   const b=newBatchNo(),t='今日 '+nowFull().slice(11,16);
-  /* EPC 在提交工厂生产前生成：16 位十六进制写码值，同批次连号，与校徽编号 1:1 绑定 */
+  /* EPC 在提交工厂生产前生成：16 位十六进制写码值，同批次按年级→班级编号递增顺序连号，与校徽编号 1:1 绑定 */
   const hx=n=>n.toString(16).toUpperCase().padStart(8,'0');
   const pre=hx(0x10000000+Math.floor(Math.random()*0xe0000000));let ec=0x1000+Math.floor(Math.random()*0xe000);
-  os.forEach(o=>{
+  os.forEach((o,idx)=>{
     stProdItems(o).forEach(it=>{it.epc=pre+hx(ec++)});
-    o.status='生产中';o.batch=b;o.prodAt=t;
+    o.status='生产中';o.batch=b;o.batchSeq=idx+1;o.prodAt=t;
     o.flow.unshift([t,'提交生产','批次 '+b,'']);
   });
   BATCH_SCOPE[b]='全部';
@@ -5242,5 +5260,5 @@ function showMenuPopup(group){
 <script src="assets/update-check.js"></script>
 <!-- 关键词搜索框的查询时机：停顿 300ms / 回车 / 清空时过滤，输入法拼写中不过滤（四端共用） -->
 <script src="assets/search-input.js"></script>
-<script src="assets/admin-trade-bridge.js?v=20261207-01"></script><script src="assets/stat-phase2-patch.js?v=20261207-04"></script><script src="assets/log-enhance.js?v=20261208-01"></script></body>
+<script src="assets/admin-trade-bridge.js?v=20261208-01"></script><script src="assets/stat-phase2-patch.js?v=20261207-04"></script><script src="assets/log-enhance.js?v=20261208-02"></script></body>
 </html>

@@ -47,3 +47,9 @@ html.ops-embedded .page-sticky-header .r {
   gap: 10px !important;
   margin-left: auto !important;
 }
+html.ops-embedded .tw,
+html.ops-embedded .tb-wrap {
+  overflow-x: auto !important;
+  max-width: 100% !important;
+  -webkit-overflow-scrolling: touch;
+}

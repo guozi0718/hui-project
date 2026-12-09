@@ -22,3 +22,26 @@ html.ops-embedded .main {
 html.ops-embedded .content {
   padding: 16px 20px 28px !important;
 }
+/* 全局表格横向滚动修复：避免 .card.flush { overflow:hidden } 裁切右侧列 */
+.at-tbl-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+.at-tbl-scroll > table {
+  min-width: 100%;
+  width: max-content;
+}
+.at-tbl-scroll > table th,
+.at-tbl-scroll > table td {
+  white-space: nowrap;
+}
+#page-log .at-tbl-scroll > table {
+  width: 100%;
+  min-width: 980px;
+}
+.pk-tb,
+.un-tw {
+  overflow-x: auto !important;
+}

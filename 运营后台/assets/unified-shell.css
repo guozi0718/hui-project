@@ -52,6 +52,7 @@ body.unified-content{min-width:0!important;margin:0!important;overflow:auto!impo
 .unified-demo-toast.lv-info .udt-ico{background:#1677ff}
 .unified-demo-toast.lv-ok .udt-ico{background:#52c41a}
 body.unified-content #demo-fab{display:none!important}
+body.unified-content .tw,body.unified-content .cs-table-wrap,body.unified-content .v5-table-wrap{overflow-x:auto!important;max-width:100%!important;-webkit-overflow-scrolling:touch}
 
 
 

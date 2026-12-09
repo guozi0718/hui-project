@@ -22,7 +22,18 @@
     if (e.data.page) openTarget(e.data.page);
   });
 
+  function wrapScrollTables() {
+    document.querySelectorAll('.card.flush > table').forEach(tbl => {
+      if (tbl.parentElement?.classList.contains('at-tbl-scroll')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'at-tbl-scroll';
+      tbl.parentNode.insertBefore(wrap, tbl);
+      wrap.appendChild(tbl);
+    });
+  }
+
   function boot() {
+    wrapScrollTables();
     const pg = params.get('page') || location.hash.replace(/^#/, '').split('/')[0];
     if (pg && !openTarget(pg)) {
       setTimeout(() => openTarget(pg), 80);

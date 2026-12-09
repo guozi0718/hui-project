@@ -66,6 +66,7 @@ function renderIndicators() {
     ['待核验', totals.pending, 'orange'], ['已启用', totals.enabled, 'green'], ['已停用', totals.disabled, 'gray'],
     ['校徽回收', totals.recovery, 'blue'], ['已退款', totals.refunded, 'red'],
   ];
+  const activePeriod = rangeOpen ? 'custom' : applied.period;
   return `<div class="ops-indicators" data-ops-indicators>
     <div class="oi-title"><div class="ph"><h2>运营指标</h2><p>校徽使用、付费与学生认领概览</p></div><span class="oi-update">演示数据截至 ${E(DATA_AS_OF_DATE)} 09:00</span></div>
     <section class="oi-filter"><div class="oi-filter-head"><strong>筛选范围</strong><small>作用于全部指标</small></div><div class="oi-filter-row">
@@ -75,8 +76,8 @@ function renderIndicators() {
       ${selectField('学生类型', 'studentType', [['all', '全部类型'], ...STUDENT_TYPE_ORDER.map(type => [type, type])])}
       <div class="oi-filter-actions"><button type="button" class="btn" data-oi="reset">重置</button><button type="button" class="btn pri" data-oi="query">查询</button></div>
     </div></section>
-    <section class="oi-block"><div class="oi-section-head"><div><h3>周期运营指标</h3><p>校徽使用与付费校徽随统计周期变化</p></div><div class="oi-period-tools"><span class="oi-scope">${E(schoolLabel)}</span><div class="oi-period" role="group" aria-label="运营指标统计周期">${PERIODS.map(item => `<button type="button" class="${applied.period === item.value || item.value === 'custom' && rangeOpen ? 'on' : ''}" data-oi="period:${item.value}">${E(item.label)}</button>`).join('')}</div><button type="button" class="btn" data-oi="exportReport">导出</button></div></div>
-      ${rangeOpen || applied.period === 'custom' ? `<div class="oi-range"><label>开始日期<input class="ipt" type="date" data-oi-field="startDate" value="${E(draft.startDate)}" max="${E(draft.endDate || DATA_AS_OF_DATE)}"></label><span>至</span><label>结束日期<input class="ipt" type="date" data-oi-field="endDate" value="${E(draft.endDate)}" min="${E(draft.startDate)}" max="${E(DATA_AS_OF_DATE)}"></label><button type="button" class="btn pri" data-oi="applyRange">应用</button><small>最长 366 天；单日按今日口径（人数），多日按人次口径</small>${rangeError ? `<span class="oi-error" role="alert">${E(rangeError)}</span>` : ''}</div>` : ''}
+    <section class="oi-block"><div class="oi-section-head"><div><h3>周期运营指标</h3><p>校徽使用与付费校徽随统计周期变化</p></div><div class="oi-period-tools"><span class="oi-scope">${E(schoolLabel)}</span><div class="oi-period" role="group" aria-label="运营指标统计周期">${PERIODS.map(item => `<button type="button" class="${activePeriod === item.value ? 'on' : ''}" data-oi="period:${item.value}">${E(item.label)}</button>`).join('')}</div><button type="button" class="btn" data-oi="exportReport">导出</button></div></div>
+      ${rangeOpen || applied.period === 'custom' ? `<div class="oi-range-wrap"><div class="oi-range"><label>开始日期<input class="ipt" type="date" data-oi-field="startDate" value="${E(draft.startDate)}" max="${E(draft.endDate || DATA_AS_OF_DATE)}"></label><span class="oi-range-sep">至</span><label>结束日期<input class="ipt" type="date" data-oi-field="endDate" value="${E(draft.endDate)}" min="${E(draft.startDate)}" max="${E(DATA_AS_OF_DATE)}"></label><button type="button" class="btn pri sm" data-oi="applyRange">应用</button><small>最长 366 天；单日按人数，多日按人次</small>${rangeError ? `<span class="oi-error" role="alert">${E(rangeError)}</span>` : ''}</div></div>` : ''}
       <div class="oi-metrics">
         ${metric('应考勤人数', totals.attendanceIncluded, '人', '本期至少有 1 个应考勤时段', '统计周期内至少存在 1 个应考勤时段的去重学生数。', 'cyan')}
         ${metric('参与考勤人数', totals.attendanceParticipants, '人', '本期至少产生 1 次考勤记录', '统计周期内至少产生 1 次有效考勤记录的去重学生数。', 'green')}

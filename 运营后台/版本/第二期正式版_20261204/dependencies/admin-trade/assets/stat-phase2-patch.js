@@ -1,22 +1,32 @@
 /* 第二期专属增量补丁（仅作用于 admin-trade#stat 办理统计）：
  * 1. 已发货增「确认下单时间」列（发货时间前），已收货增「确认下单时间」「发货时间」列（收货时间前）
- * 2. 生产中 / 已发货 / 已收货将时间筛选融入顶部主筛选区 #cf-form 末尾，与主「查询」「重置」联动组合（重置即清空时间）
+ * 2. 生产中 / 已发货 / 已收货将时间筛选融入顶部主筛选区 #cf-form 末尾，复用运营指标自定义日期范围组件样式：
+ *    - 支持选某一天或一段时间；可选全部日期（过去、现在、未来无限制）；开始日期不可晚于结束日期
+ *    - 与主「查询」「重置」联动组合（重置即清空时间）
  * 3. 生产中 / 已发货 / 已收货订单详情弹窗「退款张数」列改为「总数（赠送X，付费Y）」拆解格式
  */
 (() => {
   'use strict';
 
-  const DEFAULT_TYPE = { making: 'prodAt', shipped: 'shipAt', recv: 'arrAt' };
+  const DEFAULT_TYPE = { making: 'prodAt', shipped: 'prodAt', recv: 'prodAt' };
   const draftState = {
     making: { type: 'prodAt', d1: '', d2: '' },
-    shipped: { type: 'shipAt', d1: '', d2: '' },
-    recv: { type: 'arrAt', d1: '', d2: '' },
+    shipped: { type: 'prodAt', d1: '', d2: '' },
+    recv: { type: 'prodAt', d1: '', d2: '' },
   };
   const appliedState = {
     making: { type: 'prodAt', d1: '', d2: '' },
-    shipped: { type: 'shipAt', d1: '', d2: '' },
-    recv: { type: 'arrAt', d1: '', d2: '' },
+    shipped: { type: 'prodAt', d1: '', d2: '' },
+    recv: { type: 'prodAt', d1: '', d2: '' },
   };
+
+  let popEl = null;
+  let calYear = new Date().getFullYear();
+  let calMonth = new Date().getMonth(); // 0..11
+  let pickStep = 0; // 0 = waiting start, 1 = waiting end
+
+  const pad2 = n => String(n).padStart(2, '0');
+  const fmtDay = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
 
   function injectStyle() {
     if (document.getElementById('p2-st-style')) return;
@@ -24,11 +34,155 @@
     st.id = 'p2-st-style';
     st.textContent =
       '#cf-form.p2-has-time .cf-acts{grid-column:1/-1;justify-content:flex-end}' +
-      '#p2-st-timef .p2-time-ctl{display:flex;align-items:center;gap:6px;flex:1;min-width:0}' +
-      '#p2-st-timef .p2-time-ctl select{flex:0 0 auto;width:auto;min-width:118px}' +
-      '#p2-st-timef .p2-time-ctl input[type=date]{flex:1;min-width:118px;height:30px;border:1px solid var(--color-input-border,#d0d7e2);border-radius:8px;padding:0 8px;font-size:12px;color:#374151;background:#fff;font-family:inherit}' +
-      '#p2-st-timef .p2-time-ctl span{color:#86909c;font-size:12px;flex:none}';
+      '#p2-st-timef .p2-time-ctl{display:flex;align-items:center;gap:8px;flex:1;min-width:0}' +
+      '#p2-st-timef .p2-time-ctl select.su-sel{flex:0 0 auto;width:auto;min-width:118px}' +
+      /* 对齐运营指标自定义日期范围控件风格 */
+      '.p2-dr-box{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #dcdfe6;border-radius:4px;background:#fff;cursor:pointer;transition:border-color .15s,box-shadow .15s;min-width:236px;max-width:270px;box-sizing:border-box}' +
+      '.p2-dr-box:hover,.p2-dr-box.open{border-color:#01a239;box-shadow:0 0 0 2px #e2fbdc}' +
+      '.p2-dr-val{flex:1;font-size:12.5px;color:#1f2329;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.p2-dr-val.ph{color:#86909c}' +
+      '.p2-dr-x{display:none;width:16px;height:16px;border-radius:50%;align-items:center;justify-content:center;font-size:12px;color:#86909c;background:#f2f3f5;line-height:1}' +
+      '.p2-dr-box.has-val:hover .p2-dr-x{display:inline-flex}' +
+      '.p2-dr-x:hover{background:#e5e6eb;color:#1f2329}' +
+      '.p2-dr-ico{color:#01a239;flex:none;display:inline-flex;align-items:center}' +
+      '.p2-cal-pop{position:fixed;z-index:2000;width:280px;background:#fff;border:1px solid #e5e8ef;border-radius:8px;box-shadow:0 10px 28px rgba(15,30,80,.14);padding:12px;font-size:12.5px;color:#1f2329;user-select:none}' +
+      '.p2-cal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}' +
+      '.p2-cal-hd button{border:0;background:transparent;width:26px;height:26px;border-radius:4px;cursor:pointer;color:#4e5969;font-size:14px}' +
+      '.p2-cal-hd button:hover{background:#f2f5fa;color:#01a239}' +
+      '.p2-cal-hd b{font-size:13px;font-weight:600}' +
+      '.p2-cal-wk{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;color:#86909c;font-size:11.5px;margin-bottom:4px}' +
+      '.p2-cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}' +
+      '.p2-cal-d{height:28px;border:0;background:transparent;border-radius:4px;cursor:pointer;font-size:12px;color:#1f2329}' +
+      '.p2-cal-d:hover{background:#f2fbf3;color:#01a239}' +
+      '.p2-cal-d.out{color:#c0c4cc}' +
+      '.p2-cal-d.in{background:#e8f8ec;color:#018738;border-radius:0}' +
+      '.p2-cal-d.edge{background:#01a239;color:#fff;font-weight:600;border-radius:4px}' +
+      '.p2-cal-ft{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid #eef0f4;font-size:11.5px;color:#86909c}' +
+      '.p2-cal-ft button{border:1px solid #dcdfe6;background:#fff;color:#4e5969;border-radius:4px;padding:2px 8px;font-size:11.5px;cursor:pointer}' +
+      '.p2-cal-ft button:hover{border-color:#01a239;color:#01a239}';
     document.head.appendChild(st);
+  }
+
+  function closeCal() {
+    if (popEl) { popEl.remove(); popEl = null; }
+    document.querySelector('.p2-dr-box.open')?.classList.remove('open');
+    pickStep = 0;
+  }
+
+  function renderCal(anchor, tab) {
+    const cur = draftState[tab];
+    if (!popEl) {
+      popEl = document.createElement('div');
+      popEl.className = 'p2-cal-pop';
+      document.body.appendChild(popEl);
+    }
+    const r = anchor.getBoundingClientRect();
+    const top = Math.min(window.innerHeight - 310, r.bottom + 6);
+    const left = Math.max(12, Math.min(window.innerWidth - 292, r.left));
+    popEl.style.top = Math.max(12, top) + 'px';
+    popEl.style.left = left + 'px';
+
+    const first = new Date(calYear, calMonth, 1);
+    const startWk = first.getDay();
+    const daysInMon = new Date(calYear, calMonth + 1, 0).getDate();
+    const prevDays = new Date(calYear, calMonth, 0).getDate();
+    const cells = [];
+    for (let i = startWk - 1; i >= 0; i--) {
+      const d = prevDays - i;
+      const pm = calMonth === 0 ? 11 : calMonth - 1;
+      const py = calMonth === 0 ? calYear - 1 : calYear;
+      cells.push({ ds: fmtDay(py, pm, d), n: d, out: true });
+    }
+    for (let d = 1; d <= daysInMon; d++) {
+      cells.push({ ds: fmtDay(calYear, calMonth, d), n: d, out: false });
+    }
+    while (cells.length < 42) {
+      const d = cells.length - (startWk + daysInMon) + 1;
+      const nm = calMonth === 11 ? 0 : calMonth + 1;
+      const ny = calMonth === 11 ? calYear + 1 : calYear;
+      cells.push({ ds: fmtDay(ny, nm, d), n: d, out: true });
+    }
+
+    popEl.innerHTML =
+      '<div class="p2-cal-hd">' +
+        '<div><button type="button" data-cal="py" title="上一年">«</button><button type="button" data-cal="pm" title="上一月">‹</button></div>' +
+        '<b>' + calYear + '年 ' + (calMonth + 1) + '月</b>' +
+        '<div><button type="button" data-cal="nm" title="下一月">›</button><button type="button" data-cal="ny" title="下一年">»</button></div>' +
+      '</div>' +
+      '<div class="p2-cal-wk"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>' +
+      '<div class="p2-cal-days">' +
+        cells.map(c => {
+          const isEdge = (cur.d1 && c.ds === cur.d1) || (cur.d2 && c.ds === cur.d2);
+          const isIn = cur.d1 && cur.d2 && c.ds > cur.d1 && c.ds < cur.d2;
+          const cls = 'p2-cal-d' + (c.out ? ' out' : '') + (isEdge ? ' edge' : isIn ? ' in' : '');
+          return `<button type="button" class="${cls}" data-ds="${c.ds}">${c.n}</button>`;
+        }).join('') +
+      '</div>' +
+      '<div class="p2-cal-ft">' +
+        '<span>' + (pickStep === 1 ? '请选择结束日期（再点同日为单日）' : '可选单日或区间，支持任意日期') + '</span>' +
+        '<button type="button" data-cal="today">今日</button>' +
+      '</div>';
+
+    popEl.onclick = e => {
+      e.stopPropagation();
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const act = btn.dataset.cal;
+      if (act === 'py') { calYear--; renderCal(anchor, tab); return; }
+      if (act === 'ny') { calYear++; renderCal(anchor, tab); return; }
+      if (act === 'pm') { if (calMonth === 0) { calMonth = 11; calYear--; } else calMonth--; renderCal(anchor, tab); return; }
+      if (act === 'nm') { if (calMonth === 11) { calMonth = 0; calYear++; } else calMonth++; renderCal(anchor, tab); return; }
+      if (act === 'today') {
+        const now = new Date();
+        const td = fmtDay(now.getFullYear(), now.getMonth(), now.getDate());
+        cur.d1 = td; cur.d2 = td;
+        updateRangeDisplay(tab);
+        closeCal();
+        return;
+      }
+      const ds = btn.dataset.ds;
+      if (!ds) return;
+      if (pickStep === 0) {
+        cur.d1 = ds;
+        cur.d2 = ds;
+        pickStep = 1;
+        updateRangeDisplay(tab);
+        renderCal(anchor, tab);
+      } else {
+        if (ds < cur.d1) {
+          if (typeof toast === 'function') toast('开始日期不能晚于结束日期，请重新选择');
+          cur.d1 = ds;
+          cur.d2 = ds;
+          updateRangeDisplay(tab);
+          renderCal(anchor, tab);
+          return;
+        }
+        cur.d2 = ds;
+        pickStep = 0;
+        updateRangeDisplay(tab);
+        closeCal();
+      }
+    };
+  }
+
+  function updateRangeDisplay(tab) {
+    const box = document.querySelector('#p2-st-timef .p2-dr-box');
+    const val = document.querySelector('#p2-st-timef .p2-dr-val');
+    if (!box || !val) return;
+    const cur = draftState[tab];
+    if (cur.d1 && cur.d2) {
+      val.textContent = cur.d1 === cur.d2 ? cur.d1 : `${cur.d1} 至 ${cur.d2}`;
+      val.classList.remove('ph');
+      box.classList.add('has-val');
+    } else if (cur.d1) {
+      val.textContent = `${cur.d1} 至 —`;
+      val.classList.remove('ph');
+      box.classList.add('has-val');
+    } else {
+      val.textContent = '开始日期 至 结束日期';
+      val.classList.add('ph');
+      box.classList.remove('has-val');
+    }
   }
 
   function batchTimes(batchNo) {
@@ -50,8 +204,8 @@
     const tab = typeof ST !== 'undefined' ? ST.tab : '';
     const isBatch = tab === 'making' || tab === 'shipped' || tab === 'recv';
 
-    // 移除旧版独立筛选条（如有）
     document.getElementById('p2-st-timebar')?.remove();
+    closeCal();
 
     if (!isBatch) {
       cfForm.classList.remove('p2-has-time');
@@ -73,8 +227,8 @@
     const typeOpts = tab === 'making'
       ? [['prodAt', '确认下单时间']]
       : tab === 'shipped'
-        ? [['shipAt', '发货时间'], ['prodAt', '确认下单时间']]
-        : [['arrAt', '收货时间'], ['shipAt', '发货时间'], ['prodAt', '确认下单时间']];
+        ? [['prodAt', '确认下单时间'], ['shipAt', '发货时间']]
+        : [['prodAt', '确认下单时间'], ['shipAt', '发货时间'], ['arrAt', '收货时间']];
 
     field.innerHTML =
       '<label for="p2-st-tt">时间筛选</label>' +
@@ -82,15 +236,36 @@
         '<select class="su-sel" id="p2-st-tt">' +
           typeOpts.map(([v, t]) => `<option value="${v}" ${cur.type === v ? 'selected' : ''}>${t}</option>`).join('') +
         '</select>' +
-        '<input id="p2-st-d1" type="date" value="' + cur.d1 + '" aria-label="开始日期">' +
-        '<span>至</span>' +
-        '<input id="p2-st-d2" type="date" value="' + cur.d2 + '" aria-label="结束日期">' +
+        '<div class="p2-dr-box" tabindex="0" role="button" aria-label="选择日期范围">' +
+          '<span class="p2-dr-val ph">开始日期 至 结束日期</span>' +
+          '<span class="p2-dr-x" title="清空日期">×</span>' +
+          '<span class="p2-dr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>' +
+        '</div>' +
       '</div>';
 
+    updateRangeDisplay(tab);
     field.querySelector('#p2-st-tt').onchange = e => { cur.type = e.target.value; };
-    field.querySelector('#p2-st-d1').onchange = e => { cur.d1 = e.target.value; };
-    field.querySelector('#p2-st-d2').onchange = e => { cur.d2 = e.target.value; };
+    const box = field.querySelector('.p2-dr-box');
+    field.querySelector('.p2-dr-x').onclick = e => {
+      e.stopPropagation();
+      cur.d1 = ''; cur.d2 = '';
+      updateRangeDisplay(tab);
+      closeCal();
+    };
+    box.onclick = e => {
+      e.stopPropagation();
+      if (popEl) { closeCal(); return; }
+      const base = cur.d1 ? new Date(cur.d1 + 'T00:00:00') : new Date();
+      calYear = base.getFullYear();
+      calMonth = base.getMonth();
+      pickStep = 0;
+      box.classList.add('open');
+      renderCal(box, tab);
+    };
   }
+
+  document.addEventListener('click', () => closeCal());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCal(); });
 
   function enhanceBatchTable() {
     const tab = typeof ST !== 'undefined' ? ST.tab : '';
@@ -102,7 +277,6 @@
     const tb = document.getElementById('st-tb');
     if (!thTr || !tb) return;
 
-    // 1. 表头补齐：已发货在发货时间前增确认下单时间；已收货在收货时间前增确认下单时间、发货时间
     const ths = [...thTr.children];
     const timeIdx = ths.findIndex(th => /发货时间|收货时间/.test(th.textContent));
     if (tab === 'shipped' && timeIdx >= 0 && !ths.some(th => th.textContent.trim() === '确认下单时间')) {
@@ -116,7 +290,6 @@
       thTr.insertBefore(th2, ths[timeIdx]);
     }
 
-    // 2. 数据行补齐对应时间列 + 按已生效的时间筛选过滤（与主「查询」「重置」联动）
     const cur = appliedState[tab];
     const rows = [...tb.querySelectorAll('tr')];
     let visibleCount = 0;
@@ -143,6 +316,29 @@
       const hit = (!cur.d1 || (targetDay && targetDay >= cur.d1)) && (!cur.d2 || (targetDay && targetDay <= cur.d2));
       tr.style.display = hit ? '' : 'none';
       if (hit) visibleCount++;
+
+      // 3. 主列表「退款张数」列：大于0时展示「总数（赠送X 付费Y）」，为0时仅展示「0」
+      const refColIdx = [...thTr.children].findIndex(th => th.textContent.trim() === '退款张数');
+      if (refColIdx >= 0 && tr.children[refColIdx]) {
+        const refTd = tr.children[refColIdx];
+        const rawNum = Number((refTd.textContent || '').trim().split('（')[0]);
+        if (Number.isFinite(rawNum) && rawNum > 0) {
+          const bOrders = typeof ORDERS !== 'undefined' ? ORDERS.filter(o => o.batch === batchNo) : [];
+          let giftCnt = 0, paidCnt = 0;
+          bOrders.forEach(o => {
+            (o.items || []).forEach(it => {
+              if (it.st === '已退款') {
+                if (it.free) giftCnt++;
+                else paidCnt++;
+              }
+            });
+          });
+          if (giftCnt + paidCnt === 0) paidCnt = rawNum;
+          const totalRef = giftCnt + paidCnt;
+          refTd.textContent = `${totalRef}（赠送${giftCnt} 付费${paidCnt}）`;
+          refTd.style.whiteSpace = 'nowrap';
+        }
+      }
     });
 
     const emptyOld = tb.querySelector('.p2-empty-row');
@@ -177,7 +373,7 @@
           paidCnt = rfs.length - giftCnt;
         }
       }
-      tds[refIdx].textContent = `${num}（赠送${giftCnt}，付费${paidCnt}）`;
+      tds[refIdx].textContent = `${num}（赠送${giftCnt} 付费${paidCnt}）`;
       tds[refIdx].style.whiteSpace = 'nowrap';
     });
   }
@@ -188,7 +384,12 @@
       const wrappedQ = function () {
         const tab = typeof ST !== 'undefined' ? ST.tab : '';
         if (draftState[tab]) {
-          appliedState[tab] = { ...draftState[tab] };
+          const d = draftState[tab];
+          if (d.d1 && d.d2 && d.d1 > d.d2) {
+            if (typeof toast === 'function') toast('开始日期不能晚于结束日期');
+            return;
+          }
+          appliedState[tab] = { ...d };
         }
         return origQ.apply(this, arguments);
       };

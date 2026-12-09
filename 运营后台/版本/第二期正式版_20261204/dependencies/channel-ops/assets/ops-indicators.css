@@ -21,9 +21,12 @@
 .ops-indicators .oi-period button{background:#fff;border:0;border-right:1px solid var(--line);height:30px;padding:0 12px;color:var(--t2)}
 .ops-indicators .oi-period button:last-child{border-right:0}
 .ops-indicators .oi-period button.on{background:var(--brand);color:#fff}
-.ops-indicators .oi-range{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:16px 0 0;padding:12px;background:#f7f9fc;border:1px solid var(--line);border-radius:4px}
-.ops-indicators .oi-range label{display:flex;flex-direction:column;gap:4px;color:var(--t2)}
-.ops-indicators .oi-range small{color:var(--t3)}
+.ops-indicators .oi-range-wrap{display:flex;justify-content:flex-end;margin:10px 0 0}
+.ops-indicators .oi-range{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;width:auto;max-width:100%;padding:8px 12px;background:#f7f9fc;border:1px solid var(--line);border-radius:6px}
+.ops-indicators .oi-range label{display:inline-flex;align-items:center;gap:6px;color:var(--t2);font-size:12px;white-space:nowrap}
+.ops-indicators .oi-range input.ipt[type="date"]{width:136px;height:30px;padding:0 8px;font-size:12px}
+.ops-indicators .oi-range-sep{color:var(--t3);font-size:12px}
+.ops-indicators .oi-range small{color:var(--t3);font-size:11.5px}
 .ops-indicators .oi-error{color:var(--danger);width:100%}
 .ops-indicators .oi-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:16px 0}
 .ops-indicators .oi-metric{border:1px solid var(--line);border-left:3px solid var(--oi-color);border-radius:5px;padding:11px 10px;min-width:0;background:#fff}

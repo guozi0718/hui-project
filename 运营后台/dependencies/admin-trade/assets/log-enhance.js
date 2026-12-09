@@ -174,6 +174,18 @@
     ];
   }
 
+  function formatActorMain(l) {
+    if (l.actorName) {
+      const acct = (ACTOR_META[l.actor] && ACTOR_META[l.actor].u) || l.actor || '';
+      return acct ? `${l.actorName}（${acct}）` : l.actorName;
+    }
+    const raw = typeof logActorName === 'function' ? String(logActorName(l) || '') : String(l.actor || '');
+    if (/[（(].+[）)]/.test(raw)) {
+      return raw.replace(/\s*\(/g, '（').replace(/\)/g, '）');
+    }
+    return l.actor && raw && raw !== l.actor ? `${raw}（${l.actor}）` : raw;
+  }
+
   function resolveEndAndOrg(l) {
     if (l.end && l.org) return { end: l.end, org: l.org };
     const meta = ACTOR_META[l.actor];
@@ -230,7 +242,7 @@
       }
     }
 
-    // 4. 重写 renderLogs：运营后台无副行；代理商仅展示代理商名称；学校/教师/家长展示「端 · 学校名称」
+    // 4. 重写 renderLogs：主行统一「姓名（账号）」；运营后台无副行；代理商仅展示代理商公司名称；学校/教师/家长展示「来源端 · 学校名称」
     if (typeof window.renderLogs === 'function' && !window.renderLogs.__enhanced) {
       window.renderLogs = function () {
         const rows = lgRows();
@@ -238,7 +250,7 @@
         document.getElementById('lg-tb').innerHTML = rows.length
           ? lgPage.map((l, i) => {
               const info = resolveEndAndOrg(l);
-              const name = l.actorName || (typeof logActorName === 'function' ? logActorName(l) : l.actor);
+              const name = formatActorMain(l);
               const sub =
                 info.end === '运营后台'
                   ? ''
@@ -253,13 +265,13 @@
       window.renderLogs.__enhanced = true;
     }
 
-    // 5. 重写 openLog：运营后台不展示操作端/所属机构；代理商仅展示「所属代理商」；学校/教师/家长展示「操作端」+「所属学校」
+    // 5. 重写 openLog：操作人统一「姓名（账号）」；运营后台不展示操作端/所属机构；代理商仅展示「所属代理商」；学校/教师/家长展示「操作端」+「所属学校」
     if (typeof window.openLog === 'function' && !window.openLog.__enhanced) {
       window.openLog = function (i) {
         const l = window.LG_PAGE[i];
         if (!l) return;
         const info = resolveEndAndOrg(l);
-        const name = l.actorName || (typeof logActorName === 'function' ? logActorName(l) : l.actor);
+        const name = formatActorMain(l);
         const roleFields =
           info.end === '运营后台'
             ? ''

@@ -886,7 +886,7 @@
       return ok(apd);
     }
     if (p === '/api/scStudent/downloadStudentImportTemplate') {
-      var tplBlob = buildStudentImportXlsx(STUDENT_TEMPLATE_SAMPLE_ROWS, false);
+      var tplBlob = buildOriginalStudentTemplateBlob();
       return { status: 200, body: '', blob: tplBlob, contentType: XLSX_MIME };
     }
     if (p.indexOf('/api/scStudent/importExcelError') === 0) {
@@ -1505,22 +1505,9 @@
     return method === 'GET' ? ok([]) : ok({});
   }
 
-  // ---------- 学生批量导入：纯 JS 真实 .xlsx 读写与全量校验引擎 ----------
+  // ---------- 学生批量导入：基于原版模板的无损 .xlsx 读写与全量校验引擎 ----------
   var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   var STUDENT_IMPORT_ERROR_STORE = {};
-  var STUDENT_TPL_TITLE = '学生批量导入模板';
-  var STUDENT_TPL_NOTE = '填表说明：1、标红6列（学生姓名、年级、班级、性别、家长1姓名、家长1手机号）为必填项；2、年级和班级须与系统已创建的名称一致，性别仅填“男”或“女”；3、家长2-5若填写任一项，则该组“关系+姓名+手机号”须同时完整有效；4、学生必填项与系统或表内重复、或同一学生与系统/表内家长信息重复均不可导入；5、请从第4行（正式数据行）起填写。';
-  var STUDENT_TPL_HEADERS = [
-    '学生姓名', '年级', '班级', '性别', '学号', '学生类型', '出生日期',
-    '家长1关系', '家长1姓名', '家长1手机号',
-    '家长2关系', '家长2姓名', '家长2手机号',
-    '家长3关系', '家长3姓名', '家长3手机号',
-    '家长4关系', '家长4姓名', '家长4手机号',
-    '家长5关系', '家长5姓名', '家长5手机号'
-  ];
-  var STUDENT_TEMPLATE_SAMPLE_ROWS = [
-    ['王小二（示例）', '一年级', '1班', '男', '101', '走读生', '2019-09-01', '爸爸', '王建国', '13800001001', '妈妈', '李梅', '13800001002', '', '', '', '', '', '', '', '', '']
-  ];
   var VALID_STUDENT_TYPES = ['走读生', '外宿生', '午托生', '晚托生', '午晚托', '其他'];
   var VALID_RELATIONS = ['妈妈', '爸爸', '奶奶', '爷爷', '外婆', '外公', '其他', '母亲', '父亲'];
 
@@ -1601,95 +1588,96 @@
     return new Blob(localParts.concat(centralParts, [eocd]), { type: XLSX_MIME });
   }
 
+  function buildOriginalStudentTemplateBlob() {
+    var tpl = window.__ZXH_STUDENT_TPL_BASE__;
+    if (tpl && tpl.rawBase64) {
+      var bin = atob(tpl.rawBase64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: XLSX_MIME });
+    }
+    return buildStudentImportXlsx([], false);
+  }
+
+  var DATA_COL_STYLES = [21, 21, 22, 3, 24, 21, 24, 21, 3, 24, 25, 26, 27, 25, 26, 27, 25, 26, 27, 25, 26, 27];
+  var TPL_ENTRY_ORDER = [
+    '[Content_Types].xml',
+    '_rels/.rels',
+    'docProps/app.xml',
+    'docProps/core.xml',
+    'docProps/custom.xml',
+    'xl/workbook.xml',
+    'xl/_rels/workbook.xml.rels',
+    'xl/theme/theme1.xml',
+    'xl/styles.xml',
+    'xl/sharedStrings.xml',
+    'xl/worksheets/sheet1.xml',
+    'xl/worksheets/sheet2.xml',
+    'xl/worksheets/sheet3.xml'
+  ];
+
   function buildStudentImportXlsx(dataRows, includeErrorCol) {
-    var headers = includeErrorCol ? STUDENT_TPL_HEADERS.concat(['异常原因']) : STUDENT_TPL_HEADERS.slice();
-    var reqIdx = { 0: 1, 1: 1, 2: 1, 3: 1, 8: 1, 9: 1 };
-    var allRows = [
-      [includeErrorCol ? '学生批量导入错误数据明细' : STUDENT_TPL_TITLE],
-      [STUDENT_TPL_NOTE],
-      headers
-    ].concat(dataRows || []);
-    var rowsXml = allRows.map(function (row, rIdx) {
-      var rNo = rIdx + 1;
-      var cells = (row || []).map(function (val, cIdx) {
-        var styleIdx = 0;
-        if (rNo === 1) styleIdx = 1;
-        else if (rNo === 2) styleIdx = 2;
-        else if (rNo === 3) styleIdx = (reqIdx[cIdx] || (includeErrorCol && cIdx === headers.length - 1)) ? 3 : 4;
-        else if (includeErrorCol && cIdx === headers.length - 1) styleIdx = 5;
-        return '<c r="' + colLetter(cIdx) + rNo + '" t="inlineStr" s="' + styleIdx + '"><is><t>' + xmlEsc(val == null ? '' : val) + '</t></is></c>';
-      }).join('');
-      return '<row r="' + rNo + '">' + cells + '</row>';
+    var tpl = window.__ZXH_STUDENT_TPL_BASE__;
+    if (!tpl || !tpl.files) return new Blob([''], { type: XLSX_MIME });
+    var rows = dataRows || [];
+    var totalCols = includeErrorCol ? 23 : 22;
+    var lastCol = includeErrorCol ? 'W' : 'V';
+    var stylesXml = tpl.files['xl/styles.xml'];
+    var sheet1Xml = tpl.files['xl/worksheets/sheet1.xml'];
+
+    if (includeErrorCol) {
+      stylesXml = stylesXml
+        .replace('<cellXfs count="28">', '<cellXfs count="29">')
+        .replace(
+          '</cellXfs>',
+          '<xf numFmtId="0" fontId="7" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyProtection="1"><alignment horizontal="left" vertical="center" wrapText="1"/><protection locked="0"/></xf></cellXfs>'
+        );
+      sheet1Xml = sheet1Xml
+        .replace(
+          '<col min="23" max="16384" width="14" style="5"/>',
+          '<col min="23" max="23" width="58" style="3" customWidth="1"/><col min="24" max="16384" width="14" style="5"/>'
+        )
+        .replace('<c r="V1" s="10"/></row>', '<c r="V1" s="9"/><c r="W1" s="10"/></row>')
+        .replace('<c r="V2" s="13"/></row>', '<c r="V2" s="12"/><c r="W2" s="13"/></row>')
+        .replace(
+          '<c r="V3" s="20" t="s"><v>23</v></c></row>',
+          '<c r="V3" s="20" t="s"><v>23</v></c><c r="W3" s="18" t="inlineStr"><is><t>异常原因</t></is></c></row>'
+        )
+        .replace('<mergeCell ref="A1:V1"/><mergeCell ref="A2:V2"/>', '<mergeCell ref="A1:W1"/><mergeCell ref="A2:W2"/>')
+        .replace(/spans="1:22"/g, 'spans="1:23"');
+    }
+
+    var dataRowsXml = rows.map(function (row, rIdx) {
+      var rNo = 4 + rIdx;
+      var cells = [];
+      for (var cIdx = 0; cIdx < totalCols; cIdx++) {
+        var val = row && row[cIdx] != null ? String(row[cIdx]) : '';
+        var sIdx = (includeErrorCol && cIdx === 22) ? 28 : DATA_COL_STYLES[cIdx];
+        var ref = colLetter(cIdx) + rNo;
+        if (val !== '') {
+          cells.push('<c r="' + ref + '" s="' + sIdx + '" t="inlineStr"><is><t>' + xmlEsc(val) + '</t></is></c>');
+        } else {
+          cells.push('<c r="' + ref + '" s="' + sIdx + '"/>');
+        }
+      }
+      return '<row r="' + rNo + '" ht="22" customHeight="1" spans="1:' + totalCols + '">' + cells.join('') + '</row>';
     }).join('');
-    var colsXml = headers.map(function (h, i) {
-      var w = i === headers.length - 1 && includeErrorCol ? 56 : (i === 9 || i === 12 || i === 15 || i === 18 || i === 21 ? 16 : 13);
-      return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
-    }).join('');
-    var lastCol = colLetter(headers.length - 1);
-    var sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<cols>' + colsXml + '</cols>' +
-      '<sheetData>' + rowsXml + '</sheetData>' +
-      '<mergeCells count="2"><mergeCell ref="A1:' + lastCol + '1"/><mergeCell ref="A2:' + lastCol + '2"/></mergeCells>' +
-      '</worksheet>';
-    var stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<fonts count="5">' +
-      '<font><sz val="11"/><name val="Microsoft YaHei"/></font>' +
-      '<font><b/><sz val="14"/><color rgb="FF1F2329"/><name val="Microsoft YaHei"/></font>' +
-      '<font><sz val="10"/><color rgb="FF667085"/><name val="Microsoft YaHei"/></font>' +
-      '<font><b/><sz val="11"/><color rgb="FFD93025"/><name val="Microsoft YaHei"/></font>' +
-      '<font><b/><sz val="11"/><color rgb="FF1F2329"/><name val="Microsoft YaHei"/></font>' +
-      '</fonts>' +
-      '<fills count="4">' +
-      '<fill><patternFill patternType="none"/></fill>' +
-      '<fill><patternFill patternType="gray125"/></fill>' +
-      '<fill><patternFill patternType="solid"><fgColor rgb="FFF2F5FA"/></patternFill></fill>' +
-      '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF7E6"/></patternFill></fill>' +
-      '</fills>' +
-      '<borders count="2">' +
-      '<border><left/><right/><top/><bottom/><diagonal/></border>' +
-      '<border><left style="thin"><color rgb="FFDCE2EC"/></left><right style="thin"><color rgb="FFDCE2EC"/></right><top style="thin"><color rgb="FFDCE2EC"/></top><bottom style="thin"><color rgb="FFDCE2EC"/></bottom></border>' +
-      '</borders>' +
-      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      '<cellXfs count="6">' +
-      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/>' +
-      '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0"><alignment wrapText="1" vertical="center"/></xf>' +
-      '<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>' +
-      '<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0"><alignment wrapText="1" vertical="center"/></xf>' +
-      '</cellXfs>' +
-      '</styleSheet>';
-    var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
-      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-      '<Default Extension="xml" ContentType="application/xml"/>' +
-      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
-      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
-      '</Types>';
-    var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
-      '</Relationships>';
-    var workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-      '<sheets><sheet name="' + (includeErrorCol ? '错误数据明细' : '学生信息导入模板') + '" sheetId="1" r:id="rId1"/></sheets>' +
-      '</workbook>';
-    var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
-      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
-      '</Relationships>';
-    return buildZipStore([
-      { name: '[Content_Types].xml', data: contentTypes },
-      { name: '_rels/.rels', data: rootRels },
-      { name: 'xl/workbook.xml', data: workbookXml },
-      { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
-      { name: 'xl/styles.xml', data: stylesXml },
-      { name: 'xl/worksheets/sheet1.xml', data: sheetXml }
-    ]);
+
+    var r4Start = sheet1Xml.indexOf('<row r="4"');
+    var sdEnd = sheet1Xml.indexOf('</sheetData>');
+    if (r4Start >= 0 && sdEnd > r4Start) {
+      sheet1Xml = sheet1Xml.slice(0, r4Start) + dataRowsXml + sheet1Xml.slice(sdEnd);
+    }
+    var lastRowNo = Math.max(3, 3 + rows.length);
+    sheet1Xml = sheet1Xml.replace(/<dimension ref="[^"]*"\/>/, '<dimension ref="A1:' + lastCol + lastRowNo + '"/>');
+
+    var entries = TPL_ENTRY_ORDER.filter(function (nm) { return !!tpl.files[nm]; }).map(function (nm) {
+      var content = tpl.files[nm];
+      if (nm === 'xl/styles.xml') content = stylesXml;
+      else if (nm === 'xl/worksheets/sheet1.xml') content = sheet1Xml;
+      return { name: nm, data: content };
+    });
+    return buildZipStore(entries);
   }
 
   function colToIndex(ref) {
@@ -1779,6 +1767,14 @@
           } else {
             var vEl2 = cEl.getElementsByTagName('v')[0];
             val = vEl2 ? (vEl2.textContent || '') : '';
+            if (ci === 6 && /^\d+(\.\d+)?$/.test(String(val).trim())) {
+              var serial = Math.round(Number(val));
+              if (serial >= 1 && serial <= 80000) {
+                var dt = new Date(Date.UTC(1899, 11, 30) + serial * 86400000);
+                var pad2 = function (n) { return n < 10 ? '0' + n : String(n); };
+                val = dt.getUTCFullYear() + '-' + pad2(dt.getUTCMonth() + 1) + '-' + pad2(dt.getUTCDate());
+              }
+            }
           }
           arr[ci] = String(val).trim();
         });
@@ -1789,28 +1785,57 @@
   }
 
   function buildDemoImportRows() {
-    var existingStu = DB.students[0] || { name: '张家辉', gradeName: '三年级', className: '1班', sex: '1' };
-    var existingSex = existingStu.sex === '2' ? '女' : '男';
-    var existingPar = DB.parents.find(function (p) { return String(p.studentId) === String(existingStu.id); }) || { relationName: '爸爸', name: '张斌', phone: '15504497463' };
-    var g1 = (DB.grades[0] && DB.grades[0].gradeName) || '一年级';
-    var c1Obj = DB.classes.find(function (c) { return c.gradeName === g1; }) || DB.classes[0] || { gradeName: '一年级', className: '1班' };
-    var c1 = c1Obj.className || '1班';
+    // 优先选取系统中同时具备在读档案与关联家长记录的真实学生，确保同时命中“学生信息重复”与“同一学生家长信息重复”
+    var existingStu = null, existingPar = null;
+    for (var si = 0; si < (DB.students || []).length; si++) {
+      var cand = DB.students[si];
+      var mp = (DB.parents || []).find(function (p) { return String(p.studentId) === String(cand.id) && p.phone; });
+      if (cand && cand.name && cand.gradeName && cand.className && mp) {
+        existingStu = cand;
+        existingPar = mp;
+        break;
+      }
+    }
+    if (!existingStu) existingStu = DB.students[0] || { name: '张家辉', gradeName: '三年级', className: '1班', sex: '1' };
+    if (!existingPar) existingPar = { relationName: '爸爸', name: '张斌', phone: '15504497463' };
+    var existingSex = String(existingStu.sex) === '2' ? '女' : '男';
+
+    var activeGradeObj = (DB.grades || []).find(function (g) { return !g.disabled && g.gradeName === '三年级'; }) ||
+      (DB.grades || []).find(function (g) { return !g.disabled && g.gradeName; }) ||
+      DB.grades[0] || { id: '', gradeName: '三年级' };
+    var gName = activeGradeObj.gradeName || '三年级';
+    var gClasses = (DB.classes || []).filter(function (c) { return c.gradeName === gName; });
+    var c1 = (gClasses[0] && gClasses[0].className) || '1班';
+    var c2 = (gClasses[1] && gClasses[1].className) || c1;
+
+    // 避免同一浏览器连续多次点击演示导入时因前次已落库而导致“新增条数”变为0
+    var usedNames = {};
+    (DB.students || []).forEach(function (s) { usedNames[s.name] = true; });
+    var validNamePoolA = ['陈思语', '许嘉禾', '郑一诺', '沈知夏', '陆星辰', '宋清禾'];
+    var validNamePoolB = ['苏沐阳', '顾言希', '沈奕辰', '唐泽宇', '林景行', '温子墨'];
+    var pickUnused = function (pool, fallback) {
+      for (var i = 0; i < pool.length; i++) { if (!usedNames[pool[i]]) return pool[i]; }
+      return fallback + (DB.students ? DB.students.length : 1);
+    };
+    var validStuA = pickUnused(validNamePoolA, '陈思语');
+    var validStuB = pickUnused(validNamePoolB, '苏沐阳');
+
     return [
-      // 第4行：正常可导入（2位完整家长）
-      ['陈思语', g1, c1, '女', '202601', '走读生', '2019-05-12', '爸爸', '陈建华', '13900110001', '妈妈', '林雪', '13900110002', '', '', '', '', '', '', '', '', ''],
-      // 第5行：正常可导入（仅填家长1）
-      ['苏沐阳', g1, c1, '男', '202602', '午托生', '2019-08-21', '妈妈', '吴晓红', '13900110003', '', '', '', '', '', '', '', '', '', '', '', ''],
-      // 第6行：必填项缺失 + 班级不存在 + 性别非法 + 出生日期非法 + 家长1缺姓名且手机号不完整 + 家长2缺姓名且手机号不完整
-      ['', g1, '99班', '未知', '202603', '走读生', '2019-13-45', '爸爸', '', '13800', '妈妈', '', '1391234', '', '', '', '', '', '', '', '', ''],
-      // 第7行：家长2-5组合错误（家长2缺关系和手机号；家长3缺姓名且手机号不完整）
-      ['赵子涵', g1, c1, '男', '202604', '走读生', '2019-03-11', '爸爸', '赵强', '13900110004', '', '孙丽', '', '奶奶', '', '139001', '', '', '', '', '', ''],
-      // 第8行：学生信息必填项与系统已有学生完全一致 + 同一学生家长信息与系统一致
-      [existingStu.name, existingStu.gradeName || '三年级', existingStu.className || '1班', existingSex, '', '走读生', '', normRel(existingPar.relationName) || '爸爸', existingPar.name || '张斌', existingPar.phone || '15504497463', '', '', '', '', '', '', '', '', '', '', '', ''],
-      // 第9行 & 第10行：表格内两行学生信息必填项完全一致 + 同一学生家长信息一致（两行均不可导入）
-      ['周明轩', g1, c1, '男', '202606', '走读生', '2019-05-12', '爸爸', '周建国', '13900110008', '', '', '', '', '', '', '', '', '', '', '', ''],
-      ['周明轩', g1, c1, '男', '202606', '走读生', '2019-05-12', '爸爸', '周建国', '13900110008', '妈妈', '李梅', '13900110018', '', '', '', '', '', '', '', '', ''],
-      // 第11行：同一行内家长1与家长2手机号重复
-      ['林宇辰', g1, c1, '男', '202607', '走读生', '2019-06-18', '爸爸', '林涛', '13900110009', '妈妈', '王芳', '13900110009', '', '', '', '', '', '', '', '', '']
+      // 正常可导入示例1（含2位完整家长）
+      [validStuA, gName, c1, '女', '202601', '走读生', '2018-05-12', '爸爸', '陈建华', '13900110001', '妈妈', '林雪', '13900110002', '', '', '', '', '', '', '', '', ''],
+      // 正常可导入示例2（仅填家长1）
+      [validStuB, gName, c2, '男', '202602', '午托生', '2018-08-21', '妈妈', '吴晓红', '13900110003', '', '', '', '', '', '', '', '', '', '', '', ''],
+      // 错误示例1：必填项缺失与基础格式异常（姓名为空 + 班级不存在 + 性别非法 + 学生类型非法 + 出生日期非法 + 家长1姓名为空且手机号不完整）
+      ['', gName, '99班', '未知', '202603', '住校生', '2019-13-45', '爸爸', '', '13800', '', '', '', '', '', '', '', '', '', '', '', ''],
+      // 错误示例2：家长2-5关系+姓名+手机号组合异常（家长2姓名为空+手机号不完整；家长3关系不在枚举内+手机号为空；家长4关系留空默认其他+手机号不完整）
+      ['赵子涵', gName, c1, '男', '202604', '走读生', '2018-03-11', '爸爸', '赵强', '13900110004', '妈妈', '', '1391234', '舅舅', '孙浩', '', '', '刘芳', '139001', '', '', ''],
+      // 错误示例3：同一行内多位家长手机号重复
+      ['林宇辰', gName, c2, '男', '202605', '走读生', '2018-06-18', '爸爸', '林涛', '13900110009', '妈妈', '王芳', '13900110009', '', '', '', '', '', '', '', '', ''],
+      // 错误示例4：学生信息必填项与系统已有学生完全一致 + 同一学生家长信息与系统已有学生家长一致
+      [existingStu.name, existingStu.gradeName || gName, existingStu.className || c1, existingSex, '', '走读生', '2017-09-15', normRel(existingPar.relationName) || '爸爸', existingPar.name || '张斌', existingPar.phone || '15504497463', '', '', '', '', '', '', '', '', '', '', '', ''],
+      // 错误示例5 & 错误示例6：表格内两行学生信息必填项完全一致 + 同一学生家长信息一致（两行均不可导入）
+      ['周明轩', gName, c2, '男', '202606', '走读生', '2018-05-12', '爸爸', '周建国', '13900110008', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['周明轩', gName, c2, '男', '202606', '走读生', '2018-05-12', '爸爸', '周建国', '13900110008', '妈妈', '李梅', '13900110018', '', '', '', '', '', '', '', '', '']
     ];
   }
 
@@ -1831,26 +1856,35 @@
   }
 
   function runStudentBatchImportValidation(rawRows, schoolYear) {
-    // 识别表头行，过滤标题/说明/表头/示例行
+    // 严格先定位表头行（学生姓名...家长1手机号），表头及表头之前的标题行、填表说明行一律原样跳过，绝不误判为学生数据
+    var list = rawRows || [];
+    var headerIdx = -1;
+    for (var hi = 0; hi < list.length; hi++) {
+      var hCols = Array.isArray(list[hi]) ? list[hi] : (list[hi] && list[hi].cols) || [];
+      if (String(hCols[0] || '').trim() === '学生姓名') {
+        headerIdx = hi;
+        break;
+      }
+    }
+    var startIdx = headerIdx >= 0 ? (headerIdx + 1) : 0;
     var dataRows = [];
-    var headerSeen = false;
-    (rawRows || []).forEach(function (r, idx) {
+    for (var idx = startIdx; idx < list.length; idx++) {
+      var r = list[idx];
       var cols = Array.isArray(r) ? r : (r && r.cols) || [];
-      var rowNo = Array.isArray(r) ? (idx + 4) : (r.rowNo || (idx + 1));
+      var rowNo = Array.isArray(r) ? (idx + 5) : (r.rowNo || (idx + 1));
       var c0 = String(cols[0] || '').trim();
-      var joined = cols.join('').trim();
-      if (!joined) return;
-      if (c0 === '学生姓名' && String(cols[9] || '').trim().indexOf('家长1手机号') >= 0) { headerSeen = true; return; }
-      if (!headerSeen && (c0.indexOf('导入模板') >= 0 || c0.indexOf('错误数据') >= 0 || c0.indexOf('填表说明') >= 0)) return;
-      if (c0.indexOf('（示例）') >= 0) return;
+      var joined = cols.slice(0, 22).join('').trim();
+      if (!joined) continue;
+      if (headerIdx < 0 && (c0.indexOf('导入模板') >= 0 || c0.indexOf('错误数据') >= 0 || c0.indexOf('填表说明') >= 0 || /^1[.、]标红为必填/.test(c0))) continue;
+      if (c0.indexOf('（示例）') >= 0 || c0.indexOf('(示例)') >= 0) continue;
       var padded = new Array(22).fill('');
       for (var k = 0; k < 22; k++) padded[k] = String(cols[k] == null ? '' : cols[k]).trim();
       dataRows.push({ rowNo: rowNo, cols: padded });
-    });
+    }
 
-    // 若用户上传的测试 xlsx 不含可识别数据行，则使用内置多场景演示数据以完整展示弹窗与导出
+    // 若上传的是仅含标题/填表说明/示例行的空白模板，则自动注入完整覆盖各校验规则的示例数据以供原型演示与下载核验
     if (!dataRows.length) {
-      dataRows = buildDemoImportRows().map(function (cols, idx) { return { rowNo: idx + 4, cols: cols }; });
+      dataRows = buildDemoImportRows().map(function (cols, i) { return { rowNo: i + 5, cols: cols }; });
     }
 
     // 预构建系统已有学生索引与家长索引
@@ -1865,13 +1899,13 @@
       var sid = String(pr.studentId || '');
       if (!sid) return;
       (sysParByStuId[sid] || (sysParByStuId[sid] = [])).push({
-        relation: normRel(pr.relationName || pr.relation || '其他'),
+        relation: normRel(pr.relationName || pr.relation || '其他') || '其他',
         name: String(pr.name || '').trim(),
         phone: String(pr.phone || '').trim()
       });
     });
 
-    // 预构建表内所有行的学生键与家长列表（双遍索引：表格内任意两行互重时，双方均拦截不可导入并标明对方行号）
+    // 预构建表内所有行的学生键与家长列表（双遍索引：表格内两行互重时，双方均拦截不可导入）
     var sheetStuMap = {}; // key -> [{ rowNo, parents }]
     dataRows.forEach(function (item) {
       var c = item.cols;
@@ -1886,6 +1920,7 @@
       var k = [grade, className, name, gender].join('|');
       (sheetStuMap[k] || (sheetStuMap[k] = [])).push({ rowNo: item.rowNo, parents: ps });
     });
+
     var validRows = [];
     var errorRows = [];
 
@@ -1895,7 +1930,7 @@
       var name = c[0], grade = c[1], className = c[2], gender = c[3], studentNo = c[4], studentType = c[5], birthday = c[6];
       var p1Rel = c[7], p1Name = c[8], p1Phone = c[9];
 
-      // 1. 必填项 6 项校验
+      // 1. 必填项校验（学生姓名、年级、班级、性别、家长1姓名、家长1手机号；家长关系不填默认为其他）
       if (!name) reasons.push('学生姓名不能为空');
       var gObj = null;
       if (!grade) {
@@ -1912,24 +1947,24 @@
         if (!cObj) reasons.push('班级“' + className + '”在' + grade + '中不存在');
       }
       if (!gender) reasons.push('性别不能为空');
-      else if (gender !== '男' && gender !== '女') reasons.push('性别格式错误（仅支持填“男”或“女”）');
+      else if (gender !== '男' && gender !== '女') reasons.push('性别格式错误（仅支持男/女）');
 
       if (!p1Name) reasons.push('家长1姓名不能为空');
       if (!p1Phone) reasons.push('家长1手机号不能为空');
-      else if (!/^1[3-9]\d{9}$/.test(p1Phone)) reasons.push('家长1手机号格式错误（需为11位有效手机号）');
+      else if (!/^1[3-9]\d{9}$/.test(p1Phone)) reasons.push('家长1手机号格式错误（手机号不完整或非11位有效手机号）');
 
-      // 2. 选填项格式校验
+      // 2. 选填项与枚举格式校验
       if (studentType && VALID_STUDENT_TYPES.indexOf(studentType) < 0) {
         reasons.push('学生类型格式错误（仅支持走读生/外宿生/午托生/晚托生/午晚托/其他）');
       }
       if (birthday && !isValidDateStr(birthday)) {
-        reasons.push('出生日期格式错误（需为YYYY-MM-DD格式）');
+        reasons.push('出生日期格式错误（需为有效日期，如YYYY-MM-DD）');
       }
       if (p1Rel && VALID_RELATIONS.indexOf(p1Rel) < 0) {
         reasons.push('家长1关系格式错误（仅支持妈妈/爸爸/奶奶/爷爷/外婆/外公/其他）');
       }
 
-      // 3. 家长 2-5 关系+姓名+手机号 组合校验
+      // 3. 家长 2-5 组合校验（任一项非空即触发：关系留空默认其他，关系非空须合法，姓名与手机号均不可为空且手机号须为11位有效号码）
       var rowParents = [];
       if (p1Name || p1Phone || p1Rel) {
         rowParents.push({ idx: 1, relation: normRel(p1Rel) || '其他', name: p1Name, phone: p1Phone });
@@ -1938,62 +1973,65 @@
         var base = 10 + (pi - 2) * 3;
         var rel = c[base], pn = c[base + 1], ph = c[base + 2];
         if (!rel && !pn && !ph) continue;
-        if (!rel) reasons.push('家长' + pi + '关系不能为空');
-        else if (VALID_RELATIONS.indexOf(rel) < 0) reasons.push('家长' + pi + '关系格式错误（仅支持妈妈/爸爸/奶奶/爷爷/外婆/外公/其他）');
+        if (rel && VALID_RELATIONS.indexOf(rel) < 0) {
+          reasons.push('家长' + pi + '关系格式错误（仅支持妈妈/爸爸/奶奶/爷爷/外婆/外公/其他）');
+        }
         if (!pn) reasons.push('家长' + pi + '姓名不能为空');
         if (!ph) reasons.push('家长' + pi + '手机号不能为空');
         else if (!/^1[3-9]\d{9}$/.test(ph)) reasons.push('家长' + pi + '手机号格式错误（手机号不完整或非11位有效手机号）');
         rowParents.push({ idx: pi, relation: normRel(rel) || '其他', name: pn, phone: ph });
       }
 
-      // 4. 同一行内家长手机号重复校验
+      // 4. 同一行内多位家长手机号重复校验
       var seenInRow = {};
       rowParents.forEach(function (rp) {
         if (!rp.phone || !/^1[3-9]\d{9}$/.test(rp.phone)) return;
         if (seenInRow[rp.phone]) {
-          reasons.push('行内家长' + seenInRow[rp.phone] + '与家长' + rp.idx + '信息重复（' + rp.phone + '），不可导入');
+          reasons.push('同一行内家长' + seenInRow[rp.phone] + '与家长' + rp.idx + '手机号重复（' + rp.phone + '），不可导入');
         } else {
           seenInRow[rp.phone] = rp.idx;
         }
       });
 
-      // 5. 重复校验：学生信息必填项重复 & 同一学生家长信息重复（系统已有 + 表内其他行）
+      // 5. 重复校验：学生信息必填项重复 & 同一学生家长信息重复（系统已有 + 表格内其他行）
       if (name && grade && className && (gender === '男' || gender === '女')) {
         var stuKey = [grade, className, name, gender].join('|');
         var sysMatches = sysStuMap[stuKey] || [];
         if (sysMatches.length) {
-          reasons.push('学生信息与系统已有学生重复（' + grade + className + '-' + name + '-' + gender + '），不可导入');
+          reasons.push('学生信息必填项与系统已有学生一致，不可导入');
           var sysPars = [];
           sysMatches.forEach(function (sm) { (sysParByStuId[String(sm.id)] || []).forEach(function (sp) { sysPars.push(sp); }); });
           var dupSysPar = [];
           rowParents.forEach(function (rp) {
-            if (!rp.phone) return;
+            if (!rp.phone && !rp.name) return;
             var hit = sysPars.some(function (sp) {
-              return (sp.phone && sp.phone === rp.phone) || (sp.relation === rp.relation && sp.name === rp.name && sp.phone === rp.phone);
+              return (rp.phone && sp.phone && sp.phone === rp.phone) ||
+                (sp.relation === rp.relation && sp.name && sp.name === rp.name && sp.phone === rp.phone);
             });
-            if (hit) dupSysPar.push((rp.relation || '其他') + '-' + (rp.name || '') + '-' + rp.phone);
+            var lbl = (rp.relation || '其他') + '-' + (rp.name || '') + '-' + (rp.phone || '');
+            if (hit && dupSysPar.indexOf(lbl) < 0) dupSysPar.push(lbl);
           });
           if (dupSysPar.length) {
-            reasons.push('同一学生与系统已有学生的家长信息重复（' + dupSysPar.join('、') + '），不可导入');
+            reasons.push('同一学生的家长信息与系统已有学生家长一致（' + dupSysPar.join('、') + '），不可导入');
           }
         }
         var peerRows = (sheetStuMap[stuKey] || []).filter(function (x) { return x.rowNo !== item.rowNo; });
         if (peerRows.length) {
-          var peerNos = peerRows.map(function (x) { return '第' + x.rowNo + '行'; }).join('、');
-          reasons.push('学生信息与表格' + peerNos + '重复（' + grade + className + '-' + name + '-' + gender + '），不可导入');
+          reasons.push('学生信息必填项与表格内其他行数据一致，不可导入');
           var dupSheetPar = [];
           peerRows.forEach(function (prItem) {
             rowParents.forEach(function (rp) {
-              if (!rp.phone) return;
+              if (!rp.phone && !rp.name) return;
               var hit = prItem.parents.some(function (sp) {
-                return (sp.phone && sp.phone === rp.phone) || (sp.relation === rp.relation && sp.name === rp.name && sp.phone === rp.phone);
+                return (rp.phone && sp.phone && sp.phone === rp.phone) ||
+                  (sp.relation === rp.relation && sp.name && sp.name === rp.name && sp.phone === rp.phone);
               });
-              var lbl = '第' + prItem.rowNo + '行（' + (rp.relation || '其他') + '-' + (rp.name || '') + '-' + rp.phone + '）';
-              if (hit && dupSheetPar.indexOf(lbl) < 0) dupSheetPar.push(lbl);
+              var lbl2 = (rp.relation || '其他') + '-' + (rp.name || '') + '-' + (rp.phone || '');
+              if (hit && dupSheetPar.indexOf(lbl2) < 0) dupSheetPar.push(lbl2);
             });
           });
           if (dupSheetPar.length) {
-            reasons.push('同一学生与表格' + dupSheetPar.join('、') + '的家长信息重复，不可导入');
+            reasons.push('同一学生的家长信息与表格内其他行一致（' + dupSheetPar.join('、') + '），不可导入');
           }
         }
       }
@@ -2128,7 +2166,16 @@
     var u = (typeof input === 'string') ? input : (input && input.url) || '';
     var path = String(u).replace(/^https?:\/\/[^/]+/, '');
     if (path.indexOf('/api/') >= 0 || /^\/(?:sc|sd|attendance|client|sys|payment|school|comment|leaveOff|deviceManage|domainConfig|pickupSetting|operation|login)/.test(path)) {
-      var r = responseFor((init && init.method) || (input && input.method) || 'GET', path, init && init.body);
+      var bodyArg = init && init.body;
+      if (normPath(path) === '/api/scStudent/studentImport' && typeof FormData !== 'undefined' && bodyArg instanceof FormData) {
+        return new Promise(function (resolve) {
+          handleStudentImportAsync(bodyArg, function (r) {
+            if (window.Response) resolve(new Response(r.blob || r.body, { status: 200, headers: { 'Content-Type': r.contentType || 'application/json; charset=utf-8' } }));
+            else resolve({ ok: true, status: 200, blob: function () { return Promise.resolve(r.blob || new Blob([r.body])); }, json: function () { return Promise.resolve(JSON.parse(r.body)); }, text: function () { return Promise.resolve(r.body); } });
+          });
+        });
+      }
+      var r = responseFor((init && init.method) || (input && input.method) || 'GET', path, bodyArg);
       if (window.Response) return Promise.resolve(new Response(r.blob || r.body, { status: 200, headers: { 'Content-Type': r.contentType || 'application/json; charset=utf-8' } }));
       return Promise.resolve({ ok: true, status: 200, blob: function () { return Promise.resolve(r.blob || new Blob([r.body])); }, json: function () { return Promise.resolve(JSON.parse(r.body)); }, text: function () { return Promise.resolve(r.body); } });
     }

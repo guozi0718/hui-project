@@ -670,11 +670,15 @@
       };
     }
 
-    // ===== 7. 办理统计（二期 PRD 原文对齐） =====
+    // ===== 7. 办理统计（含二期新增「全部订单」页签，共用订单详情、确认下单、发货、制作明细弹窗） =====
     if (active === 'legacy.statisticsHandle') {
+      const pgName = '办理统计';
+      const frameDoc = getFrameDoc(getActiveInfo().frame);
+      const curTabBtn = frameDoc?.querySelector('#st-tabs button.on');
+      const curTabName = (curTabBtn?.childNodes?.[0]?.textContent || curTabBtn?.textContent || '').trim().replace(/\s+\d+$/, '');
       if (overlay && /制作明细|制作包/.test(ovTitle)) {
         return {
-          label: '办理统计 · 导出制作明细弹窗',
+          label: pgName + ' · 导出制作明细弹窗',
           allowEmpty: true,
           groups: [
             {
@@ -691,7 +695,7 @@
       }
       if (overlay && /确认下单/.test(ovTitle)) {
         return {
-          label: '办理统计 · 确认下单弹窗',
+          label: pgName + ' · 确认下单弹窗',
           allowEmpty: false,
           groups: [
             {
@@ -708,7 +712,7 @@
       }
       if (overlay && /发货/.test(ovTitle)) {
         return {
-          label: '办理统计 · 发货弹窗',
+          label: pgName + ' · 发货弹窗',
           allowEmpty: false,
           groups: [
             {
@@ -725,7 +729,7 @@
       }
       if (overlay && /订单详情|办理详情|未办学生/.test(ovTitle)) {
         return {
-          label: '办理统计 · ' + ovTitle,
+          label: pgName + ' · ' + ovTitle,
           allowEmpty: true,
           groups: [
             {
@@ -740,7 +744,7 @@
         };
       }
       return {
-        label: '办理统计 · 列表页',
+        label: pgName + ' · ' + (curTabName || '列表页'),
         allowEmpty: true,
         groups: [
           {
@@ -754,70 +758,10 @@
           {
             title: '账号与权限拦截（二期 PRD 原文）',
             items: [
-              { t: '无办理统计查看权限', msg: '暂无办理统计权限', lv: 'perm' },
+              { t: '无页面查看权限', msg: '暂无' + pgName + '权限', lv: 'perm' },
               { t: '无确认下单权限', msg: '暂无确认下单权限', lv: 'perm' },
               { t: '无明细导出权限', msg: '暂无明细导出权限', lv: 'perm' },
               { t: '无发货权限', msg: '暂无发货权限', lv: 'perm' },
-              { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
-              { t: '账号停用/异常', msg: '当前账号异常，请联系管理员', lv: 'err' },
-              { t: '登录会话过期', msg: '当前登录状态失效，请重新登录', lv: 'warn' },
-            ],
-          },
-        ],
-      };
-    }
-
-    // ===== 7b. 批次订单（二期新增二级页面，PRD 原文对齐） =====
-    if (active === 'adminTrade.batchOrders') {
-      if (overlay && /制作明细|制作包/.test(ovTitle)) {
-        return {
-          label: '批次订单 · 导出制作明细弹窗',
-          allowEmpty: true,
-          groups: [
-            {
-              title: '制作包生成 / 下载 / 权限（二期 PRD 原文）',
-              items: [
-                { t: '按最新规则重生成制作包', msg: '已按最新校徽编号规则重新生成制作包', lv: 'ok' },
-                { t: '下载原制作包', msg: '已下载原制作包（.zip）', lv: 'ok' },
-                { t: '无明细导出权限', msg: '暂无明细导出权限', lv: 'perm' },
-                { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
-              ],
-            },
-          ],
-        };
-      }
-      if (overlay && /批次订单详情/.test(ovTitle)) {
-        return {
-          label: '批次订单 · 批次订单详情弹窗',
-          allowEmpty: true,
-          groups: [
-            {
-              title: '筛选校验 / 权限拦截（二期 PRD 原文）',
-              items: [
-                { t: '开始日期晚于结束日期', msg: '开始日期不能晚于结束日期', lv: 'warn' },
-                { t: '无查看详情权限', msg: '暂无查看权限', lv: 'perm' },
-                { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
-              ],
-            },
-          ],
-        };
-      }
-      return {
-        label: '批次订单 · 列表页',
-        allowEmpty: true,
-        groups: [
-          {
-            title: '筛选校验与业务前置保护（二期 PRD 原文）',
-            items: [
-              { t: '下单时间开始晚于结束', msg: '开始日期不能晚于结束日期', lv: 'warn' },
-              { t: '未确认下单前明细导出提示', msg: '待确认下单生成正式批次后可导出制作明细', lv: 'info' },
-            ],
-          },
-          {
-            title: '账号与权限拦截（二期 PRD 原文）',
-            items: [
-              { t: '无批次订单查看权限', msg: '暂无批次订单权限', lv: 'perm' },
-              { t: '无明细导出权限', msg: '暂无明细导出权限', lv: 'perm' },
               { t: '越出管辖关系范围', msg: '暂无对应关系权限', lv: 'perm' },
               { t: '账号停用/异常', msg: '当前账号异常，请联系管理员', lv: 'err' },
               { t: '登录会话过期', msg: '当前登录状态失效，请重新登录', lv: 'warn' },

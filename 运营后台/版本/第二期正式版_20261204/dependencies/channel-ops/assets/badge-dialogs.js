@@ -1,7 +1,31 @@
-/* 编号规则双栏弹窗与结构化照片规格；保留原编号保存协议，并实时联动二期办理统计「生产中 → 明细导出」制作包编号规则。 */
+/* 编号规则双栏弹窗与结构化照片规格；保留原编号保存协议，并实时联动二期办理统计各 Tab「明细导出」制作包编号规则。 */
 (()=>{
-function updateNumber(){if(!layer?.querySelector('.number-rule-layout'))return;const parts=[...layer.querySelectorAll('[data-number-part]:checked')].map(x=>x.dataset.numberPart),host=layer.querySelector('.number-combination');host.innerHTML=parts.length?parts.map((x,i)=>(i?'<span class="number-plus">+</span>':'')+'<span class="number-token">'+esc(x)+'</span>').join(''):'<span class="tip">请至少选择一项</span>';}
-const oldModal=modal;modal=function(title,body,buttons,wide){if(title!=='校徽编号配置')return oldModal(title,body,buttons,wide);const holder=document.createElement('div');holder.innerHTML=body;const checks=[...holder.querySelectorAll('[data-number-part]')].map(x=>x.closest('label').outerHTML).join(''),format=holder.querySelector('[data-field=entryFormat]')?.outerHTML||'',grades=holder.querySelector('[data-field=numberGrades]')?.outerHTML||'';const html='<div class="number-rule-layout"><section class="number-pane"><h3>选择字段 <small>（至少选择一项）</small></h3><div class="number-field-options">'+checks+'</div><div class="number-format fr"><label>学级格式</label><div class="ctl">'+format+'</div></div></section><section class="number-pane"><h3>编号效果</h3><div class="number-preview-row"><strong>组合字段：</strong><div class="number-combination"></div></div><div class="number-preview-row"><strong>预览效果：</strong><span id="numberEffect"></span></div><div class="number-preview-row fr"><label>适用年级：</label><div class="ctl">'+grades+'</div></div></section></div>';oldModal('修改编号规则',html,buttons,2);layer.querySelector('.dlg').classList.add('number-rule-dialog');updateNumber();};
+function updateNumber(){
+  if(!layer?.querySelector('.number-rule-layout'))return;
+  const parts=[...layer.querySelectorAll('[data-number-part]:checked')].map(x=>x.dataset.numberPart),host=layer.querySelector('.number-combination');
+  host.innerHTML=parts.length?parts.map((x,i)=>(i?'<span class="number-plus">+</span>':'')+'<span class="number-token">'+esc(x)+'</span>').join(''):'<span class="tip">请至少选择一项</span>';
+}
+const oldModal=modal;modal=function(title,body,buttons,wide){
+  if(title!=='校徽编号配置')return oldModal(title,body,buttons,wide);
+  const holder=document.createElement('div');holder.innerHTML=body;
+  const stageFmt=holder.querySelector('[data-field=stageFormat]')?.outerHTML||'';
+  const entryFmt=holder.querySelector('[data-field=entryFormat]')?.outerHTML||'';
+  const grades=holder.querySelector('[data-field=numberGrades]')?.outerHTML||'';
+  const rowsHtml=[...holder.querySelectorAll('[data-number-part]')].map(x=>{
+    const part=x.dataset.numberPart,chkHtml=x.closest('label').outerHTML;
+    if(part==='学段'&&stageFmt){
+      return '<div class="number-field-line">'+chkHtml+'<div class="number-inline-format fi"><label class="number-inline-label">学段格式</label><div class="ctl">'+stageFmt+'</div></div></div>';
+    }
+    if(part==='学级'&&entryFmt){
+      return '<div class="number-field-line">'+chkHtml+'<div class="number-inline-format fi"><label class="number-inline-label">学级格式</label><div class="ctl">'+entryFmt+'</div></div></div>';
+    }
+    return '<div class="number-field-line">'+chkHtml+'</div>';
+  }).join('');
+  const html='<div class="number-rule-layout"><section class="number-pane"><h3>选择字段 <small>（至少选择一项）</small></h3><div class="number-field-options">'+rowsHtml+'</div></section><section class="number-pane"><h3>编号效果</h3><div class="number-preview-row"><strong>组合字段：</strong><div class="number-combination"></div></div><div class="number-preview-row"><strong>预览效果：</strong><span id="numberEffect"></span></div><div class="number-preview-row fr"><label>适用年级：</label><div class="ctl">'+grades+'</div></div></section></div>';
+  oldModal('修改编号规则',html,buttons,2);
+  layer.querySelector('.dlg').classList.add('number-rule-dialog');
+  updateNumber();
+};
 document.addEventListener('change',e=>{
   updateNumber();
   if(e.target?.dataset?.field==='number')setTimeout(()=>persistBadgeNumberRule(UX.configDraft),20);
@@ -12,9 +36,10 @@ function persistBadgeNumberRule(src){
     const d=src||UX.configDraft;if(!d)return;
     const scName=(window.ZxhBase?.models?.school?.[UX.school]?.name)||(window.M?.school?.[UX.school]?.name)||(typeof SCH!=='undefined'?SCH[UX.school]:'')||'';
     const parts=Array.isArray(d.numberParts)&&d.numberParts.length?[...d.numberParts]:['学级','班级名称'];
+    const stageFormat=d.stageFormat||'学段带括号';
     const entryFormat=d.entryFormat||'4位+级';
-    const ruleText=d.numberRule||parts.map(x=>x==='学级'?'入学级（'+entryFormat+'）':x).join('+');
-    const entry={enabled:d.number!==false,parts,entryFormat,ruleText,grades:d.numberGrades||'全部年级',schoolName:scName,updatedAt:new Date().toISOString()};
+    const ruleText=d.numberRule||parts.map(x=>x==='学段'?'学段（'+stageFormat+'）':x==='学级'?'入学级（'+entryFormat+'）':x).join('+');
+    const entry={enabled:d.number!==false,parts,stageFormat,entryFormat,ruleText,grades:d.numberGrades||'全部年级',schoolName:scName,updatedAt:new Date().toISOString()};
     const store=JSON.parse(localStorage.getItem('zxh_badge_number_rules_v1')||'{}');
     if(scName)store[scName]=entry;
     store._latest=entry;

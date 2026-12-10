@@ -19,7 +19,15 @@
 
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || e.data?.channel !== 'zxh-admin-trade-nav-v1') return;
+    if (e.data.page === 'batchOrders') {
+      openTarget('stat');
+      try { if (typeof stTab === 'function') stTab('all'); } catch {}
+      return;
+    }
     if (e.data.page) openTarget(e.data.page);
+    if (e.data.statTab) {
+      try { if (typeof stTab === 'function') stTab(e.data.statTab); } catch {}
+    }
   });
 
   function wrapScrollTables() {
@@ -34,9 +42,16 @@
 
   function boot() {
     wrapScrollTables();
-    const pg = params.get('page') || location.hash.replace(/^#/, '').split('/')[0];
+    const rawPg = params.get('page') || location.hash.replace(/^#/, '').split('/')[0];
+    const pg = rawPg === 'batchOrders' ? 'stat' : rawPg;
+    const targetStatTab = rawPg === 'batchOrders' ? 'all' : (params.get('statTab') || '');
     if (pg && !openTarget(pg)) {
-      setTimeout(() => openTarget(pg), 80);
+      setTimeout(() => {
+        openTarget(pg);
+        if (targetStatTab && typeof stTab === 'function') stTab(targetStatTab);
+      }, 80);
+    } else if (targetStatTab && typeof stTab === 'function') {
+      stTab(targetStatTab);
     }
     document.body.setAttribute('data-unified-ready', 'true');
     window.UnifiedContent = {

@@ -111,6 +111,10 @@
   }
 
   function mount(q) {
+    if (q.page === 'adminTrade.batchOrders') {
+      q = { ...q, page: 'legacy.statisticsHandle', statTab: 'all' };
+      write(q, true);
+    }
     if (window.UnifiedDemo?.reset) window.UnifiedDemo.reset();
     try { if (frame) carryNotes = !!frame.contentDocument?.querySelector('#demo-pop.show'); } catch {}
     clearTimeout(timer);
@@ -129,16 +133,17 @@
     if (pKey) {
       const targetPage = entry.parameters?.page || '';
       const navChannel = PERSISTENT_SPAS[pKey];
-      const slot = spaSlots[pKey] || (spaSlots[pKey] = { frame: null, ready: false, pendingPage: '' });
+      const slot = spaSlots[pKey] || (spaSlots[pKey] = { frame: null, ready: false, pendingPage: '', pendingStatTab: '' });
       if (slot.frame && slot.frame.isConnected) {
         clearOtherNodes(slot.frame);
         slot.frame.title = entry.title;
         frame = slot.frame;
         if (slot.ready) {
           slot.frame.hidden = false;
-          try { slot.frame.contentWindow.postMessage({ channel: navChannel, page: targetPage }, location.origin); } catch {}
+          try { slot.frame.contentWindow.postMessage({ channel: navChannel, page: targetPage, statTab: q.statTab || '' }, location.origin); } catch {}
         } else {
           slot.pendingPage = targetPage;
+          slot.pendingStatTab = q.statTab || '';
           state('正在加载', '请稍候。', false);
         }
         return;
@@ -154,6 +159,7 @@
       slot.frame = f;
       slot.ready = false;
       slot.pendingPage = targetPage;
+      slot.pendingStatTab = q.statTab || '';
       frame = f;
       const fail = text => {
         if (token !== generation) return;
@@ -217,8 +223,9 @@
         const [pKey, slot] = matchedSpaEntry;
         slot.ready = true;
         if (slot.pendingPage) {
-          try { slot.frame.contentWindow.postMessage({ channel: PERSISTENT_SPAS[pKey], page: slot.pendingPage }, location.origin); } catch {}
+          try { slot.frame.contentWindow.postMessage({ channel: PERSISTENT_SPAS[pKey], page: slot.pendingPage, statTab: slot.pendingStatTab || '' }, location.origin); } catch {}
           slot.pendingPage = '';
+          slot.pendingStatTab = '';
         }
       }
       if (e.source === frame.contentWindow) {

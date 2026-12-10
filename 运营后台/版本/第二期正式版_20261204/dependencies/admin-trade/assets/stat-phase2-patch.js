@@ -1,9 +1,10 @@
-/* 第二期专属增量补丁（仅作用于 admin-trade#stat 办理统计）：
+/* 第二期专属增量补丁（仅作用于 admin-trade#stat 办理统计 及与批次订单共用的明细导出）：
  * 1. 生产中 / 已发货 / 已收货三个 Tab 列表统一仅展示「确认下单时间」列（不展示发货时间、收货时间列）
  * 2. 主筛选区末尾统一展示「下单时间」+ 时间范围组件（采用与运营指标自定义时间一致的双日期选择框 + 日历下拉组件；支持可选单日/区间、起止互锁防止开始日期晚于结束日期、全日期可选），与主「查询」「重置」联动
  * 3. 主列表与订单详情「退款张数」仅展示纯数字（去掉赠送/付费拆解）
- * 4. 生产中「明细导出」联动学校账号「校徽活动配置 → 校徽办理信息 → 校徽编号」最新规则，生成并缓存与真实制作包一致的 .zip（含 {学校名称}.xlsx + 校徽1(1).pdf + 证件照/），
- *    已生成制作包点「下载」直接下载原制作包（不重生成），点「重新生成制作包」按最新规则重新生成；表格按固定年级(1-9)→班级编号升序稳定排列
+ * 4. 生产中 / 已发货 / 已收货「明细导出」（办理统计、批次订单共用）联动学校账号「校徽活动配置 → 校徽办理信息 → 校徽编号」最新规则，生成并缓存与真实制作包一致的 .zip（含 {学校名称}.xlsx + 校徽1(1).pdf + 证件照/），
+ *    已生成制作包点「下载」直接下载原制作包（不重生成），点「重新生成制作包」按最新规则重新生成；表格按固定年级(1-9)→班级编号升序稳定排列；
+ *    进入批次后家长无法取消、但运营后台在收货前仍可取消/退款，明细导出（含首次导出与重新生成制作包）保持不剔除后台取消的数据记录。
  */
 (() => {
   'use strict';
@@ -246,10 +247,17 @@
     ctx.font = '600 84px "Microsoft YaHei","PingFang SC",sans-serif';
     ctx.fillText(row.stu || '学生', 420, 278);
 
-    // 最新校徽编号（严格取自学校账号「校徽活动配置 → 校徽编号」最新规则；未启用校徽编号时不展示）
-    if (rule.enabled !== false && row.badgeSn && row.badgeSn !== '—') {
+    // 最新校徽编号（严格取自学校账号「校徽活动配置 → 校徽编号」最新规则；未启用校徽编号时不展示；超长组合自动缩放避免触碰右侧二维码）
+    if (rule.enabled !== false && row.badgeSn && row.badgeSn !== '—' && row.badgeSn !== '--') {
       ctx.fillStyle = '#111111';
-      ctx.font = '500 50px "Microsoft YaHei","PingFang SC",sans-serif';
+      let fSize = 50;
+      ctx.font = `500 ${fSize}px "Microsoft YaHei","PingFang SC",sans-serif`;
+      const maxW = 544;
+      const measured = ctx.measureText(row.badgeSn).width;
+      if (measured > maxW && measured > 0) {
+        fSize = Math.max(28, Math.floor(fSize * (maxW / measured)));
+        ctx.font = `500 ${fSize}px "Microsoft YaHei","PingFang SC",sans-serif`;
+      }
       ctx.fillText(row.badgeSn, 420, 386);
     }
 
@@ -333,9 +341,9 @@
     0x00, 0xFB, 0xD5, 0xFF, 0xD9
   ]);
 
-  /* ---------- 2. 联动学校账号「校徽活动配置」的校徽编号规则 + 固定 1-9 年级 & 班级编号升序 ---------- */
+  /* ---------- 2. 联动学校账号「校徽活动配置」的校徽编号规则（含学段/学级/班级编号/年级名称/班级名称） + 固定年级 & 班级编号升序 ---------- */
   function readLatestBadgeRule(schoolName) {
-    const fallback = { enabled: true, parts: ['学级', '班级名称'], entryFormat: '4位+级', ruleText: '入学级（4位+级）+班级名称', grades: '全部年级' };
+    const fallback = { enabled: true, parts: ['学级', '班级名称'], stageFormat: '学段带括号', entryFormat: '4位+级', ruleText: '入学级（4位+级）+班级名称', grades: '全部年级' };
     try {
       const store = JSON.parse(localStorage.getItem('zxh_badge_number_rules_v1') || '{}');
       return (schoolName && store[schoolName]) || store._latest || fallback;
@@ -346,20 +354,41 @@
 
   function parseGradeAndClass(cls) {
     const s = String(cls || '').trim();
-    const gMap = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '初一': 7, '初二': 8, '初三': 9 };
-    let gradeNo = 99, gradeName = s;
+    const gMap = {
+      '高一': 10, '高二': 11, '高三': 12,
+      '初一': 7, '初二': 8, '初三': 9,
+      '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9,
+    };
+    let gradeNo = 99, gradeName = s, stage = '小学';
     for (const [k, v] of Object.entries(gMap)) {
-      if (s.startsWith(k)) { gradeNo = v; gradeName = ['一', '二', '三', '四', '五', '六', '七', '八', '九'][v - 1] + '年级'; break; }
+      if (s.startsWith(k)) {
+        gradeNo = v;
+        if (v >= 10) {
+          stage = '高中';
+          gradeName = ['高一', '高二', '高三'][v - 10];
+        } else if (k.startsWith('初') || v >= 7) {
+          stage = '初中';
+          gradeName = k.startsWith('初') ? k : (['七', '八', '九'][v - 7] + '年级');
+        } else {
+          stage = '小学';
+          gradeName = ['一', '二', '三', '四', '五', '六'][v - 1] + '年级';
+        }
+        break;
+      }
     }
     const cm = s.match(/[（(](\d+)[)）]/) || s.match(/(\d+)\s*班/) || s.match(/(\d+)/);
     const classNo = cm ? parseInt(cm[1], 10) : 99;
-    return { gradeNo, gradeName, classNo, classCode: gradeNo <= 9 ? `${gradeNo}-${classNo}` : s };
+    return { gradeNo, gradeName, stage, classNo, classCode: gradeNo <= 12 ? `${gradeNo}-${classNo}` : s };
   }
 
   function formatBadgeSn(rule, gc) {
-    if (rule.enabled === false) return '—';
-    const entryYear = String(2027 - Math.min(9, Math.max(1, gc.gradeNo)));
+    if (rule.enabled === false) return '--';
+    const stageVal = gc.stage || '小学';
+    const entryYear = gc.gradeNo >= 10
+      ? String(2027 - (gc.gradeNo - 9))
+      : String(2027 - Math.min(9, Math.max(1, gc.gradeNo)));
     const map = {
+      '学段': (rule.stageFormat || '学段带括号') === '学段不带括号' ? stageVal : `（${stageVal}）`,
       '学级': rule.entryFormat === '4位' ? entryYear : `${entryYear}级`,
       '班级编号': pad2(gc.classNo),
       '年级名称': gc.gradeName,
@@ -368,8 +397,18 @@
     return (rule.parts || ['学级', '班级名称']).map(p => map[p] || '').join('') || `${entryYear}级${gc.classNo}班`;
   }
 
+  /* 生成批次制作包快照（办理统计、批次订单所有状态的「明细导出」与「重新生成制作包」统一共用）：
+   * 此时订单已确认下单成批，家长无法取消，但运营后台在收货前仍可取消/退款；
+   * 明细导出保持包含本批次全部记录（含后台取消/已退款的记录与校徽），不剔除后台取消的数据记录。
+   */
+  function isBatchExportOrderIncluded(o, batchNo) {
+    if (!o || o.batch !== batchNo) return false;
+    if (o.status === '待支付' || o.cancelType === '支付超时自动取消' || o.cancelType === '家长自主取消') return false;
+    return true;
+  }
+
   function buildBatchPackageSnapshot(batchNo) {
-    const orders = (typeof ORDERS !== 'undefined' ? ORDERS.filter(o => o.batch === batchNo) : []).slice().sort((a, b) => {
+    const orders = (typeof ORDERS !== 'undefined' ? ORDERS.filter(o => isBatchExportOrderIncluded(o, batchNo)) : []).slice().sort((a, b) => {
       const ga = parseGradeAndClass(a.cls), gb = parseGradeAndClass(b.cls);
       return (ga.gradeNo - gb.gradeNo) || (ga.classNo - gb.classNo) || String(a.no || '').localeCompare(String(b.no || ''));
     });
@@ -390,7 +429,7 @@
           photoName: `${o.stu}_${o.no}.jpg`,
           styleFull,
           qty: 1,
-          epc: it.epc || '—',
+          epc: it.epc || '--',
           qrUrl: typeof qrUrl === 'function' ? qrUrl(it.bg) : `https://s.ygzykj.com/s/${it.bg}`,
         });
       });
@@ -488,6 +527,9 @@
   }
 
   function batchConfirmTime(batchNo) {
+    if (window.__P2_BATCH_CONFIRM_TS && window.__P2_BATCH_CONFIRM_TS[batchNo] && window.__P2_BATCH_CONFIRM_TS[batchNo].display) {
+      return window.__P2_BATCH_CONFIRM_TS[batchNo].display;
+    }
     if (typeof ORDERS === 'undefined') return '';
     const vals = ORDERS.filter(o => o.batch === batchNo)
       .map(o => o.prodAt ? (typeof fullTs === 'function' ? fullTs(o.prodAt, o.no) : String(o.prodAt)) : '')
@@ -533,10 +575,61 @@
     document.getElementById('m-pkg').classList.add('show');
   }
 
-  /* 为各订单批次补充多年级、多班级演示订单数据（保持列表、订单详情、制作包 Excel/PDF 完全同源一致） */
+  /* 为各订单批次补充多年级、多班级演示订单数据（保持列表、订单详情、制作包 Excel/PDF 完全同源一致），并为「已发货」补充多批次以直观呈现状态内确认下单时间倒序 */
   function seedMultiGradeBatchOrders() {
     if (typeof ORDERS === 'undefined' || ORDERS.__p2SeededMulti) return;
     ORDERS.__p2SeededMulti = true;
+
+    // 为「已发货」补充 2 个在途批次（使「已发货」拥有 3 个不同确认下单时间的批次，直观展示状态内按确认下单时间最新在上、最老在下的倒序排列）
+    if (typeof SHIPMENTS !== 'undefined' && typeof fhNo === 'function' && typeof agoMD === 'function') {
+      const extraShipped = [
+        {
+          lg: 'LG2026080800311', carrier: '顺丰速运', tn: 'SF1628394051283',
+          sc: '城南外国语', needPhoto: true, vec: 'VF-CN02-BOY-v2',
+          batch: fhNo(agoMD(7), '51930482'), prodAt: agoMD(7, '14:30'), shipAt: agoMD(1, '16:15'), payAt: agoMD(9, '19:20'),
+          stu: '顾泽宇', cls: '二(1)班', parent: '顾建民', no: 'SS2026080841920311',
+        },
+        {
+          lg: 'LG2026080600312', carrier: '京东物流', tn: 'JDVA29384756102',
+          sc: '运河实验学校', needPhoto: false, vec: 'VF-YH05-GIRL-v1',
+          batch: fhNo(agoMD(9), '64829105'), prodAt: agoMD(9, '10:20'), shipAt: agoMD(2, '11:40'), payAt: agoMD(11, '18:10'),
+          stu: '沈语嫣', cls: '一(2)班', parent: '沈志强', no: 'SS2026080641920312',
+        },
+      ];
+      extraShipped.forEach((es, idx) => {
+        if (!SHIPMENTS[es.lg]) {
+          SHIPMENTS[es.lg] = {
+            carrier: es.carrier,
+            tn: es.tn,
+            st: '已发出',
+            tracks: [
+              [es.shipAt, '在途', `快件已发往【${es.sc}】所在派送网点`, '转运中心'],
+              [es.shipAt, '揽收', `${es.carrier}已揽收（批次装箱 · 按班分装）`, '生产基地'],
+            ],
+          };
+        }
+        if (!ORDERS.some(o => o.no === es.no)) {
+          const agKey = typeof AGENTS !== 'undefined' ? (Object.keys(AGENTS).find(k => AGENTS[k].schools.includes(es.sc)) || '') : '';
+          ORDERS.push({
+            no: es.no, sc: es.sc, ag: agKey, share: agKey ? 1000 : undefined,
+            stu: es.stu, cls: es.cls, parent: es.parent,
+            claim: '已认领', src: '名册带出', style: idx === 0 ? '男生款' : '女生款', qty: 1,
+            needPhoto: es.needPhoto, photo: es.needPhoto ? ('PH-' + es.no.slice(-6)) : '', vec: es.vec,
+            unit: 1500, total: 1500, disc: 0, due: 1500, paid: 1500,
+            payNo: 'PM' + es.no.slice(2), payAt: es.payAt, deadline: es.payAt,
+            status: '已寄出', batch: es.batch, prodAt: es.prodAt, shipNo: es.lg, shipAt: es.shipAt,
+            items: [{ bg: '202687000000000010' + (idx + 1), free: false, unit: 1500, epc: '8D3F1A90C4B2001' + (idx + 1), st: '随主单推进', vAt: '', rf: '' }],
+            refunds: [],
+            flow: [
+              [es.shipAt, '已寄出', `物流单 ${es.lg}（批次寄校）`, ''],
+              [es.prodAt, '提交生产', `批次 ${es.batch}`, ''],
+              [es.payAt, '支付成功', '实付 ¥15.00', ''],
+              [es.payAt, '提交办理', '', ''],
+            ],
+          });
+        }
+      });
+    }
     const STU_POOL = [
       ['林子涵', '林建宏'], ['王宇轩', '王志强'], ['张欣怡', '张明辉'], ['刘浩然', '刘伟东'],
       ['陈雨桐', '陈国梁'], ['杨思远', '杨海峰'], ['赵佳琪', '赵文博'], ['周俊杰', '周晓峰'],
@@ -569,11 +662,12 @@
         const epcHex = n => n.toString(16).toUpperCase().padStart(16, '0');
         const epcBase = 0x2A4F8C1000000000 + bIdx * 0x1000 + k * 4;
         const bgBase = '202688' + String(1000000000000 + bIdx * 1000 + k * 10).slice(-13);
-        const itemSt = tpl.status === '已完成' ? '已启用' : '随主单推进';
+        const isOpsCancelledInBatch = (typeof BATCH_NO !== 'undefined' && b === BATCH_NO.cn1 && k === 1);
+        const itemSt = isOpsCancelledInBatch ? '已退款' : (tpl.status === '已完成' ? '已启用' : '随主单推进');
         const items = [
-          { bg: bgBase, free: firstFree, unit: 1500, epc: epcHex(epcBase + 1), st: itemSt, vAt: itemSt === '已启用' ? (tpl.rcptAt || tpl.arrAt || tpl.prodAt) : '', rf: '' },
+          { bg: bgBase, free: isOpsCancelledInBatch ? false : firstFree, unit: 1500, epc: epcHex(epcBase + 1), st: itemSt, vAt: itemSt === '已启用' ? (tpl.rcptAt || tpl.arrAt || tpl.prodAt) : '', rf: '' },
         ];
-        if (isTwo) {
+        if (isTwo && !isOpsCancelledInBatch) {
           items.push({ bg: bgBase.slice(0, -1) + '2', free: false, unit: 1500, epc: epcHex(epcBase + 2), st: itemSt, vAt: itemSt === '已启用' ? (tpl.rcptAt || tpl.arrAt || tpl.prodAt) : '', rf: '' });
         }
         const paidCnt = items.filter(x => !x.free).length;
@@ -599,7 +693,9 @@
           payNo: due > 0 ? ('PM' + no.slice(2)) : '',
           payAt: tpl.payAt || tpl.prodAt,
           deadline: tpl.deadline || tpl.prodAt,
-          status: tpl.status === '已取消' ? '生产中' : tpl.status,
+          status: isOpsCancelledInBatch ? '已取消' : (tpl.status === '已取消' ? '生产中' : tpl.status),
+          cancelType: isOpsCancelledInBatch ? '运管全额退款关单' : undefined,
+          cancelAt: isOpsCancelledInBatch ? tpl.prodAt : undefined,
           batch: b,
           prodAt: tpl.prodAt,
           shipNo: tpl.shipNo || '',
@@ -609,14 +705,50 @@
           rcptType: tpl.rcptType || '',
           items,
           refunds: [],
-          flow: tpl.flow ? tpl.flow.map(f => [...f]) : [[tpl.prodAt, '提交生产', '批次 ' + b, '']],
+          flow: isOpsCancelledInBatch
+            ? [[tpl.prodAt, '已取消', '全部商品退款成功 · 办理记录转已取消（运管全额退款关单）', 'gray'], [tpl.prodAt, '提交生产', '批次 ' + b, ''], [tpl.payAt || tpl.prodAt, '提交办理', '', '']]
+            : (tpl.flow ? tpl.flow.map(f => [...f]) : [[tpl.prodAt, '提交生产', '批次 ' + b, '']]),
         });
       }
     });
   }
 
+  function orderSubmitTimeForPool(o) {
+    if (!o) return '';
+    const fl = o.flow || [];
+    const subRow = [...fl].reverse().find(f => f[1] === '提交办理') || fl[fl.length - 1];
+    const raw = subRow ? subRow[0] : (o.payAt || o.prodAt || '');
+    return typeof fullTs === 'function' ? fullTs(raw, o.no) : String(raw || '');
+  }
+
+  function latestPoolSubmitTime(orders) {
+    const ts = (orders || []).map(orderSubmitTimeForPool).filter(Boolean).sort();
+    return ts.length ? ts[ts.length - 1] : '';
+  }
+
   function hook() {
     seedMultiGradeBatchOrders();
+    // 第二期支持运营后台在收货前（待确认 / 待生产 / 生产中 / 已寄出）对 0 元免费单执行代取消；若该单已进入批次（生产中 / 已寄出），取消后仍保留在所属批次及明细导出制作包中不剔除
+    if (typeof window.canCancel === 'function' && !window.canCancel.__p2Patched) {
+      window.canCancel = function (o) {
+        return !!o && o.paid <= 0 && ['待确认', '待生产', '生产中', '已寄出'].includes(o.status);
+      };
+      window.canCancel.__p2Patched = true;
+    }
+    if (typeof window.cancelDo === 'function' && !window.cancelDo.__p2Patched) {
+      const origCancelDo = window.cancelDo;
+      window.cancelDo = function () {
+        const target = typeof clOrder !== 'undefined' ? clOrder : null;
+        const wasBatched = !!(target && target.batch);
+        const res = origCancelDo.apply(this, arguments);
+        if (wasBatched && target && target.status === '已取消') {
+          (target.items || []).forEach(it => { it.st = '已退款'; });
+          if (typeof rerenderAll === 'function') rerenderAll();
+        }
+        return res;
+      };
+      window.cancelDo.__p2Patched = true;
+    }
     // 统一生产中 / 已发货 / 已收货三个批次页签的时间数据源为「确认下单时间」，并接入「下单时间」筛选（页签计数、分页、空态原生同步）
     if (typeof window.stBatches === 'function' && !window.stBatches.__p2Patched) {
       const origBatches = window.stBatches;
@@ -639,14 +771,30 @@
       window.stRows = function () {
         const rows = origRows.apply(this, arguments);
         const tab = typeof ST !== 'undefined' ? ST.tab : '';
+        // 待确认、待生产两个分页签同步按「该预订单池内最新一笔有效订单的提交时间」逆序排序（最新时间在上，最老时间在下）
+        if (tab === 'cfm' || tab === 'prod') {
+          return rows.slice().sort((a, b) => {
+            const ta = latestPoolSubmitTime(a.orders);
+            const tb = latestPoolSubmitTime(b.orders);
+            if (ta !== tb) return ta < tb ? 1 : -1;
+            return String(a.code || a.s?.name || '').localeCompare(String(b.code || b.s?.name || ''), 'zh-CN');
+          });
+        }
         if (tab === 'making' || tab === 'shipped' || tab === 'recv') {
           const cur = appliedState[tab];
-          if (cur && (cur.d1 || cur.d2)) {
-            return rows.filter(b => {
-              const day = String(b.t || '').slice(0, 10);
-              return (!cur.d1 || (day && day >= cur.d1)) && (!cur.d2 || (day && day <= cur.d2));
-            });
-          }
+          const filtered = (cur && (cur.d1 || cur.d2))
+            ? rows.filter(b => {
+                const day = String(b.t || '').slice(0, 10);
+                return (!cur.d1 || (day && day >= cur.d1)) && (!cur.d2 || (day && day <= cur.d2));
+              })
+            : rows.slice();
+          // 生产中、已发货、已收货三个分页签统一按批次「确认下单时间」倒序排序（最新时间在上，最老时间在下）
+          return filtered.sort((x, y) => {
+            const tx = (window.__P2_BATCH_CONFIRM_TS && window.__P2_BATCH_CONFIRM_TS[x.no]?.exact) || x.t || '';
+            const ty = (window.__P2_BATCH_CONFIRM_TS && window.__P2_BATCH_CONFIRM_TS[y.no]?.exact) || y.t || '';
+            if (tx !== ty) return tx < ty ? 1 : -1;
+            return x.no < y.no ? 1 : x.no > y.no ? -1 : 0;
+          });
         }
         return rows;
       };
@@ -742,8 +890,8 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(hook, 40), { once: true });
+    document.addEventListener('DOMContentLoaded', hook, { once: true });
   } else {
-    setTimeout(hook, 40);
+    hook();
   }
 })();

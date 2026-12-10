@@ -1588,18 +1588,7 @@
     return new Blob(localParts.concat(centralParts, [eocd]), { type: XLSX_MIME });
   }
 
-  function buildOriginalStudentTemplateBlob() {
-    var tpl = window.__ZXH_STUDENT_TPL_BASE__;
-    if (tpl && tpl.rawBase64) {
-      var bin = atob(tpl.rawBase64);
-      var bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Blob([bytes], { type: XLSX_MIME });
-    }
-    return buildStudentImportXlsx([], false);
-  }
-
-  var DATA_COL_STYLES = [21, 21, 22, 3, 24, 21, 24, 21, 3, 24, 25, 26, 27, 25, 26, 27, 25, 26, 27, 25, 26, 27];
+  var DATA_COL_STYLES = [21, 21, 21, 3, 24, 21, 24, 21, 3, 24, 25, 26, 27, 25, 26, 27, 25, 26, 27, 25, 26, 27];
   var TPL_ENTRY_ORDER = [
     '[Content_Types].xml',
     '_rels/.rels',
@@ -1616,21 +1605,64 @@
     'xl/worksheets/sheet3.xml'
   ];
 
+  function normalizeBaseStylesAndNote(tpl) {
+    // 1. 固定所有数据列与默认列样式水平+垂直居中（保留第2行填表说明左对齐自动换行 xf[11..13]）
+    var stylesXml = tpl.files['xl/styles.xml']
+      .replace(
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>',
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+      )
+      .replace(
+        '<xf numFmtId="0" fontId="0" fillId="2" borderId="2" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+        '<xf numFmtId="0" fontId="0" fillId="2" borderId="2" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+      )
+      .replace(
+        '<xf numFmtId="0" fontId="2" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+        '<xf numFmtId="0" fontId="2" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+      );
+    // 2. 第2行填表说明：首行独立为“填表说明：”，后续每条说明各占一行（换行展示）
+    var sharedStringsXml = tpl.files['xl/sharedStrings.xml'].replace(
+      '<si><t>1.标红为必填',
+      '<si><t>填表说明：&#10;1.标红为必填'
+    );
+    // 3. 调整第2行行高以完整容纳多行填表说明，且示例行 C4 补齐居中边框样式
+    var sheet1Xml = tpl.files['xl/worksheets/sheet1.xml']
+      .replace('<row r="2" ht="67.5"', '<row r="2" ht="92"')
+      .replace('<c r="C4" s="22"', '<c r="C4" s="21"');
+    return { stylesXml: stylesXml, sharedStringsXml: sharedStringsXml, sheet1Xml: sheet1Xml };
+  }
+
+  function buildOriginalStudentTemplateBlob() {
+    var tpl = window.__ZXH_STUDENT_TPL_BASE__;
+    if (!tpl || !tpl.files) return new Blob([''], { type: XLSX_MIME });
+    var norm = normalizeBaseStylesAndNote(tpl);
+    var entries = TPL_ENTRY_ORDER.filter(function (nm) { return !!tpl.files[nm]; }).map(function (nm) {
+      var content = tpl.files[nm];
+      if (nm === 'xl/styles.xml') content = norm.stylesXml;
+      else if (nm === 'xl/sharedStrings.xml') content = norm.sharedStringsXml;
+      else if (nm === 'xl/worksheets/sheet1.xml') content = norm.sheet1Xml;
+      return { name: nm, data: content };
+    });
+    return buildZipStore(entries);
+  }
+
   function buildStudentImportXlsx(dataRows, includeErrorCol) {
     var tpl = window.__ZXH_STUDENT_TPL_BASE__;
     if (!tpl || !tpl.files) return new Blob([''], { type: XLSX_MIME });
     var rows = dataRows || [];
     var totalCols = includeErrorCol ? 23 : 22;
     var lastCol = includeErrorCol ? 'W' : 'V';
-    var stylesXml = tpl.files['xl/styles.xml'];
-    var sheet1Xml = tpl.files['xl/worksheets/sheet1.xml'];
+    var norm = normalizeBaseStylesAndNote(tpl);
+    var stylesXml = norm.stylesXml;
+    var sharedStringsXml = norm.sharedStringsXml;
+    var sheet1Xml = norm.sheet1Xml;
 
     if (includeErrorCol) {
       stylesXml = stylesXml
         .replace('<cellXfs count="28">', '<cellXfs count="29">')
         .replace(
           '</cellXfs>',
-          '<xf numFmtId="0" fontId="7" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyProtection="1"><alignment horizontal="left" vertical="center" wrapText="1"/><protection locked="0"/></xf></cellXfs>'
+          '<xf numFmtId="0" fontId="7" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyProtection="1"><alignment horizontal="center" vertical="center" wrapText="1"/><protection locked="0"/></xf></cellXfs>'
         );
       sheet1Xml = sheet1Xml
         .replace(
@@ -1660,7 +1692,7 @@
           cells.push('<c r="' + ref + '" s="' + sIdx + '"/>');
         }
       }
-      return '<row r="' + rNo + '" ht="22" customHeight="1" spans="1:' + totalCols + '">' + cells.join('') + '</row>';
+      return '<row r="' + rNo + '" ht="24" customHeight="1" spans="1:' + totalCols + '">' + cells.join('') + '</row>';
     }).join('');
 
     var r4Start = sheet1Xml.indexOf('<row r="4"');
@@ -1674,6 +1706,7 @@
     var entries = TPL_ENTRY_ORDER.filter(function (nm) { return !!tpl.files[nm]; }).map(function (nm) {
       var content = tpl.files[nm];
       if (nm === 'xl/styles.xml') content = stylesXml;
+      else if (nm === 'xl/sharedStrings.xml') content = sharedStringsXml;
       else if (nm === 'xl/worksheets/sheet1.xml') content = sheet1Xml;
       return { name: nm, data: content };
     });

@@ -122,6 +122,7 @@ function demo(){const L=[];const p=S.page;if(p==='edit')L.push('【普通通知�
  L.push('【即时状态】打开正文登记已读；确认成功后显示已读已确认及灰色不可点击的已确认收到；签字须手写并提交，成功显示已读已签字及灰色不可点击的已签字确认。其他家长的完成不替代本人状态。');
  L.push('【一次提交】同一通知、同一学生、同一家长只能成功确认或签字一次；成功后无修改/再次提交。重复点击、刷新、分享入口、结果不明确时均核对已存回执，不追加记录。');
  if(['guardian-details','guardian-image'].includes(S.modal?.type))L.push('【当前明细弹层】仅通知发布人可查看；只列成功提交记录，每位家长一条，按时间逆序。关闭原图返回原明细弹层和滚动位置；关闭明细返回当前统计筛选。');
+ if(['detail','landing','list'].includes(p))L.push('【分享通知 · 站外微信会话与安全核验落地页】点击通知详情底部“分享通知”直接调起微信原生转发，将小程序通知卡片（含标题与封面，不暴露正文与回执）发至微信好友或群聊；接收方点击卡片均须先校验环境、登录态与通知范围，严禁未核验先露正文：\n1. 站外微信会话卡片页：模拟微信群/好友会话中的小程序通知卡片，可切换打开人身份点击卡片查看对应落点；\n2. 未登录点分享卡片：先落小程序《未登录首页（游客态）》（点任意入口进《注册/登录》页）；登录后若手机号未命中任何学校名册（无学生且无教师身份）则落《未匹配到孩子》承接页，在范围内则直达《通知详情》；\n3. 已登录但不在通知范围（含①非本校在读学生/非本校教师、②本校非本次通知范围人员）：顶部沿用小程序标准“‹ 通知详情”导航栏，主体展示安全拦截提示，底部固定栏仅提供“关闭”按钮；\n4. 分享的通知已被发布老师删除：顶部沿用小程序标准“‹ 通知详情”导航栏，主体提示“该通知已由发布老师删除，内容不可查看”，底部固定栏仅提供“关闭”按钮；\n5. 非微信外部浏览器打开链接（站外 H5 落地页）：不展示通知正文与附件，提示请先登录微信智小徽小程序核验身份通过后查看，底部固定栏提供“关闭”按钮。');
  L.push('【演示场景】下方按钮会在当前原型页面上直接复现对应情况（异常、校验拦截、边界状态），点“恢复全部示例数据”可还原。');
  L.push('【数据隔离】本小程序使用专用本地存储与广播通道，首次从兼容数据保留迁移，旧学校端/其他项目不再写回当前回执。当前键 '+KEY+'；新版本的家长与教师端同源联动，旧键和旧广播不再影响本项目。非真实后端。');
  try{demoInfo['sc-notification']={t:'通知 · 开发演示说明',d:L.join('\n'),a:scenarios()};if(typeof curScreen!=='undefined'&&curScreen==='sc-notification'&&document.getElementById('demo-pop')?.classList.contains('show')&&typeof renderDemo==='function')renderDemo();}catch{}}
@@ -309,11 +310,55 @@ function detailPage(){S._otherNote=false;const live=get(S.id),n=live||(role==='p
  }
 return '<div class="nm-page"><div class="nm-scroll nm-detail theme-'+esc(isBeauty(n)?(n.theme||'plain'):'plain')+'">'+articleHtml(n)+info+(role==='teacher'&&n.status==='published'?statLine(n):'')+(role==='teacher'&&n.status==='published'?readingActivity(n):'')+(mine&&n.status==='scheduled'?'<div class="nm-note">待发送：到达定时时间后自动发布给发布对象。</div>':'')+'</div>'+foot+'</div>';}
 
+const LANDING_MODES=['wxchat','out-non-school','denied','deleted-share','external','stranger'];
+const SHARE_PERSONAS=[
+ ['in-scope','正常：已登录 · 在本次通知范围内（直达通知详情）'],
+ ['unlogged','异常①：未登录游客（进未登录首页 → 登录后自动核验）'],
+ ['nochild','异常①-B：登录后无任何学校名册身份（落《未匹配到孩子》页）'],
+ ['out-non-school','异常②-A：已登录 · 非本校在读学生/非本校教师'],
+ ['denied','异常②-B：已登录 · 本校非本次通知范围人员'],
+ ['deleted-share','异常③：该分享通知已被发布老师删除'],
+ ['external','异常④：非微信外部浏览器打开（站外 H5 落地页）']
+];
 function landingPage(){
- const mode=S.landingMode,external=mode==='external',denied=mode==='denied';
- const message=external?'请先登录微信智小徽小程序，核验身份通过后可查看该通知':denied?'您不在通知范围内，无法查看当前通知':'请先登录微信智小徽小程序，核验身份通过后可查看该通知';
- const sub=external?'为保障校园与学生信息安全，站外环境不展示通知正文与附件。':denied?'如需查看，请联系学校老师或管理员核对本次接收名单。':'';
- return '<div class="nm-page nm-share-page"><div class="nm-share-head"><b class="nm-share-head-title">通知查看</b><button type="button" class="nm-share-head-close" data-a="landing-close" aria-label="关闭">×</button></div><div class="nm-scroll">'+emptyHtml(message,sub)+'</div></div>';
+ const mode=LANDING_MODES.includes(S.landingMode)?S.landingMode:'wxchat',n=get(S.id)||DB.notices.find(x=>x.schoolId===SCHOOL&&x.status==='published');
+ if(mode==='wxchat'){
+  const sim=SHARE_PERSONAS.some(x=>x[0]===S.shareSimPersona)?S.shareSimPersona:'denied',cv=n?cover(n):'',chatTitle=role==='teacher'?'五年级组教研群 (12)':'五年级2班家长群 (46)',sender=role==='teacher'?'王贵贵老师':'五年级2班 王贵贵老师';
+  const mpSvg='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M9 6.5A4.5 4.5 0 0 1 13.5 11v2A4.5 4.5 0 1 0 18 8.5"/><path d="M15 17.5A4.5 4.5 0 0 1 10.5 13v-2A4.5 4.5 0 1 0 6 15.5"/></svg>';
+  return '<div class="nm-page nm-share-page nm-wxchat-page">'+
+   '<div class="nm-wxchat-hd"><button type="button" class="nm-wxchat-back" data-a="landing-close" aria-label="返回">‹</button><b>'+esc(chatTitle)+'</b><span class="nm-wxchat-more">⋯</span></div>'+
+   '<div class="nm-scroll nm-wxchat-body"><div class="nm-wxchat-time">10:26</div>'+
+   '<div class="nm-wxrow"><img class="nm-wxav" src="assets/avatar-woman.png" alt="" onerror="this.style.visibility=\'hidden\'"><div class="nm-wxcol"><div class="nm-wxsender">'+esc(sender)+'</div>'+
+   '<button type="button" class="nm-wxmp" data-a="wxcard-open" aria-label="点击打开分享的通知小程序卡片"><div class="nm-wxmp-hd"><img src="assets/logo.png" alt="" onerror="this.style.display=\'none\'"><span>智小徽</span></div>'+
+   '<div class="nm-wxmp-tt">'+esc(n?.title||'五年级2班家长开放日暨随堂听课确认')+'</div>'+
+   '<div class="nm-wxmp-img">'+(cv?'<img src="'+esc(cv)+'" alt="">':'<div class="nm-wxmp-def"><small>明德小学 · 校园通知</small><b>点击查看通知</b></div>')+'</div>'+
+   '<div class="nm-wxmp-ft">'+mpSvg+'<span>小程序</span></div></button></div></div>'+
+   '<section class="nm-wxsim-panel" aria-label="分享打开身份模拟"><div class="nm-wxsim-hd"><b>模拟点开卡片的人设状态</b><small>选定后点击上方微信卡片体验落点</small></div><div class="nm-wxsim-list">'+
+   SHARE_PERSONAS.map(([k,label])=>'<button type="button" class="nm-wxsim-opt'+(sim===k?' on':'')+'" data-a="share-sim-pick" data-v="'+k+'"><i class="nm-ck'+(sim===k?' on':'')+'">'+ico('check','sm')+'</i><span>'+esc(label)+'</span></button>').join('')+
+   '</div><button type="button" class="nm-lbtn pri" data-a="wxcard-open">按所选身份点开上方小程序卡片 →</button></section></div>'+
+   '<div class="nm-wxchat-bar"><span>)))</span><div class="nm-wxchat-input">微信会话（站外） · 点击上方小程序卡片进入</div><span>☺</span><span>⊕</span></div></div>';
+ }
+ if(mode==='external'){
+  return '<div class="nm-page nm-share-page nm-h5-page">'+
+   '<div class="nm-h5-hd"><div class="nm-h5-url"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>h5.zhixiaohui.com/notice/share</span></div></div>'+
+   '<div class="nm-scroll nm-landing-scroll"><div class="nm-landing-card"><div class="nm-landing-ic blue"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2E7CF0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg></div>'+
+   '<b class="nm-landing-title">请先登录微信智小徽小程序，核验身份通过后可查看该通知</b>'+
+   '<p class="nm-landing-desc">为保障校园与学生信息安全，非微信站外环境不展示通知正文与附件。</p></div></div>'+
+   '<div class="nm-foot">'+btn('landing-close','关闭','primary block')+'</div></div>';
+ }
+ const CFG={
+  'out-non-school':{icon:'lock',title:'您不在通知范围内，无法查看当前通知',desc:'当前登录账号非本校在读学生家长或本校在职教师，无法查看该校通知内容。'},
+  'denied':{icon:'lock',title:'您不在通知范围内，无法查看当前通知',desc:'当前账号不在本次通知的接收名单内，无法查看通知正文与附件。'},
+  'deleted-share':{icon:'gone',title:'该通知已由发布老师删除，内容不可查看',desc:'该通知已被发布人删除，通知正文与附件均不再展示。'}
+ }[mode]||{icon:'lock',title:'您不在通知范围内，无法查看当前通知',desc:'当前账号不在本次通知的接收名单内，无法查看通知正文与附件。'};
+ const iconSvg=CFG.icon==='gone'
+  ?'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C97A12" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12.5h4"/><path d="M14 15.5l3 3M17 15.5l-3 3"/></svg>'
+  :'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C97A12" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/><path d="M12 14.5v2.5"/></svg>';
+ return '<div class="nm-page nm-share-page">'+
+  '<div class="nm-scroll nm-landing-scroll"><div class="nm-landing-card"><div class="nm-landing-ic">'+iconSvg+'</div>'+
+  '<b class="nm-landing-title">'+esc(CFG.title)+'</b>'+
+  '<p class="nm-landing-desc">'+CFG.desc+'</p></div></div>'+
+  '<div class="nm-foot">'+btn('landing-close','关闭','primary block')+'</div></div>';
 }
 
 /* ---------- 阅读情况 ---------- */
@@ -412,14 +457,22 @@ function render(){if(S.draft&&['edit','beauty','preview','settings'].includes(S.
  root.innerHTML=html+modalHtml()+'<div class="nm-toast" role="status"></div>';root.dataset.page=S.page+'|'+S.tab+'|'+S.id;root.querySelectorAll('textarea[data-bind="cap"]').forEach(fitMediaCaption);
  if(S.modal?.type==='guardian-status'||['guardian-details','guardian-image'].includes(S.modal?.type)){const sb=$('.nm-sheet-b');if(sb)sb.scrollTop=S.modal.scrollTop||0;$('.nm-mask [data-a="close"]')?.focus({preventScroll:true});}
  if(samePage&&keep){const sc=$('.nm-scroll');if(sc)sc.scrollTop=keep;}
- window.NotificationMiniHost?.(title(),{landing:S.page==='landing',modal:!!S.modal,fullModal:S.modal?.type==='sign'});window.dispatchEvent(new Event('zxh-notice-change'));demo();if(S.modal?.type==='sign')bindSign();}
+ window.NotificationMiniHost?.(title(),{landing:S.page==='landing'&&['wxchat','external'].includes(S.landingMode),modal:!!S.modal,fullModal:S.modal?.type==='sign'});window.dispatchEvent(new Event('zxh-notice-change'));demo();if(S.modal?.type==='sign')bindSign();}
 function toast(msg){const n=$('.nm-toast');if(!n)return;n.textContent=msg;n.classList.add('show');clearTimeout(S.toastTimer);S.toastTimer=setTimeout(()=>n.classList.remove('show'),2200);}
 const setModal=m=>{S.modal=m;render()};
 const close=()=>{S.modal=S.modal?.type==='guardian-image'?S.modal.returnModal:null;S.failNext='';render()};
 function resetEdit(){S.conflict=null;}
 function goList(){S.conflict=null;S.viewingNotice=null;S.page='list';S.draft=null;S.id='';S.dirty=false;S.modal=null;S.errors={};render();}
-function openShareLanding(mode){reload();let n=get(S.id);if(!n||n.status!=='published')n=DB.notices.find(x=>x.schoolId===SCHOOL&&x.status==='published');if(!n){const id=inject('share-landing',{mine:role==='teacher',title:'秋季校园活动通知',text:'请家长阅读本次校园活动安排。',ack:'confirm',teachers:['t1']});n=get(id);}if(!n)return;if(S.page!=='landing')S.landingPrev={page:S.page,tab:S.tab,id:S.id};S.modal=null;S.id=n.id;S.landingMode=mode;S.landingDone=false;S.page='landing';render();const sc=$('.nm-scroll');if(sc)sc.scrollTop=0;}
-function closeShareLanding(){const prev=S.landingPrev||{page:'detail',tab:S.tab,id:S.id};S.page=prev.page==='landing'?'detail':prev.page;S.tab=prev.tab||S.tab;S.id=prev.id||'';S.modal=null;S.landingMode='stranger';S.landingPrev=null;S.landingDone=false;render();}
+function ensureShareTargetId(){reload();let n=get(S.id);if(!n||n.status!=='published')n=DB.notices.find(x=>x.schoolId===SCHOOL&&x.status==='published');if(!n){const id=inject('share-landing',{mine:role==='teacher',title:'秋季校园活动通知',text:'请家长阅读本次校园活动安排。',ack:'confirm',teachers:['t1']});n=get(id);}return n?.id||'';}
+function openShareLanding(mode){const id=ensureShareTargetId();if(!id)return;if(S.page!=='landing')S.landingPrev={page:S.page,tab:S.tab,id:S.id||id};S.modal=null;S.id=id;S.landingMode=LANDING_MODES.includes(mode)?mode:'wxchat';S.landingDone=false;S._enteringLanding=true;try{window.go?.('sc-notification');}finally{S._enteringLanding=false;}S.page='landing';render();const sc=$('.nm-scroll');if(sc)sc.scrollTop=0;}
+function openShareCardByPersona(persona){
+ const p=persona||S.shareSimPersona||'denied',id=ensureShareTargetId();S.id=id;
+ if(p==='in-scope'){S.pendingShare=id;verifyShare();return;}
+ if(p==='unlogged'){if(S.page!=='landing')S.landingPrev={page:S.page,tab:S.tab,id};S.pendingShare=id;S.modal=null;S.page='list';render();window.NotificationMiniHost?.('通知',{landing:false,modal:false,fullModal:false});window.go?.('sc-visitor');window.demoToast?.('未登录点微信通知卡片：先落未登录首页，点任意入口登录，登录后自动按身份核验通知范围');return;}
+ if(p==='nochild'){unmatchedShare();return;}
+ openShareLanding(p);
+}
+function closeShareLanding(){const prev=S.landingPrev;S.modal=null;S.landingMode='wxchat';S.landingPrev=null;S.landingDone=false;S.pendingShare='';if(prev?.page==='detail'&&prev.id&&get(prev.id)){S.tab=prev.tab||S.tab;open(prev.id);return;}if(prev?.page==='list'){S.tab=prev.tab||S.tab;goList();return;}S.messageFrom='';S.messageChild='';goList();window.go?.('sc-home');}
 function leaveEdit(){S.conflict=null;const target=S.mode==='edit'?'detail':S.mode==='draft'?'list':(S.origin==='tpl'?'tpl':'kind');S.draft=null;S.dirty=false;S.errors={};S.page=target;render();}
 function back(){if(S.modal){close();return;}const p=S.page;if(p==='landing'){closeShareLanding();return;}
  if(p==='detail'){if(S.messageFrom){const from=S.messageFrom;S.messageFrom='';S.messageChild='';goList();window.go?.(from);return;}S.messageChild='';S.page='list';S.id='';render();return;}
@@ -497,7 +550,13 @@ function click(e){const t=e.target.closest('[data-a]');if(!t||(t.nodeType&&!root
  case 'att-del':S.draft.attachments.splice(i,1);mark();render();return;
  case 'reload-list':S.demo.loadFail=false;reload();render();toast('已重新加载');return;
  case 'go-home':window.go?.('sc-home');return;
- case 'landing-close':closeShareLanding();return;
+ case 'landing-close':case 'landing-back-detail':closeShareLanding();return;
+ case 'landing-home':S.pendingShare='';S.messageFrom='';S.messageChild='';S.modal=null;S.page='list';S.id='';window.go?.('sc-home');return;
+ case 'landing-switch':S.pendingShare='';S.modal=null;window.go?.('sc-switch');return;
+ case 'landing-relogin':S.pendingShare=S.id||ensureShareTargetId();S.modal=null;window.go?.('sc-login');return;
+ case 'landing-wxchat':openShareLanding('wxchat');return;
+ case 'share-sim-pick':S.shareSimPersona=v;render();return;
+ case 'wxcard-open':openShareCardByPersona(S.shareSimPersona);return;
  case 'landing-login':S.landingMode='logged-in';S.landingDone=false;render();return;
  case 'landing-complete':if(role==='parent'){click({target:{closest:()=>({dataset:{a:n?.config.ack==='sign'?'sign':'confirm-rc'}})}});return;}S.landingDone=true;render();toast(n?.config?.ack==='sign'?'演示：签字确认已提交':'演示：已确认收到');return;
  case 'share':toast('已调起微信转发，请选择微信好友或群聊发送');return;
@@ -678,11 +737,16 @@ const SC={
  'p-unclear':['提交结果不明确',()=>{const id=inject('p-confirm',{title:'期中家长会参会确认',ack:'confirm',teachers:['t1']});openId(id);S.failNext='unclear';click({target:{closest:()=>({dataset:{a:'rc-ok'}})}});}],
  'p-dup':['重复点击确认',()=>{const id=inject('p-confirm',{title:'期中家长会参会确认',ack:'confirm',teachers:['t1']});openId(id);click({target:{closest:()=>({dataset:{a:'rc-ok'}})}});setTimeout(()=>click({target:{closest:()=>({dataset:{a:'rc-ok'}})}}),1200);}],
  'p-attfail':['附件/图片无法打开',()=>{const id=inject('p-att',{title:'校服尺码登记表',ack:'read',teachers:['t1'],attachments:[{id:'f1',name:'校服尺码登记表.xlsx',size:48000}],blocks:[C.textBlock('请下载附件填写孩子的校服尺码。'),{id:C.uid('b'),type:'image',src:'assets/__missing__.png',caption:'尺码对照图'}]});openId(id);S.demo.attFail=true;click({target:{closest:()=>({dataset:{a:'open-att'}})}});}],
- 'p-share':['分享通知',()=>{if(S.page!=='detail'){const id=inject('p-read',{title:'本周食谱公示',ack:'read',teachers:['t1']});openId(id);}setModal({type:'share'});}],
- 'share-unlogged':['1. 未登录状态落地页（未登录首页）',()=>{openShareLanding('unlogged');S.pendingShare=S.id;S.modal=null;window.go?.('sc-visitor');}],
- 'share-out-of-scope':['2. 已登录不在范围落地页',()=>openShareLanding('denied')],
- 'share-in-scope':['3. 已登录在范围（打开当前通知）',()=>{openShareLanding('in-scope');verifyShare();}],
- 'share-external':['4. 站外链接落地页',()=>openShareLanding('external')],
+ 'p-share':['分享通知',()=>{if(S.page!=='detail'){const id=inject('p-read',{title:'本周食谱公示',ack:'read',teachers:['t1']});openId(id);}openShareLanding('wxchat');}],
+ 'share-back-detail':['← 返回原通知页面',()=>closeShareLanding()],
+ 'share-wxchat':['分享站外起点：微信会话通知卡片（可切换人设）',()=>openShareLanding('wxchat')],
+ 'share-in-scope':['分享正常：已登录且在通知范围（直达详情）',()=>openShareCardByPersona('in-scope')],
+ 'share-unlogged':['分享异常①：未登录点卡片 → 未登录首页/登录核验',()=>openShareCardByPersona('unlogged')],
+ 'share-nochild':['分享异常①-B：登录后无任何学校身份 → 未匹配到孩子页',()=>openShareCardByPersona('nochild')],
+ 'share-non-school':['分享异常②-A：非本校在读学生/非本校教师（落地页）',()=>{S.shareSimPersona='out-non-school';openShareLanding('out-non-school');}],
+ 'share-out-of-scope':['分享异常②-B：本校非本次通知范围人员（落地页）',()=>{S.shareSimPersona='denied';openShareLanding('denied');}],
+ 'share-deleted':['分享异常③：分享的通知已被发布老师删除（落地页）',()=>{S.shareSimPersona='deleted-share';openShareLanding('deleted-share');}],
+ 'share-external':['分享异常④：非微信外部浏览器打开（站外H5落地页）',()=>{S.shareSimPersona='external';openShareLanding('external');}],
  /* 阅读统计 */
  's-teacher':['切换教师统计',()=>{const id=inject('stats-t',{mine:true,title:'教研组会议签到',ack:'sign',classes:['c52'],teachers:['t2','t3','t4'],receipts:{...rec(c52().slice(0,6),'student','sign'),...rec(['t2'],'teacher','sign','李建国','t2')}});openId(id,'mine');S.page='stats';S.statsKind='teacher';S.statsFilter='unread';render();}],
  'activity-three':['阅读动态 · 三位家长',()=>activityDemo(false)],
@@ -698,18 +762,21 @@ const SC={
  'a-select-all':['发布对象全选/全不选',()=>{goEditFilled();S.page='settings';const sel=clone({classes:S.draft.config.classes||[],studentIds:S.draft.config.studentIds||[],teachers:S.draft.config.teachers||[]});sel.teachers=[];S.modal={type:'audience',tab:'teacher',open:{},sel};render();}]
 };
 function verifyShare(){reload();const id=S.pendingShare||S.id;S.pendingShare='';const n=get(id);window.go?.('sc-notification');if(n&&C.canView(me(),n)){S.shareVerified=true;S.landingPrev=null;S.modal=null;open(id);}else{S.id=id;S.page='landing';S.landingMode='denied';S.modal=null;render();}}
-function unmatchedShare(){S.pendingShare='';S.modal=null;if(role==='parent'){window.go?.('sc-nochild');}else{location.href='parent.html#nochild='+encodeURIComponent('135****6677');}}
+function unmatchedShare(){S.pendingShare='';S.landingPrev=null;S.modal=null;goList();window.NotificationMiniHost?.('通知',{landing:false,modal:false,fullModal:false});if(role==='parent'){const tel=document.getElementById('nochild-tel');if(tel)tel.textContent='138****9900';window.go?.('sc-nochild');}else{location.href='../端-家长/nochild.html#nochild='+encodeURIComponent('135****6677');}}
 function scenarios(){const p=S.page,T=role==='teacher';let k=[];
- if(S.modal?.type==='share'||p==='landing'){return [];}
+ const SHARE_FLOW_KEYS=['share-wxchat','share-unlogged','share-nochild','share-non-school','share-out-of-scope','share-deleted','share-external','share-in-scope'];
+ if(S.modal?.type==='share')return SHARE_FLOW_KEYS.filter(x=>SC[x]).map(x=>[SC[x][0],"NotificationMini.demo('"+x+"')"]);
+ if(p==='landing'){k=['share-back-detail',...SHARE_FLOW_KEYS];return [...new Set(k)].filter(x=>SC[x]).map(x=>[SC[x][0],"NotificationMini.demo('"+x+"')"]);}
  if(p==='list')k=T?['list-empty','list-fail','list-nomatch','list-new','list-filter','list-due','reset']:['list-empty','list-fail','list-nomatch','list-new','list-other-done','list-nochild','p-confirm','p-sign','d-deleted','reset'];
  else if(p==='kind'||p==='tpl')k=['t-nomatch','t-empty'];
  else if(p==='edit')k=['v-title','v-text','v-images','v-video','v-link','v-att','v-audience','a-select-all','v-schedule','v-net','v-storage','v-conflict','v-back'];
  else if(p==='beauty')k=['v-empty-block','v-beauty-sample','v-title','v-images','v-video','v-link','v-storage','v-back'];
  else if(p==='preview')k=['bg-plain','bg-green','bg-paper'];
  else if(p==='settings')k=['v-audience','a-select-all','v-schedule','v-net','v-conflict'];
- else if(p==='detail'){const n=get(S.id);k=T&&n&&isMine(n)?['d-self-recv','d-locked','d-scheduled','d-deleted']:['p-read','p-confirm','p-sign','p-sign-empty','p-sign-updated','p-net','p-unclear','p-dup','p-attfail','d-deleted'];}
+ else if(p==='detail'){const n=get(S.id);k=(T&&n&&isMine(n)?['d-self-recv','d-locked','d-scheduled','d-deleted']:['p-read','p-confirm','p-sign','p-sign-empty','p-sign-updated','p-net','p-unclear','p-dup','p-attfail','d-deleted']).concat(SHARE_FLOW_KEYS);}
  else if(p==='stats')k=['r-sign-one','r-sign-five','r-confirm-one','r-confirm-five','s-teacher','s-guardians'];
  if(p==='detail'||p==='list')k=k.concat(['activity-three','activity-snapshot']);
+ if(p==='list')k=k.concat(SHARE_FLOW_KEYS);
  if(T&&p==='list')k=k.concat(['d-self-recv','r-sign-one','r-sign-five','r-confirm-one','r-confirm-five','s-teacher','d-locked','p-sign']);
  return [...new Set(k)].filter(x=>SC[x]).map(x=>[SC[x][0],"NotificationMini.demo('"+x+"')"]);}
 function runDemo(key){const s=SC[key];if(!s)return;if(key!=='list-empty'&&key!=='list-fail'&&key!=='list-nochild'&&S.page==='list')S.demo={...S.demo,empty:false,loadFail:false,noChild:false};try{s[1]();}catch(e){toast('演示场景执行失败：'+e.message);}}
@@ -725,7 +792,7 @@ function routeError(message){S.page='route-error';S.modal=null;S.routeMessage=me
 function restoreRoute(q){reload();S.modal=null;S.messageChild='';const view=q.view||'list';const allowed=role==='teacher'?['campus','mine','receive','draft']:['all','todo'];S.tab=allowed.includes(q.tab)?q.tab:(role==='teacher'?'campus':'all');if(q.child){if(role!=='parent'||!C.bindings(DB).some(b=>b.active&&b.guardianId===me().id&&b.childId===q.child&&b.schoolId===SCHOOL)){routeError('学生关联已失效或当前账号无权访问');return;}S.messageChild=q.child;}
  if(view==='list'){goList();return;}
  if(['detail','stats'].includes(view)){const n=get(q.id);if(view==='detail'&&role==='parent'&&!n){S.viewingNotice=null;S.id=q.id||'';S.page='detail';render();return;}if(!n||!C.canView(me(),n)){routeError('通知不存在或当前身份无权查看');return;}if(view==='stats'&&!canViewStats(n)){routeError('当前无权查看阅读统计');return;}S.modal=null;open(n.id);if(view==='stats'){S.page='stats';S.statsKind=q.kind==='teacher'?'teacher':'student';S.statsFilter=['unread','read','done'].includes(q.filter)?q.filter:'unread';render();}return;}
- if(view==='landing'&&role==='parent'){S.id=q.id||'';S.page='landing';S.landingMode=['stranger','external','denied'].includes(q.landing)?q.landing:'stranger';if(S.landingMode==='stranger'){S.pendingShare=S.id;window.go?.('sc-login');}else render();return;}
+ if(view==='landing'){S.id=q.id||ensureShareTargetId();S.page='landing';S.landingMode=LANDING_MODES.includes(q.landing)?q.landing:'wxchat';if(S.landingMode==='stranger'){S.pendingShare=S.id;window.go?.('sc-visitor');}else render();return;}
  if(role!=='teacher'){routeError('当前身份没有通知编辑权限');return;}
  if(view==='kind'){S.page='kind';render();return;}
  if(view==='tpl'){if(!q.template||!tpl(q.template)){routeError('模板不存在或无权访问');return;}S.tplId=q.template;S.page='tpl';render();return;}
@@ -741,7 +808,10 @@ function restoreRoute(q){reload();S.modal=null;S.messageChild='';const view=q.vi
 }
 function routeState(){const q={view:S.page,tab:S.tab};if(S.id&&(!['edit','beauty','preview','settings'].includes(S.page)||(S.mode==='edit'&&S.draft?.id===S.id)))q.id=S.id;if(S.messageChild)q.child=S.messageChild;if(S.page==='stats'){q.kind=S.statsKind;q.filter=S.statsFilter;}if(S.page==='tpl')q.template=S.tplId;if(S.page==='landing')q.landing=S.landingMode;if(S.draft&&['edit','beauty','preview','settings'].includes(S.page)){q.draft=S.draft.id;q.base=S.base;q.mode=S.mode;try{sessionStorage.setItem('zxh-route-draft|'+role+'|'+S.draft.id,JSON.stringify(S.draft));}catch{}}return q;}
 
-window.NotificationMini={routeError,restoreRoute,get routeState(){return routeState()},denyShare(){S.pendingShare='';S.modal=null;S.page='landing';S.landingMode='denied';window.go?.('sc-notification');render();},unmatchedShare,verifyShare,pendingShare:()=>!!S.pendingShare,messageItems,markMessages,openMessage,messageDemo,demo:runDemo,back,setHost:window.NotificationMiniHost,refresh(){reload();render()},get state(){return {role,page:S.page,tab:S.tab,modal:S.modal?.type||'',id:S.id,dirty:S.dirty,landingMode:S.page==='landing'?S.landingMode:''}},filter(){if(role==='teacher')setModal({type:'filter'});}};
+window.NotificationMini={routeError,restoreRoute,get routeState(){return routeState()},denyShare(){S.pendingShare='';S.modal=null;S.page='landing';S.landingMode='denied';S._enteringLanding=true;try{window.go?.('sc-notification');}finally{S._enteringLanding=false;}render();},unmatchedShare,verifyShare,pendingShare:()=>!!S.pendingShare,messageItems,markMessages,openMessage,messageDemo,demo:runDemo,back,setHost:window.NotificationMiniHost,refresh(){reload();render()},get state(){return {role,page:S.page,tab:S.tab,modal:S.modal?.type||'',id:S.id,dirty:S.dirty,landingMode:S.page==='landing'?S.landingMode:''}},filter(){if(role==='teacher')setModal({type:'filter'});}};
+document.addEventListener('click',e=>{if(e.target.closest?.('#gi-notification')){S.pendingShare='';S.landingPrev=null;S.messageFrom='';S.messageChild='';goList();}},true);
+const hostScreen=document.getElementById('sc-notification');
+if(hostScreen&&typeof MutationObserver!=='undefined'){let wasShown=hostScreen.classList.contains('show');new MutationObserver(()=>{const shown=hostScreen.classList.contains('show');if(shown&&!wasShown&&!S._enteringLanding&&(S.page==='landing'||S.page==='route-error')){S.landingPrev=null;goList();}wasShown=shown;}).observe(hostScreen,{attributes:true,attributeFilter:['class']});}
 render();window.dispatchEvent(new Event('zxh-notice-ready'));
 })();
 

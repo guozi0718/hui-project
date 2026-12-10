@@ -8,7 +8,7 @@ const role=document.querySelector('#home-rl')?'teacher':'parent';
 let root=document.getElementById('notification-mini-root');
 if(!root){root=document.createElement('div');root.id='notification-mini-root';root.className='notice-module notice-module-'+role;body.replaceChildren(root);}
 else if(root.parentElement!==body)body.replaceChildren(root);
-const VERSION='20261209-dual-role-self-recv';
+const VERSION='20261210-home-grid-reset-v3';
 const directEntry=/\/notification\.html$/i.test(location.pathname);
 const asset=path=>new URL(path,document.baseURI||location.href).href;
 if(!document.querySelector('link[data-notice-mini-css]')){const css=document.createElement('link');css.rel='stylesheet';css.dataset.noticeMiniCss='1';css.href=asset('assets/notification-mini.css?v='+VERSION);document.head.appendChild(css);}

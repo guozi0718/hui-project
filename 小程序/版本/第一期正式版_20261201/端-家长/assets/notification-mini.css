@@ -500,3 +500,68 @@
 
 /* v1.41: 统一确认弹窗默认文案居中 */
 .nm-dialog p{text-align:center}
+
+/* 分享通知 · 站外微信会话卡片页 & 冷启动安全核验落地页（对齐原型 sc-reginvite / sc-faminvalid / sc-permission-denied 规范） */
+#notification-mini-root .nm-wxchat-page{background:#EDEDED}
+#notification-mini-root .nm-wxchat-hd{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 12px;background:#EDEDED;border-bottom:1px solid #DCDCDC;flex:none}
+#notification-mini-root .nm-wxchat-hd b{font-size:15.5px;font-weight:600;color:#181818;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notification-mini-root .nm-wxchat-back{width:28px;height:28px;display:flex!important;align-items:center;justify-content:center;font-size:22px!important;line-height:1;color:#181818!important}
+#notification-mini-root .nm-wxchat-more{width:28px;text-align:right;font-size:17px;letter-spacing:1px;color:#181818}
+#notification-mini-root .nm-wxchat-body{background:#EDEDED;padding:12px 12px 18px}
+#notification-mini-root .nm-wxchat-time{text-align:center;font-size:11px;color:#9AA0AA;margin-bottom:12px}
+#notification-mini-root .nm-wxrow{display:flex;gap:9px;align-items:flex-start;margin-bottom:14px}
+#notification-mini-root .nm-wxav{width:36px;height:36px;border-radius:6px;flex:none;background:#fff;object-fit:cover}
+#notification-mini-root .nm-wxcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+#notification-mini-root .nm-wxsender{font-size:11px;color:#888E98;margin:0 0 4px 2px;line-height:1.2}
+#notification-mini-root .nm-wxmp{display:block!important;width:82%;max-width:246px;background:#fff!important;border-radius:10px!important;overflow:hidden;text-align:left!important;box-shadow:0 1px 3px rgba(0,0,0,.07);transition:transform .12s ease}
+#notification-mini-root .nm-wxmp:active{transform:scale(.985)}
+#notification-mini-root .nm-wxmp-hd{display:flex;align-items:center;gap:5px;padding:9px 11px 0;font-size:11px;color:#8A93A3}
+#notification-mini-root .nm-wxmp-hd img{width:16px;height:16px;border-radius:3px;object-fit:cover}
+#notification-mini-root .nm-wxmp-tt{padding:6px 11px 9px;font-size:13.5px;font-weight:500;line-height:1.45;color:#1B2431;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#notification-mini-root .nm-wxmp-img{height:124px;margin:0 11px 9px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#2568DC,#4B96F8)}
+#notification-mini-root .nm-wxmp-img img{width:100%;height:100%;object-fit:cover;display:block}
+#notification-mini-root .nm-wxmp-def{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;padding:10px;text-align:center}
+#notification-mini-root .nm-wxmp-def small{font-size:11px;opacity:.9}
+#notification-mini-root .nm-wxmp-def b{font-size:13px;padding:4px 12px;border-radius:14px;background:rgba(255,255,255,.2);backdrop-filter:blur(2px)}
+#notification-mini-root .nm-wxmp-ft{display:flex;align-items:center;gap:4px;padding:6px 11px 7px;border-top:1px solid #F0F2F5;font-size:11px;color:#8A93A3}
+#notification-mini-root .nm-wxsim-panel{background:#fff;border-radius:12px;padding:11px 12px 12px;box-shadow:0 2px 10px rgba(25,38,62,.06)}
+#notification-mini-root .nm-wxsim-hd{display:flex;flex-direction:column;gap:2px;margin-bottom:8px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+#notification-mini-root .nm-wxsim-hd b{font-size:13px;color:var(--ink)}
+#notification-mini-root .nm-wxsim-hd small{font-size:11.5px;color:var(--mute)}
+#notification-mini-root .nm-wxsim-list{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+#notification-mini-root .nm-wxsim-opt{display:flex!important;align-items:center;gap:8px;width:100%;padding:6px 8px!important;border-radius:8px!important;font-size:12px!important;line-height:1.4;color:#425066!important;background:#F7F9FC!important;text-align:left!important}
+#notification-mini-root .nm-wxsim-opt.on{background:var(--nb-l)!important;color:var(--nb-d)!important;font-weight:600;box-shadow:inset 0 0 0 1px #B8D4FC}
+#notification-mini-root .nm-wxsim-opt .nm-ck{width:16px;height:16px}
+#notification-mini-root .nm-wxsim-opt span{flex:1;min-width:0}
+#notification-mini-root .nm-wxchat-bar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:#F7F7F7;border-top:1px solid #E2E2E2;color:#555;font-size:15px}
+#notification-mini-root .nm-wxchat-input{flex:1;height:32px;border-radius:6px;background:#fff;display:flex;align-items:center;padding:0 10px;font-size:12px;color:#A0A7B4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 小程序冷启动顶栏（小房子返回首页 + 通知详情 + 原生胶囊）与安全拦截卡片 */
+#notification-mini-root .nm-cold-hd{display:flex;align-items:center;height:44px;padding:0 12px;background:#fff;border-bottom:1px solid var(--line);flex:none}
+#notification-mini-root .nm-cold-hd>b{font-size:16px;font-weight:700;color:#1B2431}
+#notification-mini-root .nm-cold-home{width:30px;height:30px;border-radius:50%!important;border:1px solid #D9DEE6!important;background:#fff!important;display:flex!important;align-items:center;justify-content:center;margin-right:8px;flex:none}
+#notification-mini-root .nm-landing-scroll{padding:16px 14px 24px}
+#notification-mini-root .nm-landing-card{background:#fff;border-radius:15px;padding:34px 20px 26px;text-align:center;box-shadow:0 1px 4px rgba(25,45,75,.05)}
+#notification-mini-root .nm-landing-ic{width:74px;height:74px;border-radius:50%;background:#FEF3DF;display:flex;align-items:center;justify-content:center;margin:0 auto}
+#notification-mini-root .nm-landing-ic.blue{background:#EAF2FE}
+#notification-mini-root .nm-landing-title{display:block;margin-top:16px;font-size:16.5px;font-weight:700;line-height:1.45;color:#1B2431}
+#notification-mini-root .nm-landing-desc{margin:8px 0 0;font-size:13px;line-height:1.75;color:#6B778C}
+#notification-mini-root .nm-landing-actions{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+#notification-mini-root .nm-lbtn{display:flex!important;align-items:center;justify-content:center;width:100%;height:42px;border-radius:21px!important;font-size:14px!important;font-weight:600;text-align:center!important}
+#notification-mini-root .nm-lbtn.pri{background:var(--nb)!important;color:#fff!important}
+#notification-mini-root .nm-lbtn.pri:active{background:var(--nb-d)!important}
+#notification-mini-root .nm-lbtn.ghost{background:#fff!important;color:var(--nb)!important;box-shadow:inset 0 0 0 1px #B8D4FC}
+#notification-mini-root .nm-landing-relogin{margin-top:16px;font-size:12.5px;color:#8A93A3}
+#notification-mini-root .nm-landing-relogin button{color:#576B95!important;text-decoration:underline!important;margin-left:2px;font-weight:500}
+#notification-mini-root .nm-landing-demo-links{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:#8E97A8}
+#notification-mini-root .nm-landing-demo-links button{color:var(--nb)!important;font-size:12px!important;font-weight:500}
+
+/* 站外 H5 浏览器兜底落地页 */
+#notification-mini-root .nm-h5-hd{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;background:#F4F5F7;border-bottom:1px solid #E2E5EC;flex:none}
+#notification-mini-root .nm-h5-close{width:26px;height:26px;display:flex!important;align-items:center;justify-content:center;font-size:15px!important;color:#4E5969!important}
+#notification-mini-root .nm-h5-url{flex:1;min-width:0;height:28px;border-radius:14px;background:#fff;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11.5px;color:#6B778C}
+#notification-mini-root .nm-h5-url span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notification-mini-root .nm-h5-more{width:26px;text-align:right;color:#4E5969;font-size:16px}
+#notification-mini-root .nm-h5-steps{margin-top:16px;padding:10px 12px;border-radius:10px;background:#F7F9FC;display:flex;flex-direction:column;gap:7px;text-align:left}
+#notification-mini-root .nm-h5-steps>div{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#425066}
+#notification-mini-root .nm-h5-steps b{width:18px;height:18px;border-radius:50%;background:var(--nb-l);color:var(--nb);font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex:none}

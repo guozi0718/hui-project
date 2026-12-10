@@ -167,14 +167,22 @@
     if (navClick) hideAllOverlays();
   }, true);
 
-  // 3. 在真实左侧菜单中无痕追加「学校反馈」与「家校通知」入口（复用原生 t-menu__item 与 iconfont 图标样式）
+  // 3. 在真实左侧菜单「班级评价」之后依序插入「家校通知」「学校反馈」（家校通知在学校反馈前，设备管理在学校反馈后）
   function ensureCustomMenus() {
     var menuList = document.querySelector('.t-default-menu__inner ul.t-menu, .t-menu__content ul.t-menu, aside ul.t-menu');
     if (!menuList || menuList.querySelector('.zxh-custom-menu-item')) return;
     var items = [
-      { key: 'school-feedback', title: '学校反馈', icon: 'icon-kefu', src: 'feedback/index.html?page=school-feedback&content=1' },
-      { key: 'family-notice', title: '家校通知', icon: 'icon-wenben', src: 'notice/index.html?role=school&school=s1&embedded=1' }
+      { key: 'family-notice', title: '家校通知', icon: 'icon-wenben', src: 'notice/index.html?role=school&school=s1&embedded=1' },
+      { key: 'school-feedback', title: '学校反馈', icon: 'icon-kefu', src: 'feedback/index.html?page=school-feedback&content=1' }
     ];
+    var topItems = Array.prototype.slice.call(menuList.children);
+    var classEvalLi = null, deviceLi = null;
+    for (var i = 0; i < topItems.length; i++) {
+      var txt = (topItems[i].textContent || '').trim();
+      if (!classEvalLi && txt.indexOf('班级评价') === 0) classEvalLi = topItems[i];
+      if (!deviceLi && txt.indexOf('设备管理') === 0) deviceLi = topItems[i];
+    }
+    var refNode = classEvalLi ? classEvalLi.nextSibling : deviceLi;
     items.forEach(function (it) {
       var li = document.createElement('li');
       li.className = 't-menu__item t-menu__item--plain zxh-custom-menu-item';
@@ -187,7 +195,8 @@
         showOverlay(it.key, it.src, false);
         markCustomMenu(it.key);
       });
-      menuList.appendChild(li);
+      if (refNode && refNode.parentNode === menuList) menuList.insertBefore(li, refNode);
+      else menuList.appendChild(li);
     });
   }
 

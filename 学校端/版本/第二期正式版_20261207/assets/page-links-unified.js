@@ -174,22 +174,16 @@ window.UnifiedPages={
       ]
     },
     {
-      "id": "devices",
-      "t": "设备管理"
+      "id": "family-notice",
+      "t": "家校通知"
     },
     {
       "id": "school-feedback",
       "t": "学校反馈"
     },
     {
-      "id": "menu.8",
-      "t": "校务管理",
-      "c": [
-        {
-          "id": "family-notice",
-          "t": "家校通知"
-        }
-      ]
+      "id": "devices",
+      "t": "设备管理"
     },
     {
       "id": "menu.9",

@@ -724,6 +724,43 @@
     }
 
     // ===== 4. 学生管理（在读 / 家长 / 注册审核 / 毕业 / 离校 全闭环联动） =====
+    var REL_CODE_MAP = {
+      FATHER: '父亲', MOTHER: '母亲', GRANDMOTHER: '奶奶', GRANDFATHER: '爷爷',
+      MATERNAL_GRANDMOTHER: '外婆', MATERNAL_GRANDFATHER: '外公', OTHER: '其他'
+    };
+    var STU_TYPE_MAP = {
+      '2095322263862640641': '走读生', '2095322263862640642': '内宿生',
+      '2095322263862640643': '外宿生', '2095322263862640644': '午托生',
+      '2095322263862640645': '晚托生', '2095322263862640646': '午晚托',
+      '2095322263862640647': '晚修生', '2095322263862640648': '其他'
+    };
+    function resolveSchoolYearName(startYear) {
+      var sy = String(startYear || '2026').trim();
+      var num = Number(sy);
+      return !isNaN(num) && num > 2000 ? (num + '-' + (num + 1) + '学年') : (sy || '2026-2027学年');
+    }
+    if (p === '/api/scStudent/entranceYearOptions') {
+      var syNum = Number(b.schoolYearStartYear || 2026) || 2026;
+      var egObj = findGrade(b.gradeId);
+      var stdNo = Math.max(1, Number((egObj && egObj.standardNo) || 1) || 1);
+      var defEnt = String(syNum - (stdNo - 1));
+      var entOpts = [];
+      for (var ey = syNum + 1; ey >= syNum - 6; ey--) entOpts.push(String(ey));
+      if (entOpts.indexOf(defEnt) < 0) entOpts.unshift(defEnt);
+      return ok({ defaultEntranceYear: defEnt, options: entOpts });
+    }
+    if (p.indexOf('/api/scStudent/listByParentRegionId/') === 0) {
+      var regMap = {
+        '10000': [{ regionId: '540000', regionName: '西藏自治区' }, { regionId: '330000', regionName: '浙江省' }, { regionId: '440000', regionName: '广东省' }],
+        '540000': [{ regionId: '540100', regionName: '拉萨市' }],
+        '540100': [{ regionId: '540124', regionName: '曲水县' }, { regionId: '540102', regionName: '城关区' }],
+        '330000': [{ regionId: '330100', regionName: '杭州市' }],
+        '330100': [{ regionId: '330106', regionName: '西湖区' }, { regionId: '330108', regionName: '滨江区' }],
+        '440000': [{ regionId: '440100', regionName: '广州市' }],
+        '440100': [{ regionId: '440106', regionName: '天河区' }]
+      };
+      return ok(regMap[String(tailId)] || []);
+    }
     if (p === '/api/scStudent/page') {
       var sList = filterList(DB.students, params, [
         { param: 'gradeId', field: 'gradeId', type: 'eq' },
@@ -739,29 +776,96 @@
       return ok(Object.assign({}, sd, { parentList: sParents, parents: sParents }));
     }
     if (p === '/api/scStudent/add' || p === '/api/scStudent/save') {
-      if (!String(b.name || '').trim()) return fail('学生姓名不能为空');
+      var stuName = String(b.name || '').trim();
+      if (!stuName) return fail('学生姓名不能为空');
+      if (!b.schoolYearStartYear) return fail('请选择归属学年');
       if (!b.gradeId || !b.classId) return fail('请选择所在年级与班级');
+      var rawParents = Array.isArray(b.parentList) ? b.parentList : (Array.isArray(b.parents) ? b.parents : []);
+      var plist = rawParents.filter(function (pr) {
+        return pr && (String(pr.phone || '').trim() || String(pr.name || '').trim() || String(pr.relation || '').trim());
+      });
+      var seenStuPhones = {};
+      for (var spi = 0; spi < plist.length; spi++) {
+        var sph = String(plist[spi].phone || '').trim();
+        if (!sph) return fail('请输入家长手机号');
+        if (!/^1[3-9]\d{9}$/.test(sph)) return fail('请输入正确的手机号');
+        if (seenStuPhones[sph]) return fail('家长手机号不能重复');
+        seenStuPhones[sph] = true;
+      }
       var gObj = findGrade(b.gradeId);
       var cObj = findClass(b.classId);
+      var sy = String(b.schoolYearStartYear || '2026').trim();
+      var syName = b.schoolYearName || resolveSchoolYearName(sy);
+      var gLabel = gObj ? gObj.gradeName : (b.gradeName || '');
+      var cLabel = cObj ? cObj.className : (b.className || '');
+      var sameStudents = (DB.students || []).filter(function (s) {
+        return String(s.name || '').trim() === stuName &&
+          String(s.schoolYearStartYear || '2026').trim() === sy &&
+          String(s.gradeId) === String(b.gradeId) &&
+          String(s.classId) === String(b.classId);
+      });
+      if (sameStudents.length > 0) {
+        var sameIds = {};
+        sameStudents.forEach(function (s) { sameIds[String(s.id)] = true; });
+        var existStuParentPhones = {};
+        (DB.parents || []).forEach(function (pr) {
+          if (sameIds[String(pr.studentId)] && pr.phone) {
+            existStuParentPhones[String(pr.phone).trim()] = true;
+          }
+        });
+        var hitExistPhone = plist.some(function (pr) {
+          return existStuParentPhones[String(pr.phone || '').trim()];
+        });
+        if (hitExistPhone) {
+          return fail('已存在相同的手机号，不能重复添加');
+        }
+        if (!b.confirmDuplicate) {
+          var dupConfirmMsg = syName + gLabel + cLabel + '已有' + stuName + '同学，确认不是重复学生吗？确认后将新增一名新同学。如是同一学生，请在该学生记录行增加家长。';
+          return {
+            status: 200,
+            body: JSON.stringify({
+              code: 'DUPLICATE_STUDENT_CONFIRM',
+              message: dupConfirmMsg,
+              data: {
+                schoolYearStartYear: sy,
+                schoolYearName: syName,
+                gradeName: gLabel,
+                className: cLabel,
+                studentName: stuName
+              }
+            })
+          };
+        }
+      }
+      var cleanStuPayload = Object.assign({}, b);
+      delete cleanStuPayload.confirmDuplicate;
+      if (!cleanStuPayload.id || !String(cleanStuPayload.id).trim()) delete cleanStuPayload.id;
       var newStu = Object.assign({
         id: nextId(), schoolId: '2094347208544206848',
-        gradeName: gObj ? gObj.gradeName : (b.gradeName || ''),
-        className: cObj ? cObj.className : (b.className || ''),
-        sex: String(b.sex || '1'), entranceYear: b.entranceYear || '2026',
+        gradeName: gLabel,
+        className: cLabel,
+        sex: String(b.sex || '1'), entranceYear: b.entranceYear || sy,
         createTime: nowStr()
-      }, b);
+      }, cleanStuPayload, {
+        name: stuName,
+        gradeName: gLabel,
+        className: cLabel,
+        schoolYearStartYear: sy,
+        schoolYearName: syName,
+        studentTypeName: b.studentTypeName || STU_TYPE_MAP[String(b.studentTypeId || '')] || ''
+      });
       DB.students.unshift(newStu);
-      var plist = b.parentList || b.parents || [];
       plist.forEach(function (pr) {
         if (pr && pr.phone) {
+          var relCode = pr.relation || 'OTHER';
           DB.parents.unshift({
-            id: nextId(), name: pr.name || '家长', phone: pr.phone,
+            id: nextId(), name: String(pr.name || '家长').trim(), phone: String(pr.phone).trim(),
             studentId: newStu.id, studentName: newStu.name,
             gradeId: newStu.gradeId, classId: newStu.classId,
             gradeName: newStu.gradeName, className: newStu.className,
-            studentTypeName: newStu.studentTypeName || '走读生',
-            relation: pr.relation || 'OTHER', relationName: pr.relationName || pr.relation || '其他',
-            createTime: nowStr(), status: 'WAIT', statusName: '待认领'
+            studentTypeName: newStu.studentTypeName || '',
+            relation: relCode, relationName: pr.relationName || REL_CODE_MAP[relCode] || relCode || '其他',
+            createTime: nowStr(), status: 'NO_BINDING', statusName: '待认领'
           });
         }
       });
@@ -775,6 +879,7 @@
       Object.assign(ts, b);
       if (b.gradeId) { var gg = findGrade(b.gradeId); if (gg) ts.gradeName = gg.gradeName; }
       if (b.classId) { var cc = findClass(b.classId); if (cc) ts.className = cc.className; }
+      if (b.studentTypeId !== undefined) ts.studentTypeName = STU_TYPE_MAP[String(b.studentTypeId || '')] || ts.studentTypeName || '';
       persistDB();
       return ok(ts);
     }
@@ -925,29 +1030,65 @@
       return ok(DB.parents.find(function (x) { return String(x.id) === String(tailId); }) || DB.parents[0] || {});
     }
     if (p === '/api/scParent/add') {
-      if (!String(b.name || '').trim()) return fail('家长姓名不能为空');
-      if (!/^1\d{10}$/.test(String(b.phone || '').trim())) return fail('请输入正确的11位手机号');
+      var incomingParents = Array.isArray(b.parents) && b.parents.length
+        ? b.parents
+        : [{ relation: b.relation, relationName: b.relationName, name: b.name, phone: b.phone }];
+      var seenAddPhones = {};
+      for (var api = 0; api < incomingParents.length; api++) {
+        var pItem = incomingParents[api] || {};
+        var pName = String(pItem.name || '').trim();
+        var pPhone = String(pItem.phone || '').trim();
+        if (!pName) return fail('家长姓名不能为空');
+        if (!/^1[3-9]\d{9}$/.test(pPhone)) return fail('请输入正确的手机号');
+        if (seenAddPhones[pPhone]) return fail('家长手机号不能重复');
+        seenAddPhones[pPhone] = true;
+      }
       var stuForP = DB.students.find(function (s) { return String(s.id) === String(b.studentId); });
       var existForStu = DB.parents.filter(function (pr) { return String(pr.studentId) === String(b.studentId); });
-      if (existForStu.length >= 5) return fail('每位学生最多绑定 5 位家长');
-      var np = {
-        id: nextId(), name: String(b.name).trim(), phone: String(b.phone).trim(),
-        studentId: b.studentId, studentName: stuForP ? stuForP.name : (b.studentName || ''),
-        gradeId: stuForP ? stuForP.gradeId : b.gradeId, classId: stuForP ? stuForP.classId : b.classId,
-        gradeName: stuForP ? stuForP.gradeName : '', className: stuForP ? stuForP.className : '',
-        studentTypeName: stuForP ? (stuForP.studentTypeName || '走读生') : '走读生',
-        relation: b.relation || 'OTHER', relationName: b.relationName || b.relation || '其他',
-        createTime: nowStr(), status: 'WAIT', statusName: '待认领'
-      };
-      DB.parents.unshift(np);
+      for (var epi = 0; epi < incomingParents.length; epi++) {
+        var chkPhone = String(incomingParents[epi].phone || '').trim();
+        if (existForStu.some(function (ep) { return String(ep.phone || '').trim() === chkPhone; })) {
+          return fail('已存在相同的手机号，不能重复添加');
+        }
+      }
+      if (existForStu.length + incomingParents.length > 6) return fail('每位学生最多绑定 6 位家长');
+      var addedList = [];
+      incomingParents.forEach(function (pItem) {
+        var relCode = pItem.relation || 'OTHER';
+        var np = {
+          id: nextId(), name: String(pItem.name).trim(), phone: String(pItem.phone).trim(),
+          studentId: b.studentId, studentName: stuForP ? stuForP.name : (b.name || b.studentName || ''),
+          gradeId: stuForP ? stuForP.gradeId : b.gradeId, classId: stuForP ? stuForP.classId : b.classId,
+          gradeName: stuForP ? stuForP.gradeName : '', className: stuForP ? stuForP.className : '',
+          studentTypeName: stuForP ? (stuForP.studentTypeName || '') : '',
+          relation: relCode, relationName: pItem.relationName || REL_CODE_MAP[relCode] || relCode || '其他',
+          createTime: nowStr(), status: 'NO_BINDING', statusName: '待认领'
+        };
+        DB.parents.unshift(np);
+        addedList.push(np);
+      });
       persistDB();
-      return ok(np);
+      return ok(addedList.length === 1 ? addedList[0] : addedList);
     }
     if (p === '/api/scParent/updateById') {
       var tp = DB.parents.find(function (x) { return String(x.id) === String(b.id); });
       if (!tp) return fail('未找到家长记录');
-      if (b.phone !== undefined && !/^1\d{10}$/.test(String(b.phone).trim())) return fail('请输入正确的11位手机号');
+      if (b.phone !== undefined) {
+        var nextPh = String(b.phone).trim();
+        if (!/^1[3-9]\d{9}$/.test(nextPh)) return fail('请输入正确的手机号');
+        var dupPeer = DB.parents.some(function (pr) {
+          return String(pr.studentId) === String(tp.studentId) &&
+            String(pr.id) !== String(tp.id) &&
+            String(pr.phone || '').trim() === nextPh;
+        });
+        if (dupPeer) return fail('已存在相同的手机号，不能重复添加');
+        if (nextPh !== String(tp.phone || '').trim()) {
+          tp.status = 'NO_BINDING';
+          tp.statusName = '待认领';
+        }
+      }
       Object.assign(tp, b);
+      if (b.relation) tp.relationName = REL_CODE_MAP[b.relation] || b.relationName || tp.relationName;
       persistDB();
       return ok(tp);
     }
@@ -2232,6 +2373,10 @@
     var s = String(u);
     if (s.charAt(0) === '#') return s;
     if (s.indexOf('file://') === 0) return undefined;
+    if (/^https?:\/\//i.test(s)) {
+      var hi = s.indexOf('#');
+      return hi >= 0 ? s.slice(hi) : undefined;
+    }
     return '#' + (s.charAt(0) === '/' ? s : '/' + s);
   }
   history.pushState = function (s, t, u) { var x = safeUrl(u); try { return x !== undefined ? op.call(history, s, t, x) : op.call(history, s, t); } catch (e) {} };
@@ -2290,7 +2435,7 @@
           sex: r.gender === '女' ? '2' : '1', birthday: r.birthday || null, address: null,
           schoolId: '2094347208544206848', gradeId: g ? g.id : '', gradeName: r.grade || (g ? g.gradeName : ''),
           classId: c ? c.id : '', className: r.className || (c ? c.className : ''),
-          studentTypeName: r.studentType || '走读生', entranceYear: '2024', createTime: now
+          studentTypeName: r.studentType || '走读生', schoolYearStartYear: String(r.schoolYear || '2026'), entranceYear: '2024', createTime: now
         });
         (r.parents || []).slice(0, 5).forEach(function (pr) {
           DB.parents.unshift({
@@ -2300,7 +2445,7 @@
             gradeName: r.grade || '', className: r.className || '',
             studentTypeName: r.studentType || '走读生',
             relation: pr.relation || 'OTHER', relationName: pr.relation || '其他',
-            createTime: now, status: 'WAIT', statusName: '待认领'
+            createTime: now, status: 'NO_BINDING', statusName: '待认领'
           });
         });
       });

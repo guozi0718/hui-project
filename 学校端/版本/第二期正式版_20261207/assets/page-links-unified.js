@@ -210,6 +210,10 @@ window.UnifiedPages={
           "t": "公众号消息推送设置"
         },
         {
+          "id": "school-year",
+          "t": "学年管理"
+        },
+        {
           "id": "op-log",
           "t": "操作日志"
         }
@@ -486,6 +490,14 @@ window.UnifiedPages={
       "owner": "既有功能",
       "url": null,
       "parameters": {},
+      "readiness": "zxh-content-v1"
+    },
+    "school-year": {
+      "title": "学年管理",
+      "owner": "学校端",
+      "url": "org-pages/index.html",
+      "self": false,
+      "parameters": { "page": "academic-years", "embedded": "1" },
       "readiness": "zxh-content-v1"
     },
     "op-log": {

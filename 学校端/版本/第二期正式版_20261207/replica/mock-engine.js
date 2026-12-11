@@ -2393,21 +2393,36 @@
     if (s.indexOf('file://') === 0) return undefined;
     if (/^https?:\/\//i.test(s)) {
       var hi = s.indexOf('#');
-      return hi >= 0 ? s.slice(hi) : undefined;
+      if (hi >= 0) return s.slice(hi);
+      try {
+        var pn = new URL(s).pathname || '';
+        if (pn && pn !== '/' && !/\.html$/i.test(pn) && pn.split('/').filter(Boolean).length === 1) {
+          return '#' + pn;
+        }
+      } catch (e) {}
+      return undefined;
     }
     return '#' + (s.charAt(0) === '/' ? s : '/' + s);
   }
   history.pushState = function (s, t, u) { var x = safeUrl(u); try { return x !== undefined ? op.call(history, s, t, x) : op.call(history, s, t); } catch (e) {} };
   history.replaceState = function (s, t, u) { var x = safeUrl(u); try { return x !== undefined ? or.call(history, s, t, x) : or.call(history, s, t); } catch (e) {} };
 
-  if (!location.hash || location.hash === '#') {
-    var initPage = new URLSearchParams(location.search).get('page');
-    var pageMap = { 'students': '/studentMgmt', 'op-log': '/operationLog' };
-    var targetHash = '#' + (pageMap[initPage] || '/home');
-    try { history.replaceState({}, '', targetHash); } catch (e) { location.hash = targetHash; }
-  }
+  var INITIAL_TARGET_ROUTE = '/home';
+  (function () {
+    var rawH = (location.hash || '').replace(/^#/, '').split('?')[0].replace(/^\/?https?:\/\/[^/]+/, '');
+    if (rawH && rawH.charAt(0) === '/' && rawH !== '/' && rawH !== '/404' && !/\.html$/i.test(rawH)) {
+      INITIAL_TARGET_ROUTE = rawH;
+    } else {
+      var initPage = new URLSearchParams(location.search).get('page');
+      var pageMap = { 'students': '/studentMgmt', 'op-log': '/operationLog', 'grades': '/gradeMgmt', 'classes': '/classMgmt', 'teachers': '/teacherMgmt', 'school-year': '/schoolyearManagement', 'academic-years': '/schoolyearManagement' };
+      INITIAL_TARGET_ROUTE = pageMap[initPage] || '/home';
+      var targetHash = '#' + INITIAL_TARGET_ROUTE;
+      try { op.call(history, {}, '', targetHash); } catch (e) { location.hash = targetHash; }
+    }
+  })();
 
-  // 兜底：Vue 挂载后若落在根路径 / 或 404，自动切到 /home
+  // 兜底：Vue 挂载后若落在根路径 / 或 404，自动切到初始目标路由（如 #/studentMgmt、#/gradeMgmt 或 /home）
+  var _initialRouted = false;
   function ensureValidRoute() {
     try {
       var el = document.getElementById('app');
@@ -2415,7 +2430,11 @@
       var r = app && app.config && app.config.globalProperties && app.config.globalProperties.$router;
       var cur = r && r.currentRoute && r.currentRoute.value;
       if (cur && (cur.path === '/' || cur.path === '/404' || !cur.matched || !cur.matched.length)) {
-        r.replace('/home');
+        var dest = !_initialRouted ? INITIAL_TARGET_ROUTE : '/home';
+        _initialRouted = true;
+        r.replace(dest).catch(function () { r.replace('/home'); });
+      } else if (cur && cur.matched && cur.matched.length && !_initialRouted) {
+        _initialRouted = true;
       }
     } catch (e) {}
   }

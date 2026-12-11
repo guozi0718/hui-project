@@ -1,4 +1,4 @@
-/* 智小徽-学校端 定制功能无损桥接层：常驻 iframe 复用（仅 hidden 隐藏不销毁）、批量导入子页、操作日志实时刷新、学校反馈/家校通知、顶栏待办、左下角原型目录小黄点 */
+/* 智小徽-学校端 定制功能无损桥接层：常驻 iframe 复用（仅 hidden 隐藏不销毁）、年级/班级/教师/学年四菜单合并、学生管理定制保留、操作日志实时刷新、学校反馈/家校通知、顶栏待办、左下角原型目录小黄点 */
 (function () {
   'use strict';
 
@@ -46,18 +46,53 @@
     'op-log': '/operationLog'
   };
 
+  var ROUTE_OVERLAY_MAP = [
+    { match: '/operationLog', kind: 'op-log', src: 'op-log-content.html?page=op-log&content=1', expectedPage: '' },
+    { match: '/gradeMgmt', kind: 'org-grades', src: 'org-pages/index.html?page=grades&embedded=1', expectedPage: 'grades' },
+    { match: '/classMgmt', kind: 'org-classes', src: 'org-pages/index.html?page=classes&embedded=1', expectedPage: 'classes' },
+    { match: '/teacherMgmt', kind: 'org-teachers', src: 'org-pages/index.html?page=teachers&embedded=1', expectedPage: 'teachers' },
+    { match: '/schoolyearManagement', kind: 'org-academic-years', src: 'org-pages/index.html?page=academic-years&embedded=1', expectedPage: 'academic-years' }
+  ];
+
+  var ROUTE_OVERLAY_KINDS = {};
+  ROUTE_OVERLAY_MAP.forEach(function (r) { ROUTE_OVERLAY_KINDS[r.kind] = r; });
+
   function getContentHost() {
-    return document.querySelector('.t-layout__content') ||
-      document.querySelector('main') ||
-      document.body;
+    return document.querySelector('.t-layout__content');
   }
 
+  var _routerHooked = false;
   function getVueRouter() {
     try {
       var el = document.getElementById('app');
       var app = el && (el.__vue_app__ || (el._vnode && el._vnode.appContext));
-      return app && app.config && app.config.globalProperties && app.config.globalProperties.$router;
+      var r = app && app.config && app.config.globalProperties && app.config.globalProperties.$router;
+      if (r && !_routerHooked && typeof r.afterEach === 'function') {
+        _routerHooked = true;
+        r.afterEach(function (to) {
+          if (to && to.path && to.path !== '/') {
+            try { history.replaceState(history.state || {}, '', '#' + to.path); } catch (e) {}
+          }
+          setTimeout(function () {
+            syncRouteOverlay();
+            ensureDemoPop();
+          }, 0);
+        });
+      }
+      return r;
     } catch (e) { return null; }
+  }
+
+  function getCurrentRoutePath() {
+    var r = getVueRouter();
+    var cur = r && r.currentRoute && r.currentRoute.value;
+    if (cur && cur.path && cur.path !== '/' && cur.path !== '/404') {
+      return cur.path;
+    }
+    var rawH = (location.hash || '').replace(/^#/, '').split('?')[0] || '';
+    var h = rawH.replace(/^\/?https?:\/\/[^/]+/, '');
+    if (h && h.charAt(0) !== '/') h = '/' + h;
+    return h || '/home';
   }
 
   function hideLegacyFab(iframe) {
@@ -66,7 +101,7 @@
       if (!doc || doc.getElementById('zxh-hide-fab')) return;
       var st = doc.createElement('style');
       st.id = 'zxh-hide-fab';
-      st.textContent = '.fab, #demo-fab { display: none !important; }';
+      st.textContent = '.fab, #demo-fab, .launcher-wrap, .standalone-launcher { display: none !important; }';
       doc.head.appendChild(st);
     } catch (e) {}
   }
@@ -91,6 +126,8 @@
     if (!host) return;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
 
+    var wasAlreadyActive = (activeKind === kind);
+
     // 仅隐藏其他常驻 iframe，绝不销毁
     Object.keys(overlayPool).forEach(function (k) {
       if (k !== kind && overlayPool[k] && overlayPool[k].wrap) setWrapVisible(overlayPool[k].wrap, false);
@@ -114,9 +151,12 @@
       setWrapVisible(entry.wrap, true);
       if (forceReload) {
         entry.iframe.src = src;
-      } else {
+      } else if (!wasAlreadyActive) {
         hideLegacyFab(entry.iframe);
-        try { entry.iframe.contentWindow.postMessage({ channel: 'zxh-content-v1', type: 'refresh' }, location.origin); } catch (e) {}
+        try {
+          entry.iframe.contentWindow.postMessage({ channel: 'zxh-content-v1', type: 'refresh' }, location.origin);
+          entry.iframe.contentWindow.dispatchEvent(new Event('focus'));
+        } catch (e) {}
       }
     }
     activeKind = kind;
@@ -139,7 +179,7 @@
     }
   });
 
-  // 1. 批量导入恢复原样弹窗（不再拦截「批量导入学生信息」跳转 iframe）
+  // 1. 批量导入恢复原样弹窗（提供含异常场景演示表下载）
   window.__zxhDownloadDemoImportXlsx = function () {
     if (window.__SchoolMockDB && typeof window.__SchoolMockDB.downloadDemoImportXlsx === 'function') {
       window.__SchoolMockDB.downloadDemoImportXlsx();
@@ -147,14 +187,26 @@
     }
   };
 
-  // 2. 路由联动：进入操作日志时显示常驻操作日志 iframe，离开时仅 hidden 隐藏
+  function resolveMatchedRouteOverlay() {
+    if (!getContentHost()) return null;
+    var h = getCurrentRoutePath();
+    for (var i = 0; i < ROUTE_OVERLAY_MAP.length; i++) {
+      var item = ROUTE_OVERLAY_MAP[i];
+      if (h === item.match || h.indexOf(item.match + '/') === 0) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  // 2. 路由联动：进入操作日志 / 年级管理 / 班级管理 / 教师管理 / 学年管理时显示对应常驻 iframe，离开时仅 hidden 隐藏
   function syncRouteOverlay() {
-    var h = location.hash || '';
-    if (h.indexOf('/operationLog') >= 0) {
-      showOverlay('op-log', 'op-log-content.html?page=op-log&content=1', false);
-    } else if (activeKind === 'op-log') {
-      hideAllOverlays();
-    } else if (activeKind === 'batch-import' && h.indexOf('/studentMgmt') < 0) {
+    // 若当前正停留在显式点开的独立自定义菜单（家校通知 / 学校反馈），保持其展示直到用户切换路由菜单
+    if (activeKind === 'school-feedback' || activeKind === 'family-notice') return;
+    var matched = resolveMatchedRouteOverlay();
+    if (matched) {
+      showOverlay(matched.kind, matched.src, false);
+    } else if (ROUTE_OVERLAY_KINDS[activeKind]) {
       hideAllOverlays();
     }
   }
@@ -166,11 +218,26 @@
   }
 
   document.addEventListener('click', function (e) {
-    if (!activeKind) return;
     var inCustom = e.target && e.target.closest && e.target.closest('.zxh-custom-menu-item, #zxh-proto-dot, #zxh-proto-modal, #demo-fab, #demo-pop');
     if (inCustom) return;
     var navClick = e.target && e.target.closest && e.target.closest('.t-menu__item, .t-tabs__nav-item');
-    if (navClick) hideAllOverlays();
+    if (navClick) {
+      var clickedTxt = (navClick.textContent || '').trim();
+      // 若在班级管理子视图（升班与毕业 / 学籍变动记录）中再次点击左侧「班级管理」菜单，自动回到班级管理主列表
+      if (clickedTxt === '班级管理' && overlayPool['org-classes'] && overlayPool['org-classes'].iframe) {
+        try {
+          var curSearch = overlayPool['org-classes'].iframe.contentWindow.location.search || '';
+          if (curSearch.indexOf('page=classes') < 0) {
+            overlayPool['org-classes'].iframe.src = 'org-pages/index.html?page=classes&embedded=1';
+          }
+        } catch (err) {}
+      }
+      if (activeKind === 'school-feedback' || activeKind === 'family-notice') {
+        hideAllOverlays();
+      }
+      setTimeout(syncRouteOverlay, 15);
+      setTimeout(syncRouteOverlay, 90);
+    }
   }, true);
 
   // 3. 在真实左侧菜单「班级评价」之后依序插入「家校通知」「学校反馈」（家校通知在学校反馈前，设备管理在学校反馈后）
@@ -222,7 +289,7 @@
     }
   }
 
-  // 4. 保留顶栏原样式结构：隐藏原「曲水一中」右侧账号块，在其原位置无缝替换为「待办 + 消息通知 + 刘婧老师」
+  // 4. 保留顶栏原样式结构：隐藏原「曲水一中」右侧账号块，在其原位置无缝替换为「演示说明 + 待办 + 消息通知 + 刘婧老师」
   var todoMounted = false;
   function ensureTodoNotify() {
     if (todoMounted || !window.SchoolTodoNotify || document.getElementById('zxh-todo-holder')) return;
@@ -247,12 +314,10 @@
     try { window.SchoolTodoNotify.mount(todoInner, ''); } catch (e) {}
   }
 
-  // 4.5 恢复原「演示说明」浮窗（不展示任何网络相关异常按钮，按当前所在页面动态展示业务说明与必要演示操作）
+  // 4.5 固定于本原型顶栏的「演示说明」浮窗（按当前所在页面动态展示业务说明与必要演示操作）
   var lastDemoKey = '';
   function getDemoSpec() {
-    var rawH = (location.hash || '').replace(/^#/, '').split('?')[0] || '/home';
-    var h = rawH.replace(/^\/?https?:\/\/[^/]+/, '') || '/home';
-    if (h[0] !== '/') h = '/' + h;
+    var h = getCurrentRoutePath();
     if (activeKind === 'school-feedback') {
       return {
         key: 'school-feedback',
@@ -274,6 +339,38 @@
         key: 'op-log',
         t: '操作日志',
         d: '【本校三端留痕】汇聚展示本校学校 Web、教师端、家长端的家校通知与用户反馈写操作流水账（不含草稿/模板、不含「反馈追问」与通知重快照）。\n【5 列无详情框架】列表展示「时间 / 操作人 / 操作类型 / 操作对象 / 变更内容」5 列，无详情弹窗/抽屉，变更内容直接完整换行展示。\n【操作人展示规则】学校 Web 操作人仅展示姓名（不展示来源端）；教师端与家长端展示「姓名（来源端）」（如「王芳（教师端）」「赵先生（家长端）」）。',
+        acts: ''
+      };
+    }
+    if (activeKind === 'org-grades' || /(^|\/)gradeMgmt$/.test(h)) {
+      return {
+        key: 'org-grades',
+        t: '年级管理',
+        d: '【自动生成与序号规则】年级按学校启用学段与学制自动生成，标准年级序号在各学段（小学 / 初中 / 高中）内分别从 1 开始。\n【编辑维护】支持按学段、年级名称筛选与重置；支持编辑年级显示名称及启用/禁用状态，修改后与班级管理、教师管理实时联动。',
+        acts: ''
+      };
+    }
+    if (activeKind === 'org-classes' || /(^|\/)classMgmt$/.test(h)) {
+      return {
+        key: 'org-classes',
+        t: '班级管理',
+        d: '【名称与编号分离】班级名称与班级编号分开维护，名称可随时调整；升班时优先匹配“下一标准年级 + 相同编号”，找不到目标班级时可手动指定。\n【全流程操作】支持新建班级、批量新增班级、编辑与删除（无在读学生时可删除），并支持进入「升班与毕业」与「学籍变动记录」。',
+        acts: ''
+      };
+    }
+    if (activeKind === 'org-teachers' || /(^|\/)teacherMgmt$/.test(h)) {
+      return {
+        key: 'org-teachers',
+        t: '教师管理',
+        d: '【身份自动识别】集中维护教师职务、兼任职务、任教班级与班主任班级，系统根据班级关系自动标识「班主任」「任教老师」身份。\n【维护与导入导出】支持按姓名/手机号、状态、职务、关联年级/班级筛选，支持新增/编辑教师、职务设置、批量导入教师及导出 CSV。',
+        acts: ''
+      };
+    }
+    if (activeKind === 'org-academic-years' || /(^|\/)schoolyearManagement$/.test(h)) {
+      return {
+        key: 'org-academic-years',
+        t: '学年管理',
+        d: '【学年边界与自动接续】清晰展示当前学年起止日期及下一学年开始日（由当前学年结束日次日自动生成）。\n【日期调整】支持点击「调整学年日期」维护当前学年边界并实时更新学年列表。',
         acts: ''
       };
     }
@@ -304,7 +401,7 @@
     if (/(^|\/)studentMgmt$/.test(h)) {
       return {
         key: 'studentMgmt',
-        t: '学生管理（第二期）',
+        t: '学生管理',
         d: '【新增学生与家长添加防重校验】1. 新增学生或添加家长时，同一学生填写多个家长使用相同手机号，提交提示「家长手机号不能重复」；2. 新增学生时，若学生姓名、归属学年、年级、班级均与已有在读学生一致且家长手机号不一致，弹出「重复确认」弹窗（确认后按新学生创建）；3. 在读学生列表「家长管理」列点击「添加」时，若与该学生已有家长手机号一致，提交提示「已存在相同的手机号，不能重复添加」。\n【批量导入学生信息】点击「批量导入学生信息」打开原样弹窗，下载的「学生信息模板.xlsx」（22 列）与导入后下载的「（年-月-日时间）错误数据.xlsx」（23 列，末列为异常原因）均已将原“年级班级”列拆分为独立的「年级」（B 列）与「班级」（C 列）两列。',
         acts: '<button type="button" onclick="window.__zxhDownloadDemoImportXlsx()">下载含异常演示表.xlsx</button>'
       };
@@ -316,16 +413,6 @@
       acts: ''
     };
   }
-
-  window.__zxhBatchDemo = function (actionType) {
-    var entry = overlayPool['batch-import'];
-    if (entry && entry.iframe && entry.iframe.contentWindow) {
-      try {
-        entry.iframe.contentWindow.postMessage({ channel: 'zxh-batch-import', type: actionType || 'load-demo' }, location.origin);
-      } catch (e) {}
-    }
-  };
-  window.__zxhLoadBatchDemo = function () { window.__zxhBatchDemo('load-demo'); };
 
   window.renderDemo = function () {
     if (!window.demoPanelRender) return;
@@ -379,7 +466,8 @@
     } else {
       location.hash = '#' + target;
     }
-    if (id === 'op-log') setTimeout(syncRouteOverlay, 80);
+    setTimeout(syncRouteOverlay, 25);
+    setTimeout(syncRouteOverlay, 100);
   }
 
   function flattenLeafs(nodes, out) {
@@ -395,7 +483,8 @@
     if (existing) { existing.remove(); return; }
     var menu = (window.UnifiedPages && window.UnifiedPages.menu) || [];
     var groupsHtml = menu.map(function (g) {
-      var leafs = g.c && g.c.length ? flattenLeafs(g.c, []) : [{ id: g.id, t: g.t }];
+      var leafs = g.c && g.c.length ? flattenLeafs(g.c, []) : [{ id: g.id, t: n => n.t }];
+      if (!g.c || !g.c.length) leafs = [{ id: g.id, t: g.t }];
       return '<div style="margin-bottom:14px">' +
         '<div style="font-size:13px;font-weight:600;color:#14263d;margin-bottom:8px;padding-left:8px;border-left:3px solid #01a239">' + g.t + '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
@@ -446,6 +535,6 @@
     ensureProtoDot();
     maybeOpenInitCustom();
     syncRouteOverlay();
-  }, 500);
+  }, 300);
   window.addEventListener('beforeunload', function () { clearInterval(_watch); });
 })();

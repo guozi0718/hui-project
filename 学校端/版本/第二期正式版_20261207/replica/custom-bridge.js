@@ -179,11 +179,17 @@
     }
   });
 
-  // 1. 批量导入恢复原样弹窗（提供含异常场景演示表下载）
+  // 1. 批量导入恢复原样弹窗（提供含异常场景演示表下载） & 班级放学出口业务异常一键模拟
   window.__zxhDownloadDemoImportXlsx = function () {
     if (window.__SchoolMockDB && typeof window.__SchoolMockDB.downloadDemoImportXlsx === 'function') {
       window.__SchoolMockDB.downloadDemoImportXlsx();
       showToast('已下载含异常场景的演示导入表（可直接上传测试）');
+    }
+  };
+  window.__zxhSimExitScenario = function (kind) {
+    if (window.__SchoolMockDB && typeof window.__SchoolMockDB.simulateExitScenario === 'function') {
+      var msg = window.__SchoolMockDB.simulateExitScenario(kind);
+      if (msg) showToast(msg);
     }
   };
 
@@ -292,7 +298,7 @@
   // 4. 保留顶栏原样式结构：隐藏原「曲水一中」右侧账号块，在其原位置无缝替换为「演示说明 + 待办 + 消息通知 + 刘婧老师」
   var todoMounted = false;
   function ensureTodoNotify() {
-    if (todoMounted || !window.SchoolTodoNotify || document.getElementById('zxh-todo-holder')) return;
+    if (!window.SchoolTodoNotify || document.getElementById('zxh-todo-holder')) return;
     var origRight = document.querySelector('header > section > section > div') ||
       document.querySelector('header .t-head-menu__inner > div:last-child');
     var parentBox = origRight ? origRight.parentElement : document.querySelector('header.t-layout__header, .t-head-menu__inner, header');
@@ -382,12 +388,20 @@
         acts: ''
       };
     }
+    if (/(^|\/)equipmentMgmt$/.test(h)) {
+      return {
+        key: 'equipmentMgmt',
+        t: '设备管理（第二期）',
+        d: '【新增联动分组列】在「安装位置」左侧新增「联动分组」列（示例展示：学校大门 / 学校小门 / 学校门口）；一个联动分组可对应 1 个或多个安装位置（示例安装位置：学校大门 / 学校小门）。\n【与放学出口实时联动】具备播报/显示能力的设备（LED播放盒、接送播报音箱、电子班牌）按有效的「联动分组 - 安装位置」去重组合，生成「放学设置 → 班级放学出口设置」中的可选放学出口；无联动分组/安装位置或非播报显示设备（如摄像头、RFID读写主机）不单独生成放学出口。',
+        acts: '<button type="button" onclick="window.__zxhSimExitScenario(\'reset\')">恢复默认设备与出口数据</button>'
+      };
+    }
     if (/(^|\/)transportSettings$/.test(h)) {
       return {
         key: 'transportSettings',
         t: '放学设置（第二期）',
-        d: '【放学触发设置】当教师端未主动点击放学时，同一班级学生打卡人数达到设定人数（1-100 整数，支持滑动选择与手动输入，输入小数自动去掉小数变为整数，无效数字输入无效），表示该班级正在放学；仅在各班排班考勤时段的下课时间后至对应时段的离校时间截止前生效。\n【播报时间段】不论教师点击放学、触发放学或自动放学，均仅在设置的播报时间段内可播报显示接送信息，时段外均不可播报显示（待机显示永远例外）。',
-        acts: ''
+        d: '【班级放学出口设置（第二期新增）】\n• 出口来源与粒度：取设备管理中播报/显示设备的「联动分组 - 安装位置」组合生成可选放学出口；单个班级对应 1 个出口，支持单班下拉直选、整年级一键统一设置，以及右上「整体/批量设置出口」弹窗（既可全校/部分年级/部分班级统一设到 1 个出口，也可添加多条出口规则一次分流设置到多个出口），随页面底部【保存】统一提交后实时生效。\n• 默认兜底播报机制：支持一键筛选「未设置」与「配置失效」班级便于核对遗漏；未补齐前触发放学时，均正常生成放学记录并按「默认兜底出口」（默认全部可用出口同步播报，也可指定单一出口）下发播报显示。\n【异常场景处理规则】\n1. 班级被删除：自动从放学出口列表移除并清理孤儿绑定，历史放学记录快照保留；\n2. 新增班级未设置：自动同步进入列表标橙「未设置」，保存前放学按默认兜底出口播报；\n3. 年级/班级被停用：不在当前在用配置列表展示，底层保留映射，重新启用后原出口仍有效则自动恢复、已失效则标红「配置失效」；\n4. 设备解绑或联动分组/安装位置变更：原出口组合消失时关联班级自动标红「配置失效」，放学走默认兜底出口；\n5. 出口下无播报/显示设备（仅剩RFID/摄像头）：不作为有效出口，原关联班级标红「配置失效」；\n6. 出口设备离线：绑定关系仍有效（不判失效），展示「设备离线」提醒；\n7. 指定兜底出口自身失效：自动回退为「全部可用出口同步播报（默认）」并红字提示；\n8. 全校无可用出口设备：选择器置灰提示空态，放学记录照常生成；\n9. 年级/班级改名：按稳定班级 ID 关联，改名后出口配置无缝保留。\n【触发与播报时段】触发人数支持 1-100 整数滑动或输入；所有放学方式均仅在设置的播报时段内播报显示（待机显示永远例外）。',
+        acts: '<button type="button" onclick="window.__zxhSimExitScenario(\'class_deleted\')">模拟：班级被删除</button><button type="button" onclick="window.__zxhSimExitScenario(\'class_added\')">模拟：新增未设置班级</button><button type="button" onclick="window.__zxhSimExitScenario(\'exit_invalid\')">模拟：出口变更致配置失效</button><button type="button" onclick="window.__zxhSimExitScenario(\'device_offline\')">模拟：出口设备离线</button><button type="button" onclick="window.__zxhSimExitScenario(\'no_exits\')">模拟：全校无可用出口</button><button type="button" onclick="window.__zxhSimExitScenario(\'reset\')">恢复默认数据</button>'
       };
     }
     if (/(^|\/)dismissalRecord$/.test(h)) {

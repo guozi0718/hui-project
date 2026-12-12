@@ -265,6 +265,145 @@
   function persistDB() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) {}
   }
+  function buildDefaultPhase2Devices() {
+    return [
+      { id: 'DEV-201', deviceCategory: 'LED播放盒', deviceName: 'LED播放盒', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: 'LD6755876', linkageGroupId: 'GRP-MAIN', linkageGroupName: '学校大门', installationLocation: '学校大门', softwareVersion: 'V2.4.1', lastOnlineTime: '2026-12-11 08:15:20' },
+      { id: 'DEV-202', deviceCategory: '接送播报音箱', deviceName: '接送播报音箱', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: 'SP8820191', linkageGroupId: 'GRP-MAIN', linkageGroupName: '学校大门', installationLocation: '学校大门', softwareVersion: 'V1.8.0', lastOnlineTime: '2026-12-11 08:15:18' },
+      { id: 'DEV-203', deviceCategory: 'RFID一体式读写主机', deviceName: 'RFID一体式读写主机', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: '0826AE115C17', linkageGroupId: 'GRP-MAIN', linkageGroupName: '学校大门', installationLocation: '学校大门', softwareVersion: 'V3.1.2', lastOnlineTime: '2026-12-11 08:10:05' },
+      { id: 'DEV-204', deviceCategory: 'LED播放盒', deviceName: 'LED播放盒', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: 'LA1261394', linkageGroupId: 'GRP-SIDE', linkageGroupName: '学校小门', installationLocation: '学校小门', softwareVersion: 'V2.4.1', lastOnlineTime: '2026-12-11 08:12:44' },
+      { id: 'DEV-205', deviceCategory: '接送播报音箱', deviceName: '接送播报音箱', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: 'SP8820192', linkageGroupId: 'GRP-SIDE', linkageGroupName: '学校小门', installationLocation: '学校小门', softwareVersion: 'V1.8.0', lastOnlineTime: '2026-12-11 08:12:40' },
+      { id: 'DEV-206', deviceCategory: 'LED播放盒', deviceName: 'LED播放盒', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: 'LD6755901', linkageGroupId: 'GRP-GATE', linkageGroupName: '学校门口', installationLocation: '学校大门', softwareVersion: 'V2.4.1', lastOnlineTime: '2026-12-11 08:16:02' },
+      { id: 'DEV-207', deviceCategory: '电子班牌', deviceName: '电子班牌', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: '5M52629000569458', linkageGroupId: 'GRP-GATE', linkageGroupName: '学校门口', installationLocation: '学校小门', softwareVersion: 'V4.0.3', lastOnlineTime: '2026-12-11 08:14:33' },
+      { id: 'DEV-208', deviceCategory: 'RFID一体式读写主机', deviceName: 'RFID一体式读写主机', onlineStatus: 'OFFLINE', onlineStatusName: '离线', deviceCode: '0826AE114BF9', linkageGroupId: 'GRP-SIDE', linkageGroupName: '学校小门', installationLocation: '学校小门', softwareVersion: 'V3.1.0', lastOnlineTime: '2026-12-09 18:21:46' },
+      { id: 'DEV-209', deviceCategory: '摄像头', deviceName: '摄像头', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: '34020000001320000002', linkageGroupId: '', linkageGroupName: '', installationLocation: '学校大门', softwareVersion: 'V5.2.0', lastOnlineTime: '2026-12-11 07:55:10' }
+    ];
+  }
+  function isBroadcastOutputDevice(dev) {
+    var cat = String((dev && (dev.deviceCategory || dev.deviceName)) || '');
+    return /LED|播放盒|音箱|音响|电子班牌|班牌|播报/.test(cat);
+  }
+  function buildAvailableDismissalExits(devices) {
+    var map = {};
+    var list = [];
+    (devices || []).forEach(function (d) {
+      if (!isBroadcastOutputDevice(d)) return;
+      var grp = String(d.linkageGroupName || '').trim();
+      var loc = String(d.installationLocation || '').trim();
+      if (!grp || !loc || grp === '--' || loc === '--') return;
+      var key = grp + '::' + loc;
+      if (!map[key]) {
+        map[key] = {
+          exitKey: key,
+          linkageGroupId: d.linkageGroupId || grp,
+          linkageGroupName: grp,
+          installationLocation: loc,
+          label: grp + ' - ' + loc,
+          deviceCount: 0,
+          onlineCount: 0,
+          devices: []
+        };
+        list.push(map[key]);
+      }
+      map[key].deviceCount++;
+      if (d.onlineStatus === 'ONLINE') map[key].onlineCount++;
+      map[key].devices.push({ id: d.id, deviceName: d.deviceName, deviceCode: d.deviceCode, onlineStatus: d.onlineStatus });
+    });
+    list.forEach(function (ex) {
+      ex.allOffline = ex.deviceCount > 0 && ex.onlineCount === 0;
+      ex.partialOffline = ex.onlineCount > 0 && ex.onlineCount < ex.deviceCount;
+    });
+    return list;
+  }
+  function getActiveGradesAndClassesForExit() {
+    var activeGrades = (DB.grades || []).filter(function (g) {
+      return !g.disabled && g.status !== 'DISABLED';
+    });
+    var result = [];
+    activeGrades.forEach(function (g) {
+      var rawGName = String(g.gradeName || g.name || g.gradeTypeName || '').trim();
+      var gDisplay = (/^\d+$/.test(rawGName) && g.gradeTypeName) ? g.gradeTypeName : (rawGName || g.gradeTypeName || '未命名年级');
+      var clsList = (DB.classes || []).filter(function (c) {
+        return String(c.gradeId) === String(g.id) && !c.disabled && c.status !== 'DISABLED';
+      }).map(function (c) {
+        var rawCName = String(c.className || c.name || '').trim();
+        var cDisplay = /^\d+$/.test(rawCName) ? (rawCName + '班') : (rawCName || '未命名班级');
+        return {
+          classId: String(c.id),
+          className: cDisplay,
+          rawClassName: rawCName,
+          classNo: c.classNo || '',
+          gradeId: String(g.id),
+          gradeName: gDisplay
+        };
+      });
+      if (clsList.length > 0) {
+        result.push({
+          gradeId: String(g.id),
+          gradeName: gDisplay,
+          educationSection: g.educationSection || '',
+          standardNo: g.standardNo || '',
+          classes: clsList
+        });
+      }
+    });
+    return result;
+  }
+  function buildDefaultClassExitBindings(gradeGroups) {
+    var bindings = {};
+    var snapshots = {};
+    (gradeGroups || []).forEach(function (gg) {
+      gg.classes.forEach(function (cls, idx) {
+        if (gg.gradeName === '二年级' || gg.gradeName === '三年级') {
+          bindings[cls.classId] = '学校小门::学校小门';
+          snapshots[cls.classId] = '学校小门 - 学校小门';
+        } else if (gg.gradeName === '四年级' || gg.gradeName === '五年级' || gg.gradeName === '六年级') {
+          bindings[cls.classId] = '学校大门::学校大门';
+          snapshots[cls.classId] = '学校大门 - 学校大门';
+        } else if (gg.gradeName === '初一') {
+          // 留最后一个班作为“未设置”示例，其余分流到学校门口的两个不同安装位置
+          if (idx === gg.classes.length - 1) return;
+          var k = idx < 2 ? '学校门口::学校大门' : '学校门口::学校小门';
+          bindings[cls.classId] = k;
+          snapshots[cls.classId] = k.replace('::', ' - ');
+        } else if (gg.gradeName === '初二') {
+          bindings[cls.classId] = '学校门口::学校大门';
+          snapshots[cls.classId] = '学校门口 - 学校大门';
+        }
+        // 高一默认保留为“未设置”示例，方便一键查看“未设置”快捷筛选
+      });
+    });
+    return { bindings: bindings, snapshots: snapshots };
+  }
+  function ensurePhase2ExitData() {
+    if (!Array.isArray(DB.devices) || !DB.devices.length || !DB.devices.some(function (d) { return d.linkageGroupName !== undefined; })) {
+      DB.devices = buildDefaultPhase2Devices();
+    }
+    if (!DB.pickupSetting || typeof DB.pickupSetting !== 'object') {
+      DB.pickupSetting = snapData('GET|/api/pickupSetting/detail', {});
+    }
+    var gradeGroups = getActiveGradesAndClassesForExit();
+    if (!DB.pickupSetting.classExitBindings || typeof DB.pickupSetting.classExitBindings !== 'object') {
+      var def = buildDefaultClassExitBindings(gradeGroups);
+      DB.pickupSetting.classExitBindings = def.bindings;
+      DB.pickupSetting.classExitSnapshots = def.snapshots;
+    }
+    if (!DB.pickupSetting.classExitSnapshots || typeof DB.pickupSetting.classExitSnapshots !== 'object') {
+      DB.pickupSetting.classExitSnapshots = {};
+    }
+    if (!DB.pickupSetting.fallbackExitKey) {
+      DB.pickupSetting.fallbackExitKey = 'ALL_EXITS';
+    }
+    // 自动清理已被删除班级的孤儿出口绑定（已停用班级保留底层映射不清理）
+    var allExistingClassIds = {};
+    (DB.classes || []).forEach(function (c) { allExistingClassIds[String(c.id)] = true; });
+    Object.keys(DB.pickupSetting.classExitBindings).forEach(function (cid) {
+      if (!allExistingClassIds[String(cid)]) {
+        delete DB.pickupSetting.classExitBindings[cid];
+        delete DB.pickupSetting.classExitSnapshots[cid];
+      }
+    });
+  }
+  try { ensurePhase2ExitData(); } catch (e) {}
 
   // ---------- 通用筛选 + 分页 ----------
   function filterList(list, params, rules) {
@@ -764,6 +903,10 @@
       var delC = DB.classes.find(function (c) { return String(c.id) === String(tailId); });
       if (delC && Number(delC.studentNumber || 0) > 0) return fail('该班级仍有在读学生，请先转班后再删除');
       DB.classes = DB.classes.filter(function (c) { return String(c.id) !== String(tailId); });
+      if (DB.pickupSetting && DB.pickupSetting.classExitBindings) {
+        delete DB.pickupSetting.classExitBindings[String(tailId)];
+        if (DB.pickupSetting.classExitSnapshots) delete DB.pickupSetting.classExitSnapshots[String(tailId)];
+      }
       persistDB();
       return ok(true);
     }
@@ -1370,9 +1513,60 @@
       persistDB();
       return ok(true);
     }
-    if (p === '/api/pickupSetting/detail') return ok(DB.pickupSetting);
+    if (p === '/api/deviceManage/getDeviceInfoList') {
+      ensurePhase2ExitData();
+      var devCond = Object.assign({}, params, b.condition || {});
+      var devFiltered = filterList(DB.devices, devCond, [
+        { param: 'deviceCode', field: ['deviceCode', 'deviceName', 'linkageGroupName', 'installationLocation'], type: 'like' }
+      ]);
+      return ok(paginate(devFiltered, params));
+    }
+    if (p === '/api/pickupSetting/exitContext') {
+      ensurePhase2ExitData();
+      var exits = buildAvailableDismissalExits(DB.devices);
+      var gradeGroups = getActiveGradesAndClassesForExit();
+      return ok({
+        exits: exits,
+        gradeGroups: gradeGroups,
+        classExitBindings: DB.pickupSetting.classExitBindings || {},
+        classExitSnapshots: DB.pickupSetting.classExitSnapshots || {},
+        fallbackExitKey: DB.pickupSetting.fallbackExitKey || 'ALL_EXITS',
+        fallbackExitSnapshot: DB.pickupSetting.fallbackExitSnapshot || ''
+      });
+    }
+    if (p === '/api/pickupSetting/detail') {
+      ensurePhase2ExitData();
+      return ok(Object.assign({}, DB.pickupSetting, {
+        exits: buildAvailableDismissalExits(DB.devices),
+        gradeGroups: getActiveGradesAndClassesForExit()
+      }));
+    }
     if (p === '/api/pickupSetting/save') {
-      DB.pickupSetting = Object.assign({}, DB.pickupSetting, b);
+      ensurePhase2ExitData();
+      var availExits = buildAvailableDismissalExits(DB.devices);
+      var exitLabelMap = {};
+      availExits.forEach(function (ex) { exitLabelMap[ex.exitKey] = ex.label; });
+      var nextPayload = Object.assign({}, b);
+      delete nextPayload.exits;
+      delete nextPayload.gradeGroups;
+      if (nextPayload.classExitBindings && typeof nextPayload.classExitBindings === 'object') {
+        var nextSnaps = Object.assign({}, DB.pickupSetting.classExitSnapshots || {});
+        Object.keys(nextPayload.classExitBindings).forEach(function (cid) {
+          var ek = nextPayload.classExitBindings[cid];
+          if (ek && exitLabelMap[ek]) {
+            nextSnaps[cid] = exitLabelMap[ek];
+          } else if (!ek) {
+            delete nextSnaps[cid];
+          }
+        });
+        nextPayload.classExitSnapshots = nextSnaps;
+      }
+      if (nextPayload.fallbackExitKey && nextPayload.fallbackExitKey !== 'ALL_EXITS' && exitLabelMap[nextPayload.fallbackExitKey]) {
+        nextPayload.fallbackExitSnapshot = exitLabelMap[nextPayload.fallbackExitKey];
+      } else if (nextPayload.fallbackExitKey === 'ALL_EXITS') {
+        nextPayload.fallbackExitSnapshot = '';
+      }
+      DB.pickupSetting = Object.assign({}, DB.pickupSetting, nextPayload);
       persistDB();
       return ok(DB.pickupSetting);
     }
@@ -2547,6 +2741,72 @@
     get db() { return DB; },
     persist: persistDB,
     recordFinishSchool: recordFinishSchool,
+    simulateExitScenario: function (scenario) {
+      ensurePhase2ExitData();
+      var msg = '';
+      if (scenario === 'reset') {
+        var fresh = buildInitialDB();
+        DB.grades = fresh.grades;
+        DB.classes = fresh.classes;
+        DB.devices = buildDefaultPhase2Devices();
+        var gg = getActiveGradesAndClassesForExit();
+        var def = buildDefaultClassExitBindings(gg);
+        DB.pickupSetting.classExitBindings = def.bindings;
+        DB.pickupSetting.classExitSnapshots = def.snapshots;
+        DB.pickupSetting.fallbackExitKey = 'ALL_EXITS';
+        DB.pickupSetting.fallbackExitSnapshot = '';
+        msg = '已恢复标准设备列表与班级放学出口初始配置';
+      } else if (scenario === 'class_deleted') {
+        // 模拟已配置出口的「三年级2班」在班级管理被删除
+        var targetCls = (DB.classes || []).find(function (c) { return !c.disabled && c.status !== 'DISABLED' && c.gradeName === '三年级' && c.className === '2班'; }) ||
+          (DB.classes || []).find(function (c) { return !c.disabled && c.status !== 'DISABLED' && DB.pickupSetting.classExitBindings[String(c.id)]; });
+        if (targetCls) {
+          var delLabel = (targetCls.gradeName || '') + (targetCls.className || '');
+          DB.classes = DB.classes.filter(function (c) { return String(c.id) !== String(targetCls.id); });
+          delete DB.pickupSetting.classExitBindings[String(targetCls.id)];
+          delete DB.pickupSetting.classExitSnapshots[String(targetCls.id)];
+          msg = '已模拟班级被删除：「' + delLabel + '」已从放学出口设置列表自动移除并清理历史绑定';
+        } else {
+          msg = '当前已无更多可模拟删除的示例班级，可先点击「恢复默认数据」';
+        }
+      } else if (scenario === 'class_added') {
+        var g6 = (DB.grades || []).find(function (g) { return g.gradeName === '六年级' && !g.disabled; }) || DB.grades[2];
+        var existNew = (DB.classes || []).some(function (c) { return String(c.gradeId) === String(g6.id) && c.className === '3班'; });
+        var newCName = existNew ? ('新' + Math.floor(Math.random() * 9 + 4) + '班') : '3班';
+        var newCid = 'SIM-CLS-' + Date.now();
+        DB.classes.push({
+          id: newCid, schoolId: '2094347208544206848', gradeId: g6.id, gradeName: g6.gradeName,
+          className: newCName, name: newCName, classNo: '09', studentNumber: '0', status: 'ENABLED', disabled: false
+        });
+        msg = '已模拟新增班级：「' + g6.gradeName + newCName + '」同步进入列表并标记为“未设置”，保存前放学按默认兜底出口播报';
+      } else if (scenario === 'exit_invalid') {
+        // 模拟运营后台将「学校小门 - 学校小门」的播报/显示设备变更位置或解绑，导致原绑定该出口的二、三年级班级变为“配置失效”
+        DB.devices.forEach(function (d) {
+          if (d.linkageGroupName === '学校小门' && d.installationLocation === '学校小门' && isBroadcastOutputDevice(d)) {
+            d.installationLocation = '学校北门';
+          }
+        });
+        msg = '已模拟出口设备安装位置变更（学校小门→学校北门）：原绑定「学校小门 - 学校小门」的班级已标红提示“配置失效”，放学自动走默认兜底出口';
+      } else if (scenario === 'device_offline') {
+        DB.devices.forEach(function (d) {
+          if (d.linkageGroupName === '学校大门' && d.installationLocation === '学校大门' && isBroadcastOutputDevice(d)) {
+            d.onlineStatus = 'OFFLINE';
+            d.onlineStatusName = '离线';
+          }
+        });
+        msg = '已模拟「学校大门 - 学校大门」播报/显示设备离线：出口绑定仍有效（非配置失效），并展示“设备离线”状态提醒';
+      } else if (scenario === 'no_exits') {
+        DB.devices.forEach(function (d) {
+          if (isBroadcastOutputDevice(d)) {
+            d.linkageGroupName = '';
+          }
+        });
+        msg = '已模拟全校暂无可用放学出口（播报/显示设备均未分配联动分组）：放学记录照常生成，待设备配置后即可绑定出口';
+      }
+      persistDB();
+      try { window.dispatchEvent(new CustomEvent('zxh-pickup-exit-refresh', { detail: { scenario: scenario, message: msg } })); } catch (e) {}
+      return msg;
+    },
     downloadDemoImportXlsx: function () {
       var blob = buildStudentImportXlsx(buildDemoImportRows(), false);
       var url = URL.createObjectURL(blob);

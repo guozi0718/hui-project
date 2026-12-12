@@ -59581,16 +59581,72 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
       Ua9 = { key: 1, class: "current-org" };
       Fa7 = { class: "org-value" };
       ja7 = { __name: "studentTransferForm", emits: ["change"], setup(o10, { expose: t7, emit: r10 }) {
+        const _stageMap = { KINDERGARTEN: "\u5E7C\u513F\u56ED", PRIMARY: "\u5C0F\u5B66", JUNIOR_HIGH: "\u521D\u4E2D", HIGH: "\u9AD8\u4E2D" };
+        const _resolveStage = (gObj, fbSec, fbName) => {
+          const sec = String((gObj && gObj.educationSection) || fbSec || "").trim();
+          const nm = String((gObj && (gObj.gradeName || gObj.name || gObj.label)) || fbName || "").trim();
+          let s = sec;
+          if (!s) {
+            if (/\u9AD8[\u4E00\u4E8C\u4E09]|\u5341[\u4E00\u4E8C]?\u5E74\u7EA7/.test(nm)) s = "HIGH";
+            else if (/\u521D[\u4E00\u4E8C\u4E09]|[\u4E03\u516B\u4E5D]\u5E74\u7EA7/.test(nm)) s = "JUNIOR_HIGH";
+            else if (/\u5C0F\u73ED|\u4E2D\u73ED|\u5927\u73ED|\u6258\u73ED|\u5E7C\u513F/.test(nm)) s = "KINDERGARTEN";
+            else if (nm) s = "PRIMARY";
+          }
+          const noMap = { "\u6258\u73ED": 1, "\u5C0F\u73ED": 1, "\u4E2D\u73ED": 2, "\u5927\u73ED": 3, "\u4E00\u5E74\u7EA7": 1, "1": 1, "\u4E8C\u5E74\u7EA7": 2, "2": 2, "\u4E09\u5E74\u7EA7": 3, "3": 3, "\u56DB\u5E74\u7EA7": 4, "4": 4, "\u4E94\u5E74\u7EA7": 5, "5": 5, "\u516D\u5E74\u7EA7": 6, "6": 6, "\u521D\u4E00": 1, "\u4E03\u5E74\u7EA7": 1, "\u521D\u4E8C": 2, "\u516B\u5E74\u7EA7": 2, "\u521D\u4E09": 3, "\u4E5D\u5E74\u7EA7": 3, "\u9AD8\u4E00": 1, "\u9AD8\u4E8C": 2, "\u9AD8\u4E09": 3 };
+          const stdNo = Math.max(1, Number((gObj && gObj.standardNo) || noMap[nm] || 1) || 1);
+          return { section: s, sectionName: (gObj && gObj.educationSectionName) || _stageMap[s] || "", stdNo };
+        };
+        const _allGrades = te([]), _batchRows = te([]), _curStartYear = te(2026);
         const e10 = on2({ gradeId: "", classId: "" }), n9 = { gradeId: [{ required: true, message: "\u8BF7\u9009\u62E9\u76EE\u6807\u5E74\u7EA7", trigger: "change" }], classId: [{ required: true, message: "\u8BF7\u9009\u62E9\u76EE\u6807\u73ED\u7EA7", trigger: "change" }] }, l14 = te(false), c14 = te("batch"), i13 = te([]), p11 = te({}), x20 = M(() => {
           const f14 = p11.value;
           if (!f14) return "--";
-          const d15 = f14.gradeName || "", y18 = f14.className || "";
-          return !d15 && !y18 ? "--" : `${d15}${y18}`;
-        }), I21 = te([]), O15 = te([]), A20 = () => Y16(this, null, function* () {
-          const f14 = yield cr4({ url: "/scGrade/listNotDisabled", method: "get" });
+          const d15 = f14.gradeName || "", y18 = f14.className || "", ey = f14.entranceYear ? `\uFF08${f14.entranceYear}\u7EA7\uFF09` : "";
+          return !d15 && !y18 ? "--" : `${d15}${y18}${ey}`;
+        }), I21 = te([]), O15 = te([]), _crossHint = M(() => {
+          if (!e10.gradeId) return "";
+          const tg = _allGrades.value.find((g) => String(g.id) === String(e10.gradeId)) || I21.value.find((g) => String(g.value) === String(e10.gradeId));
+          if (!tg) return "";
+          const tInfo = _resolveStage(tg, tg.educationSection, tg.gradeName || tg.name || tg.label);
+          if (!tInfo.section) return "";
+          if (c14.value === "single") {
+            const stu = p11.value || {};
+            const sg = _allGrades.value.find((g) => String(g.id) === String(stu.gradeId));
+            const sInfo = _resolveStage(sg, stu.educationSection, stu.gradeName);
+            if (!sInfo.section || sInfo.section === tInfo.section) return "";
+            const sy = Number(stu.schoolYearStartYear || _curStartYear.value || 2026) || 2026;
+            const newEy = String(sy - (tInfo.stdNo - 1));
+            const oldEyTxt = stu.entranceYear ? `${stu.entranceYear}\u7EA7` : "\u539F\u5165\u5B66\u7EA7";
+            return `\u8DE8\u5B66\u6BB5\u8F6C\u73ED\uFF08${sInfo.sectionName} \u2192 ${tInfo.sectionName}\uFF09\uFF1A\u786E\u8BA4\u8F6C\u73ED\u540E\uFF0C\u5165\u5B66\u7EA7\u5C06\u7531 ${oldEyTxt} \u81EA\u52A8\u91CD\u65B0\u8BA1\u7B97\u4E3A ${newEy}\u7EA7\u3002`;
+          }
+          const rows = _batchRows.value || [];
+          const crossRows = rows.filter((stu) => {
+            const sg = _allGrades.value.find((g) => String(g.id) === String(stu.gradeId));
+            const sInfo = _resolveStage(sg, stu.educationSection, stu.gradeName);
+            return Boolean(sInfo.section && sInfo.section !== tInfo.section);
+          });
+          if (!crossRows.length) return "";
+          const sy = Number((crossRows[0] && crossRows[0].schoolYearStartYear) || _curStartYear.value || 2026) || 2026;
+          const newEy = String(sy - (tInfo.stdNo - 1));
+          const total = i13.value.length || rows.length;
+          return crossRows.length === total
+            ? `\u68C0\u6D4B\u5230\u8DE8\u5B66\u6BB5\u8F6C\u73ED\uFF08\u5171 ${crossRows.length} \u4EBA\uFF0C\u8F6C\u5165${tInfo.sectionName}\uFF09\uFF1A\u786E\u8BA4\u8F6C\u73ED\u540E\uFF0C\u5165\u5B66\u7EA7\u5C06\u81EA\u52A8\u91CD\u65B0\u8BA1\u7B97\u4E3A ${newEy}\u7EA7\u3002`
+            : `\u6240\u9009\u5B66\u751F\u4E2D\u542B\u8DE8\u5B66\u6BB5\u8F6C\u73ED ${crossRows.length} \u4EBA\uFF08\u8F6C\u5165${tInfo.sectionName}\uFF09\uFF0C\u5165\u5B66\u7EA7\u5C06\u81EA\u52A8\u91CD\u65B0\u8BA1\u7B97\u4E3A ${newEy}\u7EA7\uFF1B\u5176\u4F59\u540C\u5B66\u6BB5 ${total - crossRows.length} \u4EBA\u5165\u5B66\u7EA7\u4FDD\u6301\u4E0D\u53D8\u3002`;
+        }), A20 = () => Y16(this, null, function* () {
+          const [f14, allRes] = yield Promise.all([
+            cr4({ url: "/scGrade/listNotDisabled", method: "get" }),
+            cr4({ url: "/scGrade/list", method: "get" })
+          ]);
+          if (allRes && allRes.code === "00000" && Array.isArray(allRes.data)) {
+            _allGrades.value = allRes.data;
+            const syFromG = allRes.data[0] && allRes.data[0].currentSchoolYearStartYear;
+            if (syFromG) _curStartYear.value = Number(syFromG) || 2026;
+          }
           if (!f14) return;
           const { code: d15, data: y18 } = f14;
-          d15 === "00000" ? I21.value = (y18 || []).map((P21) => ({ label: P21.disabled ? `${P21.name}\uFF08\u5DF2\u505C\u7528\uFF09` : P21.name, value: P21.id, disabled: P21.disabled || false })) : I21.value = [];
+          d15 === "00000" ? I21.value = (y18 || []).map((P21) => {
+            const lbl = P21.name || P21.gradeName || P21.gradeTypeName || "";
+            return { label: P21.disabled ? `${lbl}\uFF08\u5DF2\u505C\u7528\uFF09` : lbl, value: P21.id, disabled: P21.disabled || false, educationSection: P21.educationSection, educationSectionName: P21.educationSectionName, standardNo: P21.standardNo, gradeName: lbl };
+          }) : I21.value = [];
         }), $20 = (f14) => Y16(this, null, function* () {
           if (!f14) {
             O15.value = [];
@@ -59606,7 +59662,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         }), b19 = M(() => !e10.gradeId || O15.value.length ? "\u8BF7\u9009\u62E9" : c14.value === "single" && String(e10.gradeId) === String(p11.value.gradeId) ? "\u5F53\u524D\u5E74\u7EA7\u6682\u65E0\u5176\u4ED6\u73ED\u7EA7" : "\u8BE5\u5E74\u7EA7\u6682\u65E0\u73ED\u7EA7"), h11 = (f14) => {
           e10.classId = "", $20(f14);
         }, D20 = (f14) => Y16(this, null, function* () {
-          c14.value = f14 != null && f14.studentInfo ? "single" : "batch", i13.value = (f14 == null ? void 0 : f14.selectedRowKeys) || [], p11.value = (f14 == null ? void 0 : f14.studentInfo) || {}, e10.gradeId = "", e10.classId = "", l14.value = true, yield A20(), c14.value === "single" && p11.value.gradeId && (e10.gradeId = p11.value.gradeId, yield $20(e10.gradeId));
+          c14.value = f14 != null && f14.studentInfo ? "single" : "batch", i13.value = (f14 == null ? void 0 : f14.selectedRowKeys) || [], p11.value = (f14 == null ? void 0 : f14.studentInfo) || {}, _batchRows.value = (f14 == null ? void 0 : f14.selectedRows) || [], e10.gradeId = "", e10.classId = "", l14.value = true, yield A20();
+          if (c14.value === "batch" && _batchRows.value.length < i13.value.length) {
+            const pgRes = yield cr4({ url: "/scStudent/page", method: "post", data: { current: 1, size: 500 } });
+            if (pgRes && pgRes.code === "00000" && pgRes.data && Array.isArray(pgRes.data.records)) {
+              const idSet = new Set(i13.value.map(String));
+              _batchRows.value = pgRes.data.records.filter((r) => idSet.has(String(r.id)));
+            }
+          }
+          c14.value === "single" && p11.value.gradeId && (e10.gradeId = p11.value.gradeId, yield $20(e10.gradeId));
         }), k18 = te(null), N22 = () => {
           e10.gradeId = "", e10.classId = "", l14.value = false;
         }, E21 = r10, K31 = tL2(() => Y16(this, null, function* () {
@@ -59617,7 +59681,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         }));
         return t7({ open: D20 }), (f14, d15) => {
           const y18 = QT2, P21 = xt2, _21 = dr4, v15 = fr5, g15 = E9;
-          return nt4(), It(g15, { width: "460px", header: Xe5(c14) === "batch" ? `\u6279\u91CF\u8F6C\u73ED\uFF08${Xe5(i13).length} \u4EBA\uFF09` : `${Xe5(p11).name || Xe5(p11).studentName}\u8F6C\u73ED`, visible: Xe5(l14), confirmBtn: { content: "\u786E\u8BA4\u8F6C\u73ED", theme: "primary" }, onOnCancel: N22, onOnConfirm: Xe5(K31) }, { default: Me6(() => [Je6("div", Ea8, [Xe5(c14) === "batch" ? (nt4(), so2("div", Aa8, [B(y18, { name: "info-circle", class: "info-icon" }), d15[2] || (d15[2] = vo2(" \u6240\u9009\u5B66\u751F\u5C06\u7EDF\u4E00\u8C03\u6574\u5230\u540C\u4E00\u5E74\u7EA7\u548C\u73ED\u7EA7\uFF0C\u5E76\u8BB0\u5165\u8F6C\u73ED\u5386\u53F2\u3002 ", -1))])) : (nt4(), so2("div", Ua9, [d15[3] || (d15[3] = Je6("span", { class: "org-label" }, "\u5F53\u524D\u5E74\u7EA7\u73ED\u7EA7", -1)), Je6("span", Fa7, va3(Xe5(x20)), 1)])), B(v15, { ref_key: "formRef", ref: k18, "label-width": "96px", class: "!pt-12px !pb-6px", rules: n9, data: Xe5(e10), "label-align": "left" }, { default: Me6(() => [B(_21, { label: "\u76EE\u6807\u5E74\u7EA7", name: "gradeId" }, { default: Me6(() => [B(P21, { modelValue: Xe5(e10).gradeId, "onUpdate:modelValue": d15[0] || (d15[0] = (w17) => Xe5(e10).gradeId = w17), options: Xe5(I21), placeholder: "\u8BF7\u9009\u62E9", filterable: "", onChange: h11 }, null, 8, ["modelValue", "options"])]), _: 1 }), B(_21, { label: "\u76EE\u6807\u73ED\u7EA7", name: "classId" }, { default: Me6(() => [B(P21, { modelValue: Xe5(e10).classId, "onUpdate:modelValue": d15[1] || (d15[1] = (w17) => Xe5(e10).classId = w17), options: Xe5(O15), placeholder: Xe5(b19), filterable: "" }, null, 8, ["modelValue", "options", "placeholder"])]), _: 1 })]), _: 1 }, 8, ["data"])])]), _: 1 }, 8, ["header", "visible", "onOnConfirm"]);
+          return nt4(), It(g15, { width: "460px", header: Xe5(c14) === "batch" ? `\u6279\u91CF\u8F6C\u73ED\uFF08${Xe5(i13).length} \u4EBA\uFF09` : `${Xe5(p11).name || Xe5(p11).studentName}\u8F6C\u73ED`, visible: Xe5(l14), confirmBtn: { content: "\u786E\u8BA4\u8F6C\u73ED", theme: "primary" }, onOnCancel: N22, onOnConfirm: Xe5(K31) }, { default: Me6(() => [Je6("div", Ea8, [Xe5(c14) === "batch" ? (nt4(), so2("div", Aa8, [B(y18, { name: "info-circle", class: "info-icon" }), d15[2] || (d15[2] = vo2(" \u6240\u9009\u5B66\u751F\u5C06\u7EDF\u4E00\u8C03\u6574\u5230\u540C\u4E00\u5E74\u7EA7\u548C\u73ED\u7EA7\uFF0C\u5E76\u8BB0\u5165\u8F6C\u73ED\u5386\u53F2\u3002 ", -1))])) : (nt4(), so2("div", Ua9, [d15[3] || (d15[3] = Je6("span", { class: "org-label" }, "\u5F53\u524D\u5E74\u7EA7\u73ED\u7EA7", -1)), Je6("span", Fa7, va3(Xe5(x20)), 1)])), B(v15, { ref_key: "formRef", ref: k18, "label-width": "96px", class: "!pt-12px !pb-6px", rules: n9, data: Xe5(e10), "label-align": "left" }, { default: Me6(() => [B(_21, { label: "\u76EE\u6807\u5E74\u7EA7", name: "gradeId" }, { default: Me6(() => [B(P21, { modelValue: Xe5(e10).gradeId, "onUpdate:modelValue": d15[0] || (d15[0] = (w17) => Xe5(e10).gradeId = w17), options: Xe5(I21), placeholder: "\u8BF7\u9009\u62E9", filterable: "", onChange: h11 }, null, 8, ["modelValue", "options"])]), _: 1 }), B(_21, { label: "\u76EE\u6807\u73ED\u7EA7", name: "classId" }, { default: Me6(() => [B(P21, { modelValue: Xe5(e10).classId, "onUpdate:modelValue": d15[1] || (d15[1] = (w17) => Xe5(e10).classId = w17), options: Xe5(O15), placeholder: Xe5(b19), filterable: "" }, null, 8, ["modelValue", "options", "placeholder"])]), _: 1 })]), _: 1 }, 8, ["data"]), Xe5(_crossHint) ? (nt4(), so2("div", { key: 2, class: "zxh-cross-stage-hint", style: { background: "#eef9f3", border: "1px solid #cfe5d9", color: "#1f6f4d", borderRadius: "6px", padding: "8px 12px", fontSize: "13px", lineHeight: "20px", display: "flex", alignItems: "flex-start", gap: "8px", marginTop: "4px" } }, [B(y18, { name: "info-circle", style: { marginTop: "3px", flexShrink: 0, color: "#23885f" } }), Je6("span", null, va3(Xe5(_crossHint)), 1)])) : aa4("", true)])]), _: 1 }, 8, ["header", "visible", "onOnConfirm"]);
         };
       } };
       za8 = rf2(ja7, [["__scopeId", "data-v-002bd3ab"]]);
@@ -59760,7 +59824,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         }, ee20 = (F20) => {
           W24.value.open({ studentInfo: F20, type: "only" });
         }, G26 = te(null), le20 = () => {
-          e10.value.length > 0 ? G26.value.open({ selectedRowKeys: e10.value }) : $message.error("\u8BF7\u81F3\u5C11\u9009\u62E9\u4E00\u6761\u6570\u636E");
+          e10.value.length > 0 ? G26.value.open({ selectedRowKeys: e10.value, selectedRows: (r10.tableData || []).filter((_st) => e10.value.includes(_st.id)) }) : $message.error("\u8BF7\u81F3\u5C11\u9009\u62E9\u4E00\u6761\u6570\u636E");
         }, X30 = (F20) => {
           G26.value.open({ studentInfo: F20 });
         }, de15 = te(null), te24 = (F20) => {

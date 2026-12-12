@@ -48,10 +48,10 @@
 
   var ROUTE_OVERLAY_MAP = [
     { match: '/operationLog', kind: 'op-log', src: 'op-log-content.html?page=op-log&content=1', expectedPage: '' },
-    { match: '/gradeMgmt', kind: 'org-grades', src: 'org-pages/index.html?page=grades&embedded=1', expectedPage: 'grades' },
-    { match: '/classMgmt', kind: 'org-classes', src: 'org-pages/index.html?page=classes&embedded=1', expectedPage: 'classes' },
-    { match: '/teacherMgmt', kind: 'org-teachers', src: 'org-pages/index.html?page=teachers&embedded=1', expectedPage: 'teachers' },
-    { match: '/schoolyearManagement', kind: 'org-academic-years', src: 'org-pages/index.html?page=academic-years&embedded=1', expectedPage: 'academic-years' }
+    { match: '/gradeMgmt', kind: 'org-grades', src: 'org-pages/index.html?page=grades&embedded=1&v=p2-20261211-4', expectedPage: 'grades' },
+    { match: '/classMgmt', kind: 'org-classes', src: 'org-pages/index.html?page=classes&embedded=1&v=p2-20261211-4', expectedPage: 'classes' },
+    { match: '/teacherMgmt', kind: 'org-teachers', src: 'org-pages/index.html?page=teachers&embedded=1&v=p2-20261211-4', expectedPage: 'teachers' },
+    { match: '/schoolyearManagement', kind: 'org-academic-years', src: 'org-pages/index.html?page=academic-years&embedded=1&v=p2-20261211-4', expectedPage: 'academic-years' }
   ];
 
   var ROUTE_OVERLAY_KINDS = {};
@@ -228,7 +228,7 @@
         try {
           var curSearch = overlayPool['org-classes'].iframe.contentWindow.location.search || '';
           if (curSearch.indexOf('page=classes') < 0) {
-            overlayPool['org-classes'].iframe.src = 'org-pages/index.html?page=classes&embedded=1';
+            overlayPool['org-classes'].iframe.src = 'org-pages/index.html?page=classes&embedded=1&v=p2-20261211-4';
           }
         } catch (err) {}
       }
@@ -353,8 +353,8 @@
     if (activeKind === 'org-classes' || /(^|\/)classMgmt$/.test(h)) {
       return {
         key: 'org-classes',
-        t: '班级管理',
-        d: '【名称与编号分离】班级名称与班级编号分开维护，名称可随时调整；升班时优先匹配“下一标准年级 + 相同编号”，找不到目标班级时可手动指定。\n【全流程操作】支持新建班级、批量新增班级、编辑与删除（无在读学生时可删除），并支持进入「升班与毕业」与「学籍变动记录」。',
+        t: '班级管理（第二期）',
+        d: '【名称与编号分离】班级名称与班级编号分开维护，名称可随时调整；升班时优先匹配“下一标准年级 + 相同编号”，找不到目标班级时可手动指定。\n【跨学段升班自动重算入学级（第二期优化）】在「升班与毕业」中发生跨学段升班（如小学升初中、初中升高中）时，系统按「目标学年起始年份 - (新学段内年级序号 - 1)」自动重新计算学生的新入学级，并在处理页、变更预览与处理台账中直观提示；同学段内升班或留级时入学级保持不变。\n【全流程操作】支持新建班级、批量新增班级、编辑与删除（无在读学生时可删除），并支持进入「升班与毕业」与「学籍变动记录」。',
         acts: ''
       };
     }
@@ -401,8 +401,8 @@
     if (/(^|\/)studentMgmt$/.test(h)) {
       return {
         key: 'studentMgmt',
-        t: '学生管理',
-        d: '【新增学生与家长添加防重校验】1. 新增学生或添加家长时，同一学生填写多个家长使用相同手机号，提交提示「家长手机号不能重复」；2. 新增学生时，若学生姓名、归属学年、年级、班级均与已有在读学生一致且家长手机号不一致，弹出「重复确认」弹窗（确认后按新学生创建）；3. 在读学生列表「家长管理」列点击「添加」时，若与该学生已有家长手机号一致，提交提示「已存在相同的手机号，不能重复添加」。\n【批量导入学生信息】点击「批量导入学生信息」打开原样弹窗，下载的「学生信息模板.xlsx」（22 列）与导入后下载的「（年-月-日时间）错误数据.xlsx」（23 列，末列为异常原因）均已将原“年级班级”列拆分为独立的「年级」（B 列）与「班级」（C 列）两列。',
+        t: '学生管理（第二期）',
+        d: '【跨学段转班自动重算入学级（第二期优化）】单人转班或批量转班跨越学段（如小学转入初中、初中转入高中）时，转班弹窗实时提示变更后的新入学级，确认转班后按「归属学年起始年份 - (新学段内年级序号 - 1)」自动更新学生的入学级；同学段内转班入学级保持不变。\n【新增学生与家长添加防重校验】1. 同一学生填写多个家长使用相同手机号，提交提示「家长手机号不能重复」；2. 新增学生必填四项（姓名+归属学年+年级+班级）与已有在读学生一致且家长手机号不一致，弹出「重复确认」弹窗；3. 列表「家长管理 · 添加」与已有家长手机号一致时提示「已存在相同的手机号，不能重复添加」。\n【批量导入学生信息】模板「学生信息模板.xlsx」（22 列）与「（年-月-日时间）错误数据.xlsx」（23 列）均已拆分为独立的「年级」（B 列）与「班级」（C 列）两列。',
         acts: '<button type="button" onclick="window.__zxhDownloadDemoImportXlsx()">下载含异常演示表.xlsx</button>'
       };
     }

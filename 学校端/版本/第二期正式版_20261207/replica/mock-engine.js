@@ -409,7 +409,7 @@
       ['/api/scReceiverAddress/', '学校档案', '更新学校收货地址信息'],
       ['/api/scGrade/', '年级管理', '更新年级名称或启停状态'],
       ['/api/scClass/', '班级管理', '维护班级信息（新增/修改/删除）'],
-      ['/api/scStudent/classTransferStudent', '学生转班', '办理学生转班并写入学籍变动记录'],
+      // classTransferStudent 由业务处理器写入含跨学段入学级变更摘要的精细操作日志
       ['/api/scStudent/leaveSchool', '办理离校', '办理学生离校并移入离校名单'],
       ['/api/scStudent/graduateSchool', '办理毕业', '办理学生毕业并生成毕业档案'],
       ['/api/scStudent/restoreStudent', '还原学生', '将毕业/离校学生还原至在读名单'],
@@ -601,6 +601,59 @@
       return ok(true);
     }
 
+    // ===== 学段与入学级自动推算公共引擎（第二期：跨学段升班/转班自动重算入学级） =====
+    var STAGE_NAME_MAP = { KINDERGARTEN: '幼儿园', PRIMARY: '小学', JUNIOR_HIGH: '初中', HIGH: '高中' };
+    function resolveGradeStageInfo(gradeOrIdOrName) {
+      var g = (typeof gradeOrIdOrName === 'object' && gradeOrIdOrName)
+        ? gradeOrIdOrName
+        : (findGrade(gradeOrIdOrName) || {});
+      var sec = String(g.educationSection || '').trim();
+      var gName = String(g.gradeName || g.name || g.gradeTypeName || (typeof gradeOrIdOrName === 'string' ? gradeOrIdOrName : '') || '').trim();
+      var gCode = String(g.gradeTypeCode || g.gradeType || '').trim();
+      if (!sec) {
+        if (/^HIGH_|高[一二三]|十[一二]?年级/.test(gCode + gName)) sec = 'HIGH';
+        else if (/GRADE_[789]|初[一二三]|[七八九]年级/.test(gCode + gName)) sec = 'JUNIOR_HIGH';
+        else if (/小班|中班|大班|托班|幼儿/.test(gCode + gName)) sec = 'KINDERGARTEN';
+        else if (gName) sec = 'PRIMARY';
+      }
+      var stdNo = Number(g.standardNo || 0);
+      if (!stdNo || stdNo < 1) {
+        var mapNo = {
+          '托班': 1, '小班': 1, '中班': 2, '大班': 3,
+          '一年级': 1, '1': 1, '二年级': 2, '2': 2, '三年级': 3, '3': 3, '四年级': 4, '4': 4, '五年级': 5, '5': 5, '六年级': 6, '6': 6,
+          '初一': 1, '七年级': 1, '初二': 2, '八年级': 2, '初三': 3, '九年级': 3,
+          '高一': 1, '十年级': 1, '高二': 2, '十一年级': 2, '高三': 3, '十二年级': 3
+        };
+        stdNo = mapNo[gName] || 1;
+      }
+      return {
+        section: sec,
+        sectionName: g.educationSectionName || STAGE_NAME_MAP[sec] || '',
+        standardNo: Math.max(1, stdNo)
+      };
+    }
+    function getActiveSchoolYearStart() {
+      var sy = (DB.schoolYearAdjust && DB.schoolYearAdjust.currentYear && DB.schoolYearAdjust.currentYear.startYear) || '2026';
+      return Number(String(sy).slice(0, 4)) || 2026;
+    }
+    function calcEntranceYearForGrade(gradeOrId, schoolYearStart) {
+      var syNum = Number(String(schoolYearStart || getActiveSchoolYearStart()).slice(0, 4)) || 2026;
+      var info = resolveGradeStageInfo(gradeOrId);
+      return String(syNum - (info.standardNo - 1));
+    }
+    function enrichGradeForTransfer(g) {
+      var info = resolveGradeStageInfo(g);
+      var label = g.name || g.gradeName || g.gradeTypeName || '';
+      return Object.assign({}, g, {
+        name: label,
+        gradeName: g.gradeName || label,
+        educationSection: info.section || g.educationSection || '',
+        educationSectionName: info.sectionName || g.educationSectionName || '',
+        standardNo: String(info.standardNo),
+        currentSchoolYearStartYear: String(getActiveSchoolYearStart())
+      });
+    }
+
     // ===== 2. 年级管理 =====
     if (p === '/api/scGrade/page') {
       var gList = filterList(DB.grades, params, [
@@ -611,10 +664,10 @@
       return ok(paginate(gList, params));
     }
     if (p === '/api/scGrade/list' || p === '/api/scGrade/listByTeacher' || p === '/api/scStudent/gradeOptions' || p === '/api/scDutyGroup/gradeOptions' || p === '/api/leaveOff/getGradeList') {
-      return ok(DB.grades);
+      return ok(DB.grades.map(enrichGradeForTransfer));
     }
     if (p === '/api/scGrade/listNotDisabled') {
-      return ok(DB.grades.filter(function (g) { return !g.disabled && g.status !== 'DISABLED'; }));
+      return ok(DB.grades.filter(function (g) { return !g.disabled && g.status !== 'DISABLED'; }).map(enrichGradeForTransfer));
     }
     if (p === '/api/scGrade/notEmptyList') {
       return ok(DB.grades.filter(function (g) { return Number(g.classNumber) > 0; }));
@@ -890,20 +943,64 @@
       return ok(true);
     }
     if (p === '/api/scStudent/classTransferStudent') {
-      var ids = b.studentIds || b.ids || (b.studentId ? [b.studentId] : (b.id ? [b.id] : []));
+      var ids = b.students || b.studentIds || b.ids || (b.studentId ? [b.studentId] : (b.id ? [b.id] : []));
+      if (!Array.isArray(ids) || !ids.length) return fail('请选择需要转班的学生');
       var tg2 = findGrade(b.targetGradeId || b.gradeId);
       var tc2 = findClass(b.targetClassId || b.classId);
       if (!tg2 || !tc2) return fail('请选择目标年级与目标班级');
+      var tgtInfo = resolveGradeStageInfo(tg2);
+      var tgtGradeLabel = tg2.gradeName || tg2.name || tg2.gradeTypeName || '';
+      var movedNames = [];
+      var logSummaries = [];
       ids.forEach(function (sid) {
         var st = DB.students.find(function (s) { return String(s.id) === String(sid); });
         if (st) {
           var oldText = (st.gradeName || '') + ' ' + (st.className || '');
-          st.gradeId = tg2.id; st.gradeName = tg2.gradeName;
-          st.classId = tc2.id; st.className = tc2.className;
-          DB.parents.forEach(function (pr) { if (String(pr.studentId) === String(st.id)) { pr.gradeId = tg2.id; pr.gradeName = tg2.gradeName; pr.classId = tc2.id; pr.className = tc2.className; } });
-          DB.changeLogs.unshift({ id: nextId(), studentId: st.id, studentName: st.name, effectiveDate: todayStr(), changeType: 'TRANSFER', changeTypeText: '转班', beforeClassText: oldText, afterClassText: tg2.gradeName + ' ' + tc2.className, sourceText: '手动转班' });
+          var srcGradeObj = findGrade(st.gradeId) || findGrade(st.gradeName);
+          var srcInfo = resolveGradeStageInfo(srcGradeObj || { educationSection: st.educationSection, gradeName: st.gradeName });
+          var oldEntrance = String(st.entranceYear || '').trim();
+          var isCrossStage = Boolean(srcInfo.section && tgtInfo.section && srcInfo.section !== tgtInfo.section);
+          var stuSy = st.schoolYearStartYear || getActiveSchoolYearStart();
+          var nextEntrance = isCrossStage ? calcEntranceYearForGrade(tg2, stuSy) : oldEntrance;
+          st.gradeId = tg2.id;
+          st.gradeName = tgtGradeLabel;
+          st.classId = tc2.id;
+          st.className = tc2.className;
+          st.educationSection = tgtInfo.section || st.educationSection;
+          if (nextEntrance) st.entranceYear = nextEntrance;
+          DB.parents.forEach(function (pr) {
+            if (String(pr.studentId) === String(st.id)) {
+              pr.gradeId = tg2.id;
+              pr.gradeName = tgtGradeLabel;
+              pr.classId = tc2.id;
+              pr.className = tc2.className;
+            }
+          });
+          var cohortNote = isCrossStage
+            ? ('跨学段（' + (srcInfo.sectionName || srcInfo.section) + '→' + (tgtInfo.sectionName || tgtInfo.section) + '），入学级由' + (oldEntrance ? oldEntrance + '级' : '--') + '自动重算为' + st.entranceYear + '级')
+            : ('同学段转班，入学级保持' + (st.entranceYear ? st.entranceYear + '级' : '--') + '不变');
+          movedNames.push(st.name);
+          logSummaries.push(st.name + '：' + oldText + ' → ' + tgtGradeLabel + ' ' + tc2.className + '（' + cohortNote + '）');
+          DB.changeLogs.unshift({
+            id: nextId(),
+            studentId: st.id,
+            studentName: st.name,
+            effectiveDate: todayStr(),
+            changeType: 'TRANSFER',
+            changeTypeText: '转班',
+            beforeClassText: oldText,
+            afterClassText: tgtGradeLabel + ' ' + tc2.className,
+            beforeEntranceYear: oldEntrance,
+            afterEntranceYear: st.entranceYear,
+            crossStage: isCrossStage,
+            sourceText: isCrossStage ? ('手动转班（' + cohortNote + '）') : '手动转班'
+          });
         }
       });
+      if (movedNames.length) {
+        var opObj = movedNames.length === 1 ? movedNames[0] : (movedNames[0] + '等' + movedNames.length + '人');
+        appendOpLog('学生转班', opObj, logSummaries.join('；'));
+      }
       persistDB();
       return ok(true);
     }
@@ -2472,7 +2569,7 @@
           sex: r.gender === '女' ? '2' : '1', birthday: r.birthday || null, address: null,
           schoolId: '2094347208544206848', gradeId: g ? g.id : '', gradeName: r.grade || (g ? g.gradeName : ''),
           classId: c ? c.id : '', className: r.className || (c ? c.className : ''),
-          studentTypeName: r.studentType || '走读生', schoolYearStartYear: String(r.schoolYear || '2026'), entranceYear: '2024', createTime: now
+          studentTypeName: r.studentType || '走读生', schoolYearStartYear: String(r.schoolYear || '2026'), entranceYear: String((Number(r.schoolYear || 2026) || 2026) - (Math.max(1, Number((g && g.standardNo) || 1) || 1) - 1)), createTime: now
         });
         (r.parents || []).slice(0, 5).forEach(function (pr) {
           DB.parents.unshift({

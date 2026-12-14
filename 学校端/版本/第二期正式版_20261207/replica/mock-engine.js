@@ -353,23 +353,24 @@
     var snapshots = {};
     (gradeGroups || []).forEach(function (gg) {
       gg.classes.forEach(function (cls, idx) {
-        if (gg.gradeName === '二年级' || gg.gradeName === '三年级') {
+        if (gg.gradeName === '二年级') {
           bindings[cls.classId] = '学校小门::学校小门';
           snapshots[cls.classId] = '学校小门 - 学校小门';
-        } else if (gg.gradeName === '四年级' || gg.gradeName === '五年级' || gg.gradeName === '六年级') {
+        } else if (gg.gradeName === '三年级' || gg.gradeName === '四年级' || gg.gradeName === '五年级') {
           bindings[cls.classId] = '学校大门::学校大门';
           snapshots[cls.classId] = '学校大门 - 学校大门';
+        } else if (gg.gradeName === '六年级') {
+          // 六年级 2 个班默认演示“同年级已分流多个出口”
+          var k6 = idx === 0 ? '学校门口::学校大门' : '学校门口::学校小门';
+          bindings[cls.classId] = k6;
+          snapshots[cls.classId] = k6.replace('::', ' - ');
         } else if (gg.gradeName === '初一') {
-          // 留最后一个班作为“未设置”示例，其余分流到学校门口的两个不同安装位置
-          if (idx === gg.classes.length - 1) return;
-          var k = idx < 2 ? '学校门口::学校大门' : '学校门口::学校小门';
-          bindings[cls.classId] = k;
-          snapshots[cls.classId] = k.replace('::', ' - ');
-        } else if (gg.gradeName === '初二') {
+          bindings[cls.classId] = '学校大门::学校大门';
+          snapshots[cls.classId] = '学校大门 - 学校大门';
+        } else {
           bindings[cls.classId] = '学校门口::学校大门';
           snapshots[cls.classId] = '学校门口 - 学校大门';
         }
-        // 高一默认保留为“未设置”示例，方便一键查看“未设置”快捷筛选
       });
     });
     return { bindings: bindings, snapshots: snapshots };
@@ -382,17 +383,16 @@
       DB.pickupSetting = snapData('GET|/api/pickupSetting/detail', {});
     }
     var gradeGroups = getActiveGradesAndClassesForExit();
-    if (!DB.pickupSetting.classExitBindings || typeof DB.pickupSetting.classExitBindings !== 'object') {
+    if (!DB.pickupSetting.classExitBindings || typeof DB.pickupSetting.classExitBindings !== 'object' || DB.pickupSetting._exitSchemaVersion !== 2) {
       var def = buildDefaultClassExitBindings(gradeGroups);
       DB.pickupSetting.classExitBindings = def.bindings;
       DB.pickupSetting.classExitSnapshots = def.snapshots;
+      DB.pickupSetting._exitSchemaVersion = 2;
     }
     if (!DB.pickupSetting.classExitSnapshots || typeof DB.pickupSetting.classExitSnapshots !== 'object') {
       DB.pickupSetting.classExitSnapshots = {};
     }
-    if (!DB.pickupSetting.fallbackExitKey) {
-      DB.pickupSetting.fallbackExitKey = 'ALL_EXITS';
-    }
+    DB.pickupSetting.fallbackExitKey = 'ALL_EXITS';
     // 自动清理已被删除班级的孤儿出口绑定（已停用班级保留底层映射不清理）
     var allExistingClassIds = {};
     (DB.classes || []).forEach(function (c) { allExistingClassIds[String(c.id)] = true; });
@@ -1549,6 +1549,23 @@
       var nextPayload = Object.assign({}, b);
       delete nextPayload.exits;
       delete nextPayload.gradeGroups;
+      var activeGroups = getActiveGradesAndClassesForExit();
+      var submittedBindings = (nextPayload.classExitBindings && typeof nextPayload.classExitBindings === 'object')
+        ? nextPayload.classExitBindings
+        : (DB.pickupSetting.classExitBindings || {});
+      if (availExits.length > 0) {
+        var missingCnt = 0, invalidCnt = 0;
+        activeGroups.forEach(function (gg) {
+          (gg.classes || []).forEach(function (cls) {
+            var ek = submittedBindings[cls.classId];
+            if (!ek) missingCnt++;
+            else if (!exitLabelMap[ek]) invalidCnt++;
+          });
+        });
+        if (missingCnt > 0 || invalidCnt > 0) {
+          return fail('请完成全部班级的放学出口设置后再保存');
+        }
+      }
       if (nextPayload.classExitBindings && typeof nextPayload.classExitBindings === 'object') {
         var nextSnaps = Object.assign({}, DB.pickupSetting.classExitSnapshots || {});
         Object.keys(nextPayload.classExitBindings).forEach(function (cid) {
@@ -1561,11 +1578,9 @@
         });
         nextPayload.classExitSnapshots = nextSnaps;
       }
-      if (nextPayload.fallbackExitKey && nextPayload.fallbackExitKey !== 'ALL_EXITS' && exitLabelMap[nextPayload.fallbackExitKey]) {
-        nextPayload.fallbackExitSnapshot = exitLabelMap[nextPayload.fallbackExitKey];
-      } else if (nextPayload.fallbackExitKey === 'ALL_EXITS') {
-        nextPayload.fallbackExitSnapshot = '';
-      }
+      nextPayload.fallbackExitKey = 'ALL_EXITS';
+      nextPayload.fallbackExitSnapshot = '';
+      nextPayload._exitSchemaVersion = 2;
       DB.pickupSetting = Object.assign({}, DB.pickupSetting, nextPayload);
       persistDB();
       return ok(DB.pickupSetting);
@@ -2755,6 +2770,7 @@
         DB.pickupSetting.classExitSnapshots = def.snapshots;
         DB.pickupSetting.fallbackExitKey = 'ALL_EXITS';
         DB.pickupSetting.fallbackExitSnapshot = '';
+        DB.pickupSetting._exitSchemaVersion = 2;
         msg = '已恢复标准设备列表与班级放学出口初始配置';
       } else if (scenario === 'class_deleted') {
         // 模拟已配置出口的「三年级2班」在班级管理被删除
@@ -2778,15 +2794,15 @@
           id: newCid, schoolId: '2094347208544206848', gradeId: g6.id, gradeName: g6.gradeName,
           className: newCName, name: newCName, classNo: '09', studentNumber: '0', status: 'ENABLED', disabled: false
         });
-        msg = '已模拟新增班级：「' + g6.gradeName + newCName + '」同步进入列表并标记为“未设置”，保存前放学按默认兜底出口播报';
+        msg = '已模拟新增班级：「' + g6.gradeName + newCName + '」自动进入待配置状态（点击底部保存将拦截并自动展开定位；重配前后台默认全部可用出口兜底播报）';
       } else if (scenario === 'exit_invalid') {
-        // 模拟运营后台将「学校小门 - 学校小门」的播报/显示设备变更位置或解绑，导致原绑定该出口的二、三年级班级变为“配置失效”
+        // 模拟运营后台将「学校小门 - 学校小门」的播报/显示设备变更位置，导致原绑定该出口的二年级班级变为“配置失效”
         DB.devices.forEach(function (d) {
           if (d.linkageGroupName === '学校小门' && d.installationLocation === '学校小门' && isBroadcastOutputDevice(d)) {
             d.installationLocation = '学校北门';
           }
         });
-        msg = '已模拟出口设备安装位置变更（学校小门→学校北门）：原绑定「学校小门 - 学校小门」的班级已标红提示“配置失效”，放学自动走默认兜底出口';
+        msg = '已模拟出口设备位置变更（学校小门→学校北门）：二年级原出口标记为“失效”（重配前后台按全部可用出口兜底播报；点击保存将拦截定位）';
       } else if (scenario === 'device_offline') {
         DB.devices.forEach(function (d) {
           if (d.linkageGroupName === '学校大门' && d.installationLocation === '学校大门' && isBroadcastOutputDevice(d)) {

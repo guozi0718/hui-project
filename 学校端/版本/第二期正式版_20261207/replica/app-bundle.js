@@ -74745,14 +74745,29 @@ Use Save As... to download, then click back to return to this page.`);
       ga9 = { __name: "transportSettings", setup(f14) {
         const a9 = on2({ timeMode: "DAILY", commonPeriods: [{ timeRange: [] }], customPeriods: [{ timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 1 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 2 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 3 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 4 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 5 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 6 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 7 }], punchThreshold: 1, broadcastStyle: "GRADE_CLASS_CONTENT", broadcastContent: "", displayStyle: "GRADE_CLASS_CONTENT", displayContent: "", broadcastRepeatCount: 1, carouselIntervalSeconds: 1, displayDurationSeconds: 1, standbyDisplayContent: "" });
         const zThOpen = te(false), zThText = te("1"), zThRef = te(null);
-        const zExits = te([]), zGradeGroups = te([]), zBindings = te({}), zSavedBindings = te({}), zSnapshots = te({}), zFallback = te("ALL_EXITS"), zSavedFallback = te("ALL_EXITS"), zFallbackInvalidOrig = te("");
-        const zFilterMode = te("ALL"), zFilterGradeId = te("ALL");
-        const zBatchVisible = te(false), zBatchErr = te(""), zBatchRules = te([]);
+        const zExits = te([]), zGradeGroups = te([]), zBindings = te({}), zSnapshots = te({});
+        const zQuickExitKey = te(""), zQuickScope = te("PENDING"), zOnlyPending = te(false), zExpandedMap = te({});
+        const zEnsureExitStyle = () => {
+          if (typeof document === "undefined" || document.getElementById("zxh-exit-td-align")) return;
+          const st = document.createElement("style");
+          st.id = "zxh-exit-td-align";
+          st.textContent = [
+            ".zxh-quick-radios .t-radio-group{display:inline-flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important}",
+            ".zxh-quick-radios .t-radio{margin-right:0!important}",
+            ".zxh-grade-split-select input::placeholder{color:rgba(0,0,0,0.72)!important}",
+            ".zxh-cls-exit-card:hover{border-color:var(--td-brand-color,#01a239)!important}"
+          ].join("\n");
+          document.head.appendChild(st);
+        };
         const zExitMap = M(() => {
           const m = {};
           (zExits.value || []).forEach((ex) => { m[ex.exitKey] = ex; });
           return m;
         });
+        const zSelectExitOptions = M(() => (zExits.value || []).map((ex) => ({
+          label: ex.label + (ex.allOffline ? "（设备离线）" : ""),
+          value: ex.exitKey
+        })));
         const zAllClasses = M(() => {
           const arr = [];
           (zGradeGroups.value || []).forEach((gg) => {
@@ -74774,188 +74789,141 @@ Use Save As... to download, then click back to return to this page.`);
             else if (st === "INVALID") invalid++;
             else unset++;
           });
-          return { total, valid, unset, invalid };
+          return { total, valid, unset, invalid, pending: unset + invalid };
         });
-        const zFilteredGrades = M(() => {
-          const mode = zFilterMode.value, gid = zFilterGradeId.value;
+        const zVisibleGrades = M(() => {
+          const onlyPend = zOnlyPending.value;
           const out = [];
           (zGradeGroups.value || []).forEach((gg) => {
-            if (gid !== "ALL" && String(gg.gradeId) !== String(gid)) return;
-            const cls = (gg.classes || []).filter((c) => {
-              if (mode === "ALL") return true;
+            const allCls = gg.classes || [];
+            let gValid = 0, gUnset = 0, gInvalid = 0;
+            const distinctKeys = new Set();
+            allCls.forEach((c) => {
               const st = zGetClassStatus(c.classId);
-              return mode === st;
+              if (st === "VALID") { gValid++; distinctKeys.add(zBindings.value[c.classId]); }
+              else if (st === "INVALID") gInvalid++;
+              else gUnset++;
             });
-            if (cls.length > 0) out.push(Object.assign({}, gg, { filteredClasses: cls }));
+            const visCls = onlyPend ? allCls.filter((c) => zGetClassStatus(c.classId) !== "VALID") : allCls;
+            if (onlyPend && visCls.length === 0) return;
+            const unifiedKey = (allCls.length > 0 && gValid === allCls.length && distinctKeys.size === 1)
+              ? Array.from(distinctKeys)[0]
+              : "";
+            const isSplit = (allCls.length > 1 && gValid === allCls.length && distinctKeys.size > 1);
+            out.push(Object.assign({}, gg, {
+              visibleClasses: visCls,
+              totalCount: allCls.length,
+              validCount: gValid,
+              unsetCount: gUnset,
+              invalidCount: gInvalid,
+              unifiedKey,
+              isSplit
+            }));
           });
           return out;
         });
-        const zGetGradeSelectVal = (gg) => {
-          const cls = gg.classes || [];
-          if (!cls.length) return "";
-          const first = zBindings.value[cls[0].classId] || "";
-          if (!first || !zExitMap.value[first]) return "";
-          return cls.every((c) => zBindings.value[c.classId] === first) ? first : "__SPLIT__";
+        const zIsGradeExpanded = (gg) => {
+          if (zOnlyPending.value) return true;
+          const v = zExpandedMap.value[gg.gradeId];
+          return Boolean(v);
         };
-        const zSetGradeExit = (gg, exitKey) => {
-          if (!exitKey || exitKey === "__SPLIT__") return;
+        const zToggleGradeExpand = (gradeId) => {
+          if (zOnlyPending.value) return;
+          const next = Object.assign({}, zExpandedMap.value);
+          next[gradeId] = !next[gradeId];
+          zExpandedMap.value = next;
+        };
+        const zExpandPendingGradesAndLocate = () => {
+          const next = Object.assign({}, zExpandedMap.value);
+          (zGradeGroups.value || []).forEach((gg) => {
+            const hasPend = (gg.classes || []).some((c) => zGetClassStatus(c.classId) !== "VALID");
+            if (hasPend) next[gg.gradeId] = true;
+          });
+          zExpandedMap.value = next;
+          setTimeout(() => {
+            const el = typeof document !== "undefined" && document.querySelector('[data-class-exit-status="UNSET"], [data-class-exit-status="INVALID"]');
+            if (el && typeof el.scrollIntoView === "function") {
+              el.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+          }, 50);
+        };
+        const zApplySchoolQuick = () => {
+          const ek = zQuickExitKey.value;
+          if (!ek || !zExitMap.value[ek]) {
+            $message.warning("请先选择放学出口");
+            return;
+          }
           const next = Object.assign({}, zBindings.value);
           const nextSnaps = Object.assign({}, zSnapshots.value);
-          const exObj = zExitMap.value[exitKey];
+          const lbl = zExitMap.value[ek].label;
+          let count = 0;
+          zAllClasses.value.forEach((c) => {
+            if (zQuickScope.value === "PENDING" && zGetClassStatus(c.classId) === "VALID") return;
+            next[c.classId] = ek;
+            nextSnaps[c.classId] = lbl;
+            count++;
+          });
+          if (count === 0) {
+            $message.info("当前没有待配置或失效的班级");
+            return;
+          }
+          zBindings.value = next;
+          zSnapshots.value = nextSnaps;
+        };
+        const zSetGradeExit = (gg, exitKey) => {
+          if (!exitKey || !zExitMap.value[exitKey]) return;
+          const next = Object.assign({}, zBindings.value);
+          const nextSnaps = Object.assign({}, zSnapshots.value);
+          const lbl = zExitMap.value[exitKey].label;
           (gg.classes || []).forEach((c) => {
             next[c.classId] = exitKey;
-            if (exObj) nextSnaps[c.classId] = exObj.label;
+            nextSnaps[c.classId] = lbl;
           });
           zBindings.value = next;
           zSnapshots.value = nextSnaps;
         };
         const zSetClassExit = (clsId, exitKey) => {
+          if (!exitKey || !zExitMap.value[exitKey]) return;
           const next = Object.assign({}, zBindings.value);
           const nextSnaps = Object.assign({}, zSnapshots.value);
-          if (!exitKey) {
-            delete next[clsId];
-          } else if (exitKey !== "__KEEP_INVALID__") {
-            next[clsId] = exitKey;
-            if (zExitMap.value[exitKey]) nextSnaps[clsId] = zExitMap.value[exitKey].label;
-          }
+          next[clsId] = exitKey;
+          nextSnaps[clsId] = zExitMap.value[exitKey].label;
           zBindings.value = next;
           zSnapshots.value = nextSnaps;
-        };
-        const zOpenBatchModal = () => {
-          zBatchErr.value = "";
-          const firstExit = (zExits.value[0] && zExits.value[0].exitKey) || "";
-          const hasPending = zStats.value.unset + zStats.value.invalid > 0;
-          zBatchRules.value = [{
-            id: "R1",
-            exitKey: firstExit,
-            scopeMode: hasPending ? "UNSET_INVALID" : "ALL",
-            classIds: []
-          }];
-          zBatchVisible.value = true;
-        };
-        const zAddBatchRule = () => {
-          zBatchErr.value = "";
-          const cur = zBatchRules.value.map((r) => {
-            if (r.scopeMode !== "CUSTOM") {
-              const preIds = r.scopeMode === "UNSET_INVALID"
-                ? zAllClasses.value.filter((c) => zGetClassStatus(c.classId) !== "VALID").map((c) => c.classId)
-                : [];
-              return Object.assign({}, r, { scopeMode: "CUSTOM", classIds: preIds });
-            }
-            return Object.assign({}, r, { classIds: r.classIds.slice() });
-          });
-          const usedExits = new Set(cur.map((r) => r.exitKey));
-          const unusedExit = (zExits.value.find((ex) => !usedExits.has(ex.exitKey)) || zExits.value[0] || {}).exitKey || "";
-          cur.push({ id: "R" + Date.now() + Math.random().toString(36).slice(2, 5), exitKey: unusedExit, scopeMode: "CUSTOM", classIds: [] });
-          zBatchRules.value = cur;
-        };
-        const zRemoveBatchRule = (idx) => {
-          const cur = zBatchRules.value.slice();
-          cur.splice(idx, 1);
-          zBatchRules.value = cur;
-          zBatchErr.value = "";
-        };
-        const zToggleRuleGrade = (ruleIdx, gg) => {
-          const cur = zBatchRules.value.map((r) => Object.assign({}, r, { classIds: r.classIds.slice() }));
-          const rule = cur[ruleIdx];
-          const gIds = (gg.classes || []).map((c) => c.classId);
-          const allSelected = gIds.length > 0 && gIds.every((id) => rule.classIds.includes(id));
-          if (allSelected) {
-            rule.classIds = rule.classIds.filter((id) => !gIds.includes(id));
-          } else {
-            cur.forEach((other, oi) => {
-              if (oi !== ruleIdx) other.classIds = other.classIds.filter((id) => !gIds.includes(id));
-            });
-            gIds.forEach((id) => { if (!rule.classIds.includes(id)) rule.classIds.push(id); });
-          }
-          zBatchRules.value = cur;
-          zBatchErr.value = "";
-        };
-        const zToggleRuleClass = (ruleIdx, clsId) => {
-          const cur = zBatchRules.value.map((r) => Object.assign({}, r, { classIds: r.classIds.slice() }));
-          const rule = cur[ruleIdx];
-          if (rule.classIds.includes(clsId)) {
-            rule.classIds = rule.classIds.filter((id) => id !== clsId);
-          } else {
-            cur.forEach((other, oi) => {
-              if (oi !== ruleIdx) other.classIds = other.classIds.filter((id) => id !== clsId);
-            });
-            rule.classIds.push(clsId);
-          }
-          zBatchRules.value = cur;
-          zBatchErr.value = "";
-        };
-        const zFindOtherRuleExitLabel = (ruleIdx, clsId) => {
-          for (let i = 0; i < zBatchRules.value.length; i++) {
-            if (i === ruleIdx) continue;
-            const r = zBatchRules.value[i];
-            if (r.classIds && r.classIds.includes(clsId)) {
-              const ex = zExitMap.value[r.exitKey];
-              return ex ? ex.label : ("出口" + (i + 1));
-            }
-          }
-          return "";
-        };
-        const zConfirmBatchModal = () => {
-          if (!zExits.value.length) { zBatchErr.value = "当前暂无可用放学出口"; return; }
-          const rules = zBatchRules.value;
-          for (let i = 0; i < rules.length; i++) {
-            if (!rules[i].exitKey || !zExitMap.value[rules[i].exitKey]) {
-              zBatchErr.value = "请为第 " + (i + 1) + " 条规则选择有效的放学出口";
-              return;
-            }
-            if (rules[i].scopeMode === "CUSTOM" && (!rules[i].classIds || !rules[i].classIds.length)) {
-              zBatchErr.value = "请为「" + zExitMap.value[rules[i].exitKey].label + "」勾选至少 1 个班级";
-              return;
-            }
-          }
-          const next = Object.assign({}, zBindings.value);
-          const nextSnaps = Object.assign({}, zSnapshots.value);
-          let changedTotal = 0;
-          rules.forEach((r) => {
-            let targetIds = [];
-            if (r.scopeMode === "ALL") {
-              targetIds = zAllClasses.value.map((c) => c.classId);
-            } else if (r.scopeMode === "UNSET_INVALID") {
-              targetIds = zAllClasses.value.filter((c) => zGetClassStatus(c.classId) !== "VALID").map((c) => c.classId);
-            } else {
-              targetIds = r.classIds || [];
-            }
-            const lbl = zExitMap.value[r.exitKey] ? zExitMap.value[r.exitKey].label : "";
-            targetIds.forEach((cid) => {
-              next[cid] = r.exitKey;
-              if (lbl) nextSnaps[cid] = lbl;
-              changedTotal++;
-            });
-          });
-          if (changedTotal === 0) {
-            zBatchErr.value = "当前筛选范围内没有可分配的未设置/失效班级，请改选其他范围";
-            return;
-          }
-          zBindings.value = next;
-          zSnapshots.value = nextSnaps;
-          zBatchVisible.value = false;
         };
         const zLoadExitContext = () => M15(this, null, function* () {
+          zEnsureExitStyle();
           const res = yield cr4({ url: "/pickupSetting/exitContext", method: "get" });
           if (res && res.code === "00000" && res.data) {
             zExits.value = res.data.exits || [];
             zGradeGroups.value = res.data.gradeGroups || [];
             zBindings.value = Object.assign({}, res.data.classExitBindings || {});
-            zSavedBindings.value = Object.assign({}, res.data.classExitBindings || {});
             zSnapshots.value = Object.assign({}, res.data.classExitSnapshots || {});
-            const rawFb = res.data.fallbackExitKey || "ALL_EXITS";
-            if (rawFb !== "ALL_EXITS" && !(res.data.exits || []).some((ex) => ex.exitKey === rawFb)) {
-              zFallbackInvalidOrig.value = res.data.fallbackExitSnapshot || "原指定兜底出口";
-              zFallback.value = "ALL_EXITS";
-            } else {
-              zFallbackInvalidOrig.value = "";
-              zFallback.value = rawFb;
+            if (zQuickExitKey.value && !zExitMap.value[zQuickExitKey.value]) {
+              zQuickExitKey.value = "";
             }
-            zSavedFallback.value = zFallback.value;
+            const nextExp = {};
+            const groups = zGradeGroups.value || [];
+            let anyPendingExpanded = false;
+            groups.forEach((gg) => {
+              const hasPend = (gg.classes || []).some((c) => {
+                const ek = zBindings.value[c.classId];
+                return !ek || !zExitMap.value[ek];
+              });
+              if (hasPend) {
+                nextExp[gg.gradeId] = true;
+                anyPendingExpanded = true;
+              } else if (zExpandedMap.value[gg.gradeId]) {
+                nextExp[gg.gradeId] = true;
+              }
+            });
+            if (!anyPendingExpanded && Object.keys(nextExp).length === 0 && groups.length > 0) {
+              nextExp[groups[0].gradeId] = true;
+            }
+            zExpandedMap.value = nextExp;
           }
         });
-        const zOnSimRefresh = () => { zLoadExitContext(); };
+        const zOnSimRefresh = (ev) => { if (ev && ev.detail && ev.detail.scenario === "reset") { zQuickExitKey.value = ""; zQuickScope.value = "PENDING"; zOnlyPending.value = false; zExpandedMap.value = {}; } zLoadExitContext(); };
         const zThSet = (val) => {
           const n = Math.min(100, Math.max(1, parseInt(val, 10) || 1));
           a9.punchThreshold = n, zThText.value = String(n);
@@ -75002,17 +74970,23 @@ Use Save As... to download, then click back to return to this page.`);
             })) : (delete e10.commonPeriods, e10.customPeriods = e10.customPeriods.filter((r10) => r10.timeRangeCheck), e10.customPeriods.forEach((r10) => {
               delete r10.timeRangeCheck, r10.periods = r10.periods.map((g15) => ({ startTime: g15.timeRange[0], endTime: g15.timeRange[1] }));
             }));
+            if (zExits.value.length > 0 && zStats.value.total > 0 && zStats.value.pending > 0) {
+              const uCnt = zStats.value.unset, ivCnt = zStats.value.invalid;
+              const errMsg = (uCnt > 0 && ivCnt > 0)
+                ? ("还有 " + uCnt + " 个未配置、" + ivCnt + " 个失效班级，请完成班级放学出口设置后再保存")
+                : uCnt > 0
+                  ? ("还有 " + uCnt + " 个班级未配置放学出口，请完成配置后再保存")
+                  : ("有 " + ivCnt + " 个班级放学出口已失效，请重新配置后再保存");
+              $message.error(errMsg);
+              zExpandPendingGradesAndLocate();
+              return;
+            }
             e10.classExitBindings = Object.assign({}, zBindings.value);
-            e10.fallbackExitKey = zFallback.value || "ALL_EXITS";
+            e10.fallbackExitKey = "ALL_EXITS";
             const n9 = yield cr4({ url: "/pickupSetting/save", method: "put", data: e10 });
             if (!n9) return;
             const { code: h11, message: i13 } = n9;
-            if (h11 === "00000") {
-              zSavedBindings.value = Object.assign({}, zBindings.value);
-              zSavedFallback.value = zFallback.value;
-              zFallbackInvalidOrig.value = "";
-              $message.success(i13);
-            } else $message.error(i13);
+            h11 === "00000" ? $message.success(i13) : $message.error(i13);
           }
         })), S20 = () => M15(this, null, function* () {
           const c14 = yield cr4({ url: "/pickupSetting/detail", method: "get" });
@@ -75039,121 +75013,164 @@ Use Save As... to download, then click back to return to this page.`);
           window.removeEventListener("zxh-pickup-exit-refresh", zOnSimRefresh);
         }), (c14, e10) => {
           const n9 = qe22, h11 = Je10, i13 = Ye8, r10 = dr4, g15 = Ba2, y18 = Vg2, I21 = $17, N22 = Re5, R24 = J15, O15 = xt2, A20 = ut3, E21 = fr5, B24 = f7;
-          return B("div", { style: "height:100%" }, [(nt4(), It(B24, null, { default: Me6(() => [Je6("div", { style: "margin:-24px;height:calc(100% + 48px);display:flex;flex-direction:column;background:#fff;border-radius:6px;overflow:hidden" }, [Je6("div", { style: "flex:none;padding:16px 24px 0" }, [Je6("div", { style: "max-width:1080px" }, [B(n9, { theme: "warning" }, { default: Me6(() => [...e10[10] || (e10[10] = [vo2("当前接送设置是针对智能校徽，设置接送播报音箱的播报内容和接送LED屏的显示内容，修改参数配置，5-10分钟后生效", -1)])]), _: 1 })])]), Je6("div", { style: "flex:1;min-height:0;overflow-y:auto;padding:16px 24px 20px" }, [Je6("div", { style: "max-width:1080px" }, [B(E21, { ref_key: "formRef", ref: C22, "label-width": "136px", labelAlign: "right", resetType: "initial", rules: k18, data: Xe5(a9) }, { default: Me6(() => [B(I21, { title: "放学触发设置", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "触发条件", name: "punchThreshold" }, { default: Me6(() => [Je6("div", { style: "width:100%" }, [Je6("div", { style: "display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:32px" }, [e10[13] || (e10[13] = vo2("当教师端未主动点击放学时，同一班级学生打卡人数达到", -1)), Je6("div", { ref: zThRef, class: "zxh-threshold-picker", style: "position:relative;display:inline-flex;align-items:center;width:108px" }, [Je6("input", { type: "text", inputmode: "decimal", value: Xe5(zThText), placeholder: "1-100", "aria-label": "触发放学人数（1-100整数）", onFocus: () => { zThOpen.value = true; }, onClick: () => { zThOpen.value = true; }, onInput: zThInput, onBlur: zThBlur, style: "width:108px;height:32px;padding:0 26px 0 10px;border:1px solid #dcdcdc;border-radius:3px;font-size:14px;color:#1f2329;background:#fff;outline:none;box-sizing:border-box" }, null, 40, ["value"]), Je6("span", { onClick: () => { zThOpen.value = !zThOpen.value; }, style: "position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;color:#86909c;font-size:11px;line-height:1;user-select:none" }, Xe5(zThOpen) ? "▲" : "▼", 1), Xe5(zThOpen) ? Je6("div", { class: "zxh-threshold-pop", style: "position:absolute;left:0;top:36px;z-index:1600;width:228px;background:#fff;border:1px solid #e5e8ef;border-radius:6px;box-shadow:0 8px 24px rgba(15,23,42,.14);padding:10px" }, [Je6("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:8px" }, [Je6("input", { type: "range", min: "1", max: "100", step: "1", value: Xe5(a9).punchThreshold, "aria-label": "滑动选择1到100人", onInput: (ev) => { zThSet(ev.target.value); }, style: "flex:1;accent-color:#01a239;cursor:pointer;height:20px;margin:0" }, null, 40, ["value"]), Je6("span", { style: "min-width:44px;text-align:right;font-size:12px;font-weight:600;color:#01a239" }, String(Xe5(a9).punchThreshold) + " 人", 1)]), Je6("div", { style: "max-height:176px;overflow-y:auto;border-top:1px solid #f0f2f5;padding-top:4px" }, Array.from({ length: 100 }, (o10, d15) => {
+          return nt4(), It(B24, null, { default: Me6(() => [Je6("div", { style: "margin:-24px;height:calc(100% + 48px);display:flex;flex-direction:column;background:#fff;border-radius:6px;overflow:hidden" }, [Je6("div", { style: "flex:none;padding:16px 24px 0" }, [Je6("div", { style: "max-width:1080px" }, [B(n9, { theme: "warning" }, { default: Me6(() => [...e10[10] || (e10[10] = [vo2("当前接送设置是针对智能校徽，设置接送播报音箱的播报内容和接送LED屏的显示内容，修改参数配置，5-10分钟后生效", -1)])]), _: 1 })])]), Je6("div", { style: "flex:1;min-height:0;overflow-y:auto;padding:16px 24px 20px" }, [Je6("div", { style: "max-width:1080px" }, [B(E21, { ref_key: "formRef", ref: C22, "label-width": "136px", labelAlign: "right", resetType: "initial", rules: k18, data: Xe5(a9) }, { default: Me6(() => [B(I21, { title: "放学触发设置", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "触发条件", name: "punchThreshold" }, { default: Me6(() => [Je6("div", { style: "width:100%" }, [Je6("div", { style: "display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:32px" }, [e10[13] || (e10[13] = vo2("当教师端未主动点击放学时，同一班级学生打卡人数达到", -1)), Je6("div", { ref: zThRef, class: "zxh-threshold-picker", style: "position:relative;display:inline-flex;align-items:center;width:108px" }, [Je6("input", { type: "text", inputmode: "decimal", value: Xe5(zThText), placeholder: "1-100", "aria-label": "触发放学人数（1-100整数）", onFocus: () => { zThOpen.value = true; }, onClick: () => { zThOpen.value = true; }, onInput: zThInput, onBlur: zThBlur, style: "width:108px;height:32px;padding:0 26px 0 10px;border:1px solid #dcdcdc;border-radius:3px;font-size:14px;color:#1f2329;background:#fff;outline:none;box-sizing:border-box" }, null, 40, ["value"]), Je6("span", { onClick: () => { zThOpen.value = !zThOpen.value; }, style: "position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;color:#86909c;font-size:11px;line-height:1;user-select:none" }, Xe5(zThOpen) ? "▲" : "▼", 1), Xe5(zThOpen) ? Je6("div", { class: "zxh-threshold-pop", style: "position:absolute;left:0;top:36px;z-index:1600;width:228px;background:#fff;border:1px solid #e5e8ef;border-radius:6px;box-shadow:0 8px 24px rgba(15,23,42,.14);padding:10px" }, [Je6("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:8px" }, [Je6("input", { type: "range", min: "1", max: "100", step: "1", value: Xe5(a9).punchThreshold, "aria-label": "滑动选择1到100人", onInput: (ev) => { zThSet(ev.target.value); }, style: "flex:1;accent-color:#01a239;cursor:pointer;height:20px;margin:0" }, null, 40, ["value"]), Je6("span", { style: "min-width:44px;text-align:right;font-size:12px;font-weight:600;color:#01a239" }, String(Xe5(a9).punchThreshold) + " 人", 1)]), Je6("div", { style: "max-height:176px;overflow-y:auto;border-top:1px solid #f0f2f5;padding-top:4px" }, Array.from({ length: 100 }, (o10, d15) => {
             const vNum = d15 + 1, isAct = Xe5(a9).punchThreshold === vNum;
             return Je6("div", { key: vNum, onClick: () => { zThSet(vNum); zThOpen.value = false; }, style: "padding:5px 10px;border-radius:4px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;align-items:center;" + (isAct ? "background:#eef9f2;color:#01a239;font-weight:600" : "color:#1f2329") }, [vo2(String(vNum)), isAct ? Je6("span", { style: "font-size:11px" }, "✓") : aa4("", true)]);
           }))]) : aa4("", true)]), e10[14] || (e10[14] = vo2("人，表示该班级正在放学", -1))]), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:6px;line-height:1.6" }, "注：系统自动识别各班排班的考勤时段，仅在每个考勤时段的下课时间后至对应时段的离校时间截止前生效。具体可查看考勤设置菜单的班次信息。")])]), _: 1 })]), _: 1 }), B(I21, { bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4 zxh-class-exit-card" }, {
-          title: Me6(() => [Je6("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-            Je6("span", { style: "font-size:16px;font-weight:600;color:#1f2329" }, "班级放学出口设置"),
-            Je6("span", { style: "font-size:12px;font-weight:400;padding:2px 8px;border-radius:10px;background:#f2f3f5;color:#4e5969" }, "共 " + Xe5(zStats).total + " 个班", 1),
-            Je6("span", { style: "font-size:12px;font-weight:500;padding:2px 8px;border-radius:10px;background:#eef9f2;color:#01a239" }, "已设置 " + Xe5(zStats).valid, 1),
-            Xe5(zStats).unset > 0 ? Je6("span", { onClick: () => { zFilterMode.value = "UNSET"; }, style: "cursor:pointer;font-size:12px;font-weight:500;padding:2px 8px;border-radius:10px;background:#fff7e6;color:#d46b08;border:1px solid #ffd591" }, "未设置 " + Xe5(zStats).unset, 1) : aa4("", true),
-            Xe5(zStats).invalid > 0 ? Je6("span", { onClick: () => { zFilterMode.value = "INVALID"; }, style: "cursor:pointer;font-size:12px;font-weight:500;padding:2px 8px;border-radius:10px;background:#fff1f0;color:#cf1322;border:1px solid #ffa39e" }, "配置失效 " + Xe5(zStats).invalid, 1) : aa4("", true)
+          title: Me6(() => [B("div", { style: "display:flex;align-items:center;gap:8px" }, [
+            B("span", { style: "color:#d54941;margin-right:-4px;font-weight:600" }, "*"),
+            B("span", { style: "font-size:16px;font-weight:600;color:rgba(0,0,0,0.9)" }, "班级放学出口设置"),
+            B("span", { style: "font-size:12px;font-weight:400;color:rgba(0,0,0,0.6);background:#f3f3f3;padding:2px 8px;border-radius:3px" }, "共 " + Xe5(zStats).total + " 个班级")
           ])]),
-          actions: Me6(() => [B(y18, { theme: "primary", size: "small", disabled: Xe5(zExits).length === 0 || Xe5(zStats).total === 0, onClick: zOpenBatchModal }, { default: Me6(() => [vo2("整体/批量设置出口")]), _: 1 }, 8, ["disabled"])]),
-          default: Me6(() => [Je6("div", { class: "zxh-exit-card-body" }, [
-            Je6("div", { style: "display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #f0f2f5" }, [
-              Je6("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-                Je6("div", { style: "display:inline-flex;background:#f2f3f5;border-radius:4px;padding:2px" },
-                  [
-                    { k: "ALL", lbl: "全部 (" + Xe5(zStats).total + ")" },
-                    { k: "UNSET", lbl: "未设置 (" + Xe5(zStats).unset + ")" },
-                    { k: "INVALID", lbl: "配置失效 (" + Xe5(zStats).invalid + ")" }
-                  ].map((tab) => {
-                    const act = Xe5(zFilterMode) === tab.k;
-                    return Je6("button", {
-                      key: tab.k, type: "button",
-                      onClick: () => { zFilterMode.value = tab.k; },
-                      style: "border:0;height:26px;padding:0 10px;border-radius:3px;font-size:12px;cursor:pointer;transition:all .15s;" + (act ? "background:#fff;color:#01a239;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)" : "background:transparent;color:#4e5969")
-                    }, tab.lbl, 1);
-                  })
-                ),
-                Je6("select", {
-                  "aria-label": "按年级筛选",
-                  value: Xe5(zFilterGradeId),
-                  onChange: (ev) => { zFilterGradeId.value = ev.target.value; },
-                  style: "height:30px;padding:0 8px;border:1px solid #dcdcdc;border-radius:3px;font-size:13px;color:#1f2329;background:#fff;outline:none"
-                }, [
-                  Je6("option", { value: "ALL" }, "全部年级"),
-                  ...Xe5(zGradeGroups).map((gg) => Je6("option", { key: gg.gradeId, value: gg.gradeId }, gg.gradeName))
-                ], 40, ["value"])
+          default: Me6(() => [B("div", { class: "zxh-exit-card-body" }, [
+            Xe5(zExits).length === 0 ? B("div", { style: "margin-bottom:12px" }, [
+              B(n9, { theme: "warning", message: "当前暂无可用放学出口（需设备管理中存在已配置「联动分组」与「安装位置」的播报/显示设备）" })
+            ]) : null,
+            B("div", { style: "background:#f7f8fa;border:1px solid #e7e7e7;border-radius:6px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap" }, [
+              B("div", { style: "min-width:200px" }, [
+                B("div", { style: "font-size:14px;font-weight:600;color:rgba(0,0,0,0.9);line-height:22px" }, "全校快速配置"),
+                B("div", { style: "font-size:12px;color:#86909c;margin-top:2px;line-height:18px" },
+                  Xe5(zQuickScope) === "PENDING"
+                    ? ("仅补齐 " + Xe5(zStats).pending + " 个待配置班级，不影响已有设置")
+                    : ("统一覆盖全校全部 " + Xe5(zStats).total + " 个班级放学出口")
+                )
               ]),
-              Je6("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap" }, [
-                Je6("span", { style: "font-size:13px;color:#4e5969" }, "默认兜底出口："),
-                Je6("select", {
-                  "aria-label": "默认兜底出口",
-                  value: Xe5(zFallback),
+              B("div", { style: "display:flex;align-items:center;gap:16px;flex-wrap:wrap" }, [
+                B(O15, {
+                  modelValue: Xe5(zQuickExitKey),
+                  "onUpdate:modelValue": (val) => { zQuickExitKey.value = val; },
+                  placeholder: "请选择放学出口",
                   disabled: Xe5(zExits).length === 0,
-                  onChange: (ev) => { zFallback.value = ev.target.value; zFallbackInvalidOrig.value = ""; },
-                  style: "height:30px;padding:0 8px;border:1px solid #dcdcdc;border-radius:3px;font-size:13px;color:#1f2329;background:#fff;outline:none;min-width:196px"
-                }, [
-                  Je6("option", { value: "ALL_EXITS" }, "全部可用出口同步播报（默认）"),
-                  ...Xe5(zExits).map((ex) => Je6("option", { key: ex.exitKey, value: ex.exitKey }, ex.label + (ex.allOffline ? "（设备离线）" : "")))
-                ], 40, ["value", "disabled"]),
-                Xe5(zFallbackInvalidOrig) ? Je6("span", { style: "font-size:12px;color:#cf1322;background:#fff1f0;border:1px solid #ffa39e;padding:2px 6px;border-radius:3px" }, "原兜底「" + Xe5(zFallbackInvalidOrig) + "」已失效，已回退全部出口", 1) : aa4("", true)
+                  options: Xe5(zSelectExitOptions),
+                  style: "width:216px"
+                }),
+                B("div", { class: "zxh-quick-radios" }, [
+                  B(i13, {
+                    modelValue: Xe5(zQuickScope),
+                    "onUpdate:modelValue": (val) => { zQuickScope.value = val; }
+                  }, {
+                    default: Me6(() => [
+                      B(h11, { value: "PENDING" }, { default: Me6(() => [vo2("仅填充待配置班级")]) }),
+                      B(h11, { value: "ALL" }, { default: Me6(() => [vo2("覆盖全部班级")]) })
+                    ]),
+                    _: 1
+                  })
+                ]),
+                B(y18, {
+                  theme: "primary",
+                  disabled: Xe5(zExits).length === 0 || !Xe5(zQuickExitKey) || (Xe5(zQuickScope) === "PENDING" && Xe5(zStats).pending === 0),
+                  onClick: zApplySchoolQuick
+                }, { default: Me6(() => [vo2("应用")]), _: 1 })
               ])
             ]),
-            Xe5(zExits).length === 0 ? Je6("div", { style: "margin-bottom:10px;padding:8px 12px;border-radius:4px;background:#fff7e6;border:1px solid #ffd591;color:#ad4e00;font-size:13px" }, "当前暂无可用放学出口（需设备管理中存在已配置「联动分组」与「安装位置」的播报/显示设备）。") : aa4("", true),
-            Xe5(zFilteredGrades).length > 0 ? Je6("div", { style: "display:flex;flex-direction:column;gap:8px" }, Xe5(zFilteredGrades).map((gg) => {
-              const gVal = zGetGradeSelectVal(gg);
-              return Je6("div", { key: gg.gradeId, style: "display:flex;align-items:stretch;border:1px solid #e7e9ee;border-radius:6px;overflow:hidden;background:#fff" }, [
-                Je6("div", { style: "width:216px;flex:none;background:#f8fafc;border-right:1px solid #e7e9ee;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:6px" }, [
-                  Je6("div", { style: "display:flex;align-items:center;justify-content:space-between" }, [
-                    Je6("strong", { style: "font-size:14px;color:#1f2329" }, gg.gradeName, 1),
-                    Je6("span", { style: "font-size:12px;color:#86909c" }, (gg.classes || []).length + "个班", 1)
-                  ]),
-                  Je6("select", {
-                    "aria-label": gg.gradeName + "整年级统一设置出口",
-                    value: gVal,
-                    disabled: Xe5(zExits).length === 0,
-                    onChange: (ev) => zSetGradeExit(gg, ev.target.value),
-                    style: "width:100%;height:28px;padding:0 6px;border:1px solid #d9dee8;border-radius:4px;font-size:12px;color:#1f2329;background:#fff;outline:none;cursor:pointer"
+            B("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 12px" }, [
+              B("div", { style: "display:flex;align-items:baseline;gap:10px;flex-wrap:wrap" }, [
+                B("span", { style: "font-size:14px;font-weight:600;color:rgba(0,0,0,0.9)" }, "按年级配置"),
+                B("span", { style: "font-size:12px;color:#86909c" }, "同一年级可统一设置，班级仍可单独修改")
+              ]),
+              B(N22, {
+                modelValue: Xe5(zOnlyPending),
+                "onUpdate:modelValue": (val) => { zOnlyPending.value = Boolean(val); }
+              }, {
+                default: Me6(() => [vo2("仅看未配置或失效" + (Xe5(zStats).pending > 0 ? ("（" + Xe5(zStats).pending + "）") : ""))]),
+                _: 1
+              })
+            ]),
+            Xe5(zVisibleGrades).length > 0 ? B("div", { style: "display:flex;flex-direction:column;gap:10px" }, Xe5(zVisibleGrades).map((gg) => {
+              const isExp = zIsGradeExpanded(gg);
+              const hasPend = gg.validCount < gg.totalCount;
+              return B("div", {
+                key: gg.gradeId,
+                "data-grade-exit-group": gg.gradeName,
+                style: "border:1px solid #e7e7e7;border-radius:6px;background:#fff"
+              }, [
+                B("div", {
+                  style: "padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fafafa;" + (isExp ? "border-radius:6px 6px 0 0;border-bottom:1px solid #e7e7e7" : "border-radius:6px")
+                }, [
+                  B("div", {
+                    onClick: () => zToggleGradeExpand(gg.gradeId),
+                    style: "display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;flex:1;min-width:0"
                   }, [
-                    Je6("option", { value: "" }, "整年级统一设为..."),
-                    gVal === "__SPLIT__" ? Je6("option", { value: "__SPLIT__" }, "当前已分流多个出口") : aa4("", true),
-                    ...Xe5(zExits).map((ex) => Je6("option", { key: ex.exitKey, value: ex.exitKey }, ex.label))
-                  ], 40, ["value", "disabled"])
+                    B(Wg2, {
+                      size: "16px",
+                      style: "color:#86909c;transition:transform .2s;" + (isExp ? "transform:rotate(90deg)" : "")
+                    }),
+                    B("span", { style: "font-size:14px;font-weight:600;color:rgba(0,0,0,0.9)" }, gg.gradeName),
+                    B("span", {
+                      style: "font-size:12px;color:" + (gg.invalidCount > 0 ? "#d54941" : hasPend ? "#e37318" : "#86909c")
+                    }, "已配置 " + gg.validCount + "/" + gg.totalCount + (gg.invalidCount > 0 ? ("（失效 " + gg.invalidCount + "）") : ""))
+                  ]),
+                  B("div", {
+                    onClick: (ev) => ev.stopPropagation(),
+                    class: gg.isSplit ? "zxh-grade-split-select" : "",
+                    style: "width:216px;flex:none"
+                  }, [
+                    B(O15, {
+                      modelValue: gg.unifiedKey,
+                      "onUpdate:modelValue": (val) => { if (val) zSetGradeExit(gg, val); },
+                      placeholder: gg.isSplit ? "已分流" : "请选择放学出口",
+                      disabled: Xe5(zExits).length === 0,
+                      options: Xe5(zSelectExitOptions)
+                    })
+                  ])
                 ]),
-                Je6("div", { style: "flex:1;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(246px,1fr));gap:8px;align-content:center" }, (gg.filteredClasses || []).map((cls) => {
+                isExp ? B("div", {
+                  style: "padding:14px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px"
+                }, (gg.visibleClasses || []).map((cls) => {
                   const curKey = Xe5(zBindings)[cls.classId] || "";
                   const st = zGetClassStatus(cls.classId);
                   const curEx = Xe5(zExitMap)[curKey];
-                  const dirty = (Xe5(zBindings)[cls.classId] || "") !== (Xe5(zSavedBindings)[cls.classId] || "");
                   const snapLbl = Xe5(zSnapshots)[cls.classId] || curKey.replace("::", " - ");
-                  const boxStyle = st === "INVALID"
-                    ? "background:#fff2f0;border:1px solid #ffa39e;"
-                    : st === "UNSET"
-                      ? "background:#fffbe6;border:1px solid #ffe58f;"
-                      : "background:#f9fbfd;border:1px solid #e5e9f0;";
-                  return Je6("div", {
+                  return B(XR2, {
                     key: cls.classId,
-                    "data-class-exit-item": cls.gradeName + cls.className,
-                    style: "display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:4px;" + boxStyle
-                  }, [
-                    Je6("div", { style: "display:flex;align-items:center;gap:4px;min-width:54px;flex-shrink:0" }, [
-                      Je6("span", { style: "font-size:13px;font-weight:500;color:#1f2329" }, cls.className, 1),
-                      dirty ? Je6("span", { title: "待点击底部保存生效", style: "width:6px;height:6px;border-radius:50%;background:#01a239;display:inline-block" }) : aa4("", true)
-                    ]),
-                    Je6("div", { style: "flex:1;min-width:0;display:flex;align-items:center;gap:4px" }, [
-                      Je6("select", {
-                        "aria-label": cls.gradeName + cls.className + "放学出口",
-                        value: st === "INVALID" ? "__KEEP_INVALID__" : curKey,
-                        disabled: Xe5(zExits).length === 0,
-                        onChange: (ev) => zSetClassExit(cls.classId, ev.target.value),
-                        style: "width:100%;height:28px;padding:0 6px;border:1px solid " + (st === "INVALID" ? "#ff7875" : st === "UNSET" ? "#ffc53d" : "#dcdcdc") + ";border-radius:3px;font-size:12px;background:#fff;outline:none;color:" + (st === "INVALID" ? "#cf1322" : st === "UNSET" ? "#ad6800" : "#1f2329")
+                    trigger: "click",
+                    placement: "bottom-left",
+                    minColumnWidth: 200,
+                    maxColumnWidth: 320,
+                    disabled: Xe5(zExits).length === 0,
+                    options: Xe5(zExits).map((ex) => ({
+                      content: ex.label + (ex.allOffline ? "（设备离线）" : ""),
+                      value: ex.exitKey,
+                      active: st === "VALID" && curKey === ex.exitKey
+                    })),
+                    onClick: (item) => { if (item && item.value) zSetClassExit(cls.classId, item.value); }
+                  }, {
+                    default: Me6(() => [
+                      B("div", {
+                        "data-class-exit-item": cls.gradeName + cls.className,
+                        "data-class-exit-status": st,
+                        class: "zxh-cls-exit-card",
+                        style: "width:100%;box-sizing:border-box;padding:10px 12px;border-radius:4px;border:1px solid " + (st === "INVALID" ? "#f6685d" : st === "UNSET" ? "#ed7b2f" : "#e7e7e7") + ";background:" + (st === "INVALID" ? "#fff5f4" : st === "UNSET" ? "#fff9f3" : "#fff") + ";cursor:" + (Xe5(zExits).length === 0 ? "not-allowed" : "pointer") + ";transition:border-color .15s"
                       }, [
-                        Je6("option", { value: "" }, "未设置（走默认兜底）"),
-                        st === "INVALID" ? Je6("option", { value: "__KEEP_INVALID__" }, "失效：" + snapLbl) : aa4("", true),
-                        ...Xe5(zExits).map((ex) => Je6("option", { key: ex.exitKey, value: ex.exitKey }, ex.label + (ex.allOffline ? "（离线）" : "")))
-                      ], 40, ["value", "disabled"]),
-                      curEx && curEx.allOffline ? Je6("span", { style: "flex:none;font-size:11px;padding:1px 4px;border-radius:3px;background:#f2f3f5;color:#86909c;border:1px solid #dcdfe6" }, "设备离线") : aa4("", true)
-                    ])
-                  ]);
-                }))
+                        B("div", { style: "display:flex;align-items:center;justify-content:space-between;margin-bottom:6px" }, [
+                          B("span", { style: "font-size:14px;font-weight:600;color:rgba(0,0,0,0.9)" }, cls.className),
+                          curEx && curEx.allOffline
+                            ? B("span", { style: "font-size:12px;color:#86909c" }, "设备离线")
+                            : null
+                        ]),
+                        B("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px" }, [
+                          B("div", {
+                            style: "display:flex;align-items:center;gap:5px;min-width:0;flex:1;font-size:12px;color:" + (st === "INVALID" ? "#d54941" : st === "UNSET" ? "#e37318" : "rgba(0,0,0,0.6)")
+                          }, [
+                            B("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", style: "flex:none;opacity:.85" }, [
+                              B("path", { d: "M3 13.5h10M4.5 13.5V3a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 .5.5v10.5M9.5 8v1", stroke: "currentColor", "stroke-width": "1.3", "stroke-linecap": "round", "stroke-linejoin": "round" })
+                            ]),
+                            B("span", {
+                              title: st === "VALID" ? curEx.label : st === "INVALID" ? ("已失效：" + snapLbl) : "待配置放学出口",
+                              style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+                            }, st === "VALID" ? curEx.label : st === "INVALID" ? ("失效：" + snapLbl) : "待配置出口")
+                          ]),
+                          B("span", { style: "flex:none;font-size:12px;color:#01a239" }, st === "VALID" ? "修改" : "配置")
+                        ])
+                      ])
+                    ]),
+                    _: 1
+                  });
+                })) : null
               ]);
-            })) : Je6("div", { style: "padding:24px 12px;text-align:center;color:#86909c;font-size:13px;background:#fafafa;border-radius:4px;border:1px dashed #e5e8ef" },
-              Xe5(zStats).total === 0 ? "暂无在用班级" : (Xe5(zFilterMode) === "UNSET" ? "全部班级均已设置放学出口" : Xe5(zFilterMode) === "INVALID" ? "当前无配置失效的班级" : "暂无符合筛选条件的班级")
-            )
+            })) : B("div", {
+              style: "padding:24px 12px;text-align:center;color:#86909c;font-size:13px;background:#fafafa;border-radius:4px;border:1px solid #e7e7e7"
+            }, Xe5(zStats).total === 0 ? "暂无在用班级" : "当前全部班级均已配置有效放学出口")
           ])]),
           _: 1
         }), B(I21, { title: "播报时间段", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "播报&显示时间", name: "timeMode" }, { default: Me6(() => [B(i13, { modelValue: Xe5(a9).timeMode, "onUpdate:modelValue": e10[0] || (e10[0] = (o10) => Xe5(a9).timeMode = o10), onChange: e10[1] || (e10[1] = (o10) => {
@@ -75170,110 +75187,7 @@ Use Save As... to download, then click back to return to this page.`);
             o10.periods.length < 10 && o10.periods.push({ timeRange: [] });
           }, shape: "circle", theme: "primary", class: "!ml-2" }, { icon: Me6(() => [B(Xe5(b12))]), _: 1 }, 8, ["onClick"]), T16 != 0 ? (nt4(), It(y18, { key: 0, onClick: () => {
             o10.periods.splice(T16, 1);
-          }, shape: "circle", theme: "danger", class: "!ml-2" }, { icon: Me6(() => [B(Xe5(ee12))]), _: 1 }, 8, ["onClick"])) : aa4("", true)]), _: 2 }, 1032, ["name", "rules"]))), 128))]), _: 2 }, 1024)]), _: 2 }, 1032, ["label"])]), _: 2 }, 1024))), 128)), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:4px;margin-left:136px;line-height:1.6" }, "注：不论教师点击放学、触发放学或自动放学，均仅在设置的播报时间段内可播报显示接送信息，时段外均不可播报显示（待机显示除外）。")]), _: 1 }), B(I21, { title: "音响播报内容", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "播报样式" }, { default: Me6(() => [B(O15, { modelValue: Xe5(a9).broadcastStyle, "onUpdate:modelValue": e10[4] || (e10[4] = (o10) => Xe5(a9).broadcastStyle = o10), placeholder: "请选择播报样式", options: [{ label: "年级+班级+自定义播报内容", value: "GRADE_CLASS_CONTENT" }, { label: "班级+自定义播报内容", value: "CLASS_CONTENT" }] }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "固定内容" }, { default: Me6(() => [B(A20, { modelValue: Xe5(a9).broadcastContent, "onUpdate:modelValue": e10[5] || (e10[5] = (o10) => Xe5(a9).broadcastContent = o10), placeholder: "请输入固定内容", maxlength: "20" }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "播报示例" }, { default: Me6(() => [...e10[15] || (e10[15] = [vo2("一年级1班正在放学，请家长做好接送准备", -1)])]), _: 1 })]), _: 1 }), B(I21, { title: "LED显示内容", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "放学显示样式" }, { default: Me6(() => [B(O15, { modelValue: Xe5(a9).displayStyle, "onUpdate:modelValue": e10[6] || (e10[6] = (o10) => Xe5(a9).displayStyle = o10), placeholder: "请选择放学显示样式", options: [{ label: "年级+班级+自定义显示内容", value: "GRADE_CLASS_CONTENT" }, { label: "班级+自定义显示内容", value: "CLASS_CONTENT" }] }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "放学固定内容" }, { default: Me6(() => [B(A20, { modelValue: Xe5(a9).displayContent, "onUpdate:modelValue": e10[7] || (e10[7] = (o10) => Xe5(a9).displayContent = o10), placeholder: "请输入放学固定内容", maxlength: "20" }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "放学显示示例" }, { default: Me6(() => [...e10[16] || (e10[16] = [vo2("一年级1班正在放学，请家长做好接送准备", -1)])]), _: 1 }), B(r10, { label: "待机显示内容", name: "standbyDisplayContent" }, { default: Me6(() => [Je6("div", { style: "width:100%" }, [B(A20, { modelValue: Xe5(a9).standbyDisplayContent, "onUpdate:modelValue": e10[9] || (e10[9] = (o10) => Xe5(a9).standbyDisplayContent = o10), placeholder: "请输入待机显示内容", maxlength: "20" }, null, 8, ["modelValue"]), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:6px;line-height:1.6" }, "注：LED屏未上电或不在播报时间段显示的内容，内容将在屏幕接送信息区域显示")])]), _: 1 })]), _: 1 }), B(I21, { title: "播报&显示次数", bordered: "", "header-bordered": "", "hover-shadow": "" }, { default: Me6(() => [B(r10, { label: "循环次数", name: "broadcastRepeatCount" }, { default: Me6(() => [Je6("div", { style: "display:flex;align-items:center;gap:6px" }, [e10[17] || (e10[17] = vo2("每条内容连续播报显示次数", -1)), B(O15, { modelValue: Xe5(a9).broadcastRepeatCount, "onUpdate:modelValue": e10[8] || (e10[8] = (o10) => Xe5(a9).broadcastRepeatCount = o10), options: Array.from({ length: 10 }, (o10, d15) => ({ label: d15 + 1, value: d15 + 1 })), class: "!w-100px" }, null, 8, ["modelValue", "options"]), e10[18] || (e10[18] = vo2("次", -1))])]), _: 1 })]), _: 1 })]), _: 1 }, 8, ["data"])])]), Je6("div", { style: "flex:none;padding:12px 24px;border-top:1px solid #e7e7e7;background:#fff;display:flex;align-items:center" }, [B(y18, { theme: "primary", onClick: Xe5(V27) }, { default: Me6(() => [...e10[20] || (e10[20] = [vo2("保存", -1)])]), _: 1 }, 8, ["onClick"])])])]), _: 1 })), Xe5(zBatchVisible) ? B("div", {
-          class: "zxh-exit-batch-modal-mask",
-          role: "dialog", "aria-modal": "true", "aria-label": "整体/批量设置放学出口",
-          style: "position:fixed;inset:0;z-index:3500;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:20px"
-        }, [
-          B("div", { style: "width:760px;max-width:100%;max-height:86vh;background:#fff;border-radius:8px;box-shadow:0 16px 48px rgba(15,23,42,.22);display:flex;flex-direction:column;overflow:hidden" }, [
-            B("div", { style: "padding:16px 20px;border-bottom:1px solid #e7e9ee;display:flex;align-items:center;justify-content:space-between" }, [
-              B("strong", { style: "font-size:16px;color:#1f2329" }, "整体/批量设置放学出口"),
-              B("button", { type: "button", "aria-label": "关闭弹窗", onClick: () => { zBatchVisible.value = false; }, style: "border:0;background:transparent;font-size:18px;color:#86909c;cursor:pointer;line-height:1" }, "×")
-            ]),
-            B("div", { style: "flex:1;min-height:0;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px" }, [
-              ...Xe5(zBatchRules).map((rule, rIdx) => {
-                const isMulti = Xe5(zBatchRules).length > 1;
-                return B("div", { key: rule.id, style: "border:1px solid #dfe4ec;border-radius:6px;padding:12px 14px;background:#fafbfd" }, [
-                  B("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px" }, [
-                    B("div", { style: "display:flex;align-items:center;gap:8px;flex:1;min-width:260px" }, [
-                      B("span", { style: "font-size:13px;font-weight:600;color:#1f2329;white-space:nowrap" }, isMulti ? ("出口分配 " + (rIdx + 1) + "：") : "目标放学出口："),
-                      B("select", {
-                        "aria-label": "选择目标放学出口" + (rIdx + 1),
-                        value: rule.exitKey,
-                        onChange: (ev) => {
-                          const v = ev.target.value;
-                          zBatchRules.value = zBatchRules.value.map((it, idx) => idx === rIdx ? Object.assign({}, it, { exitKey: v }) : it);
-                          zBatchErr.value = "";
-                        },
-                        style: "flex:1;max-width:300px;height:32px;padding:0 10px;border:1px solid #dcdcdc;border-radius:4px;font-size:13px;color:#1f2329;background:#fff"
-                      }, [
-                        B("option", { value: "" }, "请选择放学出口"),
-                        ...Xe5(zExits).map((ex) => B("option", { key: ex.exitKey, value: ex.exitKey }, ex.label + (ex.allOffline ? "（设备离线）" : "")))
-                      ])
-                    ]),
-                    B("div", { style: "display:flex;align-items:center;gap:8px" }, [
-                      rule.scopeMode === "CUSTOM" ? B("span", { style: "font-size:12px;color:#01a239;font-weight:500" }, "已选 " + (rule.classIds || []).length + " 个班") : null,
-                      isMulti ? B("button", { type: "button", onClick: () => zRemoveBatchRule(rIdx), style: "border:0;background:transparent;color:#cf1322;font-size:12px;cursor:pointer" }, "移除此出口") : null
-                    ])
-                  ]),
-                  !isMulti ? B("div", { style: "display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:" + (rule.scopeMode === "CUSTOM" ? "10px" : "0") }, [
-                    B("span", { style: "font-size:13px;color:#4e5969" }, "应用范围："),
-                    ...[
-                      { m: "ALL", lbl: "全校全部班级（" + Xe5(zStats).total + "个班）" },
-                      { m: "UNSET_INVALID", lbl: "仅未设置与失效班级（" + (Xe5(zStats).unset + Xe5(zStats).invalid) + "个班）" },
-                      { m: "CUSTOM", lbl: "按年级 / 部分班级勾选" }
-                    ].map((opt) => B("label", { key: opt.m, style: "display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#1f2329;cursor:pointer" }, [
-                      B("input", {
-                        type: "radio",
-                        name: "zxh-exit-scope-" + rule.id,
-                        checked: rule.scopeMode === opt.m,
-                        onChange: () => {
-                          zBatchRules.value = zBatchRules.value.map((it, idx) => idx === rIdx ? Object.assign({}, it, { scopeMode: opt.m }) : it);
-                          zBatchErr.value = "";
-                        },
-                        style: "accent-color:#01a239"
-                      }),
-                      opt.lbl
-                    ]))
-                  ]) : null,
-                  rule.scopeMode === "CUSTOM" ? B("div", { style: "display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;background:#fff;border:1px solid #e7e9ee;border-radius:4px;padding:8px 10px" }, Xe5(zGradeGroups).map((gg) => {
-                    const gIds = (gg.classes || []).map((c) => c.classId);
-                    const selCnt = gIds.filter((id) => (rule.classIds || []).includes(id)).length;
-                    const allChecked = gIds.length > 0 && selCnt === gIds.length;
-                    return B("div", { key: gg.gradeId, style: "display:flex;align-items:flex-start;gap:10px;padding:4px 0;border-bottom:1px dashed #f0f2f5" }, [
-                      B("label", { style: "width:112px;flex:none;display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#1f2329;cursor:pointer;padding-top:2px" }, [
-                        B("input", {
-                          type: "checkbox",
-                          checked: allChecked,
-                          onChange: () => zToggleRuleGrade(rIdx, gg),
-                          style: "accent-color:#01a239"
-                        }),
-                        gg.gradeName
-                      ]),
-                      B("div", { style: "flex:1;display:flex;flex-wrap:wrap;gap:8px" }, (gg.classes || []).map((cls) => {
-                        const checked = (rule.classIds || []).includes(cls.classId);
-                        const otherLbl = isMulti ? zFindOtherRuleExitLabel(rIdx, cls.classId) : "";
-                        return B("label", {
-                          key: cls.classId,
-                          title: otherLbl ? ("当前已归入：" + otherLbl + "（勾选可移入本出口）") : "",
-                          style: "display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:3px;font-size:12px;cursor:pointer;border:1px solid " + (checked ? "#01a239;background:#eef9f2;color:#01a239;font-weight:500" : otherLbl ? "#e5e8ef;background:#f7f8fa;color:#86909c" : "#e5e8ef;background:#fff;color:#1f2329")
-                        }, [
-                          B("input", {
-                            type: "checkbox",
-                            checked: checked,
-                            onChange: () => zToggleRuleClass(rIdx, cls.classId),
-                            style: "accent-color:#01a239"
-                          }),
-                          cls.className + (otherLbl ? "（已配其他出口）" : "")
-                        ]);
-                      }))
-                    ]);
-                  })) : null
-                ]);
-              }),
-              Xe5(zExits).length > 1 && Xe5(zBatchRules).length < Xe5(zExits).length ? B("button", {
-                type: "button",
-                onClick: zAddBatchRule,
-                style: "align-self:flex-start;height:30px;padding:0 12px;border:1px dashed #01a239;border-radius:4px;background:#f4fcf7;color:#01a239;font-size:13px;cursor:pointer;font-weight:500"
-              }, "+ 添加出口分流（一次将不同年级/班级设置到多个出口）") : null,
-              Xe5(zBatchErr) ? B("div", { style: "font-size:13px;color:#cf1322;background:#fff1f0;border:1px solid #ffa39e;padding:6px 10px;border-radius:4px" }, Xe5(zBatchErr)) : null
-            ]),
-            B("div", { style: "padding:12px 20px;border-top:1px solid #e7e9ee;display:flex;align-items:center;justify-content:flex-end;gap:10px;background:#fff" }, [
-              B(y18, { variant: "outline", onClick: () => { zBatchVisible.value = false; } }, { default: Me6(() => [vo2("取消")]), _: 1 }),
-              B(y18, { theme: "primary", onClick: zConfirmBatchModal }, { default: Me6(() => [vo2("确定")]), _: 1 })
-            ])
-          ])
-        ]) : null]);
+          }, shape: "circle", theme: "danger", class: "!ml-2" }, { icon: Me6(() => [B(Xe5(ee12))]), _: 1 }, 8, ["onClick"])) : aa4("", true)]), _: 2 }, 1032, ["name", "rules"]))), 128))]), _: 2 }, 1024)]), _: 2 }, 1032, ["label"])]), _: 2 }, 1024))), 128)), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:4px;margin-left:136px;line-height:1.6" }, "注：不论教师点击放学、触发放学或自动放学，均仅在设置的播报时间段内可播报显示接送信息，时段外均不可播报显示（待机显示除外）。")]), _: 1 }), B(I21, { title: "音响播报内容", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "播报样式" }, { default: Me6(() => [B(O15, { modelValue: Xe5(a9).broadcastStyle, "onUpdate:modelValue": e10[4] || (e10[4] = (o10) => Xe5(a9).broadcastStyle = o10), placeholder: "请选择播报样式", options: [{ label: "年级+班级+自定义播报内容", value: "GRADE_CLASS_CONTENT" }, { label: "班级+自定义播报内容", value: "CLASS_CONTENT" }] }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "固定内容" }, { default: Me6(() => [B(A20, { modelValue: Xe5(a9).broadcastContent, "onUpdate:modelValue": e10[5] || (e10[5] = (o10) => Xe5(a9).broadcastContent = o10), placeholder: "请输入固定内容", maxlength: "20" }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "播报示例" }, { default: Me6(() => [...e10[15] || (e10[15] = [vo2("一年级1班正在放学，请家长做好接送准备", -1)])]), _: 1 })]), _: 1 }), B(I21, { title: "LED显示内容", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "放学显示样式" }, { default: Me6(() => [B(O15, { modelValue: Xe5(a9).displayStyle, "onUpdate:modelValue": e10[6] || (e10[6] = (o10) => Xe5(a9).displayStyle = o10), placeholder: "请选择放学显示样式", options: [{ label: "年级+班级+自定义显示内容", value: "GRADE_CLASS_CONTENT" }, { label: "班级+自定义显示内容", value: "CLASS_CONTENT" }] }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "放学固定内容" }, { default: Me6(() => [B(A20, { modelValue: Xe5(a9).displayContent, "onUpdate:modelValue": e10[7] || (e10[7] = (o10) => Xe5(a9).displayContent = o10), placeholder: "请输入放学固定内容", maxlength: "20" }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "放学显示示例" }, { default: Me6(() => [...e10[16] || (e10[16] = [vo2("一年级1班正在放学，请家长做好接送准备", -1)])]), _: 1 }), B(r10, { label: "待机显示内容", name: "standbyDisplayContent" }, { default: Me6(() => [Je6("div", { style: "width:100%" }, [B(A20, { modelValue: Xe5(a9).standbyDisplayContent, "onUpdate:modelValue": e10[9] || (e10[9] = (o10) => Xe5(a9).standbyDisplayContent = o10), placeholder: "请输入待机显示内容", maxlength: "20" }, null, 8, ["modelValue"]), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:6px;line-height:1.6" }, "注：LED屏未上电或不在播报时间段显示的内容，内容将在屏幕接送信息区域显示")])]), _: 1 })]), _: 1 }), B(I21, { title: "播报&显示次数", bordered: "", "header-bordered": "", "hover-shadow": "" }, { default: Me6(() => [B(r10, { label: "循环次数", name: "broadcastRepeatCount" }, { default: Me6(() => [Je6("div", { style: "display:flex;align-items:center;gap:6px" }, [e10[17] || (e10[17] = vo2("每条内容连续播报显示次数", -1)), B(O15, { modelValue: Xe5(a9).broadcastRepeatCount, "onUpdate:modelValue": e10[8] || (e10[8] = (o10) => Xe5(a9).broadcastRepeatCount = o10), options: Array.from({ length: 10 }, (o10, d15) => ({ label: d15 + 1, value: d15 + 1 })), class: "!w-100px" }, null, 8, ["modelValue", "options"]), e10[18] || (e10[18] = vo2("次", -1))])]), _: 1 })]), _: 1 })]), _: 1 }, 8, ["data"])])]), Je6("div", { style: "flex:none;padding:12px 24px;border-top:1px solid #e7e7e7;background:#fff;display:flex;align-items:center" }, [B(y18, { theme: "primary", onClick: Xe5(V27) }, { default: Me6(() => [...e10[20] || (e10[20] = [vo2("保存", -1)])]), _: 1 }, 8, ["onClick"])])])]), _: 1 });
         };
       } };
     }

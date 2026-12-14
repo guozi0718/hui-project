@@ -59613,7 +59613,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             const sg = _allGrades.value.find((g) => String(g.id) === String(stu.gradeId));
             const sInfo = _resolveStage(sg, stu.educationSection, stu.gradeName);
             if (!sInfo.section || sInfo.section === tInfo.section) return "";
-            const sy = Number(stu.schoolYearStartYear || _curStartYear.value || 2026) || 2026;
+            const sy = Number(_curStartYear.value || 2026) || 2026;
             const newEy = String(sy - (tInfo.stdNo - 1));
             const oldEyTxt = stu.entranceYear ? `${stu.entranceYear}\u7EA7` : "\u539F\u5165\u5B66\u7EA7";
             return `\u8DE8\u5B66\u6BB5\u8F6C\u73ED\uFF08${sInfo.sectionName} \u2192 ${tInfo.sectionName}\uFF09\uFF1A\u786E\u8BA4\u8F6C\u73ED\u540E\uFF0C\u5165\u5B66\u7EA7\u5C06\u7531 ${oldEyTxt} \u81EA\u52A8\u91CD\u65B0\u8BA1\u7B97\u4E3A ${newEy}\u7EA7\u3002`;
@@ -59625,7 +59625,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             return Boolean(sInfo.section && sInfo.section !== tInfo.section);
           });
           if (!crossRows.length) return "";
-          const sy = Number((crossRows[0] && crossRows[0].schoolYearStartYear) || _curStartYear.value || 2026) || 2026;
+          const sy = Number(_curStartYear.value || 2026) || 2026;
           const newEy = String(sy - (tInfo.stdNo - 1));
           const total = i13.value.length || rows.length;
           return crossRows.length === total
@@ -59799,6 +59799,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             N22.value = false;
           }
         }), f14 = [{ colKey: "row-select", type: "multiple", width: 50 }, { title: "\u5B66\u751F\u59D3\u540D", colKey: "name", align: "center", width: 120, ellipsis: true }, { title: "\u5E74\u7EA7", colKey: "gradeName", align: "center", width: 120, ellipsis: true }, { title: "\u73ED\u7EA7", colKey: "className", align: "center", width: 120, ellipsis: true }, { title: "\u5165\u5B66\u7EA7", colKey: "entranceYear", align: "center", width: 100, ellipsis: true, cell: (F20, { row: V27 }) => V27.entranceYear ? V27.entranceYear + "\u7EA7" : "--" }, { title: "\u5B66\u751F\u7C7B\u578B", colKey: "studentTypeName", align: "center", width: 100, ellipsis: true, cell: (F20, { row: V27 }) => V27.studentTypeName || "--" }, { title: "\u6027\u522B", colKey: "sex", align: "center", width: 80, ellipsis: true }, { title: "\u5BB6\u957F\u7BA1\u7406", colKey: "parentMgmt", align: "center", width: 140, ellipsis: true }, { title: "\u521B\u5EFA\u65F6\u95F4", colKey: "createTime", align: "center", width: 168, ellipsis: true, cell: (F20, { row: V27 }) => V27.createTime || "--" }, { title: "\u64CD\u4F5C", colKey: "approval", align: "center", cell: "approval", fixed: "right", width: 190 }];
+        const _onCurStuDbSync = () => { A20(); };
         Ae2(() => {
           var F20;
           if ((F20 = p11.query) != null && F20.queryParams) {
@@ -59806,7 +59807,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             Object.assign(l14.value, V27), r10.paginationConfig.current = V27.current, r10.paginationConfig.pageSize = V27.size;
           }
           i13.value = up2.cloneDeep(l14.value), A20();
+          window.addEventListener("zxh-student-db-updated", _onCurStuDbSync);
         });
+        an2(() => { window.removeEventListener("zxh-student-db-updated", _onCurStuDbSync); });
         const d15 = te(null), y18 = () => {
           d15.value.open({ data: {}, type: "add" });
         }, P21 = (F20, V27) => {
@@ -60101,7 +60104,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           e10.oldEducationSection = (b19 && b19.oldEducationSection) || "";
           const activeOrigG = _allGrades.value.find((g) => !g.disabled && g.status !== "DISABLED" && (String(g.id) === String(e10.oldGradeId) || (e10.oldGradeName && (g.gradeName === e10.oldGradeName || g.name === e10.oldGradeName))));
           e10.gradeId = activeOrigG ? activeOrigG.id : "";
-          e10.classId = (activeOrigG && b19 && b19.oldClassId) ? b19.oldClassId : "";
+          let validOldClassId = "";
+          if (activeOrigG && b19 && b19.oldClassId) {
+            const clsRes = yield cr4({ url: "/scClass/listNoDisabled", method: "post", data: { gradeId: activeOrigG.id } });
+            if (clsRes && clsRes.code === "00000" && Array.isArray(clsRes.data) && clsRes.data.some((c) => String(c.id) === String(b19.oldClassId))) {
+              validOldClassId = b19.oldClassId;
+            }
+          }
+          e10.classId = validOldClassId;
           p11.value = true;
         }), I21 = te(null), O15 = () => {
           e10.id = "", e10.gradeId = "", e10.classId = "", I21.value && I21.value.reset(), p11.value = false;
@@ -60182,6 +60192,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const _21 = yield cr4({ url: "/scStudent/graduateYearOptions", method: "post" });
           _21 && _21.code === "00000" ? h11.value = (_21 == null ? void 0 : _21.data.map((v15) => ({ label: `${v15}\u5C4A`, value: v15 }))) || [] : (h11.value = [], $message.error((_21 == null ? void 0 : _21.message) || "\u6BD5\u4E1A\u5C4A\u9009\u9879\u83B7\u53D6\u5931\u8D25"));
         });
+        const _onGradStuDbSync = () => { D20(); i13(); };
         Ae2(() => {
           var _21;
           if (D20(), (_21 = l14.query) != null && _21.queryParams) {
@@ -60189,7 +60200,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             Object.assign(e10.value, v15), t7.paginationConfig.current = v15.current, t7.paginationConfig.pageSize = v15.size;
           }
           n9.value = up2.cloneDeep(e10.value), i13();
+          window.addEventListener("zxh-student-db-updated", _onGradStuDbSync);
         });
+        an2(() => { window.removeEventListener("zxh-student-db-updated", _onGradStuDbSync); });
         const k18 = te(null), N22 = (_21) => {
           k18.value.open(_21);
         }, E21 = te(null), K31 = () => {
@@ -60240,6 +60253,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             b19.value = false;
           }
         }), D20 = [{ title: "\u5B66\u751F\u59D3\u540D", colKey: "studentName", align: "center", width: 140, ellipsis: true }, { title: "\u6027\u522B", colKey: "sex", align: "center", width: 80, ellipsis: true }, { title: "\u5165\u5B66\u7EA7", colKey: "entranceYear", align: "center", width: 120, ellipsis: true, cell: (_21, { row: v15 }) => v15.entranceYear ? v15.entranceYear + "\u7EA7" : "--" }, { title: "\u79BB\u6821\u524D\u5E74\u7EA7", colKey: "oldGradeName", align: "center", width: 140, ellipsis: true }, { title: "\u79BB\u6821\u524D\u73ED\u7EA7", colKey: "oldClassName", align: "center", width: 140, ellipsis: true }, { title: "\u79BB\u6821\u65E5\u671F", colKey: "offTime", align: "center", width: 168, ellipsis: true }, { title: "\u64CD\u4F5C", colKey: "approval", align: "center", cell: "approval", fixed: "right", width: 100 }];
+        const _onLeaveStuDbSync = () => { x20(); };
         Ae2(() => {
           var _21;
           if ((_21 = l14.query) != null && _21.queryParams) {
@@ -60247,7 +60261,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             Object.assign(e10.value, v15), t7.paginationConfig.current = v15.current, t7.paginationConfig.pageSize = v15.size;
           }
           n9.value = up2.cloneDeep(e10.value), x20();
+          window.addEventListener("zxh-student-db-updated", _onLeaveStuDbSync);
         });
+        an2(() => { window.removeEventListener("zxh-student-db-updated", _onLeaveStuDbSync); });
         const k18 = te(null), N22 = (_21) => {
           k18.value.open(_21);
         }, E21 = te(null), K31 = () => {

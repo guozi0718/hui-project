@@ -99,7 +99,16 @@
     var p = function (n) { return String(n).padStart(2, '0'); };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   }
-  function todayStr() { return nowStr().slice(0, 10); }
+  function todayStr() {
+    var realD = nowStr().slice(0, 10);
+    try {
+      var curStart = DB && DB.schoolYearAdjust && DB.schoolYearAdjust.currentYear && DB.schoolYearAdjust.currentYear.startDate;
+      if (curStart && /^\d{4}-\d{2}-\d{2}$/.test(String(curStart)) && String(curStart) > realD) {
+        return String(curStart);
+      }
+    } catch (e) {}
+    return realD;
+  }
   function nextId() { return String(Date.now()) + String(Math.floor(Math.random() * 9000 + 1000)); }
   function ok(data, code, msg) { return { status: 200, body: JSON.stringify({ code: code || '00000', message: msg || '操作成功', data: data === undefined ? null : data }) }; }
   function fail(msg, code) { return { status: 200, body: JSON.stringify({ code: code || 'A0400', message: msg || '参数校验失败', data: null }) }; }
@@ -262,9 +271,409 @@
   } catch (e) {
     DB = buildInitialDB();
   }
-  function persistDB() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) {}
+  var _suppressOrgPush = false;
+  var STAGE_STD_MAP = {
+    PRIMARY: ['', '一年级', '二年级', '三年级', '四年级', '五年级', '六年级'],
+    JUNIOR_HIGH: ['', '初一', '初二', '初三', '初四'],
+    HIGH: ['', '高一', '高二', '高三'],
+    KINDERGARTEN: ['', '小班', '中班', '大班']
+  };
+  function detectSchoolSystemFromGrades(grades) {
+    var pri = (grades || []).filter(function (g) { return g.educationSection === 'PRIMARY'; });
+    var jnr = (grades || []).filter(function (g) { return g.educationSection === 'JUNIOR_HIGH'; });
+    if (pri.length === 5 && jnr.length >= 4) return '五四制';
+    return '六三制';
   }
+  function mapDbGradeToOrgType(g, schoolSys) {
+    var sec = String(g.educationSection || '').trim();
+    var no = Math.max(1, Number(g.standardNo || 1) || 1);
+    if (!sec) {
+      var nm = String(g.gradeName || g.name || g.gradeTypeName || '');
+      if (/高[一二三]|十[一二]?年级/.test(nm)) sec = 'HIGH';
+      else if (/初[一二三四]|[七八九]年级/.test(nm)) sec = 'JUNIOR_HIGH';
+      else sec = 'PRIMARY';
+    }
+    if (schoolSys === '五四制' && sec === 'JUNIOR_HIGH') {
+      if (no === 1) return { gradeTypeId: 'primary-6', stdName: '六年级', stage: '初中', order: 1, section: 'JUNIOR_HIGH' };
+      return { gradeTypeId: 'junior-' + Math.min(3, no - 1), stdName: ['', '初一', '初二', '初三'][Math.min(3, no - 1)] || '初三', stage: '初中', order: no, section: 'JUNIOR_HIGH' };
+    }
+    if (sec === 'PRIMARY') {
+      var pNo = Math.min(6, no);
+      return { gradeTypeId: 'primary-' + pNo, stdName: STAGE_STD_MAP.PRIMARY[pNo] || '一年级', stage: '小学', order: pNo, section: 'PRIMARY' };
+    }
+    if (sec === 'JUNIOR_HIGH') {
+      var jNo = Math.min(3, no);
+      return { gradeTypeId: 'junior-' + jNo, stdName: STAGE_STD_MAP.JUNIOR_HIGH[jNo] || '初一', stage: '初中', order: jNo, section: 'JUNIOR_HIGH' };
+    }
+    var hNo = Math.min(3, no);
+    return { gradeTypeId: 'senior-' + hNo, stdName: STAGE_STD_MAP.HIGH[hNo] || '高一', stage: '高中', order: hNo, section: 'HIGH' };
+  }
+  function detectOrgNameStyle(clsName) {
+    var s = String(clsName || '').trim();
+    if (/^[（(]\s*\d{1,2}\s*[）)]班$/.test(s)) return 'parentheses';
+    if (/^0\d班$/.test(s)) return 'padded';
+    if (/^\d{1,2}班$/.test(s)) return 'number';
+    if (/^[一二三四五六七八九十]+班$/.test(s)) return 'chinese';
+    return 'custom';
+  }
+  function parseOrgClassNumber(c, idxFallback) {
+    var n1 = Number(String(c.classNo || '').replace(/\D/g, ''));
+    if (Number.isInteger(n1) && n1 >= 1 && n1 <= 99) return n1;
+    var m = String(c.className || c.name || '').match(/(\d{1,2})/);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 99) return Number(m[1]);
+    var cnMap = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+    var cm = String(c.className || c.name || '').match(/([一二三四五六七八九十])班/);
+    if (cm && cnMap[cm[1]]) return cnMap[cm[1]];
+    return Math.min(99, Math.max(1, idxFallback || 1));
+  }
+  function normalizeOrgMasterData() {
+    if (!DB) return;
+    if (!Array.isArray(DB.grades)) DB.grades = [];
+    if (!Array.isArray(DB.classes)) DB.classes = [];
+    if (!Array.isArray(DB.students)) DB.students = [];
+    if (!Array.isArray(DB.graduates)) DB.graduates = [];
+    if (!Array.isArray(DB.leaves)) DB.leaves = [];
+    if (!Array.isArray(DB.changeLogs)) DB.changeLogs = [];
+    if (!DB.appliedPromoBatchIds || typeof DB.appliedPromoBatchIds !== 'object') DB.appliedPromoBatchIds = {};
+
+    var gradeById = {};
+    DB.grades.forEach(function (g) {
+      var rawNm = String(g.gradeName || g.name || '').trim();
+      if (/^\d+$/.test(rawNm) && g.gradeTypeName) {
+        g.gradeName = String(g.gradeTypeName).trim();
+        g.name = g.gradeName;
+      } else if (!rawNm && g.gradeTypeName) {
+        g.gradeName = String(g.gradeTypeName).trim();
+        g.name = g.gradeName;
+      } else {
+        g.gradeName = rawNm;
+        g.name = rawNm;
+      }
+      var isDis = (g.status === 'DISABLED' || g.disabled === true || g.status === 0 || g.status === '0');
+      g.disabled = Boolean(isDis);
+      g.status = isDis ? 'DISABLED' : 'ENABLED';
+      gradeById[String(g.id)] = g;
+    });
+
+    var classById = {};
+    var clsCountByGrade = {};
+    DB.classes.forEach(function (c, idx) {
+      var g = gradeById[String(c.gradeId)];
+      if (g) c.gradeName = g.gradeName;
+      var rawC = String(c.className || c.name || '').trim();
+      if (/^\d+$/.test(rawC)) rawC = rawC + '班';
+      c.className = rawC || ((idx + 1) + '班');
+      c.name = c.className;
+      if (!c.classNo) c.classNo = String(parseOrgClassNumber(c, idx + 1)).padStart(2, '0');
+      var cDis = (c.status === 'DISABLED' || c.disabled === true || c.status === 0 || c.status === '0');
+      c.disabled = Boolean(cDis);
+      c.status = cDis ? 'DISABLED' : 'ENABLED';
+      classById[String(c.id)] = c;
+      clsCountByGrade[String(c.gradeId)] = (clsCountByGrade[String(c.gradeId)] || 0) + 1;
+    });
+
+    var stuCountByClass = {};
+    var stuCountByGrade = {};
+    DB.students.forEach(function (s) {
+      var g = gradeById[String(s.gradeId)];
+      var c = classById[String(s.classId)];
+      if (g) {
+        s.gradeName = g.gradeName;
+        if (!s.educationSection && g.educationSection) s.educationSection = g.educationSection;
+      }
+      if (c) s.className = c.className;
+      if (s.entranceYear !== undefined && s.entranceYear !== null) s.entranceYear = String(s.entranceYear).replace(/级$/, '').trim();
+      stuCountByClass[String(s.classId)] = (stuCountByClass[String(s.classId)] || 0) + 1;
+      stuCountByGrade[String(s.gradeId)] = (stuCountByGrade[String(s.gradeId)] || 0) + 1;
+    });
+
+    DB.classes.forEach(function (c) {
+      c.studentNumber = String(stuCountByClass[String(c.id)] || 0);
+    });
+    DB.grades.forEach(function (g) {
+      g.classNumber = String(clsCountByGrade[String(g.id)] || 0);
+      g.studentNumber = String(stuCountByGrade[String(g.id)] || 0);
+    });
+
+    DB.graduates.forEach(function (gr) {
+      if (!gr.studentId) gr.studentId = gr.id;
+      if (gr.entranceYear) gr.entranceYear = String(gr.entranceYear).replace(/级$/, '').trim();
+      var g = gradeById[String(gr.oldGradeId)];
+      if (g && !gr.oldEducationSection) gr.oldEducationSection = g.educationSection || '';
+    });
+    DB.leaves.forEach(function (lv) {
+      if (!lv.studentId) lv.studentId = lv.id;
+      if (lv.entranceYear) lv.entranceYear = String(lv.entranceYear).replace(/级$/, '').trim();
+      var g = gradeById[String(lv.oldGradeId)];
+      if (g && !lv.oldEducationSection) lv.oldEducationSection = g.educationSection || '';
+    });
+  }
+
+  function encodeOrgChunkedBase64(val) {
+    var bytes = new TextEncoder().encode(JSON.stringify(val));
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return window.btoa(bin);
+  }
+  function writeOrgVirtualJarEntry(jar, key, val) {
+    var prefix = 'yg_school_flow_v2_' + key;
+    var oldCnt = Number(jar[prefix + '_count'] || 0) || 0;
+    if (val === null || val === undefined) {
+      for (var r = 0; r < oldCnt; r++) delete jar[prefix + '_' + r];
+      delete jar[prefix + '_count'];
+      return;
+    }
+    var b64 = encodeOrgChunkedBase64(val);
+    var chunks = b64.match(/.{1,2600}/g) || [''];
+    for (var i = 0; i < chunks.length; i++) jar[prefix + '_' + i] = chunks[i];
+    for (var j = chunks.length; j < oldCnt; j++) delete jar[prefix + '_' + j];
+    jar[prefix + '_count'] = String(chunks.length);
+  }
+
+  function syncToOrgPages(silent) {
+    try {
+      normalizeOrgMasterData();
+      var VJAR_KEY = '__zxh_org_virtual_cookie_jar_v1__';
+      var jar = {};
+      try {
+        var rawJar = localStorage.getItem(VJAR_KEY);
+        if (rawJar) jar = JSON.parse(rawJar) || {};
+      } catch (e) { jar = {}; }
+
+      var schoolSys = detectSchoolSystemFromGrades(DB.grades);
+      var schoolName = (DB.schoolDetail && DB.schoolDetail.schoolName) || (DB.userInfo && DB.userInfo.orgName) || '曲水一中';
+      var curYearObj = (DB.schoolYearAdjust && DB.schoolYearAdjust.currentYear) || {};
+      var activeSy = String(curYearObj.startYear || '2026').slice(0, 4) || '2026';
+      var startDate = String(curYearObj.startDate || (activeSy + '-08-01'));
+      var endDate = String(curYearObj.endDate || ((Number(activeSy) + 1) + '-07-31'));
+      var startMD = /^\d{4}-\d{2}-\d{2}$/.test(startDate) ? startDate.slice(5) : '08-01';
+      var isoNow = new Date().toISOString();
+
+      var gradeTypeMapById = {};
+      var enabledTypeIds = [];
+      var enabledStagesSet = {};
+      var orgGradesTuple = DB.grades.map(function (g) {
+        var gt = mapDbGradeToOrgType(g, schoolSys);
+        gradeTypeMapById[String(g.id)] = gt;
+        if (enabledTypeIds.indexOf(gt.gradeTypeId) < 0) enabledTypeIds.push(gt.gradeTypeId);
+        enabledStagesSet[gt.stage] = true;
+        var capMax = gt.stage === '小学' ? 12 : 10;
+        var clsCnt = Number(g.classNumber || 0) || 0;
+        var stuCnt = Number(g.studentNumber || 0) || 0;
+        return [
+          String(g.id),
+          gt.stdName,
+          gt.gradeTypeId,
+          g.leadName || '',
+          clsCnt,
+          stuCnt,
+          clsCnt + ' / ' + capMax,
+          g.disabled ? '已停用' : '已启用',
+          g.remark || '',
+          g.gradeName || gt.stdName
+        ];
+      });
+
+      var enabledStages = ['小学', '初中', '高中'].filter(function (st) { return enabledStagesSet[st]; });
+      if (!enabledStages.length) enabledStages = ['小学', '初中', '高中'];
+
+      var schoolProfileObj = {
+        id: 'school-yangguang',
+        name: schoolName,
+        shortName: schoolName,
+        code: 'SCH-2026-001',
+        status: '启用',
+        enabledStages: enabledStages,
+        enabledGradeTypeIds: enabledTypeIds,
+        schoolSystem: schoolSys,
+        stageDurations: schoolSys === '五四制' ? { '小学': 5, '初中': 4, '高中': 3 } : { '小学': 6, '初中': 3, '高中': 3 },
+        updatedAt: isoNow
+      };
+      writeOrgVirtualJarEntry(jar, 'school_profile', schoolProfileObj);
+
+      var yearSettingsPayload = {
+        v: 1,
+        u: isoNow,
+        d: {
+          'school-yangguang': {
+            schoolId: 'school-yangguang',
+            startMonthDay: startMD,
+            updatedAt: isoNow,
+            rules: [{ effectiveAcademicYear: '0000', startMonthDay: startMD, updatedAt: isoNow }],
+            yearDateSnapshots: (function () {
+              var snap = {};
+              snap[activeSy] = { startDate: startDate, endDate: endDate, ruleUpdatedAt: isoNow };
+              return snap;
+            })()
+          }
+        }
+      };
+      writeOrgVirtualJarEntry(jar, 'school_academic_year_settings', yearSettingsPayload);
+
+      var usedNumsByGrade = {};
+      var orgClassesTuple = DB.classes.map(function (c, idx) {
+        var gt = gradeTypeMapById[String(c.gradeId)] || mapDbGradeToOrgType({ gradeName: c.gradeName }, schoolSys);
+        var stdGName = gt.stdName;
+        if (!usedNumsByGrade[stdGName]) usedNumsByGrade[stdGName] = {};
+        var cNum = parseOrgClassNumber(c, idx + 1);
+        while (usedNumsByGrade[stdGName][cNum] && cNum < 99) cNum++;
+        usedNumsByGrade[stdGName][cNum] = true;
+        var cName = String(c.className || c.name || (cNum + '班')).trim();
+        return [
+          String(c.id),
+          cName,
+          stdGName,
+          String(c.gradeId || ''),
+          c.headTeacherName || c.teacherName || '',
+          Number(c.capacity || 55) || 55,
+          c.disabled ? '停用' : '在用',
+          String(c.createTime || '2026-09-01').slice(0, 10),
+          c.remark || '',
+          cNum,
+          c.teachingTeachers || '',
+          detectOrgNameStyle(cName)
+        ];
+      });
+
+      var parentsByStu = {};
+      (DB.parents || []).forEach(function (pr) {
+        var k = String(pr.studentId || '');
+        if (!k) return;
+        if (!parentsByStu[k]) parentsByStu[k] = [];
+        parentsByStu[k].push({ relation: pr.relationName || pr.relation || '家长', name: pr.name || '', phone: pr.phone || '' });
+      });
+
+      var orgStudentsTuple = [];
+      var orgRelationsTuple = [];
+      DB.students.forEach(function (s) {
+        var sid = String(s.id);
+        var gt = gradeTypeMapById[String(s.gradeId)] || mapDbGradeToOrgType({ gradeName: s.gradeName, educationSection: s.educationSection }, schoolSys);
+        var pArr = parentsByStu[sid] || [];
+        var p0 = pArr[0] || {};
+        var clsObj = DB.classes.find(function (c) { return String(c.id) === String(s.classId); });
+        orgStudentsTuple.push([
+          sid,
+          String(s.name || ''),
+          sid,
+          String(s.sex) === '2' ? '女' : '男',
+          gt.stdName,
+          String(s.gradeId || ''),
+          String(s.classId || ''),
+          p0.name || '',
+          p0.phone || '',
+          '在读',
+          '正常',
+          String(s.entranceYear || ''),
+          String(s.createTime || '2026-09-01').slice(0, 10),
+          '新生入学',
+          s.stageHistory || [],
+          '',
+          String(s.createTime || isoNow),
+          true,
+          [],
+          activeSy,
+          s.studentTypeName || '走读生',
+          s.birthday || '',
+          s.provinceName || '',
+          s.cityName || '',
+          s.districtName || '',
+          s.address || '',
+          p0.relation || '',
+          pArr
+        ]);
+        var relYears = [activeSy];
+        var wallY = nowStr().slice(0, 4);
+        if (wallY && relYears.indexOf(wallY) < 0) relYears.push(wallY);
+        relYears.forEach(function (ry) {
+          orgRelationsTuple.push([
+            'relation-school-yangguang-' + sid + '-' + ry,
+            'school-yangguang',
+            sid,
+            ry,
+            String(s.gradeId || ''),
+            String(s.classId || ''),
+            gt.stdName,
+            (clsObj && clsObj.className) || s.className || '',
+            '已完善',
+            '新建学生',
+            startDate,
+            isoNow,
+            null,
+            [],
+            ''
+          ]);
+        });
+      });
+
+      // 将离校学生以「已离校」状态同步进 org，确保班级管理在读人数与升班名单不含离校生，同时学籍变动时间线可反查姓名性别
+      var activeIdsMap = {};
+      DB.students.forEach(function (s) { activeIdsMap[String(s.id)] = true; });
+      DB.leaves.forEach(function (lv) {
+        var lvid = String(lv.studentId || lv.id);
+        if (!lvid || activeIdsMap[lvid]) return;
+        var gt = gradeTypeMapById[String(lv.oldGradeId)] || mapDbGradeToOrgType({ gradeName: lv.oldGradeName, educationSection: lv.oldEducationSection }, schoolSys);
+        orgStudentsTuple.push([
+          lvid,
+          String(lv.studentName || ''),
+          lvid,
+          String(lv.sex) === '2' ? '女' : '男',
+          gt.stdName,
+          String(lv.oldGradeId || ''),
+          String(lv.oldClassId || ''),
+          '',
+          '',
+          '已离校',
+          '已停用',
+          String(lv.entranceYear || ''),
+          String(lv.offTime || '2026-09-01').slice(0, 10),
+          '新生入学',
+          [],
+          '已离校',
+          String(lv.offTime || isoNow),
+          true,
+          [],
+          activeSy,
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          []
+        ]);
+      });
+
+      writeOrgVirtualJarEntry(jar, 'organization', {
+        v: 3,
+        u: isoNow,
+        g: orgGradesTuple,
+        c: orgClassesTuple,
+        s: orgStudentsTuple
+      });
+      writeOrgVirtualJarEntry(jar, 'student_organization_relations', {
+        v: 1,
+        u: isoNow,
+        d: orgRelationsTuple
+      });
+      localStorage.setItem(VJAR_KEY, JSON.stringify(jar));
+      if (!silent) {
+        try { window.dispatchEvent(new CustomEvent('zxh-org-db-pushed')); } catch (e2) {}
+      }
+    } catch (err) {}
+  }
+
+  function persistDB(opts) {
+    normalizeOrgMasterData();
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) {}
+    if (!_suppressOrgPush && !(opts && opts.skipOrgPush)) {
+      syncToOrgPages(false);
+    }
+    if (!(opts && opts.skipStuEvent)) {
+      try { window.dispatchEvent(new CustomEvent('zxh-student-db-updated')); } catch (e2) {}
+    }
+  }
+  try { normalizeOrgMasterData(); syncToOrgPages(true); } catch (e) {}
   function buildDefaultPhase2Devices() {
     return [
       { id: 'DEV-201', deviceCategory: 'LED播放盒', deviceName: 'LED播放盒', onlineStatus: 'ONLINE', onlineStatusName: '在线', deviceCode: 'LD6755876', linkageGroupId: 'GRP-MAIN', linkageGroupName: '学校大门', installationLocation: '学校大门', softwareVersion: 'V2.4.1', lastOnlineTime: '2026-12-11 08:15:20' },
@@ -687,7 +1096,8 @@
     var p = normPath(fullUrl);
     var q = parseQuery(fullUrl);
     var b = parseBody(rawBody);
-    var params = Object.assign({}, q, b);
+    var condObj = (b && typeof b.condition === 'object' && b.condition && !Array.isArray(b.condition)) ? b.condition : {};
+    var params = Object.assign({}, q, condObj, b);
     var tailId = extractTailId(p);
 
     // ===== 1. 个人信息 & 菜单权限 & 学校档案 & 收货地址 =====
@@ -1114,10 +1524,29 @@
       var ts = DB.students.find(function (s) { return String(s.id) === String(b.id || tailId); });
       if (!ts) return fail('未找到该学生');
       if (b.name !== undefined && !String(b.name).trim()) return fail('学生姓名不能为空');
-      Object.assign(ts, b);
-      if (b.gradeId) { var gg = findGrade(b.gradeId); if (gg) ts.gradeName = gg.gradeName; }
-      if (b.classId) { var cc = findClass(b.classId); if (cc) ts.className = cc.className; }
+      var prevFixedSy = ts.schoolYearStartYear;
+      var prevFixedSyName = ts.schoolYearName;
+      var prevFixedGradeId = ts.gradeId;
+      var prevFixedClassId = ts.classId;
+      var prevEntranceYear = String(ts.entranceYear || '').trim();
+      var editPatch = Object.assign({}, b);
+      // 严禁在修改学生资料时放开修改归属学年与所在年级/班级（跨班/跨年级统一走转班或升班与毕业）
+      delete editPatch.schoolYearStartYear;
+      delete editPatch.schoolYearName;
+      delete editPatch.gradeId;
+      delete editPatch.classId;
+      Object.assign(ts, editPatch);
+      ts.schoolYearStartYear = prevFixedSy;
+      if (prevFixedSyName) ts.schoolYearName = prevFixedSyName;
+      ts.gradeId = prevFixedGradeId;
+      ts.classId = prevFixedClassId;
+      if (ts.entranceYear !== undefined && ts.entranceYear !== null) {
+        ts.entranceYear = String(ts.entranceYear).replace(/级$/, '').trim();
+      }
       if (b.studentTypeId !== undefined) ts.studentTypeName = STU_TYPE_MAP[String(b.studentTypeId || '')] || ts.studentTypeName || '';
+      if (ts.entranceYear && ts.entranceYear !== prevEntranceYear) {
+        appendOpLog('学生管理', ts.name, '修改学生资料：入学级由 ' + (prevEntranceYear ? prevEntranceYear + '级' : '--') + ' 调整为 ' + ts.entranceYear + '级（本学段内固定保留）');
+      }
       persistDB();
       return ok(ts);
     }
@@ -1168,9 +1597,12 @@
           logSummaries.push(st.name + '：' + oldText + ' → ' + tgtGradeLabel + ' ' + tc2.className + '（' + cohortNote + '）');
           DB.changeLogs.unshift({
             id: nextId(),
-            studentId: st.id,
+            studentId: String(st.id),
             studentName: st.name,
+            gender: String(st.sex) === '2' ? '女' : '男',
             effectiveDate: todayStr(),
+            beforeAcademicYear: String(activeSyForTransfer),
+            afterAcademicYear: String(activeSyForTransfer),
             changeType: 'TRANSFER',
             changeTypeText: '转班',
             beforeClassText: oldText,
@@ -1178,7 +1610,8 @@
             beforeEntranceYear: oldEntrance,
             afterEntranceYear: st.entranceYear,
             crossStage: isCrossStage,
-            sourceText: isCrossStage ? ('手动转班（' + cohortNote + '）') : '手动转班'
+            note: cohortNote,
+            sourceText: '学生管理'
           });
         }
       });
@@ -1209,47 +1642,95 @@
     if (p === '/api/scStudent/leaveSchool') {
       var lIds = b.students || b.studentIds || b.ids || (b.studentId ? [b.studentId] : (b.id ? [b.id] : []));
       var offTime = (b.offTime || b.leaveDate || todayStr()) + (String(b.offTime || '').length <= 10 ? ' 00:00:00' : '');
+      var activeSyLeave = String(getActiveSchoolYearStart());
+      var leftNames = [];
       lIds.forEach(function (sid) {
         var idx = DB.students.findIndex(function (s) { return String(s.id) === String(sid); });
         if (idx >= 0) {
           var st = DB.students.splice(idx, 1)[0];
           var lSrcG = findGrade(st.gradeId) || findGrade(st.gradeName);
           var lSrcInfo = resolveGradeStageInfo(lSrcG || { educationSection: st.educationSection, gradeName: st.gradeName });
+          var keptEnt = String(st.entranceYear || '').trim();
           DB.leaves.unshift({
             id: st.id, studentId: st.id, studentName: st.name, type: 'LEAVE',
             oldGradeId: st.gradeId, oldGradeName: st.gradeName, oldClassId: st.classId, oldClassName: st.className,
             oldEducationSection: lSrcInfo.section || st.educationSection || '',
-            entranceYear: st.entranceYear || '2024', offTime: offTime, sex: st.sex || '1',
+            entranceYear: keptEnt || '2024', offTime: offTime, sex: st.sex || '1',
             graduateId: nextId(), graduateStatus: 'VALID',
             _studentSnap: JSON.parse(JSON.stringify(st))
           });
-          DB.changeLogs.unshift({ id: nextId(), studentId: st.id, studentName: st.name, effectiveDate: todayStr(), changeType: 'LEAVE', changeTypeText: '离校', beforeClassText: (st.gradeName || '') + ' ' + (st.className || ''), afterClassText: '已离校', beforeEntranceYear: st.entranceYear || '', afterEntranceYear: st.entranceYear || '', sourceText: '办理离校' });
+          leftNames.push(st.name);
+          DB.changeLogs.unshift({
+            id: nextId(),
+            studentId: String(st.id),
+            studentName: st.name,
+            gender: String(st.sex) === '2' ? '女' : '男',
+            effectiveDate: String(offTime).slice(0, 10) || todayStr(),
+            beforeAcademicYear: activeSyLeave,
+            afterAcademicYear: '',
+            changeType: 'LEAVE',
+            changeTypeText: '离校',
+            beforeClassText: (st.gradeName || '') + ' ' + (st.className || ''),
+            afterClassText: '已离校',
+            beforeEntranceYear: keptEnt,
+            afterEntranceYear: keptEnt,
+            crossStage: false,
+            note: '办理离校，保留原入学级' + (keptEnt ? keptEnt + '级' : '--') + '不变',
+            sourceText: '学生管理'
+          });
         }
       });
+      if (leftNames.length) {
+        appendOpLog('办理离校', leftNames.length === 1 ? leftNames[0] : (leftNames[0] + '等' + leftNames.length + '人'), '办理学生离校并移入离校名单（离校日期：' + String(offTime).slice(0, 10) + '，保留原入学级不变）');
+      }
       persistDB();
       return ok(true);
     }
     if (p === '/api/scStudent/graduateSchool') {
       var gIds = b.students || b.studentIds || b.ids || (b.studentId ? [b.studentId] : (b.id ? [b.id] : []));
       var gy = b.graduateYear ? String(b.graduateYear).replace('届', '') : String((Number(b.schoolYearStartYear || getActiveSchoolYearStart()) || 2026) + 1);
+      var activeSyGrad = String(getActiveSchoolYearStart());
+      var gradNames = [];
       gIds.forEach(function (sid) {
         var idx = DB.students.findIndex(function (s) { return String(s.id) === String(sid); });
         if (idx >= 0) {
           var st = DB.students.splice(idx, 1)[0];
           var gSrcG = findGrade(st.gradeId) || findGrade(st.gradeName);
           var gSrcInfo = resolveGradeStageInfo(gSrcG || { educationSection: st.educationSection, gradeName: st.gradeName });
+          var keptGradEnt = String(st.entranceYear || '').trim();
           DB.graduates.unshift({
             id: st.id, studentId: st.id, studentName: st.name, type: 'GRADUATE',
             oldGradeId: st.gradeId, oldGradeName: st.gradeName, oldClassId: st.classId, oldClassName: st.className,
             oldEducationSection: gSrcInfo.section || st.educationSection || '',
-            graduateGradeName: st.gradeName, entranceYear: st.entranceYear || '2020', graduateYear: gy,
+            graduateGradeName: st.gradeName, entranceYear: keptGradEnt || '2020', graduateYear: gy,
             offTime: nowStr(), createTime: nowStr(), sex: st.sex || '1',
             graduateId: nextId(), graduateStatus: 'VALID',
             _studentSnap: JSON.parse(JSON.stringify(st))
           });
-          DB.changeLogs.unshift({ id: nextId(), studentId: st.id, studentName: st.name, effectiveDate: todayStr(), changeType: 'GRADUATE', changeTypeText: '毕业', beforeClassText: (st.gradeName || '') + ' ' + (st.className || ''), afterClassText: '已毕业（' + gy + '届）', beforeEntranceYear: st.entranceYear || '', afterEntranceYear: st.entranceYear || '', sourceText: '办理毕业' });
+          gradNames.push(st.name);
+          DB.changeLogs.unshift({
+            id: nextId(),
+            studentId: String(st.id),
+            studentName: st.name,
+            gender: String(st.sex) === '2' ? '女' : '男',
+            effectiveDate: todayStr(),
+            beforeAcademicYear: activeSyGrad,
+            afterAcademicYear: '',
+            changeType: 'GRADUATE',
+            changeTypeText: '毕业',
+            beforeClassText: (st.gradeName || '') + ' ' + (st.className || ''),
+            afterClassText: '已毕业（' + gy + '届）',
+            beforeEntranceYear: keptGradEnt,
+            afterEntranceYear: keptGradEnt,
+            crossStage: false,
+            note: '办理毕业（' + gy + '届），保留毕业前入学级' + (keptGradEnt ? keptGradEnt + '级' : '--') + '不变',
+            sourceText: '学生管理'
+          });
         }
       });
+      if (gradNames.length) {
+        appendOpLog('办理毕业', gradNames.length === 1 ? gradNames[0] : (gradNames[0] + '等' + gradNames.length + '人'), '办理学生毕业并生成 ' + gy + '届 毕业档案（保留原入学级不变）');
+      }
       persistDB();
       return ok(true);
     }
@@ -1312,17 +1793,21 @@
         : ('同学段还原，保持原入学级' + (finalEntrance ? finalEntrance + '级' : '--') + '不变');
       DB.changeLogs.unshift({
         id: nextId(),
-        studentId: restoredStu.id,
+        studentId: String(restoredStu.id),
         studentName: restoredStu.name,
+        gender: String(restoredStu.sex) === '2' ? '女' : '男',
         effectiveDate: todayStr(),
-        changeType: 'RESTORE',
-        changeTypeText: isFromGrad ? '毕业还原' : '离校还原',
-        beforeClassText: (isFromGrad ? '已毕业（' : '已离校（') + rFromLabel + '）',
+        beforeAcademicYear: '',
+        afterAcademicYear: String(getActiveSchoolYearStart()),
+        changeType: isFromGrad ? 'REVOKE_GRADUATE' : 'RESTORE_LEAVE',
+        changeTypeText: isFromGrad ? '撤销毕业' : '恢复在读',
+        beforeClassText: (isFromGrad ? '已毕业（原' : '已离校（原') + rFromLabel + '）',
         afterClassText: restoredStu.gradeName + ' ' + restoredStu.className,
         beforeEntranceYear: prevEntrance,
         afterEntranceYear: finalEntrance,
         crossStage: rIsCrossStage,
-        sourceText: (isFromGrad ? '毕业学生还原（' : '离校学生还原（') + rCohortMsg + '）'
+        note: rCohortMsg,
+        sourceText: '学生管理'
       });
       appendOpLog('还原学生', restoredStu.name, (isFromGrad ? '毕业还原' : '离校还原') + '至 ' + restoredStu.gradeName + restoredStu.className + '（' + rCohortMsg + '）');
       persistDB();
@@ -1341,6 +1826,12 @@
         { param: 'studentName', field: 'studentName', type: 'like' },
         { param: 'name', field: 'studentName', type: 'like' }
       ]);
+      if (params.startDate) {
+        ll = ll.filter(function (x) { return String(x.offTime || '').slice(0, 10) >= String(params.startDate).slice(0, 10); });
+      }
+      if (params.endDate) {
+        ll = ll.filter(function (x) { return String(x.offTime || '').slice(0, 10) <= String(params.endDate).slice(0, 10); });
+      }
       return ok(paginate(ll, params));
     }
     if (p === '/api/scStudent/approvePage') {
@@ -2932,6 +3423,335 @@
   window.__SchoolMockDB = {
     get db() { return DB; },
     persist: persistDB,
+    syncToOrgPages: syncToOrgPages,
+    getChangeLogsForOrg: function () {
+      return deepClone(DB.changeLogs || []);
+    },
+    getGraduatesForOrg: function () {
+      var schoolSys = detectSchoolSystemFromGrades(DB.grades);
+      return (DB.graduates || []).map(function (gr, idx) {
+        var gObj = findGrade(gr.oldGradeId) || findGrade(gr.graduateGradeName) || findGrade(gr.oldGradeName);
+        var gt = mapDbGradeToOrgType(gObj || { gradeName: gr.graduateGradeName || gr.oldGradeName, educationSection: gr.oldEducationSection }, schoolSys);
+        var gLabel = gr.graduateGradeName || gr.oldGradeName || gt.stdName || '六年级';
+        var cLabel = gr.oldClassName || '1班';
+        var gy = String(gr.graduateYear || '2027').replace(/届$/, '');
+        return {
+          id: 'graduate-' + String(gr.studentId || gr.id),
+          name: gr.studentName || '',
+          studentId: String(gr.studentId || gr.id),
+          gender: String(gr.sex) === '2' ? '女' : '男',
+          sourceGrade: gt.stdName,
+          sourceGradeDisplay: gLabel,
+          sourceClass: cLabel,
+          formerClass: gLabel + cLabel,
+          guardian: '家长',
+          phone: '',
+          status: '已毕业',
+          badgeStatus: '已归档',
+          admissionYear: String(gr.entranceYear || ''),
+          admissionDate: '',
+          admissionType: '新生入学',
+          graduationDate: String(gr.offTime || (gy + '-07-01')).slice(0, 10),
+          graduationCohort: gy,
+          certificateNo: 'BY-' + gy + String(idx + 1).padStart(4, '0'),
+          note: '毕业档案已归档'
+        };
+      });
+    },
+    syncOrgGradesFromIframe: function (orgGrades) {
+      if (!Array.isArray(orgGrades)) return;
+      _suppressOrgPush = true;
+      try {
+        orgGrades.forEach(function (og) {
+          var tg = DB.grades.find(function (g) { return String(g.id) === String(og.id); });
+          if (!tg) return;
+          var nextNm = String(og.displayName || og.name || tg.gradeName).trim();
+          if (nextNm) {
+            tg.gradeName = nextNm;
+            tg.name = nextNm;
+          }
+          var dis = (og.status === '已停用' || og.status === '停用' || og.status === 'DISABLED');
+          tg.disabled = dis;
+          tg.status = dis ? 'DISABLED' : 'ENABLED';
+          if (og.lead !== undefined) tg.leadName = og.lead;
+          if (og.note !== undefined) tg.remark = og.note;
+        });
+        persistDB({ skipOrgPush: true });
+        appendOpLog('年级管理', '年级配置', '同步更新年级显示名称或启停状态');
+      } finally {
+        _suppressOrgPush = false;
+      }
+      syncToOrgPages(true);
+      try { window.dispatchEvent(new CustomEvent('zxh-pickup-exit-refresh', { detail: { scenario: 'org_grade_sync' } })); } catch (e) {}
+    },
+    syncOrgClassesFromIframe: function (orgClasses) {
+      if (!Array.isArray(orgClasses)) return;
+      _suppressOrgPush = true;
+      try {
+        var oldMap = {};
+        (DB.classes || []).forEach(function (c) { oldMap[String(c.id)] = c; });
+        var nextIds = {};
+        var rebuilt = orgClasses.map(function (oc, idx) {
+          var cid = String(oc.id);
+          nextIds[cid] = true;
+          var exist = oldMap[cid] || {};
+          var gObj = DB.grades.find(function (g) { return String(g.id) === String(oc.gradeId); }) ||
+            DB.grades.find(function (g) { return mapDbGradeToOrgType(g, detectSchoolSystemFromGrades(DB.grades)).stdName === oc.grade; }) ||
+            DB.grades[0];
+          var dis = (oc.status === '停用' || oc.status === '已停用' || oc.status === 'DISABLED');
+          var cNum = Number(oc.classNumber) || parseOrgClassNumber(oc, idx + 1);
+          return Object.assign({}, exist, {
+            id: cid,
+            schoolId: '2094347208544206848',
+            gradeId: gObj ? gObj.id : oc.gradeId,
+            gradeName: gObj ? gObj.gradeName : (oc.grade || ''),
+            className: String(oc.name || exist.className || (cNum + '班')).trim(),
+            name: String(oc.name || exist.className || (cNum + '班')).trim(),
+            classNo: String(cNum).padStart(2, '0'),
+            headTeacherName: oc.homeroom || '',
+            teacherName: oc.homeroom || '',
+            teachingTeachers: oc.teachingTeachers || exist.teachingTeachers || '',
+            capacity: oc.capacity || exist.capacity || 55,
+            status: dis ? 'DISABLED' : 'ENABLED',
+            disabled: dis,
+            createTime: exist.createTime || ((oc.createdAt || todayStr()) + ' 09:00:00'),
+            remark: oc.note || ''
+          });
+        });
+        if (DB.pickupSetting && DB.pickupSetting.classExitBindings) {
+          Object.keys(DB.pickupSetting.classExitBindings).forEach(function (cid) {
+            if (!nextIds[String(cid)]) {
+              delete DB.pickupSetting.classExitBindings[cid];
+              if (DB.pickupSetting.classExitSnapshots) delete DB.pickupSetting.classExitSnapshots[cid];
+            }
+          });
+        }
+        DB.classes = rebuilt;
+        (DB.parents || []).forEach(function (pr) {
+          var c = DB.classes.find(function (x) { return String(x.id) === String(pr.classId); });
+          if (c) { pr.className = c.className; pr.gradeName = c.gradeName; }
+        });
+        persistDB({ skipOrgPush: true });
+        appendOpLog('班级管理', '班级配置', '同步维护班级列表（当前共 ' + rebuilt.length + ' 个班级）');
+      } finally {
+        _suppressOrgPush = false;
+      }
+      syncToOrgPages(true);
+      try { window.dispatchEvent(new CustomEvent('zxh-pickup-exit-refresh', { detail: { scenario: 'org_class_sync' } })); } catch (e) {}
+    },
+    syncOrgAcademicYearFromIframe: function (yearPayload) {
+      if (!yearPayload || !yearPayload.startDate || !yearPayload.endDate) return;
+      _suppressOrgPush = true;
+      try {
+        if (!DB.schoolYearAdjust) DB.schoolYearAdjust = { schoolId: '2094347208544206848', schoolName: '曲水一中' };
+        var sy = String(yearPayload.academicYear || yearPayload.startDate.slice(0, 4));
+        var nextSy = String((Number(sy) || 2026) + 1);
+        DB.schoolYearAdjust.currentYear = Object.assign({}, DB.schoolYearAdjust.currentYear || {}, {
+          startYear: sy,
+          schoolYearCode: sy + '-' + nextSy,
+          schoolYearName: sy + '-' + nextSy + '学年',
+          startDate: yearPayload.startDate,
+          endDate: yearPayload.endDate,
+          status: 'CURRENT',
+          statusDesc: '当前学年',
+          ruleUpdateTime: nowStr()
+        });
+        if (yearPayload.nextStartDate && yearPayload.nextEndDate) {
+          DB.schoolYearAdjust.nextYear = Object.assign({}, DB.schoolYearAdjust.nextYear || {}, {
+            startYear: nextSy,
+            schoolYearCode: nextSy + '-' + (Number(nextSy) + 1),
+            schoolYearName: nextSy + '-' + (Number(nextSy) + 1) + '学年',
+            startDate: yearPayload.nextStartDate,
+            endDate: yearPayload.nextEndDate,
+            status: 'NOT_STARTED',
+            statusDesc: '未开始',
+            ruleUpdateTime: nowStr()
+          });
+        }
+        persistDB({ skipOrgPush: true });
+        appendOpLog('学年管理', sy + '-' + nextSy + '学年', '调整当前学年日期为 ' + yearPayload.startDate + ' 至 ' + yearPayload.endDate);
+      } finally {
+        _suppressOrgPush = false;
+      }
+      syncToOrgPages(true);
+    },
+    applyPromotionBatchFromOrg: function (batch) {
+      if (!batch || !batch.id || !Array.isArray(batch.results) || !batch.results.length) return false;
+      if (!DB.appliedPromoBatchIds) DB.appliedPromoBatchIds = {};
+      if (DB.appliedPromoBatchIds[String(batch.id)]) return false;
+      _suppressOrgPush = true;
+      try {
+        var schoolSys = detectSchoolSystemFromGrades(DB.grades);
+        // 若批次中自动补充了目标班级但尚未写入 DB.classes，先补齐
+        if (Array.isArray(batch.targetClasses)) {
+          batch.targetClasses.forEach(function (tc, idx) {
+            if (!DB.classes.some(function (c) { return String(c.id) === String(tc.id); })) {
+              var gMatch = DB.grades.find(function (g) { return String(g.id) === String(tc.gradeId); }) ||
+                DB.grades.find(function (g) { return mapDbGradeToOrgType(g, schoolSys).stdName === tc.grade; });
+              if (gMatch) {
+                DB.classes.push({
+                  id: String(tc.id), schoolId: '2094347208544206848', gradeId: gMatch.id, gradeName: gMatch.gradeName,
+                  className: tc.name || ((idx + 1) + '班'), name: tc.name || ((idx + 1) + '班'),
+                  classNo: String(parseOrgClassNumber(tc, idx + 1)).padStart(2, '0'),
+                  studentNumber: '0', headTeacherName: tc.homeroom || '', status: 'ENABLED', disabled: false, createTime: nowStr()
+                });
+              }
+            }
+          });
+        }
+        var targetSyNum = Number(String(batch.academicYear || batch.effectiveDate || '').slice(0, 4)) || (Number(String((DB.schoolYearAdjust && DB.schoolYearAdjust.currentYear && DB.schoolYearAdjust.currentYear.startYear) || '2026')) || 2026);
+        var beforeSyStr = String(targetSyNum - 1);
+        var afterSyStr = String(targetSyNum);
+        var effDate = String(batch.effectiveDate || todayStr()).slice(0, 10);
+        var promotedCnt = 0, crossCnt = 0, repeatCnt = 0, gradCnt = 0, leaveCnt = 0;
+
+        batch.results.forEach(function (r) {
+          var sid = String(r.studentId || '');
+          if (!sid || !r.result || r.result === '不做处理' || r.result === '待处理') return;
+          var sIdx = DB.students.findIndex(function (s) { return String(s.id) === sid; });
+          if (sIdx < 0) return;
+          var st = DB.students[sIdx];
+          var origGradeName = st.gradeName || r.sourceGrade || '';
+          var origClassName = st.className || r.sourceClass || '';
+          var origEntrance = String(st.entranceYear || r.sourceAdmissionYear || r.admissionYear || '').replace(/级$/, '').trim();
+          var srcGObj = DB.grades.find(function (g) { return String(g.id) === String(st.gradeId || r.sourceGradeId); });
+          var srcGt = mapDbGradeToOrgType(srcGObj || { gradeName: origGradeName, educationSection: st.educationSection }, schoolSys);
+
+          if (r.result === '毕业') {
+            DB.students.splice(sIdx, 1);
+            var gyCohort = String((r.date || effDate || String(targetSyNum)).slice(0, 4));
+            DB.graduates.unshift({
+              id: st.id, studentId: st.id, studentName: st.name, type: 'GRADUATE',
+              oldGradeId: st.gradeId, oldGradeName: origGradeName, oldClassId: st.classId, oldClassName: origClassName,
+              oldEducationSection: (srcGObj && srcGObj.educationSection) || st.educationSection || srcGt.section || '',
+              graduateGradeName: origGradeName, entranceYear: origEntrance || '2020', graduateYear: gyCohort,
+              offTime: (r.date || effDate) + ' 09:00:00', createTime: nowStr(), sex: st.sex || '1',
+              graduateId: nextId(), graduateStatus: 'VALID',
+              _studentSnap: JSON.parse(JSON.stringify(st))
+            });
+            gradCnt++;
+            DB.changeLogs.unshift({
+              id: nextId(), batchId: String(batch.id),
+              studentId: String(st.id), studentName: st.name, gender: String(st.sex) === '2' ? '女' : '男',
+              effectiveDate: r.date || effDate,
+              beforeAcademicYear: beforeSyStr, afterAcademicYear: '',
+              changeType: 'GRADUATE', changeTypeText: '毕业',
+              beforeClassText: origGradeName + ' ' + origClassName,
+              afterClassText: '已毕业（' + gyCohort + '届）',
+              beforeEntranceYear: origEntrance, afterEntranceYear: origEntrance,
+              crossStage: false,
+              note: '升班与毕业批次办理毕业，保留毕业前入学级' + (origEntrance ? origEntrance + '级' : '--') + '不变',
+              sourceText: '升班与毕业台账'
+            });
+            return;
+          }
+
+          if (r.result === '转出') {
+            DB.students.splice(sIdx, 1);
+            DB.leaves.unshift({
+              id: st.id, studentId: st.id, studentName: st.name, type: 'LEAVE',
+              oldGradeId: st.gradeId, oldGradeName: origGradeName, oldClassId: st.classId, oldClassName: origClassName,
+              oldEducationSection: (srcGObj && srcGObj.educationSection) || st.educationSection || srcGt.section || '',
+              entranceYear: origEntrance || '2024', offTime: (r.date || effDate) + ' 00:00:00', sex: st.sex || '1',
+              graduateId: nextId(), graduateStatus: 'VALID',
+              _studentSnap: JSON.parse(JSON.stringify(st))
+            });
+            leaveCnt++;
+            DB.changeLogs.unshift({
+              id: nextId(), batchId: String(batch.id),
+              studentId: String(st.id), studentName: st.name, gender: String(st.sex) === '2' ? '女' : '男',
+              effectiveDate: r.date || effDate,
+              beforeAcademicYear: beforeSyStr, afterAcademicYear: '',
+              changeType: 'LEAVE', changeTypeText: '离校',
+              beforeClassText: origGradeName + ' ' + origClassName,
+              afterClassText: '已离校',
+              beforeEntranceYear: origEntrance, afterEntranceYear: origEntrance,
+              crossStage: false,
+              note: '升班与毕业批次办理转出离校，保留原入学级' + (origEntrance ? origEntrance + '级' : '--') + '不变',
+              sourceText: '升班与毕业台账'
+            });
+            return;
+          }
+
+          if (r.result === '升班' || r.result === '留级') {
+            var tgtC = DB.classes.find(function (c) { return String(c.id) === String(r.targetClass); });
+            var tgtG = (tgtC && DB.grades.find(function (g) { return String(g.id) === String(tgtC.gradeId); })) ||
+              DB.grades.find(function (g) { return String(g.id) === String(r.targetGradeId); }) ||
+              DB.grades.find(function (g) { return mapDbGradeToOrgType(g, schoolSys).gradeTypeId === r.targetGradeTypeId || mapDbGradeToOrgType(g, schoolSys).stdName === r.targetGrade; });
+            if (!tgtG) return;
+            var tgtGt = mapDbGradeToOrgType(tgtG, schoolSys);
+            var isCross = Boolean(r.result === '升班' && srcGt.section && tgtGt.section && srcGt.section !== tgtGt.section);
+            var calcNextEnt = String(targetSyNum - (Math.max(1, Number(tgtGt.order || 1)) - 1));
+            var nextEnt = isCross ? String(r.afterAdmissionYear || calcNextEnt).replace(/级$/, '') : origEntrance;
+            st.gradeId = tgtG.id;
+            st.gradeName = tgtG.gradeName;
+            if (tgtC) {
+              st.classId = tgtC.id;
+              st.className = tgtC.className;
+            }
+            st.educationSection = tgtG.educationSection || tgtGt.section || st.educationSection;
+            if (nextEnt) st.entranceYear = nextEnt;
+            if (isCross) {
+              st.stageHistory = (st.stageHistory || []).concat([{ stage: srcGt.stage, admissionYear: origEntrance, completedAt: effDate, sourceGrade: origGradeName }]);
+              crossCnt++;
+            }
+            if (r.result === '留级') repeatCnt++; else promotedCnt++;
+            (DB.parents || []).forEach(function (pr) {
+              if (String(pr.studentId) === String(st.id)) {
+                pr.gradeId = st.gradeId;
+                pr.gradeName = st.gradeName;
+                pr.classId = st.classId;
+                pr.className = st.className;
+              }
+            });
+            var promoNote = isCross
+              ? ('跨学段升班（' + srcGt.stage + '→' + tgtGt.stage + '），入学级由' + (origEntrance ? origEntrance + '级' : '--') + '自动重算为' + st.entranceYear + '级')
+              : ('同学段' + r.result + '，入学级保持' + (st.entranceYear ? st.entranceYear + '级' : '--') + '不变');
+            DB.changeLogs.unshift({
+              id: nextId(), batchId: String(batch.id),
+              studentId: String(st.id), studentName: st.name, gender: String(st.sex) === '2' ? '女' : '男',
+              effectiveDate: effDate,
+              beforeAcademicYear: beforeSyStr, afterAcademicYear: afterSyStr,
+              changeType: r.result === '留级' ? 'REPEAT' : 'PROMOTE',
+              changeTypeText: r.result,
+              beforeClassText: origGradeName + ' ' + origClassName,
+              afterClassText: st.gradeName + ' ' + st.className,
+              beforeEntranceYear: origEntrance, afterEntranceYear: st.entranceYear,
+              crossStage: isCross,
+              note: promoNote,
+              sourceText: '升班与毕业台账'
+            });
+          }
+        });
+
+        // 若生效目标学年高于当前学年，同步推进当前生效学年，确保后续在学生管理中跨学段转班/还原基准学年一致
+        var curSyNow = Number(String((DB.schoolYearAdjust && DB.schoolYearAdjust.currentYear && DB.schoolYearAdjust.currentYear.startYear) || '2026')) || 2026;
+        if (targetSyNum > curSyNow && DB.schoolYearAdjust && DB.schoolYearAdjust.currentYear) {
+          DB.schoolYearAdjust.currentYear = Object.assign({}, DB.schoolYearAdjust.currentYear, {
+            startYear: String(targetSyNum),
+            schoolYearCode: targetSyNum + '-' + (targetSyNum + 1),
+            schoolYearName: targetSyNum + '-' + (targetSyNum + 1) + '学年',
+            startDate: targetSyNum + '-08-01',
+            endDate: (targetSyNum + 1) + '-07-31'
+          });
+          DB.schoolYearAdjust.nextYear = Object.assign({}, DB.schoolYearAdjust.nextYear || {}, {
+            startYear: String(targetSyNum + 1),
+            schoolYearCode: (targetSyNum + 1) + '-' + (targetSyNum + 2),
+            schoolYearName: (targetSyNum + 1) + '-' + (targetSyNum + 2) + '学年',
+            startDate: (targetSyNum + 1) + '-08-01',
+            endDate: (targetSyNum + 2) + '-07-31'
+          });
+        }
+
+        DB.appliedPromoBatchIds[String(batch.id)] = nowStr();
+        persistDB({ skipOrgPush: true });
+        appendOpLog('升班与毕业', String(batch.id), '批次生效回写学生管理：升班 ' + promotedCnt + ' 人（其中跨学段重算入学级 ' + crossCnt + ' 人）、留级 ' + repeatCnt + ' 人、毕业 ' + gradCnt + ' 人' + (leaveCnt ? ('、离校 ' + leaveCnt + ' 人') : ''));
+      } finally {
+        _suppressOrgPush = false;
+      }
+      syncToOrgPages(false);
+      return true;
+    },
     recordFinishSchool: recordFinishSchool,
     simulateExitScenario: function (scenario) {
       ensurePhase2ExitData();

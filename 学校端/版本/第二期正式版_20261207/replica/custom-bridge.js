@@ -48,10 +48,10 @@
 
   var ROUTE_OVERLAY_MAP = [
     { match: '/operationLog', kind: 'op-log', src: 'op-log-content.html?page=op-log&content=1', expectedPage: '' },
-    { match: '/gradeMgmt', kind: 'org-grades', src: 'org-pages/index.html?page=grades&embedded=1&v=p2-20261211-4', expectedPage: 'grades' },
-    { match: '/classMgmt', kind: 'org-classes', src: 'org-pages/index.html?page=classes&embedded=1&v=p2-20261211-4', expectedPage: 'classes' },
-    { match: '/teacherMgmt', kind: 'org-teachers', src: 'org-pages/index.html?page=teachers&embedded=1&v=p2-20261211-4', expectedPage: 'teachers' },
-    { match: '/schoolyearManagement', kind: 'org-academic-years', src: 'org-pages/index.html?page=academic-years&embedded=1&v=p2-20261211-4', expectedPage: 'academic-years' }
+    { match: '/gradeMgmt', kind: 'org-grades', src: 'org-pages/index.html?page=grades&embedded=1&v=p2-20261214-2', expectedPage: 'grades' },
+    { match: '/classMgmt', kind: 'org-classes', src: 'org-pages/index.html?page=classes&embedded=1&v=p2-20261214-2', expectedPage: 'classes' },
+    { match: '/teacherMgmt', kind: 'org-teachers', src: 'org-pages/index.html?page=teachers&embedded=1&v=p2-20261214-2', expectedPage: 'teachers' },
+    { match: '/schoolyearManagement', kind: 'org-academic-years', src: 'org-pages/index.html?page=academic-years&embedded=1&v=p2-20261214-2', expectedPage: 'academic-years' }
   ];
 
   var ROUTE_OVERLAY_KINDS = {};
@@ -182,6 +182,19 @@
     }
   });
 
+  // 学生/年级/班级/学年数据变更实时联动：通知所有常驻 org-* iframe 立即刷新
+  window.addEventListener('zxh-org-db-pushed', function () {
+    ['org-grades', 'org-classes', 'org-teachers', 'org-academic-years'].forEach(function (k) {
+      var ent = overlayPool[k];
+      if (ent && ent.iframe && ent.iframe.contentWindow) {
+        try {
+          ent.iframe.contentWindow.postMessage({ channel: 'zxh-content-v1', type: 'refresh' }, location.origin);
+          ent.iframe.contentWindow.dispatchEvent(new Event('focus'));
+        } catch (e) {}
+      }
+    });
+  });
+
   // 1. 批量导入恢复原样弹窗（提供含异常场景演示表下载） & 班级放学出口业务异常一键模拟
   window.__zxhDownloadDemoImportXlsx = function () {
     if (window.__SchoolMockDB && typeof window.__SchoolMockDB.downloadDemoImportXlsx === 'function') {
@@ -237,7 +250,7 @@
         try {
           var curSearch = overlayPool['org-classes'].iframe.contentWindow.location.search || '';
           if (curSearch.indexOf('page=classes') < 0) {
-            overlayPool['org-classes'].iframe.src = 'org-pages/index.html?page=classes&embedded=1&v=p2-20261211-4';
+            overlayPool['org-classes'].iframe.src = 'org-pages/index.html?page=classes&embedded=1&v=p2-20261214-2';
           }
         } catch (err) {}
       }
@@ -366,7 +379,7 @@
       return {
         key: 'org-classes',
         t: '班级管理（第二期）',
-        d: '【名称与编号分离】班级名称与班级编号分开维护，名称可随时调整；升班时优先匹配“下一标准年级 + 相同编号”，找不到目标班级时可手动指定。\n【跨学段升班自动重算入学级（第二期优化）】在「升班与毕业」中发生跨学段升班（如小学升初中、初中升高中）时，系统按「目标学年起始年份 - (新学段内年级序号 - 1)」自动重新计算学生的新入学级，并在处理页、变更预览与处理台账中直观提示；同学段内升班或留级时入学级保持不变。\n【全流程操作】支持新建班级、批量新增班级、编辑与删除（无在读学生时可删除），并支持进入「升班与毕业」与「学籍变动记录」。',
+        d: '【与学生管理主数据 100% 实时同源联动】\n• 班级管理（含新建/编辑/删除班级、在读人数统计）、升班与毕业、学籍变动记录与「学生管理」共用同一套年级、班级、学年及学生档案数据。\n【六大流转入口入学级规则全局一致】\n1. 升班与毕业按钮：同学段升班/跳级、留级、办理毕业均保持原入学级不变（毕业档案自动回写至「学生管理 → 毕业学生」）；跨学段升班按「目标学年起始年份 - (新学段内年级序号 - 1)」自动重算新入学级并回写「学生管理」。\n2. 学生管理转班 / 毕业 / 离校 / 毕业生还原 / 离校生还原：操作结果实时同步更新班级在读人数、「升班与毕业」在读名单及「班级管理 → 学籍变动记录」（完整展示变动前后入学级与跨学段重算标记）。',
         acts: ''
       };
     }
@@ -430,7 +443,7 @@
       return {
         key: 'studentMgmt',
         t: '学生管理（第二期）',
-        d: '【入学级学段固定与跨学段自动重算（第二期优化）】\n• 学段内恒定：不可修改归属学年；入学级在同一学段（五年制/六年制小学、初中、高中）内为固定值，同学段内的升班、跳级、转班、休学/离校还原、毕业还原均不重算，严格保持原记录的入学级（在读列表行「修改」按钮支持人工修正入学级）。\n• 跨学段自动重算：每次发生跨学段（转班/批量转班、升班结转、已毕业/已离校学生还原至新学段年级）时，统一按「当前/目标学年起始年份 - (新学段内年级序号 - 1)」自动重算新学段入学级并弹窗提示。\n【新增学生与家长添加防重校验】支持同生家长手机号防重、同名同班同学年重复确认弹窗、家长管理添加手机号防重。\n【批量导入学生信息】模板与错误数据均已拆分为独立的「年级」（B 列）与「班级」（C 列）两列。',
+        d: '【与班级管理双向同源 & 六大流转动作入学级全局一致（第二期优化）】\n• 学段内恒定：禁止修改归属学年；入学级在同一学段（五年制/六年制小学、初中、高中）内为固定值。在读「转班/批量转班」（同学段含跳级）、「毕业」按钮、「离校/批量离校」按钮、「毕业学生 → 还原」（同学段）、「离校学生 → 还原」（同学段）及「班级管理 → 升班与毕业」（同学段升班/留级/毕业）一律不重算，严格保持原入学级不变（在读行「修改」按钮支持修正入学级）。\n• 跨学段自动重算：每次发生跨学段（「班级管理 → 升班与毕业」跨学段升班、「学生管理 → 转班/批量转班」跨学段转班、「毕业学生 / 离校学生 → 还原」选跨学段年级）时，统一按「当前/目标学年起始年份 - (新学段内年级序号 - 1)」自动重算新入学级并实时联动更新「班级管理」人数与「学籍变动记录」。\n【新增学生与家长添加防重校验】支持同生家长手机号防重、同名同班同学年重复确认弹窗、家长管理添加手机号防重。\n【批量导入学生信息】模板与错误数据均已拆分为独立的「年级」（B 列）与「班级」（C 列）两列。',
         acts: '<button type="button" onclick="window.__zxhDownloadDemoImportXlsx()">下载含异常演示表.xlsx</button>'
       };
     }

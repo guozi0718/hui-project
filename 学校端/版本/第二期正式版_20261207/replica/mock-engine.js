@@ -972,12 +972,18 @@
       return !isNaN(num) && num > 2000 ? (num + '-' + (num + 1) + '学年') : (sy || '2026-2027学年');
     }
     if (p === '/api/scStudent/entranceYearOptions') {
-      var syNum = Number(b.schoolYearStartYear || 2026) || 2026;
+      var activeSyNum = getActiveSchoolYearStart();
+      var syNum = Number(b.schoolYearStartYear || activeSyNum) || activeSyNum;
       var egObj = findGrade(b.gradeId);
       var stdNo = Math.max(1, Number((egObj && egObj.standardNo) || 1) || 1);
-      var defEnt = String(syNum - (stdNo - 1));
+      var calcEnt = String(syNum - (stdNo - 1));
+      var existStu = b.studentId ? DB.students.find(function (s) { return String(s.id) === String(b.studentId); }) : null;
+      var defEnt = (existStu && existStu.entranceYear) ? String(existStu.entranceYear) : calcEnt;
+      var existEntNum = Number(defEnt) || activeSyNum;
+      var hiY = Math.max(activeSyNum, syNum, existEntNum) + 2;
+      var loY = Math.min(activeSyNum, syNum, existEntNum) - 8;
       var entOpts = [];
-      for (var ey = syNum + 1; ey >= syNum - 6; ey--) entOpts.push(String(ey));
+      for (var ey = hiY; ey >= loY; ey--) entOpts.push(String(ey));
       if (entOpts.indexOf(defEnt) < 0) entOpts.unshift(defEnt);
       return ok({ defaultEntranceYear: defEnt, options: entOpts });
     }
@@ -1139,8 +1145,8 @@
           var srcInfo = resolveGradeStageInfo(srcGradeObj || { educationSection: st.educationSection, gradeName: st.gradeName });
           var oldEntrance = String(st.entranceYear || '').trim();
           var isCrossStage = Boolean(srcInfo.section && tgtInfo.section && srcInfo.section !== tgtInfo.section);
-          var stuSy = st.schoolYearStartYear || getActiveSchoolYearStart();
-          var nextEntrance = isCrossStage ? calcEntranceYearForGrade(tg2, stuSy) : oldEntrance;
+          var activeSyForTransfer = getActiveSchoolYearStart();
+          var nextEntrance = isCrossStage ? calcEntranceYearForGrade(tg2, activeSyForTransfer) : oldEntrance;
           st.gradeId = tg2.id;
           st.gradeName = tgtGradeLabel;
           st.classId = tc2.id;
@@ -1183,37 +1189,65 @@
       persistDB();
       return ok(true);
     }
+    if (p.indexOf('/api/scStudent/graduateDialog/') === 0) {
+      var curSyStart = getActiveSchoolYearStart();
+      return ok({
+        defaultSchoolYearStartYear: String(curSyStart),
+        graduateYearOptions: [
+          { graduateYearText: String(curSyStart + 1) + '届', optionTypeName: '当前学年', schoolYearStartYear: String(curSyStart) },
+          { graduateYearText: String(curSyStart) + '届', optionTypeName: '上一学年', schoolYearStartYear: String(curSyStart - 1) }
+        ]
+      });
+    }
+    if (p === '/api/scStudent/graduateYearOptions') {
+      var gYearsSet = {};
+      var curSyY = getActiveSchoolYearStart();
+      [String(curSyY + 1), String(curSyY), String(curSyY - 1)].forEach(function (y) { gYearsSet[y] = true; });
+      (DB.graduates || []).forEach(function (g) { if (g.graduateYear) gYearsSet[String(g.graduateYear).replace('届', '')] = true; });
+      return ok(Object.keys(gYearsSet).sort().reverse());
+    }
     if (p === '/api/scStudent/leaveSchool') {
-      var lIds = b.studentIds || b.ids || (b.studentId ? [b.studentId] : (b.id ? [b.id] : []));
+      var lIds = b.students || b.studentIds || b.ids || (b.studentId ? [b.studentId] : (b.id ? [b.id] : []));
       var offTime = (b.offTime || b.leaveDate || todayStr()) + (String(b.offTime || '').length <= 10 ? ' 00:00:00' : '');
       lIds.forEach(function (sid) {
         var idx = DB.students.findIndex(function (s) { return String(s.id) === String(sid); });
         if (idx >= 0) {
           var st = DB.students.splice(idx, 1)[0];
+          var lSrcG = findGrade(st.gradeId) || findGrade(st.gradeName);
+          var lSrcInfo = resolveGradeStageInfo(lSrcG || { educationSection: st.educationSection, gradeName: st.gradeName });
           DB.leaves.unshift({
             id: st.id, studentId: st.id, studentName: st.name, type: 'LEAVE',
             oldGradeId: st.gradeId, oldGradeName: st.gradeName, oldClassId: st.classId, oldClassName: st.className,
-            entranceYear: st.entranceYear || '2024', offTime: offTime, sex: st.sex || '1', graduateId: nextId(), graduateStatus: 'VALID'
+            oldEducationSection: lSrcInfo.section || st.educationSection || '',
+            entranceYear: st.entranceYear || '2024', offTime: offTime, sex: st.sex || '1',
+            graduateId: nextId(), graduateStatus: 'VALID',
+            _studentSnap: JSON.parse(JSON.stringify(st))
           });
-          DB.changeLogs.unshift({ id: nextId(), studentId: st.id, studentName: st.name, effectiveDate: todayStr(), changeType: 'LEAVE', changeTypeText: '离校', beforeClassText: st.gradeName + ' ' + st.className, afterClassText: '已离校', sourceText: '办理离校' });
+          DB.changeLogs.unshift({ id: nextId(), studentId: st.id, studentName: st.name, effectiveDate: todayStr(), changeType: 'LEAVE', changeTypeText: '离校', beforeClassText: (st.gradeName || '') + ' ' + (st.className || ''), afterClassText: '已离校', beforeEntranceYear: st.entranceYear || '', afterEntranceYear: st.entranceYear || '', sourceText: '办理离校' });
         }
       });
       persistDB();
       return ok(true);
     }
     if (p === '/api/scStudent/graduateSchool') {
-      var gIds = b.studentIds || b.ids || (b.studentId ? [b.studentId] : (b.id ? [b.id] : []));
-      var gy = String(b.graduateYear || '2027').replace('届', '');
+      var gIds = b.students || b.studentIds || b.ids || (b.studentId ? [b.studentId] : (b.id ? [b.id] : []));
+      var gy = b.graduateYear ? String(b.graduateYear).replace('届', '') : String((Number(b.schoolYearStartYear || getActiveSchoolYearStart()) || 2026) + 1);
       gIds.forEach(function (sid) {
         var idx = DB.students.findIndex(function (s) { return String(s.id) === String(sid); });
         if (idx >= 0) {
           var st = DB.students.splice(idx, 1)[0];
+          var gSrcG = findGrade(st.gradeId) || findGrade(st.gradeName);
+          var gSrcInfo = resolveGradeStageInfo(gSrcG || { educationSection: st.educationSection, gradeName: st.gradeName });
           DB.graduates.unshift({
             id: st.id, studentId: st.id, studentName: st.name, type: 'GRADUATE',
             oldGradeId: st.gradeId, oldGradeName: st.gradeName, oldClassId: st.classId, oldClassName: st.className,
+            oldEducationSection: gSrcInfo.section || st.educationSection || '',
             graduateGradeName: st.gradeName, entranceYear: st.entranceYear || '2020', graduateYear: gy,
-            offTime: nowStr(), createTime: nowStr(), sex: st.sex || '1', graduateId: nextId(), graduateStatus: 'VALID'
+            offTime: nowStr(), createTime: nowStr(), sex: st.sex || '1',
+            graduateId: nextId(), graduateStatus: 'VALID',
+            _studentSnap: JSON.parse(JSON.stringify(st))
           });
+          DB.changeLogs.unshift({ id: nextId(), studentId: st.id, studentName: st.name, effectiveDate: todayStr(), changeType: 'GRADUATE', changeTypeText: '毕业', beforeClassText: (st.gradeName || '') + ' ' + (st.className || ''), afterClassText: '已毕业（' + gy + '届）', beforeEntranceYear: st.entranceYear || '', afterEntranceYear: st.entranceYear || '', sourceText: '办理毕业' });
         }
       });
       persistDB();
@@ -1221,21 +1255,78 @@
     }
     if (p === '/api/scStudent/restoreStudent') {
       var rid = String(b.studentId || b.id || b.graduateId || '');
+      var isFromGrad = true;
       var gi = DB.graduates.findIndex(function (x) { return String(x.id) === rid || String(x.graduateId) === rid || String(x.studentId) === rid; });
+      var rec = null;
       if (gi >= 0) {
-        var gr = DB.graduates.splice(gi, 1)[0];
-        DB.students.unshift({ id: gr.studentId || gr.id, name: gr.studentName, sex: gr.sex || '1', gradeId: gr.oldGradeId, gradeName: gr.oldGradeName, classId: gr.oldClassId, className: gr.oldClassName, entranceYear: gr.entranceYear, createTime: nowStr() });
-        persistDB();
-        return ok(true);
+        rec = DB.graduates.splice(gi, 1)[0];
+      } else {
+        var li = DB.leaves.findIndex(function (x) { return String(x.id) === rid || String(x.graduateId) === rid || String(x.studentId) === rid; });
+        if (li >= 0) {
+          isFromGrad = false;
+          rec = DB.leaves.splice(li, 1)[0];
+        }
       }
-      var li = DB.leaves.findIndex(function (x) { return String(x.id) === rid || String(x.graduateId) === rid || String(x.studentId) === rid; });
-      if (li >= 0) {
-        var lv = DB.leaves.splice(li, 1)[0];
-        DB.students.unshift({ id: lv.studentId || lv.id, name: lv.studentName, sex: lv.sex || '1', gradeId: lv.oldGradeId, gradeName: lv.oldGradeName, classId: lv.oldClassId, className: lv.oldClassName, entranceYear: lv.entranceYear, createTime: nowStr() });
-        persistDB();
-        return ok(true);
-      }
-      return ok(true);
+      if (!rec) return fail('未找到待还原的学生记录');
+      var rTargetG = findGrade(b.gradeId || rec.oldGradeId) || DB.grades[0];
+      var rTargetC = findClass(b.classId || rec.oldClassId, rTargetG && rTargetG.id) || findClass(b.classId || rec.oldClassId) || DB.classes.find(function (c) { return rTargetG && String(c.gradeId) === String(rTargetG.id); }) || DB.classes[0];
+      var rTgtInfo = resolveGradeStageInfo(rTargetG);
+      var rSrcGObj = findGrade(rec.oldGradeId) || findGrade(rec.graduateGradeName) || findGrade(rec.oldGradeName);
+      var rSrcInfo = resolveGradeStageInfo(rSrcGObj || {
+        educationSection: rec.oldEducationSection || (rec._studentSnap && rec._studentSnap.educationSection) || '',
+        gradeName: rec.graduateGradeName || rec.oldGradeName || (rec._studentSnap && rec._studentSnap.gradeName) || ''
+      });
+      var prevEntrance = String(rec.entranceYear || (rec._studentSnap && rec._studentSnap.entranceYear) || '').trim();
+      var rIsCrossStage = Boolean(rSrcInfo.section && rTgtInfo.section && rSrcInfo.section !== rTgtInfo.section);
+      var finalEntrance = rIsCrossStage
+        ? calcEntranceYearForGrade(rTargetG, getActiveSchoolYearStart())
+        : (prevEntrance || calcEntranceYearForGrade(rTargetG, getActiveSchoolYearStart()));
+      var rGradeLabel = (rTargetG && (rTargetG.gradeName || rTargetG.name || rTargetG.gradeTypeName)) || '';
+      var rClassLabel = (rTargetC && rTargetC.className) || '';
+      var baseSnap = rec._studentSnap || {};
+      var restoredStu = Object.assign({}, baseSnap, {
+        id: rec.studentId || rec.id,
+        name: rec.studentName || baseSnap.name || '',
+        sex: rec.sex || baseSnap.sex || '1',
+        gradeId: rTargetG ? rTargetG.id : rec.oldGradeId,
+        gradeName: rGradeLabel || rec.oldGradeName || '',
+        classId: rTargetC ? rTargetC.id : rec.oldClassId,
+        className: rClassLabel || rec.oldClassName || '',
+        educationSection: rTgtInfo.section || baseSnap.educationSection || '',
+        entranceYear: finalEntrance,
+        studentTypeName: baseSnap.studentTypeName || '走读生',
+        createTime: baseSnap.createTime || nowStr()
+      });
+      DB.students.unshift(restoredStu);
+      DB.parents.forEach(function (pr) {
+        if (String(pr.studentId) === String(restoredStu.id)) {
+          pr.gradeId = restoredStu.gradeId;
+          pr.gradeName = restoredStu.gradeName;
+          pr.classId = restoredStu.classId;
+          pr.className = restoredStu.className;
+        }
+      });
+      var rFromLabel = (rec.graduateGradeName || rec.oldGradeName || '原年级') + (rec.oldClassName ? (' ' + rec.oldClassName) : '');
+      var rCohortMsg = rIsCrossStage
+        ? ('跨学段还原（' + (rSrcInfo.sectionName || rSrcInfo.section) + '→' + (rTgtInfo.sectionName || rTgtInfo.section) + '），入学级由' + (prevEntrance ? prevEntrance + '级' : '--') + '自动重算为' + finalEntrance + '级')
+        : ('同学段还原，保持原入学级' + (finalEntrance ? finalEntrance + '级' : '--') + '不变');
+      DB.changeLogs.unshift({
+        id: nextId(),
+        studentId: restoredStu.id,
+        studentName: restoredStu.name,
+        effectiveDate: todayStr(),
+        changeType: 'RESTORE',
+        changeTypeText: isFromGrad ? '毕业还原' : '离校还原',
+        beforeClassText: (isFromGrad ? '已毕业（' : '已离校（') + rFromLabel + '）',
+        afterClassText: restoredStu.gradeName + ' ' + restoredStu.className,
+        beforeEntranceYear: prevEntrance,
+        afterEntranceYear: finalEntrance,
+        crossStage: rIsCrossStage,
+        sourceText: (isFromGrad ? '毕业学生还原（' : '离校学生还原（') + rCohortMsg + '）'
+      });
+      appendOpLog('还原学生', restoredStu.name, (isFromGrad ? '毕业还原' : '离校还原') + '至 ' + restoredStu.gradeName + restoredStu.className + '（' + rCohortMsg + '）');
+      persistDB();
+      return ok(restoredStu);
     }
     if (p === '/api/scStudent/graduateStudentPage') {
       var gl = filterList(DB.graduates, params, [

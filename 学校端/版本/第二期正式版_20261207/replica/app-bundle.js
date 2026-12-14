@@ -59123,7 +59123,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const ae21 = ut3, L23 = dr4, re17 = xt2, at28 = J19, Me28 = Je10, F20 = Ye8, V27 = Xn4, De22 = J15, nt22 = pa6, lt22 = Me10, ot22 = fr5, Ge26 = Vg2, Le21 = S7, he15 = E9;
           return nt4(), so2(Re, null, [B(he15, { width: "592px", header: Xe5(p11), visible: Xe5(K31), footer: !Xe5(i13), onOnCancel: _21, onOnConfirm: Xe5(U23) }, { default: Me6(() => [B(ot22, { ref_key: "formRef", ref: f14, "label-width": "100px", class: "!w-480px pt-10px pb-10px specForm", rules: k18, data: Xe5(l14), "label-align": "right" }, { default: Me6(() => {
             var We27;
-            return [R24[20] || (R24[20] = Je6("div", { class: "font-600 mb-16px text-15px" }, [Je6("h3", { class: "titleInfo" }, "\u5B66\u751F\u4FE1\u606F")], -1)), B(L23, { label: "\u5B66\u751F\u59D3\u540D", name: "name" }, { default: Me6(() => [B(ae21, { modelValue: Xe5(l14).name, "onUpdate:modelValue": R24[0] || (R24[0] = (H22) => Xe5(l14).name = H22), maxlength: "20", disabled: Xe5(i13), placeholder: "\u8BF7\u8F93\u5165\u5B66\u751F\u59D3\u540D" }, null, 8, ["modelValue", "disabled"])]), _: 1 }), !Xe5(l14).id || Xe5(i13) ? (nt4(), It(L23, { key: 0, label: "\u5F52\u5C5E\u5B66\u5E74", name: "schoolYearStartYear" }, { default: Me6(() => [B(re17, { disabled: !!Xe5(l14).id && Xe5(i13), modelValue: Xe5(l14).schoolYearStartYear, "onUpdate:modelValue": R24[1] || (R24[1] = (H22) => Xe5(l14).schoolYearStartYear = H22), options: Xe5(W24), onChange: N22, filterable: "", keys: { label: "schoolYearName", value: "startYear" }, placeholder: "\u8BF7\u9009\u62E9\u5F52\u5C5E\u5B66\u5E74" }, null, 8, ["disabled", "modelValue", "options"])]), _: 1 })) : aa4("", true), B(at28, { disabledAll: !!Xe5(l14).id || Xe5(i13), labelGradeName: "\u6240\u5728\u5E74\u7EA7", labelClassName: "\u6240\u5728\u73ED\u7EA7", "initial-grade-id": Xe5(l14).gradeId, "initial-class-id": Xe5(l14).classId, gradeApi: e10, classApi: n9, "onUpdate:gradeId": R24[2] || (R24[2] = (H22) => Xe5(l14).gradeId = H22), "onUpdate:classId": R24[3] || (R24[3] = (H22) => Xe5(l14).classId = H22), onChangeGrade: E21 }, null, 8, ["disabledAll", "initial-grade-id", "initial-class-id"]), B(L23, { label: "\u5165\u5B66\u7EA7", name: "entranceYear" }, { default: Me6(() => [B(re17, { modelValue: Xe5(l14).entranceYear, "onUpdate:modelValue": R24[4] || (R24[4] = (H22) => Xe5(l14).entranceYear = H22), options: Xe5(ee20), disabled: !Xe5(l14).gradeId || !Xe5(l14).schoolYearStartYear || Xe5(i13), filterable: "", placeholder: "\u9009\u62E9\u5B66\u5E74\u548C\u5E74\u7EA7\u540E\u81EA\u52A8\u63A8\u7B97" }, null, 8, ["modelValue", "options", "disabled"])]), _: 1 }), B(L23, { label: "\u6027\u522B", name: "sex" }, { default: Me6(() => [B(F20, { modelValue: Xe5(l14).sex, "onUpdate:modelValue": R24[5] || (R24[5] = (H22) => Xe5(l14).sex = H22), disabled: Xe5(i13) }, { default: Me6(() => [B(Me28, { value: "1" }, { default: Me6(() => [...R24[17] || (R24[17] = [vo2("\u7537", -1)])]), _: 1 }), B(Me28, { value: "2" }, { default: Me6(() => [...R24[18] || (R24[18] = [vo2("\u5973", -1)])]), _: 1 })]), _: 1 }, 8, ["modelValue", "disabled"])]), _: 1 }), B(L23, { label: "\u5B66\u53F7", name: "studentNo" }, { default: Me6(() => [B(ae21, { modelValue: Xe5(l14).studentNo, "onUpdate:modelValue": R24[6] || (R24[6] = (H22) => Xe5(l14).studentNo = H22), onChange: R24[7] || (R24[7] = (H22) => Xe5(l14).studentNo = Xe5(l14).studentNo.replace(/\D+/g, "")), maxlength: "50", disabled: Xe5(i13), placeholder: "\u8BF7\u8F93\u5165\u5B66\u53F7" }, null, 8, ["modelValue", "disabled"])]), _: 1 }), B(L23, { label: "\u5B66\u751F\u7C7B\u578B", name: "studentTypeId" }, { default: Me6(() => [B(re17, { modelValue: Xe5(l14).studentTypeId, "onUpdate:modelValue": R24[8] || (R24[8] = (H22) => Xe5(l14).studentTypeId = H22), options: Xe5(x20), filterable: "", disabled: Xe5(i13), keys: { label: "label", value: "id" }, placeholder: "\u8BF7\u9009\u62E9\u5B66\u751F\u7C7B\u578B" }, null, 8, ["modelValue", "options", "disabled"])]), _: 1 }), B(L23, { label: "\u51FA\u751F\u65E5\u671F", name: "birthday" }, { default: Me6(() => [B(V27, { modelValue: Xe5(l14).birthday, "onUpdate:modelValue": R24[9] || (R24[9] = (H22) => Xe5(l14).birthday = H22), class: "!w-full", placeholder: "\u8BF7\u9009\u62E9\u51FA\u751F\u65E5\u671F", disabled: Xe5(i13), "disable-date": { after: Xe5(et)().add(0, "day").format() } }, null, 8, ["modelValue", "disabled", "disable-date"])]), _: 1 }), B(L23, { label: "\u6240\u5728\u5730\u533A", name: "districtId" }, { default: Me6(() => [Xe5(i13) ? (nt4(), It(De22, { key: 0, size: "8px" }, { default: Me6(() => [B(re17, { value: Xe5(l14).provinceName, options: Xe5(O15), disabled: "", class: "!w-120px", placeholder: "\u8BF7\u9009\u62E9" }, null, 8, ["value", "options"]), B(re17, { value: Xe5(l14).cityName, options: Xe5(A20), disabled: "", class: "!w-120px", placeholder: "\u8BF7\u9009\u62E9" }, null, 8, ["value", "options"]), B(re17, { value: Xe5(l14).districtName, options: Xe5($20), disabled: "", class: "!w-120px", placeholder: "\u8BF7\u9009\u62E9" }, null, 8, ["value", "options"])]), _: 1 })) : (nt4(), It(nt22, { key: 1, provinceCode: Xe5(l14).provinceId, "onUpdate:provinceCode": R24[10] || (R24[10] = (H22) => Xe5(l14).provinceId = H22), provinceName: Xe5(l14).provinceName, "onUpdate:provinceName": R24[11] || (R24[11] = (H22) => Xe5(l14).provinceName = H22), cityCode: Xe5(l14).cityId, "onUpdate:cityCode": R24[12] || (R24[12] = (H22) => Xe5(l14).cityId = H22), cityName: Xe5(l14).cityName, "onUpdate:cityName": R24[13] || (R24[13] = (H22) => Xe5(l14).cityName = H22), districtCode: Xe5(l14).districtId, "onUpdate:districtCode": R24[14] || (R24[14] = (H22) => Xe5(l14).districtId = H22), districtName: Xe5(l14).districtName, "onUpdate:districtName": R24[15] || (R24[15] = (H22) => Xe5(l14).districtName = H22), defaultInit: false, api: "/scStudent/listByParentRegionId", selectWidth: "120px" }, null, 8, ["provinceCode", "provinceName", "cityCode", "cityName", "districtCode", "districtName"]))]), _: 1 }), B(L23, { label: "\u73B0\u4F4F\u5740", name: "address", class: "!mb-8px" }, { default: Me6(() => [B(lt22, { modelValue: Xe5(l14).address, "onUpdate:modelValue": R24[16] || (R24[16] = (H22) => Xe5(l14).address = H22), placeholder: "\u8BF7\u8F93\u5165\u73B0\u4F4F\u5740", disabled: Xe5(i13), autosize: { minRows: 3, maxRows: 5 }, maxlength: "50" }, null, 8, ["modelValue", "disabled"])]), _: 1 }), !((We27 = Xe5(l14)) != null && We27.id) || Xe5(i13) ? (nt4(), so2(Re, { key: 1 }, [R24[19] || (R24[19] = Je6("div", { class: "font-600 mb-16px text-15px" }, [Je6("h3", { class: "titleInfo" }, [Je6("span", null, "\u5BB6\u957F\u4FE1\u606F"), Je6("span", { class: "font-normal text-12px" }, "\uFF08\u81F3\u5C11\u586B\u4E00\u4E2A\uFF09")])], -1)), (nt4(true), so2(Re, null, Ph(Xe5(l14).parents, (H22, se25) => (nt4(), It(De22, { key: se25 }, { default: Me6(() => [B(L23, { "label-width": 0, name: `parents[${se25}].relation`, rules: [{ required: true, message: "\u8BF7\u9009\u62E9\u5BB6\u957F\u5173\u7CFB", trigger: "change" }] }, { default: Me6(() => [B(re17, { modelValue: Xe5(l14).parents[se25].relation, "onUpdate:modelValue": (xe24) => Xe5(l14).parents[se25].relation = xe24, options: Xe5(de15), class: "!w-146px", placeholder: "\u8BF7\u9009\u62E9\u5BB6\u957F\u5173\u7CFB", disabled: Xe5(i13), keys: { label: "relationName", value: "relation" } }, null, 8, ["modelValue", "onUpdate:modelValue", "options", "disabled"])]), _: 2 }, 1032, ["name"]), B(L23, { "label-width": 0, name: `parents[${se25}].name`, rules: [{ required: true, message: "\u8BF7\u8F93\u5165\u5BB6\u957F\u59D3\u540D", trigger: "bulr" }, { validator: b19, trigger: "blur" }] }, { default: Me6(() => [B(ae21, { class: "!w-140px", modelValue: Xe5(l14).parents[se25].name, "onUpdate:modelValue": (xe24) => Xe5(l14).parents[se25].name = xe24, placeholder: "\u8BF7\u8F93\u5165\u5BB6\u957F\u59D3\u540D", disabled: Xe5(i13), maxlength: 20 }, null, 8, ["modelValue", "onUpdate:modelValue", "disabled"])]), _: 2 }, 1032, ["name", "rules"]), B(L23, { "label-width": 0, name: `parents[${se25}].phone`, rules: [{ required: true, message: "\u8BF7\u8F93\u5165\u5BB6\u957F\u624B\u673A\u53F7", trigger: "bulr" }, { validator: D20, trigger: "blur" }] }, { default: Me6(() => [B(ae21, { class: "!w-140px", modelValue: Xe5(l14).parents[se25].phone, "onUpdate:modelValue": (xe24) => Xe5(l14).parents[se25].phone = xe24, placeholder: "\u8BF7\u8F93\u5165\u5BB6\u957F\u624B\u673A\u53F7", maxlength: 11, disabled: Xe5(i13), onChange: (xe24) => Xe5(l14).parents[se25].phone = Xe5(l14).parents[se25].phone.replace(/\D+/g, "") }, null, 8, ["modelValue", "onUpdate:modelValue", "disabled", "onChange"])]), _: 2 }, 1032, ["name", "rules"]), B(De22, { size: "6px" }, { default: Me6(() => [B(L23, { "label-width": 0 }, { default: Me6(() => [!Xe5(i13) && Xe5(l14).parents.length < 6 ? (nt4(), It(Xe5(At7), { key: 0, class: "text-[#ccc] text-24px mr-6px", onClick: g15 })) : aa4("", true), !Xe5(i13) && Xe5(l14).parents.length > 1 && Xe5(l14).parents.length - 1 === se25 ? (nt4(), It(Xe5(Ut9), { key: 1, class: "text-[#ccc] cursor-pointer text-24px", onClick: (xe24) => w17(se25) }, null, 8, ["onClick"])) : aa4("", true)]), _: 2 }, 1024)]), _: 2 }, 1024)]), _: 2 }, 1024))), 128))], 64)) : aa4("", true)];
+            return [R24[20] || (R24[20] = Je6("div", { class: "font-600 mb-16px text-15px" }, [Je6("h3", { class: "titleInfo" }, "\u5B66\u751F\u4FE1\u606F")], -1)), B(L23, { label: "\u5B66\u751F\u59D3\u540D", name: "name" }, { default: Me6(() => [B(ae21, { modelValue: Xe5(l14).name, "onUpdate:modelValue": R24[0] || (R24[0] = (H22) => Xe5(l14).name = H22), maxlength: "20", disabled: Xe5(i13), placeholder: "\u8BF7\u8F93\u5165\u5B66\u751F\u59D3\u540D" }, null, 8, ["modelValue", "disabled"])]), _: 1 }), !Xe5(l14).id || Xe5(i13) ? (nt4(), It(L23, { key: 0, label: "\u5F52\u5C5E\u5B66\u5E74", name: "schoolYearStartYear" }, { default: Me6(() => [B(re17, { disabled: !!Xe5(l14).id && Xe5(i13), modelValue: Xe5(l14).schoolYearStartYear, "onUpdate:modelValue": R24[1] || (R24[1] = (H22) => Xe5(l14).schoolYearStartYear = H22), options: Xe5(W24), onChange: N22, filterable: "", keys: { label: "schoolYearName", value: "startYear" }, placeholder: "\u8BF7\u9009\u62E9\u5F52\u5C5E\u5B66\u5E74" }, null, 8, ["disabled", "modelValue", "options"])]), _: 1 })) : aa4("", true), B(at28, { disabledAll: !!Xe5(l14).id || Xe5(i13), labelGradeName: "\u6240\u5728\u5E74\u7EA7", labelClassName: "\u6240\u5728\u73ED\u7EA7", "initial-grade-id": Xe5(l14).gradeId, "initial-class-id": Xe5(l14).classId, gradeApi: e10, classApi: n9, "onUpdate:gradeId": R24[2] || (R24[2] = (H22) => Xe5(l14).gradeId = H22), "onUpdate:classId": R24[3] || (R24[3] = (H22) => Xe5(l14).classId = H22), onChangeGrade: E21 }, null, 8, ["disabledAll", "initial-grade-id", "initial-class-id"]), B(L23, { label: "\u5165\u5B66\u7EA7", name: "entranceYear" }, { default: Me6(() => [B(re17, { modelValue: Xe5(l14).entranceYear, "onUpdate:modelValue": R24[4] || (R24[4] = (H22) => Xe5(l14).entranceYear = H22), options: Xe5(ee20), disabled: !Xe5(l14).gradeId || (!Xe5(l14).id && !Xe5(l14).schoolYearStartYear) || Xe5(i13), filterable: "", placeholder: "\u9009\u62E9\u5B66\u5E74\u548C\u5E74\u7EA7\u540E\u81EA\u52A8\u63A8\u7B97" }, null, 8, ["modelValue", "options", "disabled"])]), _: 1 }), B(L23, { label: "\u6027\u522B", name: "sex" }, { default: Me6(() => [B(F20, { modelValue: Xe5(l14).sex, "onUpdate:modelValue": R24[5] || (R24[5] = (H22) => Xe5(l14).sex = H22), disabled: Xe5(i13) }, { default: Me6(() => [B(Me28, { value: "1" }, { default: Me6(() => [...R24[17] || (R24[17] = [vo2("\u7537", -1)])]), _: 1 }), B(Me28, { value: "2" }, { default: Me6(() => [...R24[18] || (R24[18] = [vo2("\u5973", -1)])]), _: 1 })]), _: 1 }, 8, ["modelValue", "disabled"])]), _: 1 }), B(L23, { label: "\u5B66\u53F7", name: "studentNo" }, { default: Me6(() => [B(ae21, { modelValue: Xe5(l14).studentNo, "onUpdate:modelValue": R24[6] || (R24[6] = (H22) => Xe5(l14).studentNo = H22), onChange: R24[7] || (R24[7] = (H22) => Xe5(l14).studentNo = Xe5(l14).studentNo.replace(/\D+/g, "")), maxlength: "50", disabled: Xe5(i13), placeholder: "\u8BF7\u8F93\u5165\u5B66\u53F7" }, null, 8, ["modelValue", "disabled"])]), _: 1 }), B(L23, { label: "\u5B66\u751F\u7C7B\u578B", name: "studentTypeId" }, { default: Me6(() => [B(re17, { modelValue: Xe5(l14).studentTypeId, "onUpdate:modelValue": R24[8] || (R24[8] = (H22) => Xe5(l14).studentTypeId = H22), options: Xe5(x20), filterable: "", disabled: Xe5(i13), keys: { label: "label", value: "id" }, placeholder: "\u8BF7\u9009\u62E9\u5B66\u751F\u7C7B\u578B" }, null, 8, ["modelValue", "options", "disabled"])]), _: 1 }), B(L23, { label: "\u51FA\u751F\u65E5\u671F", name: "birthday" }, { default: Me6(() => [B(V27, { modelValue: Xe5(l14).birthday, "onUpdate:modelValue": R24[9] || (R24[9] = (H22) => Xe5(l14).birthday = H22), class: "!w-full", placeholder: "\u8BF7\u9009\u62E9\u51FA\u751F\u65E5\u671F", disabled: Xe5(i13), "disable-date": { after: Xe5(et)().add(0, "day").format() } }, null, 8, ["modelValue", "disabled", "disable-date"])]), _: 1 }), B(L23, { label: "\u6240\u5728\u5730\u533A", name: "districtId" }, { default: Me6(() => [Xe5(i13) ? (nt4(), It(De22, { key: 0, size: "8px" }, { default: Me6(() => [B(re17, { value: Xe5(l14).provinceName, options: Xe5(O15), disabled: "", class: "!w-120px", placeholder: "\u8BF7\u9009\u62E9" }, null, 8, ["value", "options"]), B(re17, { value: Xe5(l14).cityName, options: Xe5(A20), disabled: "", class: "!w-120px", placeholder: "\u8BF7\u9009\u62E9" }, null, 8, ["value", "options"]), B(re17, { value: Xe5(l14).districtName, options: Xe5($20), disabled: "", class: "!w-120px", placeholder: "\u8BF7\u9009\u62E9" }, null, 8, ["value", "options"])]), _: 1 })) : (nt4(), It(nt22, { key: 1, provinceCode: Xe5(l14).provinceId, "onUpdate:provinceCode": R24[10] || (R24[10] = (H22) => Xe5(l14).provinceId = H22), provinceName: Xe5(l14).provinceName, "onUpdate:provinceName": R24[11] || (R24[11] = (H22) => Xe5(l14).provinceName = H22), cityCode: Xe5(l14).cityId, "onUpdate:cityCode": R24[12] || (R24[12] = (H22) => Xe5(l14).cityId = H22), cityName: Xe5(l14).cityName, "onUpdate:cityName": R24[13] || (R24[13] = (H22) => Xe5(l14).cityName = H22), districtCode: Xe5(l14).districtId, "onUpdate:districtCode": R24[14] || (R24[14] = (H22) => Xe5(l14).districtId = H22), districtName: Xe5(l14).districtName, "onUpdate:districtName": R24[15] || (R24[15] = (H22) => Xe5(l14).districtName = H22), defaultInit: false, api: "/scStudent/listByParentRegionId", selectWidth: "120px" }, null, 8, ["provinceCode", "provinceName", "cityCode", "cityName", "districtCode", "districtName"]))]), _: 1 }), B(L23, { label: "\u73B0\u4F4F\u5740", name: "address", class: "!mb-8px" }, { default: Me6(() => [B(lt22, { modelValue: Xe5(l14).address, "onUpdate:modelValue": R24[16] || (R24[16] = (H22) => Xe5(l14).address = H22), placeholder: "\u8BF7\u8F93\u5165\u73B0\u4F4F\u5740", disabled: Xe5(i13), autosize: { minRows: 3, maxRows: 5 }, maxlength: "50" }, null, 8, ["modelValue", "disabled"])]), _: 1 }), !((We27 = Xe5(l14)) != null && We27.id) || Xe5(i13) ? (nt4(), so2(Re, { key: 1 }, [R24[19] || (R24[19] = Je6("div", { class: "font-600 mb-16px text-15px" }, [Je6("h3", { class: "titleInfo" }, [Je6("span", null, "\u5BB6\u957F\u4FE1\u606F"), Je6("span", { class: "font-normal text-12px" }, "\uFF08\u81F3\u5C11\u586B\u4E00\u4E2A\uFF09")])], -1)), (nt4(true), so2(Re, null, Ph(Xe5(l14).parents, (H22, se25) => (nt4(), It(De22, { key: se25 }, { default: Me6(() => [B(L23, { "label-width": 0, name: `parents[${se25}].relation`, rules: [{ required: true, message: "\u8BF7\u9009\u62E9\u5BB6\u957F\u5173\u7CFB", trigger: "change" }] }, { default: Me6(() => [B(re17, { modelValue: Xe5(l14).parents[se25].relation, "onUpdate:modelValue": (xe24) => Xe5(l14).parents[se25].relation = xe24, options: Xe5(de15), class: "!w-146px", placeholder: "\u8BF7\u9009\u62E9\u5BB6\u957F\u5173\u7CFB", disabled: Xe5(i13), keys: { label: "relationName", value: "relation" } }, null, 8, ["modelValue", "onUpdate:modelValue", "options", "disabled"])]), _: 2 }, 1032, ["name"]), B(L23, { "label-width": 0, name: `parents[${se25}].name`, rules: [{ required: true, message: "\u8BF7\u8F93\u5165\u5BB6\u957F\u59D3\u540D", trigger: "bulr" }, { validator: b19, trigger: "blur" }] }, { default: Me6(() => [B(ae21, { class: "!w-140px", modelValue: Xe5(l14).parents[se25].name, "onUpdate:modelValue": (xe24) => Xe5(l14).parents[se25].name = xe24, placeholder: "\u8BF7\u8F93\u5165\u5BB6\u957F\u59D3\u540D", disabled: Xe5(i13), maxlength: 20 }, null, 8, ["modelValue", "onUpdate:modelValue", "disabled"])]), _: 2 }, 1032, ["name", "rules"]), B(L23, { "label-width": 0, name: `parents[${se25}].phone`, rules: [{ required: true, message: "\u8BF7\u8F93\u5165\u5BB6\u957F\u624B\u673A\u53F7", trigger: "bulr" }, { validator: D20, trigger: "blur" }] }, { default: Me6(() => [B(ae21, { class: "!w-140px", modelValue: Xe5(l14).parents[se25].phone, "onUpdate:modelValue": (xe24) => Xe5(l14).parents[se25].phone = xe24, placeholder: "\u8BF7\u8F93\u5165\u5BB6\u957F\u624B\u673A\u53F7", maxlength: 11, disabled: Xe5(i13), onChange: (xe24) => Xe5(l14).parents[se25].phone = Xe5(l14).parents[se25].phone.replace(/\D+/g, "") }, null, 8, ["modelValue", "onUpdate:modelValue", "disabled", "onChange"])]), _: 2 }, 1032, ["name", "rules"]), B(De22, { size: "6px" }, { default: Me6(() => [B(L23, { "label-width": 0 }, { default: Me6(() => [!Xe5(i13) && Xe5(l14).parents.length < 6 ? (nt4(), It(Xe5(At7), { key: 0, class: "text-[#ccc] text-24px mr-6px", onClick: g15 })) : aa4("", true), !Xe5(i13) && Xe5(l14).parents.length > 1 && Xe5(l14).parents.length - 1 === se25 ? (nt4(), It(Xe5(Ut9), { key: 1, class: "text-[#ccc] cursor-pointer text-24px", onClick: (xe24) => w17(se25) }, null, 8, ["onClick"])) : aa4("", true)]), _: 2 }, 1024)]), _: 2 }, 1024)]), _: 2 }, 1024))), 128))], 64)) : aa4("", true)];
           }), _: 1 }, 8, ["data"]), Xe5(i13) ? (nt4(), so2("div", ma7, [B(Ge26, { variant: "outline", onClick: _21 }, { default: Me6(() => [...R24[21] || (R24[21] = [vo2("\u5173\u95ED", -1)])]), _: 1 }), B(Le21, { auth: "StudentMgmt-Edit", theme: "primary", onClick: P21 }, { default: Me6(() => [...R24[22] || (R24[22] = [vo2(" \u4FEE\u6539 ", -1)])]), _: 1 })])) : aa4("", true)]), _: 1 }, 8, ["header", "visible", "footer", "onOnConfirm"]), B(he15, { style: { zIndex: 2800 }, width: "460px", header: "\u91CD\u590D\u786E\u8BA4", visible: Xe5(dupVisible), "onUpdate:visible": R24[23] || (R24[23] = (H22) => dupVisible.value = H22), confirmBtn: "\u786E\u8BA4", cancelBtn: "\u53D6\u6D88", onOnCancel: R24[24] || (R24[24] = () => {
             dupVisible.value = false;
           }), onOnConfirm: Xe5(confirmDupAdd) }, { default: Me6(() => [Je6("div", { class: "pt-12px pb-12px text-14px", style: { lineHeight: "1.7", color: "#1d2129" } }, va3(Xe5(dupMsg)), 1)]), _: 1 }, 8, ["visible", "onOnConfirm"])], 64);
@@ -60068,21 +60068,84 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         };
       } };
       Bt7 = { __name: "studentRestoreForm", emits: ["change"], setup(o10, { expose: t7, emit: r10 }) {
-        const e10 = on2({ id: "", studentName: "", gradeId: "", classId: "" }), n9 = { url: "/scGrade/listNotDisabled", method: "GET" }, l14 = { url: "/scClass/listNoDisabled", method: "POST", gradeIdKey: "gradeId" }, c14 = { gradeId: [{ required: true, message: "\u8BF7\u9009\u62E9\u5E74\u7EA7\u540D\u79F0", trigger: "change" }], classId: [{ required: true, message: "\u8BF7\u9009\u62E9\u73ED\u7EA7\u540D\u79F0", trigger: "change" }] }, i13 = (b19) => {
+        const e10 = on2({ id: "", studentName: "", gradeId: "", classId: "", oldGradeId: "", oldGradeName: "", oldClassName: "", entranceYear: "", oldEducationSection: "" });
+        const _allGrades = te([]), _curSy = te(2026);
+        const _stageMap = { KINDERGARTEN: "幼儿园", PRIMARY: "小学", JUNIOR_HIGH: "初中", HIGH: "高中" };
+        const _inferStage = (gObj, fallbackName, fallbackSec) => {
+          if (gObj && gObj.educationSection) return { sec: gObj.educationSection, name: gObj.educationSectionName || _stageMap[gObj.educationSection] || gObj.educationSection, stdNo: Math.max(1, Number(gObj.standardNo || 1) || 1) };
+          if (fallbackSec) return { sec: fallbackSec, name: _stageMap[fallbackSec] || fallbackSec, stdNo: 1 };
+          const nm = String((gObj && (gObj.gradeName || gObj.name)) || fallbackName || "").trim();
+          let sec = "";
+          if (/高[一二三]|十[一二]?年级/.test(nm)) sec = "HIGH";
+          else if (/初[一二三]|[七八九]年级/.test(nm)) sec = "JUNIOR_HIGH";
+          else if (/小班|中班|大班|托班|幼儿/.test(nm)) sec = "KINDERGARTEN";
+          else if (nm) sec = "PRIMARY";
+          const mapNo = { "一年级": 1, "二年级": 2, "三年级": 3, "四年级": 4, "五年级": 5, "六年级": 6, "初一": 1, "七年级": 1, "初二": 2, "八年级": 2, "初三": 3, "九年级": 3, "高一": 1, "高二": 2, "高三": 3 };
+          return { sec, name: _stageMap[sec] || "", stdNo: mapNo[nm] || 1 };
+        };
+        const n9 = { url: "/scGrade/listNotDisabled", method: "GET" }, l14 = { url: "/scClass/listNoDisabled", method: "POST", gradeIdKey: "gradeId" }, c14 = { gradeId: [{ required: true, message: "\u8BF7\u9009\u62E9\u5E74\u7EA7\u540D\u79F0", trigger: "change" }], classId: [{ required: true, message: "\u8BF7\u9009\u62E9\u73ED\u7EA7\u540D\u79F0", trigger: "change" }] }, i13 = (b19) => {
         }, p11 = te(false), x20 = (b19) => Y16(this, null, function* () {
-          b19 && Object.assign(e10, b19), p11.value = true;
+          const gRes = yield cr4({ url: "/scGrade/list", method: "get" });
+          if (gRes && gRes.code === "00000" && Array.isArray(gRes.data)) {
+            _allGrades.value = gRes.data;
+            if (gRes.data[0] && gRes.data[0].currentSchoolYearStartYear) {
+              _curSy.value = Number(gRes.data[0].currentSchoolYearStartYear) || 2026;
+            }
+          }
+          e10.id = (b19 && (b19.id || b19.studentId || b19.graduateId)) || "";
+          e10.studentName = (b19 && (b19.studentName || b19.name)) || "";
+          e10.oldGradeId = (b19 && b19.oldGradeId) || "";
+          e10.oldGradeName = (b19 && (b19.graduateGradeName || b19.oldGradeName || b19.gradeName)) || "";
+          e10.oldClassName = (b19 && (b19.oldClassName || b19.className)) || "";
+          e10.entranceYear = String((b19 && b19.entranceYear) || "").trim();
+          e10.oldEducationSection = (b19 && b19.oldEducationSection) || "";
+          const activeOrigG = _allGrades.value.find((g) => !g.disabled && g.status !== "DISABLED" && (String(g.id) === String(e10.oldGradeId) || (e10.oldGradeName && (g.gradeName === e10.oldGradeName || g.name === e10.oldGradeName))));
+          e10.gradeId = activeOrigG ? activeOrigG.id : "";
+          e10.classId = (activeOrigG && b19 && b19.oldClassId) ? b19.oldClassId : "";
+          p11.value = true;
         }), I21 = te(null), O15 = () => {
-          e10.id = "", I21.value.reset(), p11.value = false;
+          e10.id = "", e10.gradeId = "", e10.classId = "", I21.value && I21.value.reset(), p11.value = false;
         }, A20 = r10, $20 = tL2(() => Y16(this, null, function* () {
           if ((yield I21.value.validate()) === true) {
             const h11 = yield cr4({ url: "/scStudent/restoreStudent", method: "post", data: { id: e10.id, gradeId: e10.gradeId, classId: e10.classId } }), { code: D20, message: k18 } = h11;
-            D20 === "00000" ? ($message.success(k18), A20("change"), O15()) : $message.error(k18);
+            D20 === "00000" ? ($message.success("操作成功"), A20("change"), O15()) : $message.error(k18);
           }
         }));
+        const _restoreCohortHint = M(() => {
+          if (!e10.gradeId) return null;
+          const tgtG = _allGrades.value.find((g) => String(g.id) === String(e10.gradeId));
+          if (!tgtG) return null;
+          const srcG = _allGrades.value.find((g) => (e10.oldGradeId && String(g.id) === String(e10.oldGradeId)) || (e10.oldGradeName && (g.gradeName === e10.oldGradeName || g.name === e10.oldGradeName)));
+          const srcInfo = _inferStage(srcG, e10.oldGradeName, e10.oldEducationSection);
+          const tgtInfo = _inferStage(tgtG, tgtG.gradeName || tgtG.name, tgtG.educationSection);
+          if (!srcInfo.sec || !tgtInfo.sec) return null;
+          const oldEnt = e10.entranceYear ? (e10.entranceYear + "级") : "--";
+          if (srcInfo.sec !== tgtInfo.sec) {
+            const nextEnt = String(_curSy.value - (tgtInfo.stdNo - 1));
+            return {
+              cross: true,
+              text: "跨学段还原（" + srcInfo.name + " → " + tgtInfo.name + "）：确认还原后，入学级将由 " + oldEnt + " 自动重新计算为 " + nextEnt + "级。"
+            };
+          }
+          return {
+            cross: false,
+            text: "同学段还原（" + tgtInfo.name + "）：确认还原后，入学级保持原 " + oldEnt + " 不变。"
+          };
+        });
         return Ae2(() => {
         }), t7({ open: x20 }), (b19, h11) => {
           const D20 = J19, k18 = J15, N22 = fr5, E21 = E9;
-          return nt4(), It(E21, { width: "660px", header: "\u8FD8\u539F", visible: Xe5(p11), onOnCancel: O15, onOnConfirm: Xe5($20) }, { default: Me6(() => [B(N22, { ref_key: "formRef", ref: I21, "label-width": "80px", layout: "inline", class: "!pt-20px !pb-20px", rules: c14, data: Xe5(e10), "label-align": "right" }, { default: Me6(() => [B(k18, { direction: "vertical" }, { default: Me6(() => [h11[2] || (h11[2] = Je6("div", null, "\u8BF7\u9009\u62E9\u8981\u8FD8\u539F\u7684\u73ED\u7EA7\uFF0C\u8FD8\u539F\u540E\u53EF\u5728\u5BF9\u5E94\u5728\u8BFB\u73ED\u7EA7\u627E\u5230\u8FD8\u539F\u7684\u5B66\u751F", -1)), Je6("div", null, "\u5F53\u524D\u5B66\u751F\uFF1A" + va3(Xe5(e10).studentName || "--"), 1), B(D20, { labelGradeName: "\u8FD8\u539F\u5E74\u7EA7", labelClassName: "\u8FD8\u539F\u73ED\u7EA7", "initial-grade-id": Xe5(e10).gradeId, "initial-class-id": Xe5(e10).classId, gradeApi: n9, classApi: l14, "onUpdate:gradeId": h11[0] || (h11[0] = (K31) => Xe5(e10).gradeId = K31), "onUpdate:classId": h11[1] || (h11[1] = (K31) => Xe5(e10).classId = K31), onChange: i13 }, null, 8, ["initial-grade-id", "initial-class-id"])]), _: 1 })]), _: 1 }, 8, ["data"])]), _: 1 }, 8, ["visible", "onOnConfirm"]);
+          return nt4(), It(E21, { width: "660px", header: "\u8FD8\u539F", visible: Xe5(p11), onOnCancel: O15, onOnConfirm: Xe5($20) }, { default: Me6(() => [B(N22, { ref_key: "formRef", ref: I21, "label-width": "80px", layout: "inline", class: "!pt-20px !pb-20px", rules: c14, data: Xe5(e10), "label-align": "right" }, { default: Me6(() => [B(k18, { direction: "vertical", style: "width:100%" }, { default: Me6(() => [
+            h11[2] || (h11[2] = Je6("div", null, "\u8BF7\u9009\u62E9\u8981\u8FD8\u539F\u7684\u73ED\u7EA7\uFF0C\u8FD8\u539F\u540E\u53EF\u5728\u5BF9\u5E94\u5728\u8BFB\u73ED\u7EA7\u627E\u5230\u8FD8\u539F\u7684\u5B66\u751F", -1)),
+            Je6("div", null, "\u5F53\u524D\u5B66\u751F\uFF1A" + va3(Xe5(e10).studentName || "--") + (Xe5(e10).oldGradeName || Xe5(e10).entranceYear ? ("（原：" + [Xe5(e10).oldGradeName, Xe5(e10).oldClassName, Xe5(e10).entranceYear ? (Xe5(e10).entranceYear + "级") : ""].filter(Boolean).join(" ") + "）") : ""), 1),
+            Xe5(p11) ? B(D20, { key: Xe5(e10).id || "restore-gc", labelGradeName: "\u8FD8\u539F\u5E74\u7EA7", labelClassName: "\u8FD8\u539F\u73ED\u7EA7", "initial-grade-id": Xe5(e10).gradeId, "initial-class-id": Xe5(e10).classId, gradeApi: n9, classApi: l14, "onUpdate:gradeId": (K31) => { Xe5(e10).gradeId = K31; }, "onUpdate:classId": (K31) => { Xe5(e10).classId = K31; }, onChange: i13 }, null, 8, ["initial-grade-id", "initial-class-id"]) : aa4("", true),
+            Xe5(_restoreCohortHint) ? B("div", {
+              class: "zxh-cross-stage-hint",
+              style: Xe5(_restoreCohortHint).cross
+                ? "background:#eef9f3;border:1px solid #cfe5d9;color:#1f6f4d;border-radius:6px;padding:8px 12px;font-size:13px;line-height:20px;margin-top:4px"
+                : "background:#f7f8fa;border:1px solid #e7e7e7;color:rgba(0,0,0,0.65);border-radius:6px;padding:8px 12px;font-size:13px;line-height:20px;margin-top:4px"
+            }, Xe5(_restoreCohortHint).text) : aa4("", true)
+          ]), _: 1 })]), _: 1 }, 8, ["data"])]), _: 1 }, 8, ["visible", "onOnConfirm"]);
         };
       } };
       On6 = { __name: "graduationStudent", setup(o10) {
@@ -74649,6 +74712,7 @@ Use Save As... to download, then click back to return to this page.`);
   var init_transportSettings_C44rOsX7_1796289770386 = __esm({
     "../ygzh2/_build/js/transportSettings-C44rOsX7.1796289770386.js"() {
       init_PageCard_Xmxpvngq_1796289770386();
+      init_index_Cj6KFVB7_1796289770386();
       init_index_FvtRtyxU();
       init_index_CG5wXExQ_1796289770386();
       init_index_ZHqKkAv_1796289770386();
@@ -74746,7 +74810,9 @@ Use Save As... to download, then click back to return to this page.`);
         const a9 = on2({ timeMode: "DAILY", commonPeriods: [{ timeRange: [] }], customPeriods: [{ timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 1 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 2 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 3 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 4 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 5 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 6 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 7 }], punchThreshold: 1, broadcastStyle: "GRADE_CLASS_CONTENT", broadcastContent: "", displayStyle: "GRADE_CLASS_CONTENT", displayContent: "", broadcastRepeatCount: 1, carouselIntervalSeconds: 1, displayDurationSeconds: 1, standbyDisplayContent: "" });
         const zThOpen = te(false), zThText = te("1"), zThRef = te(null);
         const zExits = te([]), zGradeGroups = te([]), zBindings = te({}), zSnapshots = te({}), zKeyLabels = te({});
-        const zQuickExitKeys = te([]), zQuickScope = te("PENDING"), zOnlyPending = te(false), zExpandedMap = te({});
+        const zQuickExitKeys = te([]), zQuickScope = te("PENDING"), zOnlyPending = te(false), zPendingSnapIds = te([]), zExpandedMap = te({});
+        const zSavedPageSnap = te(""), zLeaveModalVisible = te(false);
+        let zPendingLeaveFn = null, zAllowLeaveOnce = false, zRemoveRouterGuard = null;
         const zNormKeys = (val) => {
           if (Array.isArray(val)) {
             const seen = new Set(), out = [];
@@ -74838,7 +74904,8 @@ Use Save As... to download, then click back to return to this page.`);
                 allSameSet = false;
               }
             });
-            const visCls = onlyPend ? allCls.filter((c) => zGetClassStatus(c.classId) !== "VALID") : allCls;
+            const snapSet = onlyPend ? new Set(zPendingSnapIds.value) : null;
+            const visCls = onlyPend ? allCls.filter((c) => snapSet.has(c.classId)) : allCls;
             if (onlyPend && visCls.length === 0) return;
             const unifiedKeys = (allCls.length > 0 && gValid === allCls.length && allSameSet && firstValidSet)
               ? firstValidSet
@@ -75007,15 +75074,75 @@ Use Save As... to download, then click back to return to this page.`);
             zExpandedMap.value = nextExp;
           }
         });
-        const zOnSimRefresh = (ev) => {
+        const zToggleOnlyPending = (val) => {
+          const nextBool = Boolean(val);
+          if (nextBool) {
+            zPendingSnapIds.value = zAllClasses.value
+              .filter((c) => zGetClassStatus(c.classId) !== "VALID")
+              .map((c) => c.classId);
+          } else {
+            zPendingSnapIds.value = [];
+          }
+          zOnlyPending.value = nextBool;
+        };
+        const zBuildPageSnap = () => {
+          const bindObj = {};
+          zAllClasses.value.forEach((c) => {
+            bindObj[c.classId] = zNormKeys(zBindings.value[c.classId]).slice().sort();
+          });
+          return JSON.stringify({
+            timeMode: a9.timeMode,
+            commonPeriods: a9.commonPeriods,
+            customPeriods: a9.customPeriods,
+            punchThreshold: Number(a9.punchThreshold || 1),
+            broadcastStyle: a9.broadcastStyle,
+            broadcastContent: a9.broadcastContent || "",
+            displayStyle: a9.displayStyle,
+            displayContent: a9.displayContent || "",
+            broadcastRepeatCount: Number(a9.broadcastRepeatCount || 1),
+            standbyDisplayContent: a9.standbyDisplayContent || "",
+            bindings: bindObj
+          });
+        };
+        const zSyncSavedSnap = () => {
+          zSavedPageSnap.value = zBuildPageSnap();
+        };
+        const zIsPageDirty = M(() => Boolean(zSavedPageSnap.value) && zBuildPageSnap() !== zSavedPageSnap.value);
+        const zCancelLeave = () => {
+          zLeaveModalVisible.value = false;
+          zPendingLeaveFn = null;
+        };
+        const zConfirmLeave = () => M15(this, null, function* () {
+          const fn = zPendingLeaveFn;
+          zLeaveModalVisible.value = false;
+          zPendingLeaveFn = null;
+          zAllowLeaveOnce = true;
+          yield S20();
+          if (typeof fn === "function") fn();
+          setTimeout(() => { zAllowLeaveOnce = false; }, 120);
+        });
+        const zBeforeUnload = (ev) => {
+          if (zIsPageDirty.value) {
+            ev.preventDefault();
+            ev.returnValue = "";
+          }
+        };
+        const zOnSimRefresh = (ev) => M15(this, null, function* () {
           if (ev && ev.detail && ev.detail.scenario === "reset") {
             zQuickExitKeys.value = [];
             zQuickScope.value = "PENDING";
             zOnlyPending.value = false;
+            zPendingSnapIds.value = [];
             zExpandedMap.value = {};
           }
-          zLoadExitContext();
-        };
+          yield zLoadExitContext();
+          if (zOnlyPending.value) {
+            zPendingSnapIds.value = zAllClasses.value
+              .filter((c) => zGetClassStatus(c.classId) !== "VALID")
+              .map((c) => c.classId);
+          }
+          zSyncSavedSnap();
+        });
         const zThSet = (val) => {
           const n = Math.min(100, Math.max(1, parseInt(val, 10) || 1));
           a9.punchThreshold = n, zThText.value = String(n);
@@ -75050,7 +75177,7 @@ Use Save As... to download, then click back to return to this page.`);
         const zThDocDown = (ev) => {
           if (zThOpen.value && zThRef.value && !zThRef.value.contains(ev.target)) zThOpen.value = false;
         };
-        tl4();
+        const zRouter = tl4();
         const p11 = (c14) => {
           const e10 = c14.map((n9) => n9.timeRange).filter((n9) => (n9 == null ? void 0 : n9.length) === 2 && n9[0] && n9[1]);
           return e10.every((n9, h11) => e10.slice(h11 + 1).every((i13) => n9[0] >= i13[1] || n9[1] <= i13[0]));
@@ -75078,7 +75205,7 @@ Use Save As... to download, then click back to return to this page.`);
             const n9 = yield cr4({ url: "/pickupSetting/save", method: "put", data: e10 });
             if (!n9) return;
             const { code: h11, message: i13 } = n9;
-            h11 === "00000" ? $message.success(i13) : $message.error(i13);
+            if (h11 === "00000") { zSyncSavedSnap(); $message.success(i13); } else $message.error(i13);
           }
         })), S20 = () => M15(this, null, function* () {
           const c14 = yield cr4({ url: "/pickupSetting/detail", method: "get" });
@@ -75094,18 +75221,42 @@ Use Save As... to download, then click back to return to this page.`);
             Object.assign(a9, n9);
             zThSet(a9.punchThreshold);
             yield zLoadExitContext();
+            zSyncSavedSnap();
           } else $message.error(e10);
         });
         return Ae2(() => {
           S20();
           document.addEventListener("mousedown", zThDocDown);
           window.addEventListener("zxh-pickup-exit-refresh", zOnSimRefresh);
+          window.addEventListener("beforeunload", zBeforeUnload);
+          if (zRouter && typeof zRouter.beforeEach === "function") {
+            zRemoveRouterGuard = zRouter.beforeEach((to, from, next) => {
+              if (!zAllowLeaveOnce && from && from.path === "/transportSettings" && to && to.path !== "/transportSettings" && zIsPageDirty.value) {
+                zPendingLeaveFn = () => { zRouter.push(to.fullPath); };
+                zLeaveModalVisible.value = true;
+                next(false);
+                return;
+              }
+              next();
+            });
+          }
+          window.__zxhTransportUnsavedGuard = (proceedFn) => {
+            if (!zAllowLeaveOnce && zIsPageDirty.value) {
+              zPendingLeaveFn = proceedFn;
+              zLeaveModalVisible.value = true;
+              return true;
+            }
+            return false;
+          };
         }), an2(() => {
           document.removeEventListener("mousedown", zThDocDown);
           window.removeEventListener("zxh-pickup-exit-refresh", zOnSimRefresh);
+          window.removeEventListener("beforeunload", zBeforeUnload);
+          if (typeof zRemoveRouterGuard === "function") { zRemoveRouterGuard(); zRemoveRouterGuard = null; }
+          if (window.__zxhTransportUnsavedGuard) delete window.__zxhTransportUnsavedGuard;
         }), (c14, e10) => {
           const n9 = qe22, h11 = Je10, i13 = Ye8, r10 = dr4, g15 = Ba2, y18 = Vg2, I21 = $17, N22 = Re5, R24 = J15, O15 = xt2, A20 = ut3, E21 = fr5, B24 = f7;
-          return nt4(), It(B24, null, { default: Me6(() => [Je6("div", { style: "margin:-24px;height:calc(100% + 48px);display:flex;flex-direction:column;background:#fff;border-radius:6px;overflow:hidden" }, [Je6("div", { style: "flex:none;padding:16px 24px 0" }, [Je6("div", { style: "max-width:1080px" }, [B(n9, { theme: "warning" }, { default: Me6(() => [...e10[10] || (e10[10] = [vo2("当前接送设置是针对智能校徽，设置接送播报音箱的播报内容和接送LED屏的显示内容，修改参数配置，5-10分钟后生效", -1)])]), _: 1 })])]), Je6("div", { style: "flex:1;min-height:0;overflow-y:auto;padding:16px 24px 20px" }, [Je6("div", { style: "max-width:1080px" }, [B(E21, { ref_key: "formRef", ref: C22, "label-width": "136px", labelAlign: "right", resetType: "initial", rules: k18, data: Xe5(a9) }, { default: Me6(() => [B(I21, { title: "放学触发设置", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "触发条件", name: "punchThreshold" }, { default: Me6(() => [Je6("div", { style: "width:100%" }, [Je6("div", { style: "display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:32px" }, [e10[13] || (e10[13] = vo2("当教师端未主动点击放学时，同一班级学生打卡人数达到", -1)), Je6("div", { ref: zThRef, class: "zxh-threshold-picker", style: "position:relative;display:inline-flex;align-items:center;width:108px" }, [Je6("input", { type: "text", inputmode: "decimal", value: Xe5(zThText), placeholder: "1-100", "aria-label": "触发放学人数（1-100整数）", onFocus: () => { zThOpen.value = true; }, onClick: () => { zThOpen.value = true; }, onInput: zThInput, onBlur: zThBlur, style: "width:108px;height:32px;padding:0 26px 0 10px;border:1px solid #dcdcdc;border-radius:3px;font-size:14px;color:#1f2329;background:#fff;outline:none;box-sizing:border-box" }, null, 40, ["value"]), Je6("span", { onClick: () => { zThOpen.value = !zThOpen.value; }, style: "position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;color:#86909c;font-size:11px;line-height:1;user-select:none" }, Xe5(zThOpen) ? "▲" : "▼", 1), Xe5(zThOpen) ? Je6("div", { class: "zxh-threshold-pop", style: "position:absolute;left:0;top:36px;z-index:1600;width:228px;background:#fff;border:1px solid #e5e8ef;border-radius:6px;box-shadow:0 8px 24px rgba(15,23,42,.14);padding:10px" }, [Je6("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:8px" }, [Je6("input", { type: "range", min: "1", max: "100", step: "1", value: Xe5(a9).punchThreshold, "aria-label": "滑动选择1到100人", onInput: (ev) => { zThSet(ev.target.value); }, style: "flex:1;accent-color:#01a239;cursor:pointer;height:20px;margin:0" }, null, 40, ["value"]), Je6("span", { style: "min-width:44px;text-align:right;font-size:12px;font-weight:600;color:#01a239" }, String(Xe5(a9).punchThreshold) + " 人", 1)]), Je6("div", { style: "max-height:176px;overflow-y:auto;border-top:1px solid #f0f2f5;padding-top:4px" }, Array.from({ length: 100 }, (o10, d15) => {
+          return B("div", { style: "height:100%" }, [(nt4(), It(B24, null, { default: Me6(() => [Je6("div", { style: "margin:-24px;height:calc(100% + 48px);display:flex;flex-direction:column;background:#fff;border-radius:6px;overflow:hidden" }, [Je6("div", { style: "flex:none;padding:16px 24px 0" }, [Je6("div", { style: "max-width:1080px" }, [B(n9, { theme: "warning" }, { default: Me6(() => [...e10[10] || (e10[10] = [vo2("当前接送设置是针对智能校徽，设置接送播报音箱的播报内容和接送LED屏的显示内容，修改参数配置，5-10分钟后生效", -1)])]), _: 1 })])]), Je6("div", { style: "flex:1;min-height:0;overflow-y:auto;padding:16px 24px 20px" }, [Je6("div", { style: "max-width:1080px" }, [B(E21, { ref_key: "formRef", ref: C22, "label-width": "136px", labelAlign: "right", resetType: "initial", rules: k18, data: Xe5(a9) }, { default: Me6(() => [B(I21, { title: "放学触发设置", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "触发条件", name: "punchThreshold" }, { default: Me6(() => [Je6("div", { style: "width:100%" }, [Je6("div", { style: "display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:32px" }, [e10[13] || (e10[13] = vo2("当教师端未主动点击放学时，同一班级学生打卡人数达到", -1)), Je6("div", { ref: zThRef, class: "zxh-threshold-picker", style: "position:relative;display:inline-flex;align-items:center;width:108px" }, [Je6("input", { type: "text", inputmode: "decimal", value: Xe5(zThText), placeholder: "1-100", "aria-label": "触发放学人数（1-100整数）", onFocus: () => { zThOpen.value = true; }, onClick: () => { zThOpen.value = true; }, onInput: zThInput, onBlur: zThBlur, style: "width:108px;height:32px;padding:0 26px 0 10px;border:1px solid #dcdcdc;border-radius:3px;font-size:14px;color:#1f2329;background:#fff;outline:none;box-sizing:border-box" }, null, 40, ["value"]), Je6("span", { onClick: () => { zThOpen.value = !zThOpen.value; }, style: "position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;color:#86909c;font-size:11px;line-height:1;user-select:none" }, Xe5(zThOpen) ? "▲" : "▼", 1), Xe5(zThOpen) ? Je6("div", { class: "zxh-threshold-pop", style: "position:absolute;left:0;top:36px;z-index:1600;width:228px;background:#fff;border:1px solid #e5e8ef;border-radius:6px;box-shadow:0 8px 24px rgba(15,23,42,.14);padding:10px" }, [Je6("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:8px" }, [Je6("input", { type: "range", min: "1", max: "100", step: "1", value: Xe5(a9).punchThreshold, "aria-label": "滑动选择1到100人", onInput: (ev) => { zThSet(ev.target.value); }, style: "flex:1;accent-color:#01a239;cursor:pointer;height:20px;margin:0" }, null, 40, ["value"]), Je6("span", { style: "min-width:44px;text-align:right;font-size:12px;font-weight:600;color:#01a239" }, String(Xe5(a9).punchThreshold) + " 人", 1)]), Je6("div", { style: "max-height:176px;overflow-y:auto;border-top:1px solid #f0f2f5;padding-top:4px" }, Array.from({ length: 100 }, (o10, d15) => {
             const vNum = d15 + 1, isAct = Xe5(a9).punchThreshold === vNum;
             return Je6("div", { key: vNum, onClick: () => { zThSet(vNum); zThOpen.value = false; }, style: "padding:5px 10px;border-radius:4px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;align-items:center;" + (isAct ? "background:#eef9f2;color:#01a239;font-weight:600" : "color:#1f2329") }, [vo2(String(vNum)), isAct ? Je6("span", { style: "font-size:11px" }, "✓") : aa4("", true)]);
           }))]) : aa4("", true)]), e10[14] || (e10[14] = vo2("人，表示该班级正在放学", -1))]), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:6px;line-height:1.6" }, "注：系统自动识别各班排班的考勤时段，仅在每个考勤时段的下课时间后至对应时段的离校时间截止前生效。具体可查看考勤设置菜单的班次信息。")])]), _: 1 })]), _: 1 }), B(I21, { bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4 zxh-class-exit-card" }, {
@@ -75165,7 +75316,7 @@ Use Save As... to download, then click back to return to this page.`);
               ]),
               B(N22, {
                 modelValue: Xe5(zOnlyPending),
-                "onUpdate:modelValue": (val) => { zOnlyPending.value = Boolean(val); }
+                "onUpdate:modelValue": zToggleOnlyPending
               }, {
                 default: Me6(() => [vo2("仅看未配置或失效" + (Xe5(zStats).pending > 0 ? ("（" + Xe5(zStats).pending + "）") : ""))]),
                 _: 1
@@ -75314,7 +75465,20 @@ Use Save As... to download, then click back to return to this page.`);
             o10.periods.length < 10 && o10.periods.push({ timeRange: [] });
           }, shape: "circle", theme: "primary", class: "!ml-2" }, { icon: Me6(() => [B(Xe5(b12))]), _: 1 }, 8, ["onClick"]), T16 != 0 ? (nt4(), It(y18, { key: 0, onClick: () => {
             o10.periods.splice(T16, 1);
-          }, shape: "circle", theme: "danger", class: "!ml-2" }, { icon: Me6(() => [B(Xe5(ee12))]), _: 1 }, 8, ["onClick"])) : aa4("", true)]), _: 2 }, 1032, ["name", "rules"]))), 128))]), _: 2 }, 1024)]), _: 2 }, 1032, ["label"])]), _: 2 }, 1024))), 128)), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:4px;margin-left:136px;line-height:1.6" }, "注：不论教师点击放学、触发放学或自动放学，均仅在设置的播报时间段内可播报显示接送信息，时段外均不可播报显示（待机显示除外）。")]), _: 1 }), B(I21, { title: "音响播报内容", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "播报样式" }, { default: Me6(() => [B(O15, { modelValue: Xe5(a9).broadcastStyle, "onUpdate:modelValue": e10[4] || (e10[4] = (o10) => Xe5(a9).broadcastStyle = o10), placeholder: "请选择播报样式", options: [{ label: "年级+班级+自定义播报内容", value: "GRADE_CLASS_CONTENT" }, { label: "班级+自定义播报内容", value: "CLASS_CONTENT" }] }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "固定内容" }, { default: Me6(() => [B(A20, { modelValue: Xe5(a9).broadcastContent, "onUpdate:modelValue": e10[5] || (e10[5] = (o10) => Xe5(a9).broadcastContent = o10), placeholder: "请输入固定内容", maxlength: "20" }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "播报示例" }, { default: Me6(() => [...e10[15] || (e10[15] = [vo2("一年级1班正在放学，请家长做好接送准备", -1)])]), _: 1 })]), _: 1 }), B(I21, { title: "LED显示内容", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "放学显示样式" }, { default: Me6(() => [B(O15, { modelValue: Xe5(a9).displayStyle, "onUpdate:modelValue": e10[6] || (e10[6] = (o10) => Xe5(a9).displayStyle = o10), placeholder: "请选择放学显示样式", options: [{ label: "年级+班级+自定义显示内容", value: "GRADE_CLASS_CONTENT" }, { label: "班级+自定义显示内容", value: "CLASS_CONTENT" }] }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "放学固定内容" }, { default: Me6(() => [B(A20, { modelValue: Xe5(a9).displayContent, "onUpdate:modelValue": e10[7] || (e10[7] = (o10) => Xe5(a9).displayContent = o10), placeholder: "请输入放学固定内容", maxlength: "20" }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "放学显示示例" }, { default: Me6(() => [...e10[16] || (e10[16] = [vo2("一年级1班正在放学，请家长做好接送准备", -1)])]), _: 1 }), B(r10, { label: "待机显示内容", name: "standbyDisplayContent" }, { default: Me6(() => [Je6("div", { style: "width:100%" }, [B(A20, { modelValue: Xe5(a9).standbyDisplayContent, "onUpdate:modelValue": e10[9] || (e10[9] = (o10) => Xe5(a9).standbyDisplayContent = o10), placeholder: "请输入待机显示内容", maxlength: "20" }, null, 8, ["modelValue"]), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:6px;line-height:1.6" }, "注：LED屏未上电或不在播报时间段显示的内容，内容将在屏幕接送信息区域显示")])]), _: 1 })]), _: 1 }), B(I21, { title: "播报&显示次数", bordered: "", "header-bordered": "", "hover-shadow": "" }, { default: Me6(() => [B(r10, { label: "循环次数", name: "broadcastRepeatCount" }, { default: Me6(() => [Je6("div", { style: "display:flex;align-items:center;gap:6px" }, [e10[17] || (e10[17] = vo2("每条内容连续播报显示次数", -1)), B(O15, { modelValue: Xe5(a9).broadcastRepeatCount, "onUpdate:modelValue": e10[8] || (e10[8] = (o10) => Xe5(a9).broadcastRepeatCount = o10), options: Array.from({ length: 10 }, (o10, d15) => ({ label: d15 + 1, value: d15 + 1 })), class: "!w-100px" }, null, 8, ["modelValue", "options"]), e10[18] || (e10[18] = vo2("次", -1))])]), _: 1 })]), _: 1 })]), _: 1 }, 8, ["data"])])]), Je6("div", { style: "flex:none;padding:12px 24px;border-top:1px solid #e7e7e7;background:#fff;display:flex;align-items:center" }, [B(y18, { theme: "primary", onClick: Xe5(V27) }, { default: Me6(() => [...e10[20] || (e10[20] = [vo2("保存", -1)])]), _: 1 }, 8, ["onClick"])])])]), _: 1 });
+          }, shape: "circle", theme: "danger", class: "!ml-2" }, { icon: Me6(() => [B(Xe5(ee12))]), _: 1 }, 8, ["onClick"])) : aa4("", true)]), _: 2 }, 1032, ["name", "rules"]))), 128))]), _: 2 }, 1024)]), _: 2 }, 1032, ["label"])]), _: 2 }, 1024))), 128)), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:4px;margin-left:136px;line-height:1.6" }, "注：不论教师点击放学、触发放学或自动放学，均仅在设置的播报时间段内可播报显示接送信息，时段外均不可播报显示（待机显示除外）。")]), _: 1 }), B(I21, { title: "音响播报内容", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "播报样式" }, { default: Me6(() => [B(O15, { modelValue: Xe5(a9).broadcastStyle, "onUpdate:modelValue": e10[4] || (e10[4] = (o10) => Xe5(a9).broadcastStyle = o10), placeholder: "请选择播报样式", options: [{ label: "年级+班级+自定义播报内容", value: "GRADE_CLASS_CONTENT" }, { label: "班级+自定义播报内容", value: "CLASS_CONTENT" }] }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "固定内容" }, { default: Me6(() => [B(A20, { modelValue: Xe5(a9).broadcastContent, "onUpdate:modelValue": e10[5] || (e10[5] = (o10) => Xe5(a9).broadcastContent = o10), placeholder: "请输入固定内容", maxlength: "20" }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "播报示例" }, { default: Me6(() => [...e10[15] || (e10[15] = [vo2("一年级1班正在放学，请家长做好接送准备", -1)])]), _: 1 })]), _: 1 }), B(I21, { title: "LED显示内容", bordered: "", "header-bordered": "", "hover-shadow": "", class: "!mb-4" }, { default: Me6(() => [B(r10, { label: "放学显示样式" }, { default: Me6(() => [B(O15, { modelValue: Xe5(a9).displayStyle, "onUpdate:modelValue": e10[6] || (e10[6] = (o10) => Xe5(a9).displayStyle = o10), placeholder: "请选择放学显示样式", options: [{ label: "年级+班级+自定义显示内容", value: "GRADE_CLASS_CONTENT" }, { label: "班级+自定义显示内容", value: "CLASS_CONTENT" }] }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "放学固定内容" }, { default: Me6(() => [B(A20, { modelValue: Xe5(a9).displayContent, "onUpdate:modelValue": e10[7] || (e10[7] = (o10) => Xe5(a9).displayContent = o10), placeholder: "请输入放学固定内容", maxlength: "20" }, null, 8, ["modelValue"])]), _: 1 }), B(r10, { label: "放学显示示例" }, { default: Me6(() => [...e10[16] || (e10[16] = [vo2("一年级1班正在放学，请家长做好接送准备", -1)])]), _: 1 }), B(r10, { label: "待机显示内容", name: "standbyDisplayContent" }, { default: Me6(() => [Je6("div", { style: "width:100%" }, [B(A20, { modelValue: Xe5(a9).standbyDisplayContent, "onUpdate:modelValue": e10[9] || (e10[9] = (o10) => Xe5(a9).standbyDisplayContent = o10), placeholder: "请输入待机显示内容", maxlength: "20" }, null, 8, ["modelValue"]), Je6("div", { style: "font-size:12px;color:#86909c;margin-top:6px;line-height:1.6" }, "注：LED屏未上电或不在播报时间段显示的内容，内容将在屏幕接送信息区域显示")])]), _: 1 })]), _: 1 }), B(I21, { title: "播报&显示次数", bordered: "", "header-bordered": "", "hover-shadow": "" }, { default: Me6(() => [B(r10, { label: "循环次数", name: "broadcastRepeatCount" }, { default: Me6(() => [Je6("div", { style: "display:flex;align-items:center;gap:6px" }, [e10[17] || (e10[17] = vo2("每条内容连续播报显示次数", -1)), B(O15, { modelValue: Xe5(a9).broadcastRepeatCount, "onUpdate:modelValue": e10[8] || (e10[8] = (o10) => Xe5(a9).broadcastRepeatCount = o10), options: Array.from({ length: 10 }, (o10, d15) => ({ label: d15 + 1, value: d15 + 1 })), class: "!w-100px" }, null, 8, ["modelValue", "options"]), e10[18] || (e10[18] = vo2("次", -1))])]), _: 1 })]), _: 1 })]), _: 1 }, 8, ["data"])])]), Je6("div", { style: "flex:none;padding:12px 24px;border-top:1px solid #e7e7e7;background:#fff;display:flex;align-items:center" }, [B(y18, { theme: "primary", onClick: Xe5(V27) }, { default: Me6(() => [...e10[20] || (e10[20] = [vo2("保存", -1)])]), _: 1 }, 8, ["onClick"])])])]), _: 1 })), Xe5(zLeaveModalVisible) ? B(s7, {
+            visible: true,
+            width: "460px",
+            header: "内容未保存确认",
+            cancelBtn: "取消",
+            confirmBtn: "确认",
+            placement: "top",
+            onCancel: zCancelLeave,
+            onCloseBtnClick: zCancelLeave,
+            onConfirm: zConfirmLeave
+          }, {
+            default: Me6(() => [vo2("页面内容有更改，确认离开吗？确认后，更改内容将不会被保存！")]),
+            _: 1
+          }) : null]);
         };
       } };
     }
@@ -98281,6 +98445,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           yield cr4("/logout", { method: "post" }), u$(), r10.clearTabs(), uo4();
         }) }]), i13 = M(() => r10.getTabs.reduce((R24, T16) => (R24.some((Y29) => Y29.meta.key === T16.meta.key) || R24.push(T16), R24), [])), s11 = te(), l14 = te(true);
         function u14() {
+          if (t7.path === "/transportSettings" && window.__zxhTransportUnsavedGuard && window.__zxhTransportUnsavedGuard(() => { r10.clearTabs(); n9.push({ name: "Home" }); })) return;
           n9.push({ name: "Home" }), r10.clearTabs();
         }
         function f14(R24) {
@@ -98288,13 +98453,17 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           T16 ? n9.push({ path: T16.path, query: T16.query, params: T16.params }) : n9.push({ name: R24 });
         }
         function c14(R24) {
-          r10.deleteTab({ name: R24 });
-          let T16 = i13.value[i13.value.length - 1];
-          if (T16) {
-            n9.push(T16);
-            return;
-          }
-          n9.push({ name: "Home" });
+          const doCloseTab = () => {
+            r10.deleteTab({ name: R24 });
+            let T16 = i13.value[i13.value.length - 1];
+            if (T16) {
+              n9.push(T16);
+              return;
+            }
+            n9.push({ name: "Home" });
+          };
+          if (t7.path === "/transportSettings" && R24 === "TransportSettings" && window.__zxhTransportUnsavedGuard && window.__zxhTransportUnsavedGuard(doCloseTab)) return;
+          doCloseTab();
         }
         const d15 = te(false), v15 = te(null), { width: m14, height: _21 } = S$(), { width: y18 } = Fp2(v15), h11 = M(() => m14.value - y18.value), b19 = te(null), { height: p11 } = Fp2(b19), g15 = M(() => m14.value - y18.value), C22 = M(() => _21.value - p11.value), O15 = M(() => t7.meta && t7.meta.parent ? t7.meta.parent : t7.name), A20 = on2({ username: "" }), P21 = te([{ content: "\u5E02\u503C\u5B66\u6821\u81B3\u98DF\u8425\u517B", value: "www.baidu.com", type: "3" }, { content: "\u5E02\u503C\u5B66\u6821\u98DF\u54C1\u5B89\u5168", value: "www.baidu.com", type: "2" }]), E21 = () => Ye25(this, null, function* () {
           const R24 = yield cr4({ url: "/sc/user/userInfo", method: "get" });

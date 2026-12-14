@@ -122,6 +122,9 @@
   }
 
   function showOverlay(kind, src, forceReload) {
+    if (!activeKind && /(^|\/)transportSettings$/.test((location.hash || '').replace(/^#/, '').split('?')[0]) && typeof window.__zxhTransportUnsavedGuard === 'function') {
+      if (window.__zxhTransportUnsavedGuard(function () { showOverlay(kind, src, forceReload); })) return;
+    }
     var host = getContentHost();
     if (!host) return;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -271,6 +274,9 @@
       li.addEventListener('click', function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
+        if (!activeKind && /(^|\/)transportSettings$/.test((location.hash || '').replace(/^#/, '').split('?')[0]) && typeof window.__zxhTransportUnsavedGuard === 'function') {
+          if (window.__zxhTransportUnsavedGuard(function () { showOverlay(it.key, it.src, false); markCustomMenu(it.key); })) return;
+        }
         showOverlay(it.key, it.src, false);
         markCustomMenu(it.key);
       });
@@ -408,7 +414,7 @@
       return {
         key: 'transportSettings',
         t: '放学设置（第二期）',
-        d: '【班级放学出口设置（第二期新增 · 支持多选 & 一步直达）】\n• 三类放学统一按班级出口位置播报显示：① 老师点击放学 → 显示播报在该班级对应的出口位置；② 多人打卡达标触发放学 → 显示播报在该班级对应的出口位置；③ 到点自动放学（老师未点击且无人触发，到达该班当前考勤时段离校截止时间）→ 自动放学并显示播报在该班级对应的出口位置（均受播报时间段控制）。\n• 出口支持多选（兼容不区分出口的学校）：取设备管理中播报/显示设备的「联动分组 - 安装位置」组合生成放学出口；支持为班级单选或多选出口（提供「全选（全部出口）」一键勾选，满足少数不区分具体出口的学校）。\n• 一步直达三级配置：① 顶部「全校快速配置」多选出口一键补齐待配置或覆盖全部班级；② 「按年级配置」右侧多选下拉即选即应用到本年级全部班级；③ 点击任意班级卡片直出多选菜单，勾选即改。\n• 必填校验与兜底：带 * 必填，点击底部【保存】时若有未配置或含失效出口的班级则拦截提示并自动展开定位，保存后实时生效；运行期临时失效或新增未配班级重配前后台按全部可用出口兜底。\n【异常场景处理规则】\n1. 班级被删除：自动移除并清理孤儿绑定；\n2. 新增班级未配置：自动展开标记「待配置出口」，保存拦截定位；\n3. 年级/班级停用与重启用：停用隐藏保留映射，重启用自动恢复或标失效；\n4. 设备解绑或位置变更：关联班级自动展开标红「失效 / 含失效」；\n5. 出口无播报/显示设备：不作为有效出口，原关联转为失效；\n6. 出口设备离线：非失效，展示「设备离线 / 部分离线」；\n7. 全校无可用出口：顶部轻提示空态，选择器置灰；\n8. 年级/班级改名：按班级 ID 关联无缝保留。',
+        d: '【班级放学出口设置（支持多选 & 一步直达）】\n• 三类放学统一按班级出口位置播报显示：老师点击放学、多人打卡触发放学、考勤时段离校时间截止自动放学，均显示播报在该班对应的全部已配放学出口位置（受播报时间段控制）。\n• 出口支持多选（兼容不区分出口的学校）：支持单选/多选及一键「全选（全部出口）」；顶部全校快速配置、按年级行右侧多选下拉即选即改、点击班级卡片直出多选复选框浮层。\n• 仅看未配置或失效（快照锁定）：每次点击勾选时锁定展示当前所有待配置/失效出口的班级，选好出口后卡片不消失（便于连续多选），取消并再次勾选时刷新展示最新待配置/失效班级。\n• 未保存离开强拦截：当前页面内容有更改未保存时切换菜单/标签离开页面，弹出「内容未保存确认」强拦截弹窗（取消留在本页，确认放弃未保存更改并离开）。\n【异常场景模拟】支持模拟班级被删除、新增未配置班级、出口变更致配置失效、出口设备离线、全校无可用出口及恢复默认数据。',
         acts: '<button type="button" onclick="window.__zxhSimExitScenario(\'class_deleted\')">模拟：班级被删除</button><button type="button" onclick="window.__zxhSimExitScenario(\'class_added\')">模拟：新增未配置班级</button><button type="button" onclick="window.__zxhSimExitScenario(\'exit_invalid\')">模拟：出口变更致配置失效</button><button type="button" onclick="window.__zxhSimExitScenario(\'device_offline\')">模拟：出口设备离线</button><button type="button" onclick="window.__zxhSimExitScenario(\'no_exits\')">模拟：全校无可用出口</button><button type="button" onclick="window.__zxhSimExitScenario(\'reset\')">恢复默认数据</button>'
       };
     }
@@ -416,7 +422,7 @@
       return {
         key: 'dismissalRecord',
         t: '放学记录（第二期）',
-        d: '【三类数据来源】1. 教师点击放学（放学老师显示操作人快照姓名）；2. 触发放学（考勤时段下课至离校截止前识别打卡人数达标，放学老师显示 SYSTEM）；3. 自动放学（到达该时段离校时间自动生成，放学老师显示 SYSTEM）。\n【优先级与唯一性】教师放学 > 触发放学 > 自动放学；同一班级在同一考勤时段内仅保留一条放学记录，不重复生成。',
+        d: '【三类数据来源】1. 教师点击放学（放学老师显示操作人快照姓名）；2. 触发放学（考勤时段下课至离校截止前识别打卡人数达标，放学老师显示 SYSTEM）；3. 自动放学（老师未点击且无人触发，到达该班当前考勤时段离校截止时间自动生成，放学老师显示 SYSTEM）。\n【优先级与唯一性】教师放学 > 触发放学 > 自动放学；同一班级在同一考勤时段内仅保留一条放学记录，不重复生成。',
         acts: ''
       };
     }
@@ -424,7 +430,7 @@
       return {
         key: 'studentMgmt',
         t: '学生管理（第二期）',
-        d: '【跨学段转班自动重算入学级（第二期优化）】单人转班或批量转班跨越学段（如小学转入初中、初中转入高中）时，转班弹窗实时提示变更后的新入学级，确认转班后按「归属学年起始年份 - (新学段内年级序号 - 1)」自动更新学生的入学级；同学段内转班入学级保持不变。\n【新增学生与家长添加防重校验】1. 同一学生填写多个家长使用相同手机号，提交提示「家长手机号不能重复」；2. 新增学生必填四项（姓名+归属学年+年级+班级）与已有在读学生一致且家长手机号不一致，弹出「重复确认」弹窗；3. 列表「家长管理 · 添加」与已有家长手机号一致时提示「已存在相同的手机号，不能重复添加」。\n【批量导入学生信息】模板「学生信息模板.xlsx」（22 列）与「（年-月-日时间）错误数据.xlsx」（23 列）均已拆分为独立的「年级」（B 列）与「班级」（C 列）两列。',
+        d: '【入学级学段固定与跨学段自动重算（第二期优化）】\n• 学段内恒定：不可修改归属学年；入学级在同一学段（五年制/六年制小学、初中、高中）内为固定值，同学段内的升班、跳级、转班、休学/离校还原、毕业还原均不重算，严格保持原记录的入学级（在读列表行「修改」按钮支持人工修正入学级）。\n• 跨学段自动重算：每次发生跨学段（转班/批量转班、升班结转、已毕业/已离校学生还原至新学段年级）时，统一按「当前/目标学年起始年份 - (新学段内年级序号 - 1)」自动重算新学段入学级并弹窗提示。\n【新增学生与家长添加防重校验】支持同生家长手机号防重、同名同班同学年重复确认弹窗、家长管理添加手机号防重。\n【批量导入学生信息】模板与错误数据均已拆分为独立的「年级」（B 列）与「班级」（C 列）两列。',
         acts: '<button type="button" onclick="window.__zxhDownloadDemoImportXlsx()">下载含异常演示表.xlsx</button>'
       };
     }
@@ -470,6 +476,9 @@
 
   // 5. 统一左下角「原型页面目录」小黄点入口（动态读取 UnifiedPages.menu，点击居中弹窗快速跳转）
   function navigateByMenuId(id) {
+    if (id !== 'dismissal-settings' && /(^|\/)transportSettings$/.test((location.hash || '').replace(/^#/, '').split('?')[0]) && typeof window.__zxhTransportUnsavedGuard === 'function') {
+      if (window.__zxhTransportUnsavedGuard(function () { navigateByMenuId(id); })) return;
+    }
     if (id === 'school-feedback') {
       showOverlay('school-feedback', 'feedback/index.html?page=school-feedback&content=1', false);
       markCustomMenu('school-feedback');

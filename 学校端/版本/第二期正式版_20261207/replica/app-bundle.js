@@ -72606,7 +72606,7 @@ Use Save As... to download, then click back to return to this page.`);
           const t7 = a9.periods, e10 = t7.length;
           for (let r10 = 0; r10 < e10; r10++) {
             const l14 = t7[r10];
-            l14.enterStart = r10 === 0 ? "00:00" : H22(t7[r10 - 1].exitWindowEnd, 1), l14.leaveStart = H22(l14.entryWindowEnd, 1), r10 === e10 - 1 && (l14.exitWindowEnd = "23:59");
+            l14.enterStart = r10 === 0 ? "00:00" : H22(t7[r10 - 1].exitWindowEnd, 1), l14.leaveStart = H22(l14.entryWindowEnd, 1), r10 === e10 - 1 && !l14.exitWindowEnd && (l14.exitWindowEnd = "23:59");
           }
         };
         Ce2(() => a9.periods.map((t7) => [t7.entryWindowEnd, t7.exitWindowEnd].join(",")), () => {
@@ -72660,7 +72660,7 @@ Use Save As... to download, then click back to return to this page.`);
         };
         return (t7, e10) => {
           const r10 = Vg2, l14 = J15, p11 = ut3, i13 = dr4, le20 = Me10, x20 = Je10, F20 = Ye8, V27 = Na2, oe23 = xt2, de15 = fr5, ne17 = E10;
-          return nt4(), It(ne17, { title: Xe5(B24), onRouteBack: D20, visible: Xe5(h11), "onUpdate:visible": e10[4] || (e10[4] = (d15) => Fe3(h11) ? h11.value = d15 : null), onOnConfirm: N22 }, { operation: Me6(() => [Xe5(n9).query.check != "detail" ? (nt4(), It(l14, { key: 0 }, { default: Me6(() => [B(r10, { variant: "outline", onClick: D20 }, { default: Me6(() => [...e10[5] || (e10[5] = [vo2("\u53D6\u6D88", -1)])]), _: 1 }), B(r10, { theme: "primary", onClick: Xe5(ae21) }, { default: Me6(() => [...e10[6] || (e10[6] = [vo2("\u4FDD\u5B58", -1)])]), _: 1 }, 8, ["onClick"])]), _: 1 })) : aa4("", true)]), default: Me6(() => [B(de15, { ref_key: "formRef", ref: C22, "label-width": "93px", resetType: "initial", class: "!w-full", rules: b19, data: Xe5(a9), disabled: Xe5(P21) }, { default: Me6(() => [B(i13, { label: "\u73ED\u6B21\u540D\u79F0", name: "shiftName", requiredMark: "" }, { default: Me6(() => [B(p11, { modelValue: Xe5(a9).shiftName, "onUpdate:modelValue": e10[0] || (e10[0] = (d15) => Xe5(a9).shiftName = d15), placeholder: "\u8BF7\u8F93\u5165", class: "!w-[280px]", maxlength: "10" }, null, 8, ["modelValue"])]), _: 1 }), B(i13, { label: "\u5907\u6CE8" }, { default: Me6(() => [B(le20, { modelValue: Xe5(a9).remark, "onUpdate:modelValue": e10[1] || (e10[1] = (d15) => Xe5(a9).remark = d15), class: "!w-[280px]", autosize: { minRows: 2, maxRows: 5 }, maxlength: "50" }, null, 8, ["modelValue"])]), _: 1 }), B(i13, { label: "\u73ED\u6B21\u7C7B\u578B" }, { default: Me6(() => [B(F20, { modelValue: Xe5(a9).shiftType, "onUpdate:modelValue": e10[2] || (e10[2] = (d15) => Xe5(a9).shiftType = d15) }, { default: Me6(() => [B(x20, { value: "WORK" }, { default: Me6(() => [...e10[7] || (e10[7] = [vo2("\u4E0A\u8BFE", -1)])]), _: 1 }), B(x20, { value: "REST", disabled: "" }, { default: Me6(() => [...e10[8] || (e10[8] = [vo2("\u4F11\u606F", -1)])]), _: 1 })]), _: 1 }, 8, ["modelValue"])]), _: 1 }), B(i13, { label: "\u6253\u5361\u6B21\u6570" }, { default: Me6(() => [B(F20, { modelValue: Xe5(a9).expectedPunchCount, "onUpdate:modelValue": e10[3] || (e10[3] = (d15) => Xe5(a9).expectedPunchCount = d15), onChange: Q31 }, { default: Me6(() => [B(x20, { value: "2" }, { default: Me6(() => [...e10[9] || (e10[9] = [vo2("\u4E00\u5929\u6253\u53612\u6B21", -1)])]), _: 1 }), B(x20, { value: "4" }, { default: Me6(() => [...e10[10] || (e10[10] = [vo2("\u4E00\u5929\u6253\u53614\u6B21", -1)])]), _: 1 }), B(x20, { value: "6" }, { default: Me6(() => [...e10[11] || (e10[11] = [vo2("\u4E00\u5929\u6253\u53616\u6B21", -1)])]), _: 1 })]), _: 1 }, 8, ["modelValue"])]), _: 1 }), B(i13, { requiredMark: "", label: "\u8003\u52E4\u65F6\u6BB5" }, { default: Me6(() => [Je6("div", Ne16, [e10[15] || (e10[15] = Je6("div", { class: "text-[#666] mb-3" }, " \u5404\u4E2A\u8003\u52E4\u65F6\u6BB5\u5185\uFF0C\u6700\u65E9\u4E00\u6B21\u5165\u6821\u6253\u5361\u4E3A\u4E0A\u8BFE\u7B7E\u5230\uFF0C\u6700\u665A\u4E00\u6B21\u79BB\u6821\u4E3A\u8BE5\u65F6\u6BB5\u4E0B\u8BFE\u7B7E\u9000 ", -1)), (nt4(true), so2(Re, null, Ph(Xe5(a9).periods, (d15, u14) => (nt4(), so2("div", { key: "period" + u14, class: "flex items-center" }, [Je6("div", Me21, "\u7B2C" + va3(u14 + 1) + "\u6BB5", 1), e10[12] || (e10[12] = Je6("div", { class: "mr-2" }, "\u4E0A\u8BFE\u65F6\u95F4", -1)), B(i13, { name: "periods[" + u14 + "].scheduledEntryTime", rules: X30(u14), requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.scheduledEntryTime, "onUpdate:modelValue": (f14) => d15.scheduledEntryTime = f14, format: "HH:mm", onChange: (f14) => Xe5(q20)(u14) }, null, 8, ["modelValue", "onUpdate:modelValue", "onChange"])]), _: 2 }, 1032, ["name", "rules"]), e10[13] || (e10[13] = Je6("div", { class: "mx-5" }, "\u4E0B\u8BFE\u65F6\u95F4", -1)), B(i13, { name: "periods[" + u14 + "].scheduledExitTime", rules: ee20(u14), requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.scheduledExitTime, "onUpdate:modelValue": (f14) => d15.scheduledExitTime = f14, format: "HH:mm", onChange: (f14) => Xe5(q20)(u14) }, null, 8, ["modelValue", "onUpdate:modelValue", "onChange"])]), _: 2 }, 1032, ["name", "rules"]), e10[14] || (e10[14] = Je6("div", { class: "mx-5" }, "\u522B\u540D", -1)), B(i13, { name: "periods[" + u14 + "].periodName", rules: [{ required: true, message: "\u6B64\u9879\u5FC5\u586B" }], requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(oe23, { modelValue: d15.periodName, "onUpdate:modelValue": (f14) => d15.periodName = f14, options: [{ label: "\u4E0A\u5348", value: "\u4E0A\u5348" }, { label: "\u4E0B\u5348", value: "\u4E0B\u5348" }, { label: "\u5168\u5929", value: "\u5168\u5929" }, { label: "\u665A\u4E0A", value: "\u665A\u4E0A" }], class: "!w-100px" }, null, 8, ["modelValue", "onUpdate:modelValue"])]), _: 2 }, 1032, ["name"]), u14 === 0 ? (nt4(), so2("span", $e19, " \u522B\u540D\u7528\u4E8E\u6559\u5E08/\u5BB6\u957F\u79FB\u52A8\u7AEF\u5C55\u793A\u8003\u52E4\u65F6\u663E\u793A ")) : aa4("", true)]))), 128))])]), _: 1 }), B(i13, { requiredMark: "", label: "\u5165\u79BB\u6821\u6807\u8BB0" }, { default: Me6(() => [Je6("div", He17, [e10[20] || (e10[20] = Je6("div", { class: "text-[#666]" }, " \u76EE\u7684\u662F\u6807\u8BB0\u6BCF\u6B21\u6253\u5361\u662F\u5C5E\u4E8E\u5165\u6821\u8FD8\u662F\u79BB\u6821\uFF08\u5982\u5165\u6821\u65F6\u95F4\u5185\uFF0C\u6253\u5361\u5747\u6807\u8BB0\u4E3A\u5165\u6821\uFF09\uFF0C\u540C\u65F6\u53EF\u63D0\u9AD8\u8003\u52E4\u7ED3\u679C\u51C6\u786E\u6027 ", -1)), e10[21] || (e10[21] = Je6("div", { class: "text-[#666]" }, " \u6CE8\uFF1A\u5165\u3001\u79BB\u6821\u65F6\u95F4\u5E94\u5305\u542B\u4E0A\u3001\u4E0B\u8BFE\u65F6\u95F4\uFF0C\u5982\uFF1A\u7B2C1\u6BB5\u5165\u6821\u622A\u6B62\u65F6\u95F4\u5E94\u5927\u4E8E\u7B2C1\u6BB5\u7684\u4E0A\u8BFE\u65F6\u95F4\uFF0C\u5C0F\u4E8E\u4E0B\u8BFE\u65F6\u95F4 ", -1)), (nt4(true), so2(Re, null, Ph(Xe5(a9).periods, (d15, u14) => (nt4(), so2("div", { key: "school" + u14, class: "flex items-center" }, [Je6("div", Be17, "\u7B2C" + va3(u14 + 1) + "\u6BB5", 1), e10[16] || (e10[16] = Je6("div", { class: "mr-2" }, "\u5165\u6821\u65F6\u95F4", -1)), B(i13, { name: "periods[" + u14 + "].enterStart", rules: [{ required: true, message: "\u6B64\u9879\u5FC5\u586B" }], requiredMark: false, "label-width": "0", class: "!mr-0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.enterStart, "onUpdate:modelValue": (f14) => d15.enterStart = f14, format: "HH:mm", disabled: "" }, null, 8, ["modelValue", "onUpdate:modelValue"])]), _: 2 }, 1032, ["name"]), e10[17] || (e10[17] = Je6("div", { class: "mx-2" }, "\u2014", -1)), B(i13, { name: "periods[" + u14 + "].entryWindowEnd", rules: te24(u14), requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.entryWindowEnd, "onUpdate:modelValue": (f14) => d15.entryWindowEnd = f14, format: "HH:mm", onChange: (f14) => Xe5(q20)(u14) }, null, 8, ["modelValue", "onUpdate:modelValue", "onChange"])]), _: 2 }, 1032, ["name", "rules"]), e10[18] || (e10[18] = Je6("div", { class: "mx-5" }, "\u79BB\u6821\u65F6\u95F4", -1)), B(i13, { name: "periods[" + u14 + "].leaveStart", rules: [{ required: true, message: "\u6B64\u9879\u5FC5\u586B" }], requiredMark: false, "label-width": "0", class: "!mr-0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.leaveStart, "onUpdate:modelValue": (f14) => d15.leaveStart = f14, format: "HH:mm", disabled: "" }, null, 8, ["modelValue", "onUpdate:modelValue"])]), _: 2 }, 1032, ["name"]), e10[19] || (e10[19] = Je6("div", { class: "mx-2" }, "\u2014", -1)), B(i13, { name: "periods[" + u14 + "].exitWindowEnd", rules: re17(u14), requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.exitWindowEnd, "onUpdate:modelValue": (f14) => d15.exitWindowEnd = f14, format: "HH:mm", disabled: u14 === Xe5(a9).periods.length - 1 || Xe5(P21), onChange: (f14) => Xe5(q20)(u14) }, null, 8, ["modelValue", "onUpdate:modelValue", "disabled", "onChange"])]), _: 2 }, 1032, ["name", "rules"])]))), 128))])]), _: 1 })]), _: 1 }, 8, ["data", "disabled"])]), _: 1 }, 8, ["title", "visible"]);
+          return nt4(), It(ne17, { title: Xe5(B24), onRouteBack: D20, visible: Xe5(h11), "onUpdate:visible": e10[4] || (e10[4] = (d15) => Fe3(h11) ? h11.value = d15 : null), onOnConfirm: N22 }, { operation: Me6(() => [Xe5(n9).query.check != "detail" ? (nt4(), It(l14, { key: 0 }, { default: Me6(() => [B(r10, { variant: "outline", onClick: D20 }, { default: Me6(() => [...e10[5] || (e10[5] = [vo2("\u53D6\u6D88", -1)])]), _: 1 }), B(r10, { theme: "primary", onClick: Xe5(ae21) }, { default: Me6(() => [...e10[6] || (e10[6] = [vo2("\u4FDD\u5B58", -1)])]), _: 1 }, 8, ["onClick"])]), _: 1 })) : aa4("", true)]), default: Me6(() => [B(de15, { ref_key: "formRef", ref: C22, "label-width": "93px", resetType: "initial", class: "!w-full", rules: b19, data: Xe5(a9), disabled: Xe5(P21) }, { default: Me6(() => [B(i13, { label: "\u73ED\u6B21\u540D\u79F0", name: "shiftName", requiredMark: "" }, { default: Me6(() => [B(p11, { modelValue: Xe5(a9).shiftName, "onUpdate:modelValue": e10[0] || (e10[0] = (d15) => Xe5(a9).shiftName = d15), placeholder: "\u8BF7\u8F93\u5165", class: "!w-[280px]", maxlength: "10" }, null, 8, ["modelValue"])]), _: 1 }), B(i13, { label: "\u5907\u6CE8" }, { default: Me6(() => [B(le20, { modelValue: Xe5(a9).remark, "onUpdate:modelValue": e10[1] || (e10[1] = (d15) => Xe5(a9).remark = d15), class: "!w-[280px]", autosize: { minRows: 2, maxRows: 5 }, maxlength: "50" }, null, 8, ["modelValue"])]), _: 1 }), B(i13, { label: "\u73ED\u6B21\u7C7B\u578B" }, { default: Me6(() => [B(F20, { modelValue: Xe5(a9).shiftType, "onUpdate:modelValue": e10[2] || (e10[2] = (d15) => Xe5(a9).shiftType = d15) }, { default: Me6(() => [B(x20, { value: "WORK" }, { default: Me6(() => [...e10[7] || (e10[7] = [vo2("\u4E0A\u8BFE", -1)])]), _: 1 }), B(x20, { value: "REST", disabled: "" }, { default: Me6(() => [...e10[8] || (e10[8] = [vo2("\u4F11\u606F", -1)])]), _: 1 })]), _: 1 }, 8, ["modelValue"])]), _: 1 }), B(i13, { label: "\u6253\u5361\u6B21\u6570" }, { default: Me6(() => [B(F20, { modelValue: Xe5(a9).expectedPunchCount, "onUpdate:modelValue": e10[3] || (e10[3] = (d15) => Xe5(a9).expectedPunchCount = d15), onChange: Q31 }, { default: Me6(() => [B(x20, { value: "2" }, { default: Me6(() => [...e10[9] || (e10[9] = [vo2("\u4E00\u5929\u6253\u53612\u6B21", -1)])]), _: 1 }), B(x20, { value: "4" }, { default: Me6(() => [...e10[10] || (e10[10] = [vo2("\u4E00\u5929\u6253\u53614\u6B21", -1)])]), _: 1 }), B(x20, { value: "6" }, { default: Me6(() => [...e10[11] || (e10[11] = [vo2("\u4E00\u5929\u6253\u53616\u6B21", -1)])]), _: 1 })]), _: 1 }, 8, ["modelValue"])]), _: 1 }), B(i13, { requiredMark: "", label: "\u8003\u52E4\u65F6\u6BB5" }, { default: Me6(() => [Je6("div", Ne16, [e10[15] || (e10[15] = Je6("div", { class: "text-[#666] mb-3" }, " \u5404\u4E2A\u8003\u52E4\u65F6\u6BB5\u5185\uFF0C\u6700\u65E9\u4E00\u6B21\u5165\u6821\u6253\u5361\u4E3A\u4E0A\u8BFE\u7B7E\u5230\uFF0C\u6700\u665A\u4E00\u6B21\u79BB\u6821\u4E3A\u8BE5\u65F6\u6BB5\u4E0B\u8BFE\u7B7E\u9000 ", -1)), (nt4(true), so2(Re, null, Ph(Xe5(a9).periods, (d15, u14) => (nt4(), so2("div", { key: "period" + u14, class: "flex items-center" }, [Je6("div", Me21, "\u7B2C" + va3(u14 + 1) + "\u6BB5", 1), e10[12] || (e10[12] = Je6("div", { class: "mr-2" }, "\u4E0A\u8BFE\u65F6\u95F4", -1)), B(i13, { name: "periods[" + u14 + "].scheduledEntryTime", rules: X30(u14), requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.scheduledEntryTime, "onUpdate:modelValue": (f14) => d15.scheduledEntryTime = f14, format: "HH:mm", onChange: (f14) => Xe5(q20)(u14) }, null, 8, ["modelValue", "onUpdate:modelValue", "onChange"])]), _: 2 }, 1032, ["name", "rules"]), e10[13] || (e10[13] = Je6("div", { class: "mx-5" }, "\u4E0B\u8BFE\u65F6\u95F4", -1)), B(i13, { name: "periods[" + u14 + "].scheduledExitTime", rules: ee20(u14), requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.scheduledExitTime, "onUpdate:modelValue": (f14) => d15.scheduledExitTime = f14, format: "HH:mm", onChange: (f14) => Xe5(q20)(u14) }, null, 8, ["modelValue", "onUpdate:modelValue", "onChange"])]), _: 2 }, 1032, ["name", "rules"]), e10[14] || (e10[14] = Je6("div", { class: "mx-5" }, "\u522B\u540D", -1)), B(i13, { name: "periods[" + u14 + "].periodName", rules: [{ required: true, message: "\u6B64\u9879\u5FC5\u586B" }], requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(oe23, { modelValue: d15.periodName, "onUpdate:modelValue": (f14) => d15.periodName = f14, options: [{ label: "\u4E0A\u5348", value: "\u4E0A\u5348" }, { label: "\u4E0B\u5348", value: "\u4E0B\u5348" }, { label: "\u5168\u5929", value: "\u5168\u5929" }, { label: "\u665A\u4E0A", value: "\u665A\u4E0A" }], class: "!w-100px" }, null, 8, ["modelValue", "onUpdate:modelValue"])]), _: 2 }, 1032, ["name"]), u14 === 0 ? (nt4(), so2("span", $e19, " \u522B\u540D\u7528\u4E8E\u6559\u5E08/\u5BB6\u957F\u79FB\u52A8\u7AEF\u5C55\u793A\u8003\u52E4\u65F6\u663E\u793A ")) : aa4("", true)]))), 128))])]), _: 1 }), B(i13, { requiredMark: "", label: "\u5165\u79BB\u6821\u6807\u8BB0" }, { default: Me6(() => [Je6("div", He17, [e10[20] || (e10[20] = Je6("div", { class: "text-[#666]" }, " \u76EE\u7684\u662F\u6807\u8BB0\u6BCF\u6B21\u6253\u5361\u662F\u5C5E\u4E8E\u5165\u6821\u8FD8\u662F\u79BB\u6821\uFF08\u5982\u5165\u6821\u65F6\u95F4\u5185\uFF0C\u6253\u5361\u5747\u6807\u8BB0\u4E3A\u5165\u6821\uFF09\uFF0C\u540C\u65F6\u53EF\u63D0\u9AD8\u8003\u52E4\u7ED3\u679C\u51C6\u786E\u6027 ", -1)), e10[21] || (e10[21] = Je6("div", { class: "text-[#666]" }, " \u6CE8\uFF1A\u5165\u3001\u79BB\u6821\u65F6\u95F4\u5E94\u5305\u542B\u4E0A\u3001\u4E0B\u8BFE\u65F6\u95F4\uFF0C\u5982\uFF1A\u7B2C1\u6BB5\u5165\u6821\u622A\u6B62\u65F6\u95F4\u5E94\u5927\u4E8E\u7B2C1\u6BB5\u7684\u4E0A\u8BFE\u65F6\u95F4\uFF0C\u5C0F\u4E8E\u4E0B\u8BFE\u65F6\u95F4 ", -1)), (nt4(true), so2(Re, null, Ph(Xe5(a9).periods, (d15, u14) => (nt4(), so2("div", { key: "school" + u14, class: "flex items-center" }, [Je6("div", Be17, "\u7B2C" + va3(u14 + 1) + "\u6BB5", 1), e10[16] || (e10[16] = Je6("div", { class: "mr-2" }, "\u5165\u6821\u65F6\u95F4", -1)), B(i13, { name: "periods[" + u14 + "].enterStart", rules: [{ required: true, message: "\u6B64\u9879\u5FC5\u586B" }], requiredMark: false, "label-width": "0", class: "!mr-0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.enterStart, "onUpdate:modelValue": (f14) => d15.enterStart = f14, format: "HH:mm", disabled: "" }, null, 8, ["modelValue", "onUpdate:modelValue"])]), _: 2 }, 1032, ["name"]), e10[17] || (e10[17] = Je6("div", { class: "mx-2" }, "\u2014", -1)), B(i13, { name: "periods[" + u14 + "].entryWindowEnd", rules: te24(u14), requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.entryWindowEnd, "onUpdate:modelValue": (f14) => d15.entryWindowEnd = f14, format: "HH:mm", onChange: (f14) => Xe5(q20)(u14) }, null, 8, ["modelValue", "onUpdate:modelValue", "onChange"])]), _: 2 }, 1032, ["name", "rules"]), e10[18] || (e10[18] = Je6("div", { class: "mx-5" }, "\u79BB\u6821\u65F6\u95F4", -1)), B(i13, { name: "periods[" + u14 + "].leaveStart", rules: [{ required: true, message: "\u6B64\u9879\u5FC5\u586B" }], requiredMark: false, "label-width": "0", class: "!mr-0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.leaveStart, "onUpdate:modelValue": (f14) => d15.leaveStart = f14, format: "HH:mm", disabled: "" }, null, 8, ["modelValue", "onUpdate:modelValue"])]), _: 2 }, 1032, ["name"]), e10[19] || (e10[19] = Je6("div", { class: "mx-2" }, "\u2014", -1)), B(i13, { name: "periods[" + u14 + "].exitWindowEnd", rules: re17(u14), requiredMark: false, "label-width": "0" }, { default: Me6(() => [B(V27, { class: "!w-123px", modelValue: d15.exitWindowEnd, "onUpdate:modelValue": (f14) => d15.exitWindowEnd = f14, format: "HH:mm", disabled: Xe5(P21), onChange: (f14) => Xe5(q20)(u14) }, null, 8, ["modelValue", "onUpdate:modelValue", "disabled", "onChange"])]), _: 2 }, 1032, ["name", "rules"])]))), 128))])]), _: 1 })]), _: 1 }, 8, ["data", "disabled"])]), _: 1 }, 8, ["title", "visible"]);
         };
       } };
       mt14 = rf2(Pe17, [["__scopeId", "data-v-47d4646f"]]);
@@ -74745,8 +74745,25 @@ Use Save As... to download, then click back to return to this page.`);
       ga9 = { __name: "transportSettings", setup(f14) {
         const a9 = on2({ timeMode: "DAILY", commonPeriods: [{ timeRange: [] }], customPeriods: [{ timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 1 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 2 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 3 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 4 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 5 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 6 }, { timeRangeCheck: false, periods: [{ timeRange: [] }], weekday: 7 }], punchThreshold: 1, broadcastStyle: "GRADE_CLASS_CONTENT", broadcastContent: "", displayStyle: "GRADE_CLASS_CONTENT", displayContent: "", broadcastRepeatCount: 1, carouselIntervalSeconds: 1, displayDurationSeconds: 1, standbyDisplayContent: "" });
         const zThOpen = te(false), zThText = te("1"), zThRef = te(null);
-        const zExits = te([]), zGradeGroups = te([]), zBindings = te({}), zSnapshots = te({});
-        const zQuickExitKey = te(""), zQuickScope = te("PENDING"), zOnlyPending = te(false), zExpandedMap = te({});
+        const zExits = te([]), zGradeGroups = te([]), zBindings = te({}), zSnapshots = te({}), zKeyLabels = te({});
+        const zQuickExitKeys = te([]), zQuickScope = te("PENDING"), zOnlyPending = te(false), zExpandedMap = te({});
+        const zNormKeys = (val) => {
+          if (Array.isArray(val)) {
+            const seen = new Set(), out = [];
+            val.forEach((v) => {
+              const s = String(v || "").trim();
+              if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+            });
+            return out;
+          }
+          if (typeof val === "string" && val.trim()) return [val.trim()];
+          return [];
+        };
+        const zSameKeySet = (a, b) => {
+          if (a.length !== b.length) return false;
+          const sb = new Set(b);
+          return a.every((k) => sb.has(k));
+        };
         const zEnsureExitStyle = () => {
           if (typeof document === "undefined" || document.getElementById("zxh-exit-td-align")) return;
           const st = document.createElement("style");
@@ -74755,7 +74772,10 @@ Use Save As... to download, then click back to return to this page.`);
             ".zxh-quick-radios .t-radio-group{display:inline-flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important}",
             ".zxh-quick-radios .t-radio{margin-right:0!important}",
             ".zxh-grade-split-select input::placeholder{color:rgba(0,0,0,0.72)!important}",
-            ".zxh-cls-exit-card:hover{border-color:var(--td-brand-color,#01a239)!important}"
+            ".zxh-cls-exit-card:hover{border-color:var(--td-brand-color,#01a239)!important}",
+            ".zxh-cls-multi-opt{display:flex;align-items:center;padding:5px 10px;border-radius:3px;cursor:pointer;transition:background .15s}",
+            ".zxh-cls-multi-opt:hover{background:#f3f3f3}",
+            ".zxh-cls-multi-opt .t-checkbox{width:100%}"
           ].join("\n");
           document.head.appendChild(st);
         };
@@ -74764,10 +74784,13 @@ Use Save As... to download, then click back to return to this page.`);
           (zExits.value || []).forEach((ex) => { m[ex.exitKey] = ex; });
           return m;
         });
-        const zSelectExitOptions = M(() => (zExits.value || []).map((ex) => ({
-          label: ex.label + (ex.allOffline ? "（设备离线）" : ""),
-          value: ex.exitKey
-        })));
+        const zMultiSelectExitOptions = M(() => {
+          const base = (zExits.value || []).map((ex) => ({
+            label: ex.label + (ex.allOffline ? "（设备离线）" : ""),
+            value: ex.exitKey
+          }));
+          return base.length > 1 ? [{ label: "全选（全部出口）", checkAll: true }, ...base] : base;
+        });
         const zAllClasses = M(() => {
           const arr = [];
           (zGradeGroups.value || []).forEach((gg) => {
@@ -74775,11 +74798,14 @@ Use Save As... to download, then click back to return to this page.`);
           });
           return arr;
         });
-        const zGetClassStatus = (clsId) => {
-          const ek = zBindings.value[clsId];
-          if (!ek) return "UNSET";
-          return zExitMap.value[ek] ? "VALID" : "INVALID";
+        const zGetClassDetail = (clsId) => {
+          const rawKeys = zNormKeys(zBindings.value[clsId]);
+          const validKeys = rawKeys.filter((k) => Boolean(zExitMap.value[k]));
+          const invalidKeys = rawKeys.filter((k) => !zExitMap.value[k]);
+          const status = rawKeys.length === 0 ? "UNSET" : (invalidKeys.length > 0 ? "INVALID" : "VALID");
+          return { rawKeys, validKeys, invalidKeys, status };
         };
+        const zGetClassStatus = (clsId) => zGetClassDetail(clsId).status;
         const zStats = M(() => {
           let total = 0, valid = 0, unset = 0, invalid = 0;
           zAllClasses.value.forEach((c) => {
@@ -74797,26 +74823,34 @@ Use Save As... to download, then click back to return to this page.`);
           (zGradeGroups.value || []).forEach((gg) => {
             const allCls = gg.classes || [];
             let gValid = 0, gUnset = 0, gInvalid = 0;
-            const distinctKeys = new Set();
+            let firstValidSet = null, allSameSet = true;
             allCls.forEach((c) => {
-              const st = zGetClassStatus(c.classId);
-              if (st === "VALID") { gValid++; distinctKeys.add(zBindings.value[c.classId]); }
-              else if (st === "INVALID") gInvalid++;
-              else gUnset++;
+              const det = zGetClassDetail(c.classId);
+              if (det.status === "VALID") {
+                gValid++;
+                if (firstValidSet === null) firstValidSet = det.validKeys;
+                else if (!zSameKeySet(firstValidSet, det.validKeys)) allSameSet = false;
+              } else if (det.status === "INVALID") {
+                gInvalid++;
+                allSameSet = false;
+              } else {
+                gUnset++;
+                allSameSet = false;
+              }
             });
             const visCls = onlyPend ? allCls.filter((c) => zGetClassStatus(c.classId) !== "VALID") : allCls;
             if (onlyPend && visCls.length === 0) return;
-            const unifiedKey = (allCls.length > 0 && gValid === allCls.length && distinctKeys.size === 1)
-              ? Array.from(distinctKeys)[0]
-              : "";
-            const isSplit = (allCls.length > 1 && gValid === allCls.length && distinctKeys.size > 1);
+            const unifiedKeys = (allCls.length > 0 && gValid === allCls.length && allSameSet && firstValidSet)
+              ? firstValidSet
+              : [];
+            const isSplit = (allCls.length > 1 && gValid === allCls.length && !allSameSet);
             out.push(Object.assign({}, gg, {
               visibleClasses: visCls,
               totalCount: allCls.length,
               validCount: gValid,
               unsetCount: gUnset,
               invalidCount: gInvalid,
-              unifiedKey,
+              unifiedKeys,
               isSplit
             }));
           });
@@ -74824,8 +74858,7 @@ Use Save As... to download, then click back to return to this page.`);
         });
         const zIsGradeExpanded = (gg) => {
           if (zOnlyPending.value) return true;
-          const v = zExpandedMap.value[gg.gradeId];
-          return Boolean(v);
+          return Boolean(zExpandedMap.value[gg.gradeId]);
         };
         const zToggleGradeExpand = (gradeId) => {
           if (zOnlyPending.value) return;
@@ -74847,20 +74880,33 @@ Use Save As... to download, then click back to return to this page.`);
             }
           }, 50);
         };
+        const zOrderExitKeys = (keys) => {
+          const set = new Set(zNormKeys(keys).filter((k) => Boolean(zExitMap.value[k])));
+          return (zExits.value || []).map((ex) => ex.exitKey).filter((k) => set.has(k));
+        };
+        const zRecordKeyLabels = (keys, nextSnaps, clsId) => {
+          const kl = Object.assign({}, zKeyLabels.value);
+          keys.forEach((k) => { if (zExitMap.value[k]) kl[k] = zExitMap.value[k].label; });
+          zKeyLabels.value = kl;
+          if (keys.length) {
+            nextSnaps[clsId] = keys.map((k) => kl[k] || k.replace("::", " - ")).join("、");
+          } else {
+            delete nextSnaps[clsId];
+          }
+        };
         const zApplySchoolQuick = () => {
-          const ek = zQuickExitKey.value;
-          if (!ek || !zExitMap.value[ek]) {
+          const eks = zOrderExitKeys(zQuickExitKeys.value);
+          if (!eks.length) {
             $message.warning("请先选择放学出口");
             return;
           }
           const next = Object.assign({}, zBindings.value);
           const nextSnaps = Object.assign({}, zSnapshots.value);
-          const lbl = zExitMap.value[ek].label;
           let count = 0;
           zAllClasses.value.forEach((c) => {
             if (zQuickScope.value === "PENDING" && zGetClassStatus(c.classId) === "VALID") return;
-            next[c.classId] = ek;
-            nextSnaps[c.classId] = lbl;
+            next[c.classId] = eks.slice();
+            zRecordKeyLabels(eks, nextSnaps, c.classId);
             count++;
           });
           if (count === 0) {
@@ -74870,26 +74916,65 @@ Use Save As... to download, then click back to return to this page.`);
           zBindings.value = next;
           zSnapshots.value = nextSnaps;
         };
-        const zSetGradeExit = (gg, exitKey) => {
-          if (!exitKey || !zExitMap.value[exitKey]) return;
+        const zSetGradeExits = (gg, rawVals) => {
+          const eks = zOrderExitKeys(rawVals);
           const next = Object.assign({}, zBindings.value);
           const nextSnaps = Object.assign({}, zSnapshots.value);
-          const lbl = zExitMap.value[exitKey].label;
           (gg.classes || []).forEach((c) => {
-            next[c.classId] = exitKey;
-            nextSnaps[c.classId] = lbl;
+            next[c.classId] = eks.slice();
+            zRecordKeyLabels(eks, nextSnaps, c.classId);
           });
           zBindings.value = next;
           zSnapshots.value = nextSnaps;
         };
-        const zSetClassExit = (clsId, exitKey) => {
-          if (!exitKey || !zExitMap.value[exitKey]) return;
+        const zToggleClassExitItem = (clsId, exitKey) => {
+          const curValid = zGetClassDetail(clsId).validKeys;
+          const has = curValid.includes(exitKey);
+          const nextKeys = zOrderExitKeys(has ? curValid.filter((k) => k !== exitKey) : [...curValid, exitKey]);
           const next = Object.assign({}, zBindings.value);
           const nextSnaps = Object.assign({}, zSnapshots.value);
-          next[clsId] = exitKey;
-          nextSnaps[clsId] = zExitMap.value[exitKey].label;
+          next[clsId] = nextKeys;
+          zRecordKeyLabels(nextKeys, nextSnaps, clsId);
           zBindings.value = next;
           zSnapshots.value = nextSnaps;
+        };
+        const zToggleClassAllExits = (clsId) => {
+          const allKeys = (zExits.value || []).map((ex) => ex.exitKey);
+          const curValid = zGetClassDetail(clsId).validKeys;
+          const nextKeys = (curValid.length === allKeys.length) ? [] : allKeys;
+          const next = Object.assign({}, zBindings.value);
+          const nextSnaps = Object.assign({}, zSnapshots.value);
+          next[clsId] = nextKeys;
+          zRecordKeyLabels(nextKeys, nextSnaps, clsId);
+          zBindings.value = next;
+          zSnapshots.value = nextSnaps;
+        };
+        const zFormatClassExitSummary = (clsId) => {
+          const det = zGetClassDetail(clsId);
+          if (det.status === "UNSET") {
+            return { text: "待配置出口", title: "待配置放学出口", offlineTag: "" };
+          }
+          if (det.status === "INVALID") {
+            const invNames = det.invalidKeys.map((k) => zKeyLabels.value[k] || k.replace("::", " - ")).join("、");
+            const fallbackSnap = zSnapshots.value[clsId] || invNames;
+            const prefix = det.validKeys.length > 0 ? "含失效：" : "失效：";
+            return {
+              text: prefix + (invNames || fallbackSnap),
+              title: (det.validKeys.length > 0 ? ("有效：" + det.validKeys.map((k) => zExitMap.value[k].label).join("、") + "；") : "") + "已失效：" + (invNames || fallbackSnap),
+              offlineTag: ""
+            };
+          }
+          const exObjs = det.validKeys.map((k) => zExitMap.value[k]).filter(Boolean);
+          const fullTitle = exObjs.map((e) => e.label).join("、");
+          const offlineCnt = exObjs.filter((e) => e.allOffline).length;
+          const offlineTag = offlineCnt === 0 ? "" : (offlineCnt === exObjs.length ? "设备离线" : "部分离线");
+          if (exObjs.length === 1) {
+            return { text: exObjs[0].label, title: fullTitle, offlineTag };
+          }
+          if (zExits.value.length > 1 && exObjs.length === zExits.value.length) {
+            return { text: "全部出口（" + exObjs.length + "个）", title: fullTitle, offlineTag };
+          }
+          return { text: exObjs[0].label + " +" + (exObjs.length - 1), title: fullTitle, offlineTag };
         };
         const zLoadExitContext = () => M15(this, null, function* () {
           zEnsureExitStyle();
@@ -74897,19 +74982,18 @@ Use Save As... to download, then click back to return to this page.`);
           if (res && res.code === "00000" && res.data) {
             zExits.value = res.data.exits || [];
             zGradeGroups.value = res.data.gradeGroups || [];
-            zBindings.value = Object.assign({}, res.data.classExitBindings || {});
+            const normB = {};
+            const rawB = res.data.classExitBindings || {};
+            Object.keys(rawB).forEach((cid) => { normB[cid] = zNormKeys(rawB[cid]); });
+            zBindings.value = normB;
             zSnapshots.value = Object.assign({}, res.data.classExitSnapshots || {});
-            if (zQuickExitKey.value && !zExitMap.value[zQuickExitKey.value]) {
-              zQuickExitKey.value = "";
-            }
+            zKeyLabels.value = Object.assign({}, res.data.exitKeyLabels || {});
+            zQuickExitKeys.value = zOrderExitKeys(zQuickExitKeys.value);
             const nextExp = {};
             const groups = zGradeGroups.value || [];
             let anyPendingExpanded = false;
             groups.forEach((gg) => {
-              const hasPend = (gg.classes || []).some((c) => {
-                const ek = zBindings.value[c.classId];
-                return !ek || !zExitMap.value[ek];
-              });
+              const hasPend = (gg.classes || []).some((c) => zGetClassStatus(c.classId) !== "VALID");
               if (hasPend) {
                 nextExp[gg.gradeId] = true;
                 anyPendingExpanded = true;
@@ -74923,7 +75007,15 @@ Use Save As... to download, then click back to return to this page.`);
             zExpandedMap.value = nextExp;
           }
         });
-        const zOnSimRefresh = (ev) => { if (ev && ev.detail && ev.detail.scenario === "reset") { zQuickExitKey.value = ""; zQuickScope.value = "PENDING"; zOnlyPending.value = false; zExpandedMap.value = {}; } zLoadExitContext(); };
+        const zOnSimRefresh = (ev) => {
+          if (ev && ev.detail && ev.detail.scenario === "reset") {
+            zQuickExitKeys.value = [];
+            zQuickScope.value = "PENDING";
+            zOnlyPending.value = false;
+            zExpandedMap.value = {};
+          }
+          zLoadExitContext();
+        };
         const zThSet = (val) => {
           const n = Math.min(100, Math.max(1, parseInt(val, 10) || 1));
           a9.punchThreshold = n, zThText.value = String(n);
@@ -75037,12 +75129,15 @@ Use Save As... to download, then click back to return to this page.`);
               ]),
               B("div", { style: "display:flex;align-items:center;gap:16px;flex-wrap:wrap" }, [
                 B(O15, {
-                  modelValue: Xe5(zQuickExitKey),
-                  "onUpdate:modelValue": (val) => { zQuickExitKey.value = val; },
-                  placeholder: "请选择放学出口",
+                  multiple: true,
+                  minCollapsedNum: 1,
+                  clearable: true,
+                  modelValue: Xe5(zQuickExitKeys),
+                  "onUpdate:modelValue": (vals) => { zQuickExitKeys.value = Array.isArray(vals) ? vals : []; },
+                  placeholder: "请选择放学出口（可多选）",
                   disabled: Xe5(zExits).length === 0,
-                  options: Xe5(zSelectExitOptions),
-                  style: "width:216px"
+                  options: Xe5(zMultiSelectExitOptions),
+                  style: "width:224px"
                 }),
                 B("div", { class: "zxh-quick-radios" }, [
                   B(i13, {
@@ -75058,7 +75153,7 @@ Use Save As... to download, then click back to return to this page.`);
                 ]),
                 B(y18, {
                   theme: "primary",
-                  disabled: Xe5(zExits).length === 0 || !Xe5(zQuickExitKey) || (Xe5(zQuickScope) === "PENDING" && Xe5(zStats).pending === 0),
+                  disabled: Xe5(zExits).length === 0 || Xe5(zQuickExitKeys).length === 0 || (Xe5(zQuickScope) === "PENDING" && Xe5(zStats).pending === 0),
                   onClick: zApplySchoolQuick
                 }, { default: Me6(() => [vo2("应用")]), _: 1 })
               ])
@@ -75066,7 +75161,7 @@ Use Save As... to download, then click back to return to this page.`);
             B("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 12px" }, [
               B("div", { style: "display:flex;align-items:baseline;gap:10px;flex-wrap:wrap" }, [
                 B("span", { style: "font-size:14px;font-weight:600;color:rgba(0,0,0,0.9)" }, "按年级配置"),
-                B("span", { style: "font-size:12px;color:#86909c" }, "同一年级可统一设置，班级仍可单独修改")
+                B("span", { style: "font-size:12px;color:#86909c" }, "同一年级可统一设置（支持多选），班级仍可单独修改")
               ]),
               B(N22, {
                 modelValue: Xe5(zOnlyPending),
@@ -75103,49 +75198,46 @@ Use Save As... to download, then click back to return to this page.`);
                   B("div", {
                     onClick: (ev) => ev.stopPropagation(),
                     class: gg.isSplit ? "zxh-grade-split-select" : "",
-                    style: "width:216px;flex:none"
+                    style: "width:224px;flex:none"
                   }, [
                     B(O15, {
-                      modelValue: gg.unifiedKey,
-                      "onUpdate:modelValue": (val) => { if (val) zSetGradeExit(gg, val); },
-                      placeholder: gg.isSplit ? "已分流" : "请选择放学出口",
+                      multiple: true,
+                      minCollapsedNum: 1,
+                      modelValue: gg.unifiedKeys,
+                      "onUpdate:modelValue": (vals) => { zSetGradeExits(gg, Array.isArray(vals) ? vals : []); },
+                      placeholder: gg.isSplit ? "已分流" : "请选择放学出口（可多选）",
                       disabled: Xe5(zExits).length === 0,
-                      options: Xe5(zSelectExitOptions)
+                      options: Xe5(zMultiSelectExitOptions)
                     })
                   ])
                 ]),
                 isExp ? B("div", {
-                  style: "padding:14px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px"
+                  style: "padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(192px,1fr));gap:12px"
                 }, (gg.visibleClasses || []).map((cls) => {
-                  const curKey = Xe5(zBindings)[cls.classId] || "";
-                  const st = zGetClassStatus(cls.classId);
-                  const curEx = Xe5(zExitMap)[curKey];
-                  const snapLbl = Xe5(zSnapshots)[cls.classId] || curKey.replace("::", " - ");
-                  return B(XR2, {
+                  const det = zGetClassDetail(cls.classId);
+                  const st = det.status;
+                  const sum = zFormatClassExitSummary(cls.classId);
+                  const allExitCount = Xe5(zExits).length;
+                  const isAllChecked = allExitCount > 0 && det.validKeys.length === allExitCount;
+                  const isIndeterminate = det.validKeys.length > 0 && det.validKeys.length < allExitCount;
+                  return B(qc2, {
                     key: cls.classId,
                     trigger: "click",
                     placement: "bottom-left",
-                    minColumnWidth: 200,
-                    maxColumnWidth: 320,
-                    disabled: Xe5(zExits).length === 0,
-                    options: Xe5(zExits).map((ex) => ({
-                      content: ex.label + (ex.allOffline ? "（设备离线）" : ""),
-                      value: ex.exitKey,
-                      active: st === "VALID" && curKey === ex.exitKey
-                    })),
-                    onClick: (item) => { if (item && item.value) zSetClassExit(cls.classId, item.value); }
+                    destroyOnClose: true,
+                    disabled: allExitCount === 0
                   }, {
                     default: Me6(() => [
                       B("div", {
                         "data-class-exit-item": cls.gradeName + cls.className,
                         "data-class-exit-status": st,
                         class: "zxh-cls-exit-card",
-                        style: "width:100%;box-sizing:border-box;padding:10px 12px;border-radius:4px;border:1px solid " + (st === "INVALID" ? "#f6685d" : st === "UNSET" ? "#ed7b2f" : "#e7e7e7") + ";background:" + (st === "INVALID" ? "#fff5f4" : st === "UNSET" ? "#fff9f3" : "#fff") + ";cursor:" + (Xe5(zExits).length === 0 ? "not-allowed" : "pointer") + ";transition:border-color .15s"
+                        style: "width:100%;box-sizing:border-box;padding:10px 12px;border-radius:4px;border:1px solid " + (st === "INVALID" ? "#f6685d" : st === "UNSET" ? "#ed7b2f" : "#e7e7e7") + ";background:" + (st === "INVALID" ? "#fff5f4" : st === "UNSET" ? "#fff9f3" : "#fff") + ";cursor:" + (allExitCount === 0 ? "not-allowed" : "pointer") + ";transition:border-color .15s"
                       }, [
                         B("div", { style: "display:flex;align-items:center;justify-content:space-between;margin-bottom:6px" }, [
                           B("span", { style: "font-size:14px;font-weight:600;color:rgba(0,0,0,0.9)" }, cls.className),
-                          curEx && curEx.allOffline
-                            ? B("span", { style: "font-size:12px;color:#86909c" }, "设备离线")
+                          sum.offlineTag
+                            ? B("span", { style: "font-size:12px;color:#86909c" }, sum.offlineTag)
                             : null
                         ]),
                         B("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px" }, [
@@ -75156,12 +75248,47 @@ Use Save As... to download, then click back to return to this page.`);
                               B("path", { d: "M3 13.5h10M4.5 13.5V3a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 .5.5v10.5M9.5 8v1", stroke: "currentColor", "stroke-width": "1.3", "stroke-linecap": "round", "stroke-linejoin": "round" })
                             ]),
                             B("span", {
-                              title: st === "VALID" ? curEx.label : st === "INVALID" ? ("已失效：" + snapLbl) : "待配置放学出口",
+                              title: sum.title,
                               style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
-                            }, st === "VALID" ? curEx.label : st === "INVALID" ? ("失效：" + snapLbl) : "待配置出口")
+                            }, sum.text)
                           ]),
                           B("span", { style: "flex:none;font-size:12px;color:#01a239" }, st === "VALID" ? "修改" : "配置")
                         ])
+                      ])
+                    ]),
+                    content: Me6(() => [
+                      B("div", {
+                        class: "zxh-cls-multi-menu",
+                        style: "min-width:220px;max-width:320px;padding:4px;display:flex;flex-direction:column;gap:2px"
+                      }, [
+                        allExitCount > 1 ? B("div", {
+                          class: "zxh-cls-multi-opt",
+                          style: "border-bottom:1px solid #f0f0f0;margin-bottom:2px;padding-bottom:6px"
+                        }, [
+                          B(N22, {
+                            modelValue: isAllChecked,
+                            indeterminate: isIndeterminate,
+                            "onUpdate:modelValue": () => zToggleClassAllExits(cls.classId)
+                          }, {
+                            default: Me6(() => [vo2("全选（全部出口）")]),
+                            _: 1
+                          })
+                        ]) : null,
+                        ...Xe5(zExits).map((ex) => {
+                          const checked = det.validKeys.includes(ex.exitKey);
+                          return B("div", {
+                            key: ex.exitKey,
+                            class: "zxh-cls-multi-opt"
+                          }, [
+                            B(N22, {
+                              modelValue: checked,
+                              "onUpdate:modelValue": () => zToggleClassExitItem(cls.classId, ex.exitKey)
+                            }, {
+                              default: Me6(() => [vo2(ex.label + (ex.allOffline ? "（设备离线）" : ""))]),
+                              _: 1
+                            })
+                          ]);
+                        })
                       ])
                     ]),
                     _: 1

@@ -348,32 +348,49 @@
     });
     return result;
   }
+  function normExitKeyArray(val) {
+    if (Array.isArray(val)) {
+      var seen = {}, out = [];
+      val.forEach(function (v) {
+        var s = String(v || '').trim();
+        if (s && !seen[s]) { seen[s] = true; out.push(s); }
+      });
+      return out;
+    }
+    if (typeof val === 'string' && val.trim()) return [val.trim()];
+    return [];
+  }
   function buildDefaultClassExitBindings(gradeGroups) {
     var bindings = {};
     var snapshots = {};
+    var keyLabels = {
+      '学校大门::学校大门': '学校大门 - 学校大门',
+      '学校小门::学校小门': '学校小门 - 学校小门',
+      '学校门口::学校大门': '学校门口 - 学校大门',
+      '学校门口::学校小门': '学校门口 - 学校小门'
+    };
     (gradeGroups || []).forEach(function (gg) {
       gg.classes.forEach(function (cls, idx) {
+        var keys;
         if (gg.gradeName === '二年级') {
-          bindings[cls.classId] = '学校小门::学校小门';
-          snapshots[cls.classId] = '学校小门 - 学校小门';
+          keys = ['学校小门::学校小门'];
         } else if (gg.gradeName === '三年级' || gg.gradeName === '四年级' || gg.gradeName === '五年级') {
-          bindings[cls.classId] = '学校大门::学校大门';
-          snapshots[cls.classId] = '学校大门 - 学校大门';
+          keys = ['学校大门::学校大门'];
         } else if (gg.gradeName === '六年级') {
-          // 六年级 2 个班默认演示“同年级已分流多个出口”
-          var k6 = idx === 0 ? '学校门口::学校大门' : '学校门口::学校小门';
-          bindings[cls.classId] = k6;
-          snapshots[cls.classId] = k6.replace('::', ' - ');
+          keys = [idx === 0 ? '学校门口::学校大门' : '学校门口::学校小门'];
         } else if (gg.gradeName === '初一') {
-          bindings[cls.classId] = '学校大门::学校大门';
-          snapshots[cls.classId] = '学校大门 - 学校大门';
+          keys = ['学校大门::学校大门'];
+        } else if (gg.gradeName === '高一') {
+          // 高一 1班默认演示单个班级多选绑定多个出口
+          keys = ['学校大门::学校大门', '学校小门::学校小门'];
         } else {
-          bindings[cls.classId] = '学校门口::学校大门';
-          snapshots[cls.classId] = '学校门口 - 学校大门';
+          keys = ['学校门口::学校大门'];
         }
+        bindings[cls.classId] = keys;
+        snapshots[cls.classId] = keys.map(function (k) { return keyLabels[k] || k.replace('::', ' - '); }).join('、');
       });
     });
-    return { bindings: bindings, snapshots: snapshots };
+    return { bindings: bindings, snapshots: snapshots, exitKeyLabels: keyLabels };
   }
   function ensurePhase2ExitData() {
     if (!Array.isArray(DB.devices) || !DB.devices.length || !DB.devices.some(function (d) { return d.linkageGroupName !== undefined; })) {
@@ -383,15 +400,26 @@
       DB.pickupSetting = snapData('GET|/api/pickupSetting/detail', {});
     }
     var gradeGroups = getActiveGradesAndClassesForExit();
-    if (!DB.pickupSetting.classExitBindings || typeof DB.pickupSetting.classExitBindings !== 'object' || DB.pickupSetting._exitSchemaVersion !== 2) {
+    if (!DB.pickupSetting.classExitBindings || typeof DB.pickupSetting.classExitBindings !== 'object' || DB.pickupSetting._exitSchemaVersion !== 3) {
       var def = buildDefaultClassExitBindings(gradeGroups);
       DB.pickupSetting.classExitBindings = def.bindings;
       DB.pickupSetting.classExitSnapshots = def.snapshots;
-      DB.pickupSetting._exitSchemaVersion = 2;
+      DB.pickupSetting.exitKeyLabels = def.exitKeyLabels;
+      DB.pickupSetting._exitSchemaVersion = 3;
+    } else {
+      Object.keys(DB.pickupSetting.classExitBindings).forEach(function (cid) {
+        DB.pickupSetting.classExitBindings[cid] = normExitKeyArray(DB.pickupSetting.classExitBindings[cid]);
+      });
     }
     if (!DB.pickupSetting.classExitSnapshots || typeof DB.pickupSetting.classExitSnapshots !== 'object') {
       DB.pickupSetting.classExitSnapshots = {};
     }
+    if (!DB.pickupSetting.exitKeyLabels || typeof DB.pickupSetting.exitKeyLabels !== 'object') {
+      DB.pickupSetting.exitKeyLabels = {};
+    }
+    buildAvailableDismissalExits(DB.devices).forEach(function (ex) {
+      DB.pickupSetting.exitKeyLabels[ex.exitKey] = ex.label;
+    });
     DB.pickupSetting.fallbackExitKey = 'ALL_EXITS';
     // 自动清理已被删除班级的孤儿出口绑定（已停用班级保留底层映射不清理）
     var allExistingClassIds = {};
@@ -619,6 +647,14 @@
       teacherName: src === 'TEACHER' ? String(payload.teacherName || (DB.userInfo && DB.userInfo.realName) || '王校长') : 'SYSTEM',
       delay: payload.delay || 'NO',
       delayName: (payload.delay === 'YES' || payload.delayName === '是') ? '是' : '否',
+      broadcastExitKeys: (function () {
+        ensurePhase2ExitData();
+        var avail = buildAvailableDismissalExits(DB.devices);
+        var availMap = {};
+        avail.forEach(function (ex) { availMap[ex.exitKey] = ex.label; });
+        var bound = normExitKeyArray((DB.pickupSetting.classExitBindings || {})[clsId]).filter(function (k) { return Boolean(availMap[k]); });
+        return bound.length ? bound : avail.map(function (ex) { return ex.exitKey; });
+      })(),
       _source: src,
       _priority: prio,
       _uniqKey: uniqKey
@@ -1467,16 +1503,61 @@
     }
     if (p === '/api/attendanceSchedule/shiftOptions') return ok(DB.shifts);
     if (p === '/api/attendanceShift/page') return ok(paginate(DB.shifts, params));
+    if (p.indexOf('/api/attendanceShift/detailById/') === 0) {
+      var shFound = DB.shifts.find(function (x) { return String(x.id) === String(tailId); }) || DB.shifts[1] || DB.shifts[0] || {};
+      var shCopy = JSON.parse(JSON.stringify(shFound));
+      shCopy.periods = (shCopy.periods || []).map(function (pr) {
+        return Object.assign({}, pr, {
+          enterStart: pr.enterStart || pr.entryWindowStart || '',
+          leaveStart: pr.leaveStart || pr.exitWindowStart || '',
+          entryWindowStart: pr.entryWindowStart || pr.enterStart || '',
+          exitWindowStart: pr.exitWindowStart || pr.leaveStart || ''
+        });
+      });
+      return ok(shCopy);
+    }
     if (p === '/api/attendanceShift/add' || p === '/api/attendanceShift/save') {
       if (!String(b.shiftName || '').trim()) return fail('班次名称不能为空');
-      var ns = Object.assign({ id: nextId(), shiftCode: 'S' + Date.now().toString().slice(-4) }, b);
+      var normAddPeriods = (b.periods || []).map(function (pr, idx) {
+        return Object.assign({}, pr, {
+          id: pr.id || nextId(),
+          periodNo: String(pr.periodNo || (idx + 1)),
+          entryWindowStart: pr.enterStart || pr.entryWindowStart || '',
+          exitWindowStart: pr.leaveStart || pr.exitWindowStart || ''
+        });
+      });
+      var ns = Object.assign({
+        id: nextId(),
+        shiftCode: 'SHIFT_' + Date.now().toString(36).toUpperCase(),
+        versionStatus: 'ACTIVE',
+        revisionNo: '1',
+        effectiveStartDate: todayStr(),
+        effectiveEndDate: '9999-12-31'
+      }, b, {
+        periodCount: String(normAddPeriods.length),
+        periods: normAddPeriods
+      });
       DB.shifts.unshift(ns);
       persistDB();
       return ok(ns);
     }
     if (p === '/api/attendanceShift/updateById') {
       var ts2 = DB.shifts.find(function (x) { return String(x.id) === String(b.id); });
-      if (ts2) { Object.assign(ts2, b); persistDB(); }
+      if (ts2) {
+        var normUpdPeriods = (b.periods || ts2.periods || []).map(function (pr, idx) {
+          return Object.assign({}, pr, {
+            id: pr.id || nextId(),
+            periodNo: String(pr.periodNo || (idx + 1)),
+            entryWindowStart: pr.enterStart || pr.entryWindowStart || '',
+            exitWindowStart: pr.leaveStart || pr.exitWindowStart || ''
+          });
+        });
+        Object.assign(ts2, b, {
+          periodCount: String(normUpdPeriods.length),
+          periods: normUpdPeriods
+        });
+        persistDB();
+      }
       return ok(ts2 || true);
     }
     if (p.indexOf('/api/attendanceShift/deleteById/') === 0) {
@@ -1530,8 +1611,8 @@
         gradeGroups: gradeGroups,
         classExitBindings: DB.pickupSetting.classExitBindings || {},
         classExitSnapshots: DB.pickupSetting.classExitSnapshots || {},
-        fallbackExitKey: DB.pickupSetting.fallbackExitKey || 'ALL_EXITS',
-        fallbackExitSnapshot: DB.pickupSetting.fallbackExitSnapshot || ''
+        exitKeyLabels: DB.pickupSetting.exitKeyLabels || {},
+        fallbackExitKey: 'ALL_EXITS'
       });
     }
     if (p === '/api/pickupSetting/detail') {
@@ -1550,37 +1631,42 @@
       delete nextPayload.exits;
       delete nextPayload.gradeGroups;
       var activeGroups = getActiveGradesAndClassesForExit();
-      var submittedBindings = (nextPayload.classExitBindings && typeof nextPayload.classExitBindings === 'object')
+      var rawSubmitted = (nextPayload.classExitBindings && typeof nextPayload.classExitBindings === 'object')
         ? nextPayload.classExitBindings
         : (DB.pickupSetting.classExitBindings || {});
+      var normBindings = {};
+      Object.keys(rawSubmitted).forEach(function (cid) {
+        normBindings[cid] = normExitKeyArray(rawSubmitted[cid]);
+      });
       if (availExits.length > 0) {
         var missingCnt = 0, invalidCnt = 0;
         activeGroups.forEach(function (gg) {
           (gg.classes || []).forEach(function (cls) {
-            var ek = submittedBindings[cls.classId];
-            if (!ek) missingCnt++;
-            else if (!exitLabelMap[ek]) invalidCnt++;
+            var arr = normBindings[cls.classId] || [];
+            if (!arr.length) missingCnt++;
+            else if (arr.some(function (k) { return !exitLabelMap[k]; })) invalidCnt++;
           });
         });
         if (missingCnt > 0 || invalidCnt > 0) {
           return fail('请完成全部班级的放学出口设置后再保存');
         }
       }
-      if (nextPayload.classExitBindings && typeof nextPayload.classExitBindings === 'object') {
-        var nextSnaps = Object.assign({}, DB.pickupSetting.classExitSnapshots || {});
-        Object.keys(nextPayload.classExitBindings).forEach(function (cid) {
-          var ek = nextPayload.classExitBindings[cid];
-          if (ek && exitLabelMap[ek]) {
-            nextSnaps[cid] = exitLabelMap[ek];
-          } else if (!ek) {
-            delete nextSnaps[cid];
-          }
-        });
-        nextPayload.classExitSnapshots = nextSnaps;
-      }
+      var nextSnaps = Object.assign({}, DB.pickupSetting.classExitSnapshots || {});
+      var nextKeyLabels = Object.assign({}, DB.pickupSetting.exitKeyLabels || {}, exitLabelMap);
+      Object.keys(normBindings).forEach(function (cid) {
+        var arr = normBindings[cid];
+        if (arr && arr.length) {
+          nextSnaps[cid] = arr.map(function (k) { return nextKeyLabels[k] || k.replace('::', ' - '); }).join('、');
+        } else {
+          delete nextSnaps[cid];
+        }
+      });
+      nextPayload.classExitBindings = normBindings;
+      nextPayload.classExitSnapshots = nextSnaps;
+      nextPayload.exitKeyLabels = nextKeyLabels;
       nextPayload.fallbackExitKey = 'ALL_EXITS';
       nextPayload.fallbackExitSnapshot = '';
-      nextPayload._exitSchemaVersion = 2;
+      nextPayload._exitSchemaVersion = 3;
       DB.pickupSetting = Object.assign({}, DB.pickupSetting, nextPayload);
       persistDB();
       return ok(DB.pickupSetting);
@@ -2768,9 +2854,10 @@
         var def = buildDefaultClassExitBindings(gg);
         DB.pickupSetting.classExitBindings = def.bindings;
         DB.pickupSetting.classExitSnapshots = def.snapshots;
+        DB.pickupSetting.exitKeyLabels = def.exitKeyLabels;
         DB.pickupSetting.fallbackExitKey = 'ALL_EXITS';
         DB.pickupSetting.fallbackExitSnapshot = '';
-        DB.pickupSetting._exitSchemaVersion = 2;
+        DB.pickupSetting._exitSchemaVersion = 3;
         msg = '已恢复标准设备列表与班级放学出口初始配置';
       } else if (scenario === 'class_deleted') {
         // 模拟已配置出口的「三年级2班」在班级管理被删除

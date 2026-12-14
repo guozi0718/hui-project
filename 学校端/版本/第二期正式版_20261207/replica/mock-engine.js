@@ -842,6 +842,764 @@
   }
   try { ensurePhase2ExitData(); } catch (e) {}
 
+  // ---------- 德育积分卡（第二期：RFID双模卡 + 纯二维码纸质卡）底层引擎与种子数据 ----------
+  function fnv1aHex32(str, seed) {
+    var h = (seed !== undefined ? seed : 0x811c9dc5) >>> 0;
+    var s = String(str || '');
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ('00000000' + h.toString(16).toUpperCase()).slice(-8);
+  }
+  function makeMoralCardUid(seedKey) {
+    return 'UID-' + fnv1aHex32('UIDA|' + seedKey, 0x811c9dc5) + fnv1aHex32('UIDB|' + seedKey, 0x9e3779b9);
+  }
+  function makeMoralRfidHex(seedKey) {
+    return 'E2801170' + fnv1aHex32('RFID1|' + seedKey, 0x27d4eb2d) + fnv1aHex32('RFID2|' + seedKey, 0x165667b1);
+  }
+  function makeMoralSecToken(cardUid, cardNo, cycleNo) {
+    var raw = String(cardUid || '') + '|' + String(cardNo || '') + '|CYCLE:' + String(cycleNo || 1) + '|ZXH_MPC_SECRET_2026';
+    return 'SIG-' + fnv1aHex32(raw, 0x811c9dc5) + fnv1aHex32('ROT|' + raw, 0x85ebca6b);
+  }
+  function buildMoralCardQrPayload(card) {
+    var c = card || {};
+    return {
+      ver: 'ZXH-MPC-V1',
+      cardType: c.cardMediumName || (c.cardMedium === 'PAPER_QR' ? '二维码纸质卡' : 'RFID积分卡'),
+      cardName: c.cardTemplateName || '',
+      firstDimension: c.firstDimensionName || '',
+      secondDimension: c.secondDimensionName || '',
+      itemName: c.itemName || '',
+      score: '+' + String(c.scoreValue || 0),
+      cardNo: c.cardNo || '',
+      cardUid: c.cardUid || '',
+      secToken: c.secToken || ''
+    };
+  }
+  function resolveMoralDimensionInfo(dimId) {
+    var tree = DB.moralDimensionTree || [];
+    var target = String(dimId || '');
+    for (var i = 0; i < tree.length; i++) {
+      var d1 = tree[i];
+      if (String(d1.id) === target) {
+        var defChild = (d1.children && d1.children[0]) || null;
+        return {
+          firstDimensionId: String(d1.id),
+          firstDimensionName: d1.dimensionName,
+          secondDimensionId: defChild ? String(defChild.id) : String(d1.id),
+          secondDimensionName: defChild ? defChild.dimensionName : '默认分组',
+          dimensionText: d1.dimensionName + '-' + (defChild ? defChild.dimensionName : '默认分组')
+        };
+      }
+      var ch = d1.children || [];
+      for (var j = 0; j < ch.length; j++) {
+        var d2 = ch[j];
+        if (String(d2.id) === target) {
+          return {
+            firstDimensionId: String(d1.id),
+            firstDimensionName: d1.dimensionName,
+            secondDimensionId: String(d2.id),
+            secondDimensionName: d2.dimensionName,
+            dimensionText: d1.dimensionName + '-' + d2.dimensionName
+          };
+        }
+      }
+    }
+    return { firstDimensionId: '', firstDimensionName: '', secondDimensionId: '', secondDimensionName: '', dimensionText: '' };
+  }
+  function createMoralCardInstancesForBatch(tpl, batchNo, count, initStatus, createdTime) {
+    if (!Array.isArray(DB.moralCardInstances)) DB.moralCardInstances = [];
+    if (!DB.moralCardSeq || typeof DB.moralCardSeq !== 'object') {
+      DB.moralCardSeq = { RFID_QR: 0, PAPER_QR: 0 };
+    }
+    var isRfid = tpl.cardMedium === 'RFID_QR';
+    var prefix = isRfid ? 'RF202612' : 'QR202612';
+    var seqKey = isRfid ? 'RFID_QR' : 'PAPER_QR';
+    var out = [];
+    var st = initStatus || 'UNUSED';
+    var stNameMap = {
+      PENDING_DELIVERY: '待线下制卡',
+      UNUSED: '待使用',
+      USED: '已使用',
+      VOID: '已作废'
+    };
+    for (var i = 0; i < count; i++) {
+      DB.moralCardSeq[seqKey] = (Number(DB.moralCardSeq[seqKey]) || 0) + 1;
+      var seqNum = DB.moralCardSeq[seqKey];
+      var cardNo = prefix + String(seqNum).padStart(4, '0');
+      var uidSeed = batchNo + '|' + cardNo + '|' + tpl.id + '|' + seqNum;
+      var cardUid = makeMoralCardUid(uidSeed);
+      var inst = {
+        id: 'CARD-' + cardNo,
+        cardNo: cardNo,
+        cardUid: cardUid,
+        secToken: makeMoralSecToken(cardUid, cardNo, 1),
+        rfidChipNo: isRfid ? makeMoralRfidHex(uidSeed) : '--',
+        batchNo: batchNo,
+        templateId: tpl.id,
+        cardTemplateName: tpl.cardTemplateName,
+        cardMedium: tpl.cardMedium,
+        cardMediumName: tpl.cardMediumName,
+        firstDimensionId: tpl.firstDimensionId,
+        firstDimensionName: tpl.firstDimensionName,
+        secondDimensionId: tpl.secondDimensionId,
+        secondDimensionName: tpl.secondDimensionName,
+        dimensionText: tpl.dimensionText,
+        itemId: tpl.itemId,
+        itemName: tpl.itemName,
+        scoreValue: Number(tpl.scoreValue) || 1,
+        status: st,
+        statusName: stNameMap[st] || '待使用',
+        recycleState: 'NONE',
+        cabinetName: '',
+        cycleCount: 1,
+        totalUsedTimes: 0,
+        lastStudentName: '',
+        lastGradeName: '',
+        lastClassName: '',
+        lastUsedTime: '',
+        voidReason: '',
+        voidRecoverable: true,
+        createdTime: createdTime || nowStr()
+      };
+      DB.moralCardInstances.push(inst);
+      out.push(inst);
+    }
+    return out;
+  }
+  function recalcMoralCardStats() {
+    var tpls = DB.moralCardTemplates || [];
+    var insts = DB.moralCardInstances || [];
+    var batches = DB.moralCardBatches || [];
+    tpls.forEach(function (t) {
+      var tid = String(t.id);
+      var myCards = insts.filter(function (c) { return String(c.templateId) === tid; });
+      var activeBatches = batches.filter(function (bt) { return String(bt.templateId) === tid && bt.batchStatus !== 'CANCELED'; });
+      var batchGenSum = activeBatches.reduce(function (s, bt) { return s + (Number(bt.generatedCount) || 0); }, 0);
+      t.generatedCount = Math.max(batchGenSum, myCards.length);
+      t.pendingMakeCount = myCards.filter(function (c) { return c.status === 'PENDING_DELIVERY'; }).length;
+      t.deliveredCount = myCards.filter(function (c) { return c.status !== 'PENDING_DELIVERY'; }).length;
+      t.unusedCount = myCards.filter(function (c) { return c.status === 'UNUSED'; }).length;
+      t.usedCount = myCards.filter(function (c) { return c.status === 'USED'; }).length;
+      t.inCabinetCount = myCards.filter(function (c) { return c.status === 'USED' && c.recycleState === 'IN_CABINET'; }).length;
+      t.voidCount = myCards.filter(function (c) { return c.status === 'VOID'; }).length;
+    });
+  }
+  function buildDefaultPhase2MoralCardSeed() {
+    DB.moralCardSeq = { RFID_QR: 0, PAPER_QR: 0 };
+    DB.moralCardTemplates = [];
+    DB.moralCardBatches = [];
+    DB.moralCardInstances = [];
+    DB.moralCardUsageRecords = [];
+    DB.moralCardResetRecords = [];
+    DB.moralCardVoidRecords = [];
+
+    var tplDefs = [
+      {
+        id: 'TPL-MORAL-001',
+        cardTemplateName: '拾金不昧表扬卡',
+        cardMedium: 'RFID_QR',
+        cardMediumName: 'RFID积分卡',
+        dimId: '2094384736773525505', // 德育-道德品质
+        itemNamePref: '拾金不昧',
+        scoreValue: 10,
+        remark: 'RFID双模循环卡（可刷卡+卡面二维码）',
+        createdTime: '2026-12-02 09:15:00'
+      },
+      {
+        id: 'TPL-MORAL-002',
+        cardTemplateName: '乐于助人星光卡',
+        cardMedium: 'RFID_QR',
+        cardMediumName: 'RFID积分卡',
+        dimId: '2094384736773525505', // 德育-道德品质
+        itemNamePref: '乐于助人',
+        scoreValue: 5,
+        remark: '班级日常互助高频循环奖励卡',
+        createdTime: '2026-12-03 10:20:00'
+      },
+      {
+        id: 'TPL-MORAL-003',
+        cardTemplateName: '课堂积极发言卡',
+        cardMedium: 'PAPER_QR',
+        cardMediumName: '二维码纸质卡',
+        dimId: '2094347221198422017', // 智育-默认分组
+        itemNamePref: '课堂积极发言',
+        scoreValue: 3,
+        remark: '随堂即时发放轻量化铜版纸二维码卡',
+        createdTime: '2026-12-04 14:10:00'
+      },
+      {
+        id: 'TPL-MORAL-004',
+        cardTemplateName: '值日模范奖励卡',
+        cardMedium: 'PAPER_QR',
+        cardMediumName: '二维码纸质卡',
+        dimId: '2094347221286502401', // 劳动-默认分组
+        itemNamePref: '值日尽职尽责',
+        scoreValue: 5,
+        remark: '新建待生卡模板（支持修改全部字段或删除）',
+        createdTime: '2026-12-12 16:05:00'
+      }
+    ];
+
+    tplDefs.forEach(function (td) {
+      var rDim = resolveMoralDimensionInfo(td.dimId);
+      var hitItem = (DB.moralItems || []).find(function (it) {
+        return it.commentType === 'PRAISE' && it.itemName === td.itemNamePref;
+      }) || (DB.moralItems || []).find(function (it) {
+        return it.commentType === 'PRAISE' && String(it.dimensionId) === String(td.dimId);
+      }) || (DB.moralItems || [])[0] || { id: 'ITEM-DEF-1', itemName: td.itemNamePref };
+      DB.moralCardTemplates.push({
+        id: td.id,
+        cardTemplateName: td.cardTemplateName,
+        cardMedium: td.cardMedium,
+        cardMediumName: td.cardMediumName,
+        cardType: 'PRAISE',
+        cardTypeName: '表扬卡',
+        firstDimensionId: rDim.firstDimensionId || '2094347221152284673',
+        firstDimensionName: rDim.firstDimensionName || '德育',
+        secondDimensionId: rDim.secondDimensionId || td.dimId,
+        secondDimensionName: rDim.secondDimensionName || '道德品质',
+        dimensionId: rDim.secondDimensionId || td.dimId,
+        dimensionText: rDim.dimensionText || '德育-道德品质',
+        itemId: String(hitItem.id),
+        itemName: hitItem.itemName || td.itemNamePref,
+        scoreValue: td.scoreValue,
+        remark: td.remark,
+        generatedCount: 0,
+        pendingMakeCount: 0,
+        deliveredCount: 0,
+        unusedCount: 0,
+        usedCount: 0,
+        inCabinetCount: 0,
+        voidCount: 0,
+        createdTime: td.createdTime,
+        creatorName: '刘婧老师'
+      });
+    });
+
+    var t1 = DB.moralCardTemplates[0];
+    var t2 = DB.moralCardTemplates[1];
+    var t3 = DB.moralCardTemplates[2];
+
+    // 批次1：拾金不昧表扬卡 10张（已交付可用）
+    var b1Cards = createMoralCardInstancesForBatch(t1, 'MK20261202001', 10, 'UNUSED', '2026-12-02 09:30:00');
+    DB.moralCardBatches.push({
+      id: 'BAT-SEED-001',
+      batchNo: 'MK20261202001',
+      templateId: t1.id,
+      cardTemplateName: t1.cardTemplateName,
+      cardMedium: t1.cardMedium,
+      cardMediumName: t1.cardMediumName,
+      firstDimensionName: t1.firstDimensionName,
+      secondDimensionName: t1.secondDimensionName,
+      dimensionText: t1.dimensionText,
+      itemId: t1.itemId,
+      itemName: t1.itemName,
+      scoreValue: t1.scoreValue,
+      generatedCount: 10,
+      cardNoRange: b1Cards[0].cardNo + ' ~ ' + b1Cards[b1Cards.length - 1].cardNo,
+      deliveryMode: '线下打包制卡',
+      batchStatus: 'DELIVERED',
+      batchStatusName: '已交付可用',
+      createdTime: '2026-12-02 09:30:00',
+      deliveredTime: '2026-12-04 11:00:00',
+      operatorName: '刘婧老师',
+      remark: '首批德育处RFID双模激励卡'
+    });
+
+    // 批次2：乐于助人星光卡 8张（已交付可用）
+    var b2Cards = createMoralCardInstancesForBatch(t2, 'MK20261203002', 8, 'UNUSED', '2026-12-03 10:45:00');
+    DB.moralCardBatches.push({
+      id: 'BAT-SEED-002',
+      batchNo: 'MK20261203002',
+      templateId: t2.id,
+      cardTemplateName: t2.cardTemplateName,
+      cardMedium: t2.cardMedium,
+      cardMediumName: t2.cardMediumName,
+      firstDimensionName: t2.firstDimensionName,
+      secondDimensionName: t2.secondDimensionName,
+      dimensionText: t2.dimensionText,
+      itemId: t2.itemId,
+      itemName: t2.itemName,
+      scoreValue: t2.scoreValue,
+      generatedCount: 8,
+      cardNoRange: b2Cards[0].cardNo + ' ~ ' + b2Cards[b2Cards.length - 1].cardNo,
+      deliveryMode: '线下打包制卡',
+      batchStatus: 'DELIVERED',
+      batchStatusName: '已交付可用',
+      createdTime: '2026-12-03 10:45:00',
+      deliveredTime: '2026-12-05 15:20:00',
+      operatorName: '刘婧老师',
+      remark: '年级组日常互助RFID卡'
+    });
+
+    // 批次3：课堂积极发言卡 10张（二维码纸质卡，已交付可用）
+    var b3Cards = createMoralCardInstancesForBatch(t3, 'MK20261204003', 10, 'UNUSED', '2026-12-04 14:30:00');
+    DB.moralCardBatches.push({
+      id: 'BAT-SEED-003',
+      batchNo: 'MK20261204003',
+      templateId: t3.id,
+      cardTemplateName: t3.cardTemplateName,
+      cardMedium: t3.cardMedium,
+      cardMediumName: t3.cardMediumName,
+      firstDimensionName: t3.firstDimensionName,
+      secondDimensionName: t3.secondDimensionName,
+      dimensionText: t3.dimensionText,
+      itemId: t3.itemId,
+      itemName: t3.itemName,
+      scoreValue: t3.scoreValue,
+      generatedCount: 10,
+      cardNoRange: b3Cards[0].cardNo + ' ~ ' + b3Cards[b3Cards.length - 1].cardNo,
+      deliveryMode: '线下自印/即刻启用',
+      batchStatus: 'DELIVERED',
+      batchStatusName: '已交付可用',
+      createdTime: '2026-12-04 14:30:00',
+      deliveredTime: '2026-12-04 14:30:00',
+      operatorName: '赵老师',
+      remark: '教务处随堂激励纸质卡自印批次'
+    });
+
+    // 批次4：已取消历史批次（演示删除与状态流转）
+    DB.moralCardBatches.push({
+      id: 'BAT-SEED-004',
+      batchNo: 'MK20261208004',
+      templateId: t3.id,
+      cardTemplateName: t3.cardTemplateName,
+      cardMedium: t3.cardMedium,
+      cardMediumName: t3.cardMediumName,
+      firstDimensionName: t3.firstDimensionName,
+      secondDimensionName: t3.secondDimensionName,
+      dimensionText: t3.dimensionText,
+      itemId: t3.itemId,
+      itemName: t3.itemName,
+      scoreValue: t3.scoreValue,
+      generatedCount: 50,
+      cardNoRange: '已释放卡号段',
+      deliveryMode: '线下打包制卡',
+      batchStatus: 'CANCELED',
+      batchStatusName: '已取消',
+      createdTime: '2026-12-08 16:10:00',
+      deliveredTime: '',
+      operatorName: '赵老师',
+      remark: '张数填错取消重提'
+    });
+
+    // 批次5：待线下制卡批次 12张（演示导出制卡数据包 / 确认交付启用 / 取消批次）
+    var b5Cards = createMoralCardInstancesForBatch(t2, 'MK20261213005', 12, 'PENDING_DELIVERY', '2026-12-13 11:20:00');
+    DB.moralCardBatches.push({
+      id: 'BAT-SEED-005',
+      batchNo: 'MK20261213005',
+      templateId: t2.id,
+      cardTemplateName: t2.cardTemplateName,
+      cardMedium: t2.cardMedium,
+      cardMediumName: t2.cardMediumName,
+      firstDimensionName: t2.firstDimensionName,
+      secondDimensionName: t2.secondDimensionName,
+      dimensionText: t2.dimensionText,
+      itemId: t2.itemId,
+      itemName: t2.itemName,
+      scoreValue: t2.scoreValue,
+      generatedCount: 12,
+      cardNoRange: b5Cards[0].cardNo + ' ~ ' + b5Cards[b5Cards.length - 1].cardNo,
+      deliveryMode: '线下打包制卡',
+      batchStatus: 'PENDING_MAKE',
+      batchStatusName: '待线下制卡',
+      createdTime: '2026-12-13 11:20:00',
+      deliveredTime: '',
+      operatorName: '刘婧老师',
+      remark: '期末增补制卡数据包待线下交付'
+    });
+    // 按时间倒序排列批次
+    DB.moralCardBatches.reverse();
+
+    // 选取在读学生构造真实的核销、积分柜在柜待重置、重置记录与分级作废记录
+    var stuPool = (DB.students || []).slice(0, 12);
+    function pickStu(idx, fallbackName, fallbackGrade, fallbackClass) {
+      var s = stuPool[idx % Math.max(1, stuPool.length)];
+      if (s && s.name) {
+        return {
+          id: String(s.id),
+          name: s.name,
+          gradeId: String(s.gradeId || ''),
+          gradeName: s.gradeName || fallbackGrade,
+          classId: String(s.classId || ''),
+          className: s.className || fallbackClass
+        };
+      }
+      return { id: 'STU-FB-' + idx, name: fallbackName, gradeId: '', gradeName: fallbackGrade, classId: '', className: fallbackClass };
+    }
+
+    // 先构造 3 条已重置复用的历史循环闭环（轮次已进到第2轮，当前部分再次核销或待使用）
+    var recycledSeed = [
+      { card: b1Cards[0], stu: pickStu(0, '温子墨', '三年级', '2班'), cab: '1号教学楼一楼积分柜', teacher: '王立柱', useTime: '2026-12-06 12:18:22', resetTime: '2026-12-09 17:10:00', resetBatch: 'RS20261209001', mode: 'CABINET_CLEAR', modeName: '积分柜开箱清点重置' },
+      { card: b2Cards[0], stu: pickStu(1, '张克', '二年级', '1班'), cab: '1号教学楼一楼积分柜', teacher: '刘婧老师', useTime: '2026-12-06 16:42:10', resetTime: '2026-12-09 17:10:00', resetBatch: 'RS20261209001', mode: 'CABINET_CLEAR', modeName: '积分柜开箱清点重置' },
+      { card: b3Cards[0], stu: pickStu(2, '李军', '初一', '4班'), cab: '2号教学楼连廊积分柜', teacher: '赵老师', useTime: '2026-12-07 12:35:08', resetTime: '2026-12-10 17:25:00', resetBatch: 'RS20261210002', mode: 'CABINET_CLEAR', modeName: '积分柜开箱清点重置' },
+      { card: b3Cards[1], stu: pickStu(3, '陈思源', '三年级', '1班'), cab: '人工交回德育处', teacher: '赵老师', useTime: '2026-12-07 17:05:44', resetTime: '2026-12-11 09:40:00', resetBatch: 'RS20261211003', mode: 'MANUAL_RECYCLE', modeName: '后台核验回收重置' }
+    ];
+    recycledSeed.forEach(function (rc, idx) {
+      var c = rc.card;
+      var isRf = c.cardMedium === 'RFID_QR';
+      DB.moralCardUsageRecords.push({
+        id: 'USE-HIST-' + (idx + 1),
+        cardNo: c.cardNo,
+        cardUid: c.cardUid,
+        templateId: c.templateId,
+        cardTemplateName: c.cardTemplateName,
+        cardMedium: c.cardMedium,
+        cardMediumName: c.cardMediumName,
+        firstDimensionId: c.firstDimensionId,
+        firstDimensionName: c.firstDimensionName,
+        secondDimensionId: c.secondDimensionId,
+        secondDimensionName: c.secondDimensionName,
+        dimensionText: c.dimensionText,
+        itemId: c.itemId,
+        itemName: c.itemName,
+        scoreValue: c.scoreValue,
+        studentId: rc.stu.id,
+        studentName: rc.stu.name,
+        gradeId: rc.stu.gradeId,
+        gradeName: rc.stu.gradeName,
+        classId: rc.stu.classId,
+        className: rc.stu.className,
+        gradeClassText: rc.stu.gradeName + rc.stu.className,
+        teacherName: rc.teacher,
+        verifyChannel: isRf ? 'CABINET_RFID' : 'CABINET_QR',
+        verifyChannelName: isRf ? '积分柜刷RFID（自动吞卡）' : '积分柜扫二维码（投回收箱）',
+        terminalName: rc.cab === '人工交回德育处' ? '2号教学楼连廊积分柜' : rc.cab,
+        cycleNo: 1,
+        usedTime: rc.useTime
+      });
+      c.cycleCount = 2;
+      c.totalUsedTimes = 1;
+      c.secToken = makeMoralSecToken(c.cardUid, c.cardNo, 2);
+      DB.moralCardResetRecords.unshift({
+        id: 'RST-SEED-' + (idx + 1),
+        resetBatchNo: rc.resetBatch,
+        cardNo: c.cardNo,
+        cardUid: c.cardUid,
+        templateId: c.templateId,
+        cardTemplateName: c.cardTemplateName,
+        cardMedium: c.cardMedium,
+        cardMediumName: c.cardMediumName,
+        scoreValue: c.scoreValue,
+        lastUsedStudentText: rc.stu.name + '（' + rc.stu.gradeName + rc.stu.className + '）',
+        recycleSource: rc.cab,
+        resetMode: rc.mode,
+        resetModeName: rc.modeName,
+        nextCycleNo: 2,
+        resetTime: rc.resetTime,
+        operatorName: '刘婧老师'
+      });
+    });
+
+    // 再构造当前处于「已使用（在柜待重置）」的 7 张卡（含第2轮复用的 b1Cards[0] + 新核销的 RFID/纸质卡）
+    var activeInCabinetSeed = [
+      { card: b1Cards[0], stu: pickStu(4, '周子轩', '六年级', '1班'), cab: '1号教学楼一楼积分柜', teacher: '刘婧老师', useTime: '2026-12-13 12:15:30' },
+      { card: b1Cards[1], stu: pickStu(5, '林语嫣', '三年级', '2班'), cab: '1号教学楼一楼积分柜', teacher: '王立柱', useTime: '2026-12-13 12:24:18' },
+      { card: b1Cards[2], stu: pickStu(6, '赵宇航', '二年级', '2班'), cab: '2号教学楼连廊积分柜', teacher: '刘婧老师', useTime: '2026-12-13 16:50:05' },
+      { card: b2Cards[1], stu: pickStu(7, '孙嘉怡', '二年级', '3班'), cab: '1号教学楼一楼积分柜', teacher: '赵老师', useTime: '2026-12-13 17:08:41' },
+      { card: b2Cards[2], stu: pickStu(8, '吴俊杰', '四年级', '1班'), cab: '综合楼大厅积分柜', teacher: '王立柱', useTime: '2026-12-13 17:19:12' },
+      { card: b3Cards[2], stu: pickStu(9, '郑雨桐', '五年级', '1班'), cab: '2号教学楼连廊积分柜', teacher: '赵老师', useTime: '2026-12-13 17:32:55' },
+      { card: b3Cards[3], stu: pickStu(10, '王梓涵', '初一', '1班'), cab: '2号教学楼连廊积分柜', teacher: '刘婧老师', useTime: '2026-12-13 17:46:09' }
+    ];
+    activeInCabinetSeed.forEach(function (ac, idx) {
+      var c = ac.card;
+      var isRf = c.cardMedium === 'RFID_QR';
+      c.status = 'USED';
+      c.statusName = '已使用';
+      c.recycleState = 'IN_CABINET';
+      c.cabinetName = ac.cab;
+      c.totalUsedTimes = (Number(c.totalUsedTimes) || 0) + 1;
+      c.lastStudentName = ac.stu.name;
+      c.lastGradeName = ac.stu.gradeName;
+      c.lastClassName = ac.stu.className;
+      c.lastUsedTime = ac.useTime;
+      DB.moralCardUsageRecords.unshift({
+        id: 'USE-CUR-' + (idx + 1),
+        cardNo: c.cardNo,
+        cardUid: c.cardUid,
+        templateId: c.templateId,
+        cardTemplateName: c.cardTemplateName,
+        cardMedium: c.cardMedium,
+        cardMediumName: c.cardMediumName,
+        firstDimensionId: c.firstDimensionId,
+        firstDimensionName: c.firstDimensionName,
+        secondDimensionId: c.secondDimensionId,
+        secondDimensionName: c.secondDimensionName,
+        dimensionText: c.dimensionText,
+        itemId: c.itemId,
+        itemName: c.itemName,
+        scoreValue: c.scoreValue,
+        studentId: ac.stu.id,
+        studentName: ac.stu.name,
+        gradeId: ac.stu.gradeId,
+        gradeName: ac.stu.gradeName,
+        classId: ac.stu.classId,
+        className: ac.stu.className,
+        gradeClassText: ac.stu.gradeName + ac.stu.className,
+        teacherName: ac.teacher,
+        verifyChannel: isRf ? 'CABINET_RFID' : 'CABINET_QR',
+        verifyChannelName: isRf ? '积分柜刷RFID（自动吞卡）' : '积分柜扫二维码（投回收箱）',
+        terminalName: ac.cab,
+        cycleNo: c.cycleCount,
+        usedTime: ac.useTime
+      });
+    });
+    DB.moralCardUsageRecords.sort(function (a, b) {
+      return String(b.usedTime || '').localeCompare(String(a.usedTime || ''));
+    });
+
+    // 构造 4 条作废记录：覆盖「可恢复（待恢复）」「可恢复（已恢复）」「永久报废（RFID芯片损坏/纸卡污损不可恢复）」
+    var voidSeed = [
+      {
+        card: b1Cards[8], // RF2026120009
+        reasonCode: 'LOST_TEMP',
+        reasonName: '疑似遗失临时挂失',
+        recoverable: true,
+        voidStatus: 'VOIDED',
+        prevStatusName: '待使用',
+        voidTime: '2026-12-12 15:20:00',
+        remark: '班主任反馈领卡袋暂未找到，先挂失冻结，找回后可恢复使用'
+      },
+      {
+        card: b1Cards[9], // RF2026120010
+        reasonCode: 'CHIP_DAMAGED',
+        reasonName: 'RFID芯片物理损坏',
+        recoverable: false,
+        voidStatus: 'VOIDED',
+        prevStatusName: '在柜已回收（清点剔除）',
+        voidTime: '2026-12-11 17:30:00',
+        remark: '积分柜清点发现卡片折断导致RFID无法感应，永久报废销毁'
+      },
+      {
+        card: b3Cards[9], // QR2026120010
+        reasonCode: 'PAPER_DAMAGED',
+        reasonName: '纸卡破损/二维码污损',
+        recoverable: false,
+        voidStatus: 'VOIDED',
+        prevStatusName: '在柜已回收（清点剔除）',
+        voidTime: '2026-12-12 17:45:00',
+        remark: '积分柜回收箱开箱清点发现纸质卡折损浸水，直接转永久报废'
+      },
+      {
+        card: b3Cards[5], // QR2026120006（演示曾误作废后已成功恢复使用）
+        reasonCode: 'MISOPERATION',
+        reasonName: '误操作/批次暂封',
+        recoverable: true,
+        voidStatus: 'RESTORED',
+        prevStatusName: '待使用',
+        voidTime: '2026-12-08 10:12:00',
+        restoreTime: '2026-12-08 10:25:00',
+        restoreOperator: '刘婧老师',
+        remark: '误选相邻卡号，核实后已恢复待使用'
+      }
+    ];
+    voidSeed.forEach(function (vs, idx) {
+      var c = vs.card;
+      if (vs.voidStatus === 'VOIDED') {
+        c.status = 'VOID';
+        c.statusName = '已作废';
+        c.voidReason = vs.reasonName;
+        c.voidRecoverable = vs.recoverable;
+      }
+      DB.moralCardVoidRecords.push({
+        id: 'VOID-SEED-' + (idx + 1),
+        cardNo: c.cardNo,
+        cardUid: c.cardUid,
+        templateId: c.templateId,
+        cardTemplateName: c.cardTemplateName,
+        cardMedium: c.cardMedium,
+        cardMediumName: c.cardMediumName,
+        scoreValue: c.scoreValue,
+        prevStatusName: vs.prevStatusName,
+        voidReasonCode: vs.reasonCode,
+        voidReasonName: vs.reasonName,
+        recoverable: vs.recoverable,
+        recoverableText: vs.recoverable ? '可恢复' : '永久报废（不可恢复）',
+        voidStatus: vs.voidStatus,
+        voidStatusName: vs.voidStatus === 'RESTORED' ? '已恢复使用' : '已作废',
+        voidTime: vs.voidTime,
+        operatorName: '刘婧老师',
+        restoreTime: vs.restoreTime || '',
+        restoreOperator: vs.restoreOperator || '',
+        remark: vs.remark
+      });
+    });
+
+    recalcMoralCardStats();
+    DB._moralCardSchemaV1 = 1;
+  }
+
+  function ensurePhase2MoralCardData() {
+    if (!Array.isArray(DB.moralDimensionTree) || !DB.moralDimensionTree.length) {
+      DB.moralDimensionTree = snapData('GET|/api/scMoralEvalDimension/dimension/pureTree', []);
+    }
+    if (!Array.isArray(DB.moralItems)) {
+      DB.moralItems = snapRecords('POST|/api/scMoralEvalDimension/commentItem/page');
+    }
+    if (!DB._moralItemsEnrichedV1) {
+      var sampleIcon = [
+        { originalFilename: '位图.png', url: '/smart_campus/moral_eval_dimension/SYSTEM/6a7c38c2b64393be186c4906.png' }
+      ];
+      var extraPraise = [
+        { id: '2094709000000000101', dimensionId: '2094384736773525505', firstDimensionName: '德育', secondDimensionName: '道德品质', itemName: '乐于助人', starDelta: '5' },
+        { id: '2094709000000000102', dimensionId: '2094347221198422017', firstDimensionName: '智育', secondDimensionName: '默认分组', itemName: '课堂积极发言', starDelta: '3' },
+        { id: '2094709000000000103', dimensionId: '2094347221198422017', firstDimensionName: '智育', secondDimensionName: '默认分组', itemName: '作业书写规范', starDelta: '2' },
+        { id: '2094709000000000104', dimensionId: '2094347221223587841', firstDimensionName: '体育', secondDimensionName: '默认分组', itemName: '阳光大课间表现优秀', starDelta: '3' },
+        { id: '2094709000000000105', dimensionId: '2094347221261336577', firstDimensionName: '美育', secondDimensionName: '默认分组', itemName: '艺术展演风采奖', starDelta: '5' },
+        { id: '2094709000000000106', dimensionId: '2094347221286502401', firstDimensionName: '劳动', secondDimensionName: '默认分组', itemName: '值日尽职尽责', starDelta: '5' },
+        { id: '2094709000000000107', dimensionId: '2094347221315862530', firstDimensionName: '心育', secondDimensionName: '默认分组', itemName: '阳光互助小天使', starDelta: '5' }
+      ];
+      extraPraise.forEach(function (ep, idx) {
+        var exists = DB.moralItems.some(function (it) {
+          return it.commentType === 'PRAISE' && String(it.dimensionId) === ep.dimensionId && it.itemName === ep.itemName;
+        });
+        if (!exists) {
+          DB.moralItems.push({
+            domain: 'https://obs.yangguangzhihui.com',
+            id: ep.id,
+            schoolId: '2094347208544206848',
+            dimensionId: ep.dimensionId,
+            commentType: 'PRAISE',
+            itemName: ep.itemName,
+            iconType: 'SYSTEM',
+            iconId: '2087467001929474049',
+            iconUrl: sampleIcon,
+            starDelta: ep.starDelta,
+            sortNo: String(idx + 2),
+            enabled: 1,
+            firstDimensionName: ep.firstDimensionName,
+            secondDimensionName: ep.secondDimensionName,
+            dimensionName: ep.firstDimensionName + '-' + ep.secondDimensionName
+          });
+        }
+      });
+      DB._moralItemsEnrichedV1 = 1;
+    }
+    if (DB._moralCardSchemaV1 !== 1 || !Array.isArray(DB.moralCardTemplates) || !DB.moralCardTemplates.length) {
+      buildDefaultPhase2MoralCardSeed();
+      persistDB();
+    }
+  }
+
+  function simulateCabinetRedeemCard(opts) {
+    ensurePhase2MoralCardData();
+    var o = opts || {};
+    var wantMedium = o.cardMedium || '';
+    var targetCard = null;
+    if (o.cardNo) {
+      targetCard = (DB.moralCardInstances || []).find(function (c) {
+        return String(c.cardNo).toUpperCase() === String(o.cardNo).trim().toUpperCase();
+      });
+      if (!targetCard) return { ok: false, message: '未找到卡号 ' + o.cardNo };
+      if (targetCard.status !== 'UNUSED') return { ok: false, message: '该卡片当前状态为“' + targetCard.statusName + '”，不可重复核销' };
+    } else {
+      targetCard = (DB.moralCardInstances || []).find(function (c) {
+        return c.status === 'UNUSED' && (!wantMedium || c.cardMedium === wantMedium);
+      });
+      if (!targetCard) return { ok: false, message: '当前暂无“待使用”状态的' + (wantMedium === 'PAPER_QR' ? '二维码纸质卡' : (wantMedium === 'RFID_QR' ? 'RFID积分卡' : '积分卡')) + '，请先在卡片管理生卡或在重置记录回收重置' };
+    }
+    var stList = DB.students || [];
+    var stu = (o.studentId && stList.find(function (s) { return String(s.id) === String(o.studentId); })) ||
+      stList[Math.floor(Math.random() * Math.max(1, Math.min(10, stList.length)))] ||
+      { id: 'STU-SIM-1', name: '温子墨', gradeId: '', gradeName: '三年级', classId: '', className: '2班' };
+    var isRf = targetCard.cardMedium === 'RFID_QR';
+    var cabName = o.cabinetName || (isRf ? '1号教学楼一楼积分柜' : '2号教学楼连廊积分柜');
+    var teacherName = o.teacherName || '刘婧老师';
+    var uTime = nowStr();
+
+    targetCard.status = 'USED';
+    targetCard.statusName = '已使用';
+    targetCard.recycleState = 'IN_CABINET';
+    targetCard.cabinetName = cabName;
+    targetCard.totalUsedTimes = (Number(targetCard.totalUsedTimes) || 0) + 1;
+    targetCard.lastStudentName = stu.name;
+    targetCard.lastGradeName = stu.gradeName || '';
+    targetCard.lastClassName = stu.className || '';
+    targetCard.lastUsedTime = uTime;
+
+    var usageRec = {
+      id: 'USE-' + nextId(),
+      cardNo: targetCard.cardNo,
+      cardUid: targetCard.cardUid,
+      templateId: targetCard.templateId,
+      cardTemplateName: targetCard.cardTemplateName,
+      cardMedium: targetCard.cardMedium,
+      cardMediumName: targetCard.cardMediumName,
+      firstDimensionId: targetCard.firstDimensionId,
+      firstDimensionName: targetCard.firstDimensionName,
+      secondDimensionId: targetCard.secondDimensionId,
+      secondDimensionName: targetCard.secondDimensionName,
+      dimensionText: targetCard.dimensionText,
+      itemId: targetCard.itemId,
+      itemName: targetCard.itemName,
+      scoreValue: targetCard.scoreValue,
+      studentId: String(stu.id || ''),
+      studentName: stu.name,
+      gradeId: String(stu.gradeId || ''),
+      gradeName: stu.gradeName || '',
+      classId: String(stu.classId || ''),
+      className: stu.className || '',
+      gradeClassText: (stu.gradeName || '') + (stu.className || ''),
+      teacherName: teacherName,
+      verifyChannel: isRf ? 'CABINET_RFID' : 'CABINET_QR',
+      verifyChannelName: isRf ? '积分柜刷RFID（自动吞卡）' : '积分柜扫二维码（投回收箱）',
+      terminalName: cabName,
+      cycleNo: targetCard.cycleCount || 1,
+      usedTime: uTime
+    };
+    DB.moralCardUsageRecords.unshift(usageRec);
+
+    // 联动同步写入「德育评价 -> 评价记录」列表
+    if (!Array.isArray(DB.commentRecords)) DB.commentRecords = [];
+    DB.commentRecords.unshift({
+      id: nextId(),
+      studentId: String(stu.id || ''),
+      studentName: stu.name,
+      gradeId: String(stu.gradeId || ''),
+      gradeName: stu.gradeName || '',
+      classId: String(stu.classId || ''),
+      className: stu.className || '',
+      firstDimensionName: targetCard.firstDimensionName,
+      secondDimensionName: targetCard.secondDimensionName,
+      itemName: targetCard.itemName,
+      teacherName: teacherName + '（积分卡核销）',
+      commentType: 'PRAISE',
+      starDelta: String(targetCard.scoreValue),
+      remark: '通过' + cabName + '核销' + targetCard.cardMediumName + '【' + targetCard.cardTemplateName + ' / ' + targetCard.cardNo + '】',
+      createTime: uTime
+    });
+
+    recalcMoralCardStats();
+    persistDB();
+    return { ok: true, data: usageRec };
+  }
+  try { ensurePhase2MoralCardData(); } catch (e) {}
+  try {
+    var extraMenuPerms = {
+      DismissalSettings: true,
+      MoralPointCard: true,
+      MoralCardManage: true,
+      MoralCardDetail: true,
+      MoralCardGenerate: true,
+      MoralCardUsage: true,
+      MoralCardReset: true,
+      MoralCardVoid: true
+    };
+    if (D && D.asyncMenu && typeof D.asyncMenu === 'object') {
+      Object.assign(D.asyncMenu, extraMenuPerms);
+    }
+    var cachedAsyncMenu = localStorage.getItem('asyncMenu');
+    if (cachedAsyncMenu) {
+      var parsedAsyncMenu = JSON.parse(cachedAsyncMenu);
+      if (parsedAsyncMenu && typeof parsedAsyncMenu === 'object') {
+        Object.assign(parsedAsyncMenu, extraMenuPerms);
+        localStorage.setItem('asyncMenu', JSON.stringify(parsedAsyncMenu));
+      }
+    }
+  } catch (e) {}
+
   // ---------- 通用筛选 + 分页 ----------
   function filterList(list, params, rules) {
     if (!Array.isArray(list)) return [];
@@ -1104,6 +1862,13 @@
     if (p.indexOf('/menus/') >= 0) {
       var menuSnap = snapData('GET|/api/client/sys/user/info/menus/SC', D.asyncMenu || {});
       menuSnap.DismissalSettings = true;
+      menuSnap.MoralPointCard = true;
+      menuSnap.MoralCardManage = true;
+      menuSnap.MoralCardDetail = true;
+      menuSnap.MoralCardGenerate = true;
+      menuSnap.MoralCardUsage = true;
+      menuSnap.MoralCardReset = true;
+      menuSnap.MoralCardVoid = true;
       return ok(menuSnap);
     }
     if (p === '/api/sc/user/userInfo') return ok(DB.userInfo);
@@ -2464,6 +3229,590 @@
       return ok(DB.classEvalSetting);
     }
 
+    // ===== 9.5 德育评价 → 德育积分卡（第二期：RFID双模卡 + 纯二维码纸质卡 作卡/生卡/使用/积分柜回收重置/分级作废恢复） =====
+    if (p.indexOf('/api/scMoralCard/') === 0 || p === '/api/scMoralEvalDimension/dimension/pureTree') {
+      ensurePhase2MoralCardData();
+    }
+    if (p === '/api/scMoralEvalDimension/dimension/pureTree') {
+      return ok(DB.moralDimensionTree);
+    }
+    if (p === '/api/scMoralCard/dimensionAndItems') {
+      var praiseItems = (DB.moralItems || []).filter(function (it) {
+        return it.commentType === 'PRAISE' && Number(it.enabled !== undefined ? it.enabled : 1) !== 0;
+      });
+      var cabinetSummary = ['1号教学楼一楼积分柜', '2号教学楼连廊积分柜', '综合楼大厅积分柜'].map(function (cabName) {
+        var inCab = (DB.moralCardInstances || []).filter(function (c) {
+          return c.status === 'USED' && c.recycleState === 'IN_CABINET' && c.cabinetName === cabName;
+        });
+        return {
+          cabinetName: cabName,
+          totalCount: inCab.length,
+          rfidCount: inCab.filter(function (c) { return c.cardMedium === 'RFID_QR'; }).length,
+          paperCount: inCab.filter(function (c) { return c.cardMedium === 'PAPER_QR'; }).length
+        };
+      });
+      return ok({
+        dimensions: DB.moralDimensionTree || [],
+        praiseItems: praiseItems,
+        cabinets: cabinetSummary,
+        totalInCabinet: (DB.moralCardInstances || []).filter(function (c) { return c.status === 'USED' && c.recycleState === 'IN_CABINET'; }).length
+      });
+    }
+    if (p === '/api/scMoralCard/template/page') {
+      recalcMoralCardStats();
+      var tplList = (DB.moralCardTemplates || []).filter(function (t) {
+        if (params.cardTemplateName && String(t.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(t.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.dimensionId) {
+          var did = String(params.dimensionId);
+          if (String(t.firstDimensionId) !== did && String(t.secondDimensionId) !== did && String(t.dimensionId) !== did) return false;
+        }
+        if (params.itemName && String(t.itemName || '').toLowerCase().indexOf(String(params.itemName).trim().toLowerCase()) < 0) return false;
+        return true;
+      });
+      return ok(paginate(tplList, params));
+    }
+    if (p === '/api/scMoralCard/template/save') {
+      recalcMoralCardStats();
+      var tplId = String(b.id || '').trim();
+      var tplName = String(b.cardTemplateName || '').trim();
+      var medium = String(b.cardMedium || 'RFID_QR').trim();
+      if (!tplName) return fail('请输入积分卡名称');
+      if (tplName.length > 12) return fail('积分卡名称不能超过12个字符');
+      if (medium !== 'RFID_QR' && medium !== 'PAPER_QR') return fail('请选择有效的卡片类型');
+      var dupTpl = (DB.moralCardTemplates || []).find(function (t) {
+        return String(t.id) !== tplId && String(t.cardTemplateName).trim() === tplName && String(t.cardMedium) === medium;
+      });
+      if (dupTpl) return fail('同一卡片类型下已存在同名积分卡「' + tplName + '」');
+
+      if (tplId) {
+        var existTpl = (DB.moralCardTemplates || []).find(function (t) { return String(t.id) === tplId; });
+        if (!existTpl) return fail('未找到该积分卡模板');
+        if (Number(existTpl.generatedCount || 0) > 0) {
+          // 已生卡模板仅允许更新备注，保护已印制卡面与防伪参数一致性
+          existTpl.remark = String(b.remark || '').trim().slice(0, 30);
+          persistDB();
+          appendOpLog('德育积分卡', existTpl.cardTemplateName, '修改已生卡积分卡备注信息');
+          return ok(existTpl);
+        }
+      }
+
+      var resolvedDim = resolveMoralDimensionInfo(b.secondDimensionId || b.dimensionId || b.firstDimensionId);
+      if (!resolvedDim.firstDimensionId) return fail('请选择指标维度');
+      var selItem = (DB.moralItems || []).find(function (it) { return String(it.id) === String(b.itemId); });
+      if (!selItem) return fail('请选择指定指标项');
+      var scoreNum = Math.floor(Number(b.scoreValue));
+      if (!Number.isFinite(scoreNum) || scoreNum < 1 || scoreNum > 100) return fail('积分面值须为 1–100 的正整数');
+
+      var mediumLabel = medium === 'RFID_QR' ? 'RFID积分卡' : '二维码纸质卡';
+      if (tplId) {
+        var updTpl = (DB.moralCardTemplates || []).find(function (t) { return String(t.id) === tplId; });
+        Object.assign(updTpl, {
+          cardTemplateName: tplName,
+          cardMedium: medium,
+          cardMediumName: mediumLabel,
+          firstDimensionId: resolvedDim.firstDimensionId,
+          firstDimensionName: resolvedDim.firstDimensionName,
+          secondDimensionId: resolvedDim.secondDimensionId,
+          secondDimensionName: resolvedDim.secondDimensionName,
+          dimensionId: resolvedDim.secondDimensionId || resolvedDim.firstDimensionId,
+          dimensionText: resolvedDim.dimensionText,
+          itemId: String(selItem.id),
+          itemName: selItem.itemName,
+          scoreValue: scoreNum,
+          remark: String(b.remark || '').trim().slice(0, 30)
+        });
+        recalcMoralCardStats();
+        persistDB();
+        appendOpLog('德育积分卡', updTpl.cardTemplateName, '修改积分卡模板（' + mediumLabel + ' · ' + resolvedDim.dimensionText + '/' + selItem.itemName + ' +' + scoreNum + '）');
+        return ok(updTpl);
+      }
+
+      var newTpl = {
+        id: 'TPL-' + nextId().slice(-8),
+        cardTemplateName: tplName,
+        cardMedium: medium,
+        cardMediumName: mediumLabel,
+        cardType: 'PRAISE',
+        cardTypeName: '表扬卡',
+        firstDimensionId: resolvedDim.firstDimensionId,
+        firstDimensionName: resolvedDim.firstDimensionName,
+        secondDimensionId: resolvedDim.secondDimensionId,
+        secondDimensionName: resolvedDim.secondDimensionName,
+        dimensionId: resolvedDim.secondDimensionId || resolvedDim.firstDimensionId,
+        dimensionText: resolvedDim.dimensionText,
+        itemId: String(selItem.id),
+        itemName: selItem.itemName,
+        scoreValue: scoreNum,
+        remark: String(b.remark || '').trim().slice(0, 30),
+        generatedCount: 0,
+        deliveredCount: 0,
+        unusedCount: 0,
+        usedCount: 0,
+        inCabinetCount: 0,
+        voidCount: 0,
+        createdTime: nowStr(),
+        creatorName: (DB.userInfo && DB.userInfo.realName) || '刘婧老师'
+      };
+      DB.moralCardTemplates.unshift(newTpl);
+      recalcMoralCardStats();
+      persistDB();
+      appendOpLog('德育积分卡', newTpl.cardTemplateName, '新建积分卡模板（' + mediumLabel + ' · ' + resolvedDim.dimensionText + '/' + selItem.itemName + ' +' + scoreNum + '）');
+      return ok(newTpl);
+    }
+    if (p.indexOf('/api/scMoralCard/template/delete/') === 0) {
+      recalcMoralCardStats();
+      var delTid = String(tailId || b.id || '');
+      var delTarget = (DB.moralCardTemplates || []).find(function (t) { return String(t.id) === delTid; });
+      if (!delTarget) return fail('未找到该积分卡');
+      if (Number(delTarget.generatedCount || 0) > 0) return fail('该积分卡已生成过制卡批次，无法删除！');
+      DB.moralCardTemplates = DB.moralCardTemplates.filter(function (t) { return String(t.id) !== delTid; });
+      persistDB();
+      appendOpLog('德育积分卡', delTarget.cardTemplateName, '删除未生卡的积分卡模板');
+      return ok(true);
+    }
+    if (p === '/api/scMoralCard/batch/generate') {
+      var genItems = Array.isArray(b.items) ? b.items : [];
+      if (!genItems.length) return fail('请先选择需要生卡的积分卡');
+      var deliveryMode = b.deliveryMode === 'DIRECT_ACTIVE' ? 'DIRECT_ACTIVE' : 'OFFLINE_PACK';
+      var createdBatches = [];
+      for (var gi2 = 0; gi2 < genItems.length; gi2++) {
+        var reqIt = genItems[gi2] || {};
+        var cntNum = Math.floor(Number(reqIt.count));
+        if (!Number.isFinite(cntNum) || cntNum < 1 || cntNum > 5000) {
+          return fail('请填写有效的生卡张数（1–5000 的正整数）');
+        }
+        var gTpl = (DB.moralCardTemplates || []).find(function (t) { return String(t.id) === String(reqIt.templateId); });
+        if (!gTpl) return fail('未找到所选积分卡模板');
+      }
+      var tsNow = nowStr();
+      var dateCompact = tsNow.slice(0, 10).replace(/-/g, '');
+      var actorName = (DB.userInfo && DB.userInfo.realName) || '刘婧老师';
+      genItems.forEach(function (reqIt, idx) {
+        var gTpl = DB.moralCardTemplates.find(function (t) { return String(t.id) === String(reqIt.templateId); });
+        var cntNum = Math.floor(Number(reqIt.count));
+        var batchNo = 'MK' + dateCompact + String(DB.moralCardBatches.length + 1 + idx).padStart(3, '0');
+        var isDirect = (deliveryMode === 'DIRECT_ACTIVE');
+        var batchCards = createMoralCardInstancesForBatch(gTpl, batchNo, cntNum, isDirect ? 'UNUSED' : 'PENDING_DELIVERY', tsNow);
+        var firstNo = batchCards[0].cardNo;
+        var lastNo = batchCards[batchCards.length - 1].cardNo;
+        var newBatch = {
+          id: 'BAT-' + nextId().slice(-8) + idx,
+          batchNo: batchNo,
+          templateId: gTpl.id,
+          cardTemplateName: gTpl.cardTemplateName,
+          cardMedium: gTpl.cardMedium,
+          cardMediumName: gTpl.cardMediumName,
+          firstDimensionName: gTpl.firstDimensionName,
+          secondDimensionName: gTpl.secondDimensionName,
+          dimensionText: gTpl.dimensionText,
+          itemId: gTpl.itemId,
+          itemName: gTpl.itemName,
+          scoreValue: gTpl.scoreValue,
+          generatedCount: cntNum,
+          cardNoRange: cntNum === 1 ? firstNo : (firstNo + ' ~ ' + lastNo),
+          deliveryMode: isDirect ? '线下自印/即刻启用' : '线下打包制卡',
+          batchStatus: isDirect ? 'DELIVERED' : 'PENDING_MAKE',
+          batchStatusName: isDirect ? '已交付可用' : '待线下制卡',
+          createdTime: tsNow,
+          deliveredTime: isDirect ? tsNow : '',
+          operatorName: actorName,
+          remark: String(b.remark || '').trim()
+        };
+        DB.moralCardBatches.unshift(newBatch);
+        createdBatches.push(newBatch);
+      });
+      recalcMoralCardStats();
+      persistDB();
+      appendOpLog('德育积分卡', createdBatches.map(function (x) { return x.batchNo; }).join('、'), '生成积分卡批次（共 ' + createdBatches.length + ' 批，模式：' + (deliveryMode === 'DIRECT_ACTIVE' ? '即刻启用' : '线下打包制卡') + '）');
+      return ok(createdBatches);
+    }
+    if (p === '/api/scMoralCard/batch/page') {
+      var bList = (DB.moralCardBatches || []).filter(function (bt) {
+        if (params.batchNo && String(bt.batchNo || '').toLowerCase().indexOf(String(params.batchNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardTemplateName && String(bt.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(bt.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.batchStatus && String(bt.batchStatus) !== String(params.batchStatus)) return false;
+        if (params.startDate && String(bt.createdTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return false;
+        if (params.endDate && String(bt.createdTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return false;
+        return true;
+      });
+      return ok(paginate(bList, params));
+    }
+    if (p === '/api/scMoralCard/batch/confirmDeliver') {
+      var cbTarget = (DB.moralCardBatches || []).find(function (bt) { return String(bt.id) === String(b.id) || String(bt.batchNo) === String(b.batchNo); });
+      if (!cbTarget) return fail('未找到该生卡批次');
+      if (cbTarget.batchStatus === 'CANCELED') return fail('已取消的批次不可确认交付');
+      cbTarget.batchStatus = 'DELIVERED';
+      cbTarget.batchStatusName = '已交付可用';
+      cbTarget.deliveredTime = nowStr();
+      var actCnt = 0;
+      (DB.moralCardInstances || []).forEach(function (c) {
+        if (c.batchNo === cbTarget.batchNo && c.status === 'PENDING_DELIVERY') {
+          c.status = 'UNUSED';
+          c.statusName = '待使用';
+          actCnt++;
+        }
+      });
+      recalcMoralCardStats();
+      persistDB();
+      appendOpLog('德育积分卡', cbTarget.batchNo, '确认线下制卡交付并激活 ' + actCnt + ' 张卡片为待使用');
+      return ok(cbTarget);
+    }
+    if (p === '/api/scMoralCard/batch/cancel') {
+      var ccTarget = (DB.moralCardBatches || []).find(function (bt) { return String(bt.id) === String(b.id) || String(bt.batchNo) === String(b.batchNo); });
+      if (!ccTarget) return fail('未找到该生卡批次');
+      if (ccTarget.batchStatus !== 'PENDING_MAKE') return fail('仅“待线下制卡”状态的批次允许取消');
+      ccTarget.batchStatus = 'CANCELED';
+      ccTarget.batchStatusName = '已取消';
+      DB.moralCardInstances = (DB.moralCardInstances || []).filter(function (c) { return c.batchNo !== ccTarget.batchNo; });
+      recalcMoralCardStats();
+      persistDB();
+      appendOpLog('德育积分卡', ccTarget.batchNo, '取消未制作生卡批次并释放预生成卡号');
+      return ok(ccTarget);
+    }
+    if (p.indexOf('/api/scMoralCard/batch/delete/') === 0) {
+      var dbTarget = (DB.moralCardBatches || []).find(function (bt) { return String(bt.id) === String(tailId || b.id); });
+      if (!dbTarget) return fail('未找到该生卡批次');
+      if (dbTarget.batchStatus !== 'CANCELED') return fail('仅已取消的批次记录支持删除');
+      DB.moralCardBatches = DB.moralCardBatches.filter(function (bt) { return String(bt.id) !== String(dbTarget.id); });
+      persistDB();
+      appendOpLog('德育积分卡', dbTarget.batchNo, '删除已取消的生卡批次记录');
+      return ok(true);
+    }
+    if (p.indexOf('/api/scMoralCard/batch/exportPack/') === 0) {
+      var expBid = String(tailId || q.id || '');
+      var expBatch = (DB.moralCardBatches || []).find(function (bt) { return String(bt.id) === expBid || String(bt.batchNo) === expBid; });
+      var packCards = (DB.moralCardInstances || []).filter(function (c) { return !expBatch || c.batchNo === expBatch.batchNo; });
+      var csvRows = [
+        '\uFEFF批次编号,卡面印刷卡号,卡片类型,积分卡名称,一级维度,二级维度,指标项,积分面值,唯一防伪标识(cardUid),防伪签名码(secToken),二维码扫码完整Payload(JSON)'
+      ];
+      packCards.forEach(function (c) {
+        var qrJson = JSON.stringify(buildMoralCardQrPayload(c)).replace(/"/g, '""');
+        csvRows.push([
+          c.batchNo,
+          c.cardNo,
+          c.cardMediumName,
+          c.cardTemplateName,
+          c.firstDimensionName,
+          c.secondDimensionName,
+          c.itemName,
+          '+' + c.scoreValue,
+          c.cardUid,
+          c.secToken,
+          '"' + qrJson + '"'
+        ].join(','));
+      });
+      var csvBlob = new Blob([csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      return { status: 200, body: '', blob: csvBlob, contentType: 'text/csv;charset=utf-8' };
+    }
+    if (p === '/api/scMoralCard/instance/page') {
+      recalcMoralCardStats();
+      var baseCards = (DB.moralCardInstances || []).filter(function (c) {
+        if (params.onlyDelivered !== false && params.onlyDelivered !== 'false' && !params.batchNo && c.status === 'PENDING_DELIVERY') return false;
+        if (params.templateId && String(c.templateId) !== String(params.templateId)) return false;
+        if (params.batchNo && String(c.batchNo) !== String(params.batchNo)) return false;
+        return true;
+      });
+      var summary = {
+        deliveredTotal: baseCards.filter(function (c) { return c.status !== 'PENDING_DELIVERY'; }).length,
+        unusedTotal: baseCards.filter(function (c) { return c.status === 'UNUSED'; }).length,
+        usedTotal: baseCards.filter(function (c) { return c.status === 'USED'; }).length,
+        inCabinetTotal: baseCards.filter(function (c) { return c.status === 'USED' && c.recycleState === 'IN_CABINET'; }).length,
+        voidTotal: baseCards.filter(function (c) { return c.status === 'VOID'; }).length
+      };
+      var filteredCards = baseCards.filter(function (c) {
+        if (params.cardNo && String(c.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(c.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.status && String(c.status) !== String(params.status)) return false;
+        if (params.recycleState && String(c.recycleState) !== String(params.recycleState)) return false;
+        if (params.startDate && String(c.createdTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return false;
+        if (params.endDate && String(c.createdTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return false;
+        return true;
+      });
+      var pg = paginate(filteredCards, params);
+      pg.summary = summary;
+      return ok(pg);
+    }
+    if (p.indexOf('/api/scMoralCard/instance/qrcode/') === 0) {
+      var qKey = decodeURIComponent(p.replace('/api/scMoralCard/instance/qrcode/', '').split('?')[0]);
+      var cardInst = (DB.moralCardInstances || []).find(function (c) {
+        return String(c.id) === qKey || String(c.cardNo) === qKey || String(c.cardUid) === qKey;
+      });
+      if (!cardInst) return fail('未找到该积分卡号');
+      var payloadObj = buildMoralCardQrPayload(cardInst);
+      var payloadJson = JSON.stringify(payloadObj);
+      var svgDataUrl = (window.__ZXHQrCode && window.__ZXHQrCode.toSvgDataUrl)
+        ? window.__ZXHQrCode.toSvgDataUrl(payloadJson, 3)
+        : PLACEHOLDER;
+      return ok({
+        card: cardInst,
+        qrPayload: payloadObj,
+        qrPayloadPretty: JSON.stringify(payloadObj, null, 2),
+        qrPayloadRaw: payloadJson,
+        qrSvgDataUrl: svgDataUrl
+      });
+    }
+    if (p === '/api/scMoralCard/usage/page') {
+      var uList = (DB.moralCardUsageRecords || []).filter(function (u) {
+        if (params.gradeId && String(u.gradeId) !== String(params.gradeId)) return false;
+        if (params.classId && String(u.classId) !== String(params.classId)) return false;
+        if (params.studentName && String(u.studentName || '').toLowerCase().indexOf(String(params.studentName).trim().toLowerCase()) < 0) return false;
+        if (params.cardNo && String(u.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(u.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.verifyChannel && String(u.verifyChannel) !== String(params.verifyChannel)) return false;
+        if (params.dimensionId) {
+          var udid = String(params.dimensionId);
+          if (String(u.firstDimensionId) !== udid && String(u.secondDimensionId) !== udid) return false;
+        }
+        if (params.startDate && String(u.usedTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return false;
+        if (params.endDate && String(u.usedTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return false;
+        return true;
+      });
+      return ok(paginate(uList, params));
+    }
+    if (p === '/api/scMoralCard/usage/export') {
+      var expList = (DB.moralCardUsageRecords || []).filter(function (u) {
+        if (params.gradeId && String(u.gradeId) !== String(params.gradeId)) return false;
+        if (params.classId && String(u.classId) !== String(params.classId)) return false;
+        if (params.studentName && String(u.studentName || '').toLowerCase().indexOf(String(params.studentName).trim().toLowerCase()) < 0) return false;
+        if (params.cardNo && String(u.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(u.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.verifyChannel && String(u.verifyChannel) !== String(params.verifyChannel)) return false;
+        if (params.dimensionId) {
+          var edid = String(params.dimensionId);
+          if (String(u.firstDimensionId) !== edid && String(u.secondDimensionId) !== edid) return false;
+        }
+        if (params.startDate && String(u.usedTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return false;
+        if (params.endDate && String(u.usedTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return false;
+        return true;
+      });
+      var uCsv = ['\uFEFF学生姓名,年级-班级,积分卡名称,卡片类型,卡号,指标维度,指标项,获得积分,发卡/关联老师,核销方式与终端,循环轮次,使用时间'];
+      expList.forEach(function (u) {
+        uCsv.push([
+          u.studentName,
+          u.gradeClassText || ((u.gradeName || '') + (u.className || '')),
+          u.cardTemplateName,
+          u.cardMediumName,
+          u.cardNo,
+          u.dimensionText,
+          u.itemName,
+          '+' + u.scoreValue,
+          u.teacherName || '--',
+          (u.verifyChannelName || '') + ' · ' + (u.terminalName || ''),
+          '第' + (u.cycleNo || 1) + '轮',
+          u.usedTime
+        ].map(function (cell) { return '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"'; }).join(','));
+      });
+      return { status: 200, body: '', blob: new Blob([uCsv.join('\r\n')], { type: 'text/csv;charset=utf-8' }), contentType: 'text/csv;charset=utf-8' };
+    }
+    if (p === '/api/scMoralCard/cabinet/pendingList') {
+      var cabFilter = String(params.cabinetName || '').trim();
+      var medFilter = String(params.cardMedium || '').trim();
+      var pendCards = (DB.moralCardInstances || []).filter(function (c) {
+        if (c.status !== 'USED' || c.recycleState !== 'IN_CABINET') return false;
+        if (cabFilter && c.cabinetName !== cabFilter) return false;
+        if (medFilter && c.cardMedium !== medFilter) return false;
+        return true;
+      });
+      return ok({
+        list: pendCards,
+        total: pendCards.length,
+        rfidCount: pendCards.filter(function (c) { return c.cardMedium === 'RFID_QR'; }).length,
+        paperCount: pendCards.filter(function (c) { return c.cardMedium === 'PAPER_QR'; }).length
+      });
+    }
+    if (p === '/api/scMoralCard/reset/execute') {
+      // 支持按 cardNos / cardIds / templateIds / cabinetName 执行回收确认重置
+      var targetCards = [];
+      if (Array.isArray(b.cardNos) && b.cardNos.length) {
+        var noSet = {};
+        b.cardNos.forEach(function (n) { noSet[String(n).trim().toUpperCase()] = true; });
+        targetCards = (DB.moralCardInstances || []).filter(function (c) { return c.status === 'USED' && noSet[String(c.cardNo).toUpperCase()]; });
+      } else if (Array.isArray(b.templateIds) && b.templateIds.length) {
+        var tSet = {};
+        b.templateIds.forEach(function (tid) { tSet[String(tid)] = true; });
+        targetCards = (DB.moralCardInstances || []).filter(function (c) { return c.status === 'USED' && tSet[String(c.templateId)]; });
+      } else if (b.cabinetName) {
+        targetCards = (DB.moralCardInstances || []).filter(function (c) {
+          return c.status === 'USED' && c.recycleState === 'IN_CABINET' && (b.cabinetName === 'ALL' || c.cabinetName === b.cabinetName);
+        });
+      }
+      if (!targetCards.length) return fail('所选范围内暂无处于“已使用”状态可重置的积分卡');
+      var resetMode = String(b.resetMode || 'CABINET_CLEAR');
+      var resetModeMap = {
+        CABINET_CLEAR: '积分柜开箱清点重置',
+        MANUAL_RECYCLE: '后台核验回收重置',
+        BATCH_TEMPLATE: '按卡模板批量回收重置'
+      };
+      var resetModeName = resetModeMap[resetMode] || '后台核验回收重置';
+      var resetBatchNo = 'RS' + nowStr().slice(0, 10).replace(/-/g, '') + String((DB.moralCardResetRecords || []).length + 1).padStart(3, '0');
+      var opActor = (DB.userInfo && DB.userInfo.realName) || '刘婧老师';
+      var rTime = nowStr();
+      targetCards.forEach(function (c) {
+        var prevStu = c.lastStudentName ? (c.lastStudentName + '（' + (c.lastGradeName || '') + (c.lastClassName || '') + '）') : '--';
+        var prevCab = c.cabinetName || (c.recycleState === 'IN_CABINET' ? '1号教学楼一楼积分柜' : '人工交回德育处');
+        c.status = 'UNUSED';
+        c.statusName = '待使用';
+        c.recycleState = 'NONE';
+        c.cabinetName = '';
+        c.cycleCount = (Number(c.cycleCount || 1) || 1) + 1;
+        // 每次重置同步轮换防伪动态校验轮次签名，旧轮次截图即便重扫也无法跨轮次盗刷
+        c.secToken = makeMoralSecToken(c.cardUid, c.cardNo, c.cycleCount);
+        DB.moralCardResetRecords.unshift({
+          id: 'RST-' + nextId() + Math.floor(Math.random() * 90 + 10),
+          resetBatchNo: resetBatchNo,
+          cardNo: c.cardNo,
+          cardUid: c.cardUid,
+          templateId: c.templateId,
+          cardTemplateName: c.cardTemplateName,
+          cardMedium: c.cardMedium,
+          cardMediumName: c.cardMediumName,
+          scoreValue: c.scoreValue,
+          lastUsedStudentText: prevStu,
+          recycleSource: prevCab,
+          resetMode: resetMode,
+          resetModeName: resetModeName,
+          nextCycleNo: c.cycleCount,
+          resetTime: rTime,
+          operatorName: opActor
+        });
+      });
+      recalcMoralCardStats();
+      persistDB();
+      appendOpLog('德育积分卡', resetBatchNo, resetModeName + ' ' + targetCards.length + ' 张积分卡，恢复为待使用状态');
+      return ok({ resetCount: targetCards.length, resetBatchNo: resetBatchNo });
+    }
+    if (p === '/api/scMoralCard/reset/page') {
+      var rsList = (DB.moralCardResetRecords || []).filter(function (r) {
+        if (params.cardNo && String(r.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardTemplateName && String(r.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(r.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.resetMode && String(r.resetMode) !== String(params.resetMode)) return false;
+        if (params.startDate && String(r.resetTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return false;
+        if (params.endDate && String(r.resetTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return false;
+        return true;
+      });
+      return ok(paginate(rsList, params));
+    }
+    if (p === '/api/scMoralCard/void/execute') {
+      var rawNos = Array.isArray(b.cardNos) ? b.cardNos : String(b.cardNoInput || '').split(/[\s,，;；]+/).filter(Boolean);
+      var noLookup = {};
+      rawNos.forEach(function (n) { noLookup[String(n).trim().toUpperCase()] = true; });
+      if (!Object.keys(noLookup).length) return fail('请选择或输入需要作废的积分卡号');
+      var reasonCode = String(b.voidReasonCode || 'MISOPERATION');
+      var VOID_REASON_META = {
+        MISOPERATION: { label: '误操作/批次暂封', recoverable: true },
+        LOST_TEMP: { label: '疑似遗失临时挂失', recoverable: true },
+        PAPER_DAMAGED: { label: '纸卡破损/二维码污损', recoverable: false },
+        CHIP_DAMAGED: { label: 'RFID芯片物理损坏', recoverable: false },
+        LEAK_DESTROY: { label: '卡码泄露安全销毁', recoverable: false }
+      };
+      var rMeta = VOID_REASON_META[reasonCode] || VOID_REASON_META.MISOPERATION;
+      var allowInCabinetDamaged = Boolean(b.fromCabinetInspection);
+      var hitCards = (DB.moralCardInstances || []).filter(function (c) {
+        return noLookup[String(c.cardNo).toUpperCase()];
+      });
+      if (!hitCards.length) return fail('未匹配到对应的已生效积分卡号');
+      var eligibleVoid = hitCards.filter(function (c) {
+        if (c.status === 'UNUSED') return true;
+        if (allowInCabinetDamaged && c.status === 'USED' && c.recycleState === 'IN_CABINET') return true;
+        return false;
+      });
+      if (!eligibleVoid.length) {
+        return fail('仅“待使用”状态（或积分柜清点发现破损的在柜回收卡）支持作废；已核销未回收或已作废卡片不可重复作废');
+      }
+      var vTime = nowStr();
+      var vActor = (DB.userInfo && DB.userInfo.realName) || '刘婧老师';
+      eligibleVoid.forEach(function (c) {
+        var prevStLabel = c.status === 'USED' ? '在柜已回收（清点剔除）' : '待使用';
+        c.status = 'VOID';
+        c.statusName = '已作废';
+        c.recycleState = 'NONE';
+        c.cabinetName = '';
+        c.voidReason = rMeta.label;
+        c.voidRecoverable = rMeta.recoverable;
+        DB.moralCardVoidRecords.unshift({
+          id: 'VOID-' + nextId() + Math.floor(Math.random() * 90 + 10),
+          cardNo: c.cardNo,
+          cardUid: c.cardUid,
+          templateId: c.templateId,
+          cardTemplateName: c.cardTemplateName,
+          cardMedium: c.cardMedium,
+          cardMediumName: c.cardMediumName,
+          scoreValue: c.scoreValue,
+          prevStatusName: prevStLabel,
+          voidReasonCode: reasonCode,
+          voidReasonName: rMeta.label,
+          recoverable: rMeta.recoverable,
+          recoverableText: rMeta.recoverable ? '可恢复' : '永久报废（不可恢复）',
+          voidStatus: 'VOIDED',
+          voidStatusName: '已作废',
+          voidTime: vTime,
+          operatorName: vActor,
+          restoreTime: '',
+          restoreOperator: '',
+          remark: String(b.remark || '').trim()
+        });
+      });
+      recalcMoralCardStats();
+      persistDB();
+      appendOpLog('德育积分卡', eligibleVoid.map(function (c) { return c.cardNo; }).slice(0, 3).join('、'), '作废 ' + eligibleVoid.length + ' 张积分卡（原因：' + rMeta.label + '，' + (rMeta.recoverable ? '支持后续恢复使用' : '永久报废不可恢复') + '）');
+      return ok({ voidCount: eligibleVoid.length });
+    }
+    if (p === '/api/scMoralCard/void/restore') {
+      var resNos = Array.isArray(b.cardNos) ? b.cardNos : (b.cardNo ? [b.cardNo] : []);
+      var resMap = {};
+      resNos.forEach(function (n) { resMap[String(n).trim().toUpperCase()] = true; });
+      if (!Object.keys(resMap).length) return fail('请选择需要恢复使用的作废卡');
+      var voidRecs = (DB.moralCardVoidRecords || []).filter(function (vr) {
+        return vr.voidStatus === 'VOIDED' && resMap[String(vr.cardNo).toUpperCase()];
+      });
+      if (!voidRecs.length) return fail('未找到处于“已作废”状态的记录');
+      var nonRec = voidRecs.filter(function (vr) { return !vr.recoverable; });
+      if (nonRec.length && voidRecs.length === nonRec.length) {
+        return fail('所选卡片属于“' + nonRec[0].voidReasonName + '”，为永久报废卡，不可恢复使用！');
+      }
+      var restoreTargets = voidRecs.filter(function (vr) { return vr.recoverable; });
+      var rsTime = nowStr();
+      var rsActor = (DB.userInfo && DB.userInfo.realName) || '刘婧老师';
+      restoreTargets.forEach(function (vr) {
+        vr.voidStatus = 'RESTORED';
+        vr.voidStatusName = '已恢复使用';
+        vr.restoreTime = rsTime;
+        vr.restoreOperator = rsActor;
+        var inst = (DB.moralCardInstances || []).find(function (c) { return String(c.cardNo).toUpperCase() === String(vr.cardNo).toUpperCase(); });
+        if (inst && inst.status === 'VOID') {
+          inst.status = 'UNUSED';
+          inst.statusName = '待使用';
+          inst.voidReason = '';
+        }
+      });
+      recalcMoralCardStats();
+      persistDB();
+      appendOpLog('德育积分卡', restoreTargets.map(function (x) { return x.cardNo; }).slice(0, 3).join('、'), '恢复 ' + restoreTargets.length + ' 张可恢复作废卡为待使用状态');
+      return ok({ restoredCount: restoreTargets.length, skippedPermanentCount: nonRec.length });
+    }
+    if (p === '/api/scMoralCard/void/page') {
+      var vdList = (DB.moralCardVoidRecords || []).filter(function (v) {
+        if (params.cardNo && String(v.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardTemplateName && String(v.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(v.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.voidReasonCode && String(v.voidReasonCode) !== String(params.voidReasonCode)) return false;
+        if (params.recoverable !== undefined && params.recoverable !== '' && String(Boolean(v.recoverable)) !== String(params.recoverable)) return false;
+        if (params.voidStatus && String(v.voidStatus) !== String(params.voidStatus)) return false;
+        if (params.startDate && String(v.voidTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return false;
+        if (params.endDate && String(v.voidTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return false;
+        return true;
+      });
+      return ok(paginate(vdList, params));
+    }
+    if (p === '/api/scMoralCard/simulateCabinetRedeem') {
+      var simRes = simulateCabinetRedeemCard(b);
+      if (!simRes.ok) return fail(simRes.message);
+      return ok(simRes.data);
+    }
+
     // ===== 10. 系统设置（角色 / 用户 / 值周教师 / 公众号推送 / 学年管理） =====
     if (p === '/api/sys/role/rolePage') {
       var rl = filterList(DB.roles, params, [{ param: 'roleName', field: 'roleName', type: 'like' }]);
@@ -3355,6 +4704,13 @@
     localStorage.setItem('accountFlag', 'true');
     if (D.asyncMenu && Object.keys(D.asyncMenu).length) {
       D.asyncMenu.DismissalSettings = true;
+      D.asyncMenu.MoralPointCard = true;
+      D.asyncMenu.MoralCardManage = true;
+      D.asyncMenu.MoralCardDetail = true;
+      D.asyncMenu.MoralCardGenerate = true;
+      D.asyncMenu.MoralCardUsage = true;
+      D.asyncMenu.MoralCardReset = true;
+      D.asyncMenu.MoralCardVoid = true;
       localStorage.setItem('asyncMenu', JSON.stringify(D.asyncMenu));
     }
   } catch (e) {}
@@ -3819,6 +5175,33 @@
       }
       persistDB();
       try { window.dispatchEvent(new CustomEvent('zxh-pickup-exit-refresh', { detail: { scenario: scenario, message: msg } })); } catch (e) {}
+      return msg;
+    },
+    simulateMoralCardScenario: function (scenario) {
+      ensurePhase2MoralCardData();
+      var msg = '';
+      if (scenario === 'reset_demo') {
+        buildDefaultPhase2MoralCardSeed();
+        persistDB();
+        msg = '已恢复德育积分卡全链路默认演示数据（含RFID积分卡、二维码纸质卡、待交付制卡包、积分柜在柜待重置卡及分级作废卡）';
+      } else if (scenario === 'redeem_rfid') {
+        var r1 = simulateCabinetRedeemCard({ cardMedium: 'RFID_QR' });
+        if (!r1.ok) {
+          msg = r1.message;
+        } else {
+          var d1 = r1.data;
+          msg = '已模拟积分柜刷RFID核销：' + d1.studentName + '（' + d1.gradeClassText + '）在「' + d1.terminalName + '」核销【' + d1.cardTemplateName + ' · ' + d1.cardNo + '】获得 +' + d1.scoreValue + ' 分，卡片已自动吞卡入仓待清点重置，并已同步写入德育评价记录';
+        }
+      } else if (scenario === 'redeem_paper') {
+        var r2 = simulateCabinetRedeemCard({ cardMedium: 'PAPER_QR' });
+        if (!r2.ok) {
+          msg = r2.message;
+        } else {
+          var d2 = r2.data;
+          msg = '已模拟积分柜扫纸质卡核销：' + d2.studentName + '（' + d2.gradeClassText + '）在「' + d2.terminalName + '」扫码核销【' + d2.cardTemplateName + ' · ' + d2.cardNo + '】获得 +' + d2.scoreValue + ' 分，纸卡已投递回收箱待清点（完好可重置复用/折损可转报废）';
+        }
+      }
+      try { window.dispatchEvent(new CustomEvent('zxh-moral-card-refresh', { detail: { scenario: scenario, message: msg } })); } catch (e) {}
       return msg;
     },
     downloadDemoImportXlsx: function () {

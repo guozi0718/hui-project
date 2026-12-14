@@ -32,6 +32,11 @@
     'morality-records': '/commentRecord',
     'morality-reports': '/qualityRecord',
     'morality-items': '/commentManagement',
+    'moral-card-manage': '/moralCardManage',
+    'moral-card-generate': '/moralCardGenerate',
+    'moral-card-usage': '/moralCardUsage',
+    'moral-card-reset': '/moralCardReset',
+    'moral-card-void': '/moralCardVoid',
     'class-summary': '/classEvaluationOverview',
     'class-records': '/classEvaluationRecord',
     'inspection-items': '/checkManagement',
@@ -71,7 +76,7 @@
         _routerHooked = true;
         r.afterEach(function (to) {
           if (to && to.path && to.path !== '/') {
-            try { history.replaceState(history.state || {}, '', '#' + to.path); } catch (e) {}
+            try { history.replaceState(history.state || {}, '', '#' + (to.fullPath || to.path)); } catch (e) {}
           }
           setTimeout(function () {
             syncRouteOverlay();
@@ -205,6 +210,12 @@
   window.__zxhSimExitScenario = function (kind) {
     if (window.__SchoolMockDB && typeof window.__SchoolMockDB.simulateExitScenario === 'function') {
       var msg = window.__SchoolMockDB.simulateExitScenario(kind);
+      if (msg) showToast(msg);
+    }
+  };
+  window.__zxhSimMoralCardScenario = function (kind) {
+    if (window.__SchoolMockDB && typeof window.__SchoolMockDB.simulateMoralCardScenario === 'function') {
+      var msg = window.__SchoolMockDB.simulateMoralCardScenario(kind);
       if (msg) showToast(msg);
     }
   };
@@ -445,6 +456,55 @@
         t: '学生管理（第二期）',
         d: '【与班级管理双向同源 & 六大流转动作入学级全局一致（第二期优化）】\n• 学段内恒定：禁止修改归属学年；入学级在同一学段（五年制/六年制小学、初中、高中）内为固定值。在读「转班/批量转班」（同学段含跳级）、「毕业」按钮、「离校/批量离校」按钮、「毕业学生 → 还原」（同学段）、「离校学生 → 还原」（同学段）及「班级管理 → 升班与毕业」（同学段升班/留级/毕业）一律不重算，严格保持原入学级不变（在读行「修改」按钮支持修正入学级）。\n• 跨学段自动重算：每次发生跨学段（「班级管理 → 升班与毕业」跨学段升班、「学生管理 → 转班/批量转班」跨学段转班、「毕业学生 / 离校学生 → 还原」选跨学段年级）时，统一按「当前/目标学年起始年份 - (新学段内年级序号 - 1)」自动重算新入学级并实时联动更新「班级管理」人数与「学籍变动记录」。\n【新增学生与家长添加防重校验】支持同生家长手机号防重、同名同班同学年重复确认弹窗、家长管理添加手机号防重。\n【批量导入学生信息】模板与错误数据均已拆分为独立的「年级」（B 列）与「班级」（C 列）两列。',
         acts: '<button type="button" onclick="window.__zxhDownloadDemoImportXlsx()">下载含异常演示表.xlsx</button>'
+      };
+    }
+    if (/(^|\/)moralCard(Manage|Detail|Generate|Usage|Reset|Void)$/.test(h)) {
+      var moralActBtns = '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'redeem_rfid\')">模拟：积分柜刷RFID卡吞卡核销</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'redeem_paper\')">模拟：积分柜扫纸质卡投箱核销</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认积分卡演示数据</button>';
+      if (/(^|\/)moralCardDetail$/.test(h)) {
+        return {
+          key: 'moralCardDetail',
+          t: '德育积分卡 · 卡号明细（第二期）',
+          d: '【真实可扫二维码与防伪唯一性】\n• 点击操作列「二维码」可查看并下载真实可扫的 ISO 二维码 SVG：扫码直接读取卡类型、卡名称、一级/二级指标维度、指标项、积分面值、卡面卡号及关键防伪唯一信息（cardUid + 动态轮次签名 secToken）。\n• 不以卡面卡号做唯一性：卡面印有明文卡号仅用于人工检索，系统底层以卡面不印明文的「唯一标识 cardUid + 随每次重置自动轮换的 secToken」联合校验唯一性。\n【明细处置】支持对单张或批量卡片执行回收重置、分级作废与可恢复卡恢复使用。',
+          acts: moralActBtns
+        };
+      }
+      if (/(^|\/)moralCardGenerate$/.test(h)) {
+        return {
+          key: 'moralCardGenerate',
+          t: '德育积分卡 · 生卡记录（第二期）',
+          d: '【线下打包模式（无线上付费入口）】\n• 学校端生卡不设任何付费入口，支持「提交线下打包制卡」与「线下自印即刻启用」两种交付方式。\n• 支持点击「导出制卡数据包」下载含卡面印刷卡号、唯一防伪主键（cardUid）、轮次防伪签名（secToken）及完整二维码载荷的 CSV 数据包供线下印制/写卡；实体卡交付后点击「确认交付启用」即可整批激活为“待使用”状态。',
+          acts: moralActBtns
+        };
+      }
+      if (/(^|\/)moralCardUsage$/.test(h)) {
+        return {
+          key: 'moralCardUsage',
+          t: '德育积分卡 · 使用记录（第二期）',
+          d: '【核销留痕与评价记录实时联动】\n• 完整记录学生通过积分柜刷 RFID 卡（自动吞卡入仓）或扫二维码纸质卡（投递回收箱）的核销明细（含关联老师、核销终端、循环轮次、获得积分），支持多维筛选与 CSV 导出。\n• 点击下方模拟按钮触发核销后，记录自动同步写入「德育评价 → 评价记录」。',
+          acts: moralActBtns
+        };
+      }
+      if (/(^|\/)moralCardReset$/.test(h)) {
+        return {
+          key: 'moralCardReset',
+          t: '德育积分卡 · 重置记录（第二期）',
+          d: '【积分柜双卡兼容回收清点与重置】\n• 点击左上角「积分柜回收清点重置」：集中清点各积分柜内「RFID自动吞卡仓」与「纸卡回收箱」中的已核销卡片。\n• 完好卡片勾选后一键重置为“待使用”（循环轮次 +1，自动轮换新一轮防伪签名 secToken，彻底杜绝旧码照片重扫）；发现折损污损的纸卡或坏损芯片卡可直接一键转为“永久报废（不可恢复）”。',
+          acts: moralActBtns
+        };
+      }
+      if (/(^|\/)moralCardVoid$/.test(h)) {
+        return {
+          key: 'moralCardVoid',
+          t: '德育积分卡 · 作废记录（第二期）',
+          d: '【分级作废与恢复使用规则】\n• 可恢复作废（「误操作/批次暂封」「疑似遗失临时挂失」）：冻结期间禁止扫码核销，找回或核实后支持点击「恢复使用 / 批量恢复使用」回归“待使用”状态。\n• 永久报废不可恢复（「纸卡破损/二维码污损」「RFID芯片物理损坏」「卡码泄露安全销毁」）：物理损毁或防伪码外泄，系统永久锁定禁止恢复。',
+          acts: moralActBtns
+        };
+      }
+      return {
+        key: 'moralCardManage',
+        t: '德育积分卡 · 卡片管理（第二期）',
+        d: '【双卡形态作卡与生卡（线下打包模式）】\n• 支持新建/管理「RFID积分卡（芯片+卡面二维码）」与「二维码纸质卡（纯二维码纸片卡）」，指标维度与表扬指标项实时联动「评价项管理」。\n• 学校端暂不设付费入口，采用线下打包制卡模式；点击已生效/待使用/已使用/已作废张数或「卡号明细」可钻取查看每张卡的真实可扫防伪二维码。',
+        acts: moralActBtns
       };
     }
     return {

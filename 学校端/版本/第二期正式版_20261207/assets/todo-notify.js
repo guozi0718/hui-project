@@ -661,9 +661,8 @@
           fdKv('联系电话', esc(ticket.owner?.phone || '13800138211')) +
           fdKv('关联学生', esc(studentVal)) +
           `<div class="zxh-fd-sec-t">反馈内容</div>` +
-          fdKv('反馈编号', `<span class="zxh-fd-mono">${esc(codeText)}</span>` + (codeText ? `<button type="button" class="zxh-fd-copy" data-fb-copy="${esc(codeText)}" title="复制" aria-label="复制">${ICONS.copy}</button>` : '')) +
           fdKv('反馈类型', esc(typeText)) +
-          fdKv('状态', statusTagHtml) +
+          fdKv('反馈编号', `<span class="zxh-fd-mono">${esc(codeText)}</span>` + (codeText ? `<button type="button" class="zxh-fd-copy" data-fb-copy="${esc(codeText)}" title="复制" aria-label="复制">${ICONS.copy}</button>` : '')) +
           `<div class="zxh-fb-thread">${threadHtml}</div>` +
         `</div>`;
 

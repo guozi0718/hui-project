@@ -1,6 +1,57 @@
+export const PRODUCT_TYPES = ['智能校徽类', '德育积分卡类'];
+
+export const CATEGORIES_BY_TYPE = {
+  智能校徽类: ['有源', '无源'],
+  德育积分卡类: ['RFID积分卡', '二维码积分卡'],
+};
+
+export function inferProductType(category, explicitType = '') {
+  if (PRODUCT_TYPES.includes(explicitType)) return explicitType;
+  if (CATEGORIES_BY_TYPE['德育积分卡类'].includes(category)) return '德育积分卡类';
+  return '智能校徽类';
+}
+
+export const INITIAL_MORAL_CARD_MODELS = [
+  {
+    id: 'product-mc-rfid-1',
+    productType: '德育积分卡类',
+    modelCode: 'MC-RFID-01',
+    modelName: 'RFID标准积分卡',
+    category: 'RFID积分卡',
+    versionSpec: '13.56MHz · CR80标准卡(85.5×54mm)',
+    supplyPrice: '3.50',
+    maxPrice: '10.00',
+    status: '启用',
+    remark: '高频RFID感应德育点评积分卡，支持电子班牌及读卡终端刷卡加分',
+    referenced: true,
+    createdAt: '2026-11-01 09:30',
+    createdBy: '范越',
+    updatedAt: '2026-12-01 10:15',
+    updatedBy: '范越',
+  },
+  {
+    id: 'product-mc-qr-1',
+    productType: '德育积分卡类',
+    modelCode: 'MC-QR-01',
+    modelName: '二维码标准积分卡',
+    category: '二维码积分卡',
+    versionSpec: '双面覆膜 · CR80标准卡(85.5×54mm)',
+    supplyPrice: '1.20',
+    maxPrice: '5.00',
+    status: '启用',
+    remark: '专属二维码德育点评积分卡，支持教师端扫码即时发放成长值',
+    referenced: true,
+    createdAt: '2026-11-02 11:00',
+    createdBy: '范越',
+    updatedAt: '2026-12-02 14:10',
+    updatedBy: '范越',
+  },
+];
+
 export const INITIAL_PRODUCT_MODELS = [
   {
     id: 'product-k3',
+    productType: '智能校徽类',
     modelCode: 'K3',
     modelName: 'K3 智能校徽',
     category: '有源',
@@ -17,6 +68,7 @@ export const INITIAL_PRODUCT_MODELS = [
   },
   {
     id: 'product-k5',
+    productType: '智能校徽类',
     modelCode: 'K5',
     modelName: 'K5 视频校徽',
     category: '有源',
@@ -33,6 +85,7 @@ export const INITIAL_PRODUCT_MODELS = [
   },
   {
     id: 'product-s2',
+    productType: '智能校徽类',
     modelCode: 'S2',
     modelName: 'S2 基础校徽',
     category: '无源',
@@ -47,10 +100,12 @@ export const INITIAL_PRODUCT_MODELS = [
     updatedAt: '2026-10-22 09:45',
     updatedBy: '范越',
   },
+  ...INITIAL_MORAL_CARD_MODELS,
 ];
 
 export const EMPTY_PRODUCT_DRAFT = {
   id: '',
+  productType: '智能校徽类',
   modelCode: '',
   modelName: '',
   category: '无源',
@@ -71,10 +126,18 @@ export function validateProductModel(draft, models, scope = 'all') {
   const checkPricing = scope === 'all' || scope === 'pricing';
 
   if (checkBasic) {
+    const productType = inferProductType(draft.category, draft.productType);
+    const allowedCategories = CATEGORIES_BY_TYPE[productType] || [];
     const modelCode = String(draft.modelCode ?? '').trim();
     const modelName = String(draft.modelName ?? '').trim();
     const versionSpec = String(draft.versionSpec ?? '').trim();
     const remark = String(draft.remark ?? '').trim();
+
+    const existing = draft.id ? models.find((model) => model.id === draft.id) : null;
+    if (!PRODUCT_TYPES.includes(draft.productType || productType)) errors.productType = '请选择产品类型';
+    else if (existing && !existing.legacyIncomplete && inferProductType(existing.category, existing.productType) !== (draft.productType || productType)) {
+      errors.productType = '产品类型创建后不可修改';
+    }
 
     if (!modelCode) errors.modelCode = '请输入型号编码';
     else if (!/^[A-Z0-9-]{2,32}$/.test(modelCode)) errors.modelCode = '请输入2–32位大写字母、数字或短横线';
@@ -84,7 +147,7 @@ export function validateProductModel(draft, models, scope = 'all') {
     else if (modelName.length < 2 || modelName.length > 50) errors.modelName = '型号名称需为2–50个字符';
     else if (models.some(model => model.id !== draft.id && normalize(model.modelName) === normalize(modelName))) errors.modelName = '该型号名称已存在';
 
-    if (!['有源', '无源'].includes(draft.category)) errors.category = '请选择产品类别';
+    if (!allowedCategories.includes(draft.category)) errors.category = '请选择与产品类型匹配的产品类别';
 
     if (versionSpec.length > 100) errors.versionSpec = '版本/规格不能超过100个字符';
 
@@ -114,14 +177,17 @@ export function validateProductModel(draft, models, scope = 'all') {
 
 export function filterProductModels(models, filters) {
   const keyword = normalize(filters.keyword);
+  const allCategories = [...CATEGORIES_BY_TYPE['智能校徽类'], ...CATEGORIES_BY_TYPE['德育积分卡类']];
   return models.filter((model) => {
+    const pType = inferProductType(model.category, model.productType);
+    const matchesType = !filters.productType || filters.productType === '全部' || pType === filters.productType;
     const matchesKeyword = !keyword
       || normalize(model.modelCode).includes(keyword)
       || normalize(model.modelName).includes(keyword);
     const matchesCategory = !filters.category || filters.category === '全部'
-      || (filters.category === '其他' ? !['有源', '无源'].includes(model.category) : model.category === filters.category);
-    const matchesStatus = filters.status === '全部' || model.status === filters.status;
-    return matchesKeyword && matchesCategory && matchesStatus;
+      || (filters.category === '其他' ? !allCategories.includes(model.category) : model.category === filters.category);
+    const matchesStatus = !filters.status || filters.status === '全部' || model.status === filters.status;
+    return matchesType && matchesKeyword && matchesCategory && matchesStatus;
   });
 }
 

@@ -246,38 +246,154 @@
     return collectExternalLiveLogs().concat(EXTRA_SEED_LOGS);
   };
 
+  const TODO_SYNC_KEY = 'zxh_agent_todo_confirmed_v1';
+
+  function replayConfirmedTodosToTrade() {
+    if (typeof ORDERS === 'undefined' || typeof stProdOrders !== 'function' || typeof stProdItems !== 'function') return;
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(TODO_SYNC_KEY) || '[]'); } catch {}
+    if (!Array.isArray(list) || !list.length) return;
+    let touched = false;
+    for (const rec of list) {
+      if (!rec || !rec.school || !rec.batchNo) continue;
+      const os = stProdOrders(rec.school);
+      if (!os || !os.length) continue;
+      const hm = String(rec.confirmedAt || '09:00').slice(11, 16) || '09:00';
+      const seedT = '今日 ' + hm;
+      let idx = 0;
+      os.forEach(o => {
+        stProdItems(o).forEach(it => {
+          const fallbackEpc = '3A91C08E' + String(10000000 + idx).slice(-8);
+          it.epc = (Array.isArray(rec.epcs) && rec.epcs[idx]) || it.epc || fallbackEpc;
+          idx++;
+        });
+        o.status = '生产中';
+        o.batch = rec.batchNo;
+        o.prodAt = seedT;
+        o.flow.unshift([seedT, '提交生产', '批次 ' + rec.batchNo, '']);
+      });
+      if (typeof BATCH_SCOPE !== 'undefined' && BATCH_SCOPE) {
+        BATCH_SCOPE[rec.batchNo] = '全部';
+      }
+      if (typeof ATD_DONE !== 'undefined' && Array.isArray(ATD_DONE) && !ATD_DONE.some(x => x.id === 'ag-cf-' + rec.batchNo)) {
+        const cards = os.reduce((a, o) => a + o.items.length, 0);
+        ATD_DONE.push({
+          id: 'ag-cf-' + rec.batchNo,
+          kind: 'cf',
+          no: rec.school,
+          type: '确认下单',
+          who: rec.school,
+          obj: '批次 ' + rec.batchNo + ' · ' + os.length + ' 单 · ' + cards + ' 张',
+          amt: '',
+          t: rec.confirmedAt || recentTs(0, 10, 0, 0),
+          result: '已下单'
+        });
+      }
+      touched = true;
+    }
+    if (touched && typeof window.rerenderAll === 'function') {
+      try { window.rerenderAll(); } catch {}
+    }
+  }
+
+  function hookStConfirmToParent() {
+    if (typeof window.stConfirmDo !== 'function' || window.stConfirmDo.__zxhTodoHooked) return;
+    const orig = window.stConfirmDo;
+    window.stConfirmDo = function () {
+      const sc = typeof stOkSc !== 'undefined' ? stOkSc : '';
+      const beforeLen = (typeof ATD_DONE !== 'undefined' && Array.isArray(ATD_DONE)) ? ATD_DONE.length : 0;
+      const res = orig.apply(this, arguments);
+      try {
+        if (sc && typeof ATD_DONE !== 'undefined' && Array.isArray(ATD_DONE) && ATD_DONE.length > beforeLen) {
+          const latest = ATD_DONE[ATD_DONE.length - 1];
+          const batchNo = String(latest.id || '').replace(/^ag-cf-/, '');
+          const m = /·\s*(\d+)\s*单\s*·\s*(\d+)\s*张/.exec(String(latest.obj || ''));
+          const meUser = (typeof ME !== 'undefined' && ME && ME.user) ? ME.user : 'ag_zhou';
+          const meName = (typeof AGENT_USERS !== 'undefined' && AGENT_USERS && AGENT_USERS[meUser]) ? AGENT_USERS[meUser] : '周启航';
+          const rec = {
+            school: sc,
+            batchNo,
+            orderCount: m ? Number(m[1]) : 1,
+            cardCount: m ? Number(m[2]) : 1,
+            confirmedAt: latest.t || recentTs(0, 10, 0, 0),
+            by: meUser,
+            byName: meName
+          };
+          let list = [];
+          try { list = JSON.parse(localStorage.getItem(TODO_SYNC_KEY) || '[]'); } catch {}
+          const next = Array.isArray(list) ? list.filter(x => x && x.school !== sc) : [];
+          next.push(rec);
+          localStorage.setItem(TODO_SYNC_KEY, JSON.stringify(next));
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ channel: 'zxh-todo-confirm-v1', type: 'confirmed', record: rec }, location.origin);
+          }
+        }
+      } catch {}
+      return res;
+    };
+    window.stConfirmDo.__zxhTodoHooked = true;
+  }
+
   function hookMyLogs() {
+    replayConfirmedTodosToTrade();
+    hookStConfirmToParent();
     if (window.curPage === 'log' && typeof window.renderLogs === 'function') {
       try { window.renderLogs(); } catch {}
     }
   }
 
-  function goTarget(pg) {
+  function tryOpenOrderDetail(orderNo) {
+    if (!orderNo || typeof window.openOrder !== 'function') return;
+    try { window.openOrder(orderNo); } catch {}
+  }
+
+  function goTarget(pg, openOrderNo) {
     if (!pg) return;
     hookMyLogs();
     if (typeof window.switchPage === 'function') {
-      try { window.switchPage(pg); return; } catch {}
+      try {
+        window.switchPage(pg);
+        if (openOrderNo) setTimeout(() => tryOpenOrderDetail(openOrderNo), 30);
+        return;
+      } catch {}
     }
     const btn = document.querySelector('.menu-item[data-page="' + pg + '"]');
     if (btn) btn.click();
+    if (openOrderNo) setTimeout(() => tryOpenOrderDetail(openOrderNo), 30);
   }
 
   hookMyLogs();
   const initTarget = params.get('target') || location.hash.replace(/^#/, '').split('/')[0];
+  const initOpenOrder = params.get('openOrder') || '';
   if (initTarget) {
-    setTimeout(() => goTarget(initTarget), 0);
+    setTimeout(() => goTarget(initTarget, initOpenOrder), 0);
   }
 
   window.addEventListener('message', e => {
-    if (e.origin !== location.origin || e.data?.channel !== 'zxh-shell-nav-v1') return;
+    if (e.origin !== location.origin) return;
+    if (e.data?.channel === 'zxh-todo-confirm-v1' && e.data.type === 'confirmed') {
+      replayConfirmedTodosToTrade();
+      if (window.curPage === 'log' && typeof window.renderLogs === 'function') window.renderLogs();
+      return;
+    }
+    if (e.data?.channel !== 'zxh-shell-nav-v1') return;
+    if (e.data.type === 'openOrder' && e.data.orderNo) {
+      goTarget('order', e.data.orderNo);
+      return;
+    }
     if (e.data.type === 'navigate' && e.data.target) {
-      goTarget(e.data.target);
-    } else if (e.data.type === 'refresh' && window.curPage === 'log' && typeof window.renderLogs === 'function') {
-      window.renderLogs();
+      const ordNo = e.data.openOrder || e.data.params?.openOrder || e.data.parameters?.openOrder || '';
+      goTarget(e.data.target, ordNo);
+    } else if (e.data.type === 'refresh') {
+      replayConfirmedTodosToTrade();
+      if (window.curPage === 'log' && typeof window.renderLogs === 'function') {
+        window.renderLogs();
+      }
     }
   });
 
-  window.addEventListener('storage', () => {
+  window.addEventListener('storage', e => {
+    if (!e.key || e.key === TODO_SYNC_KEY) replayConfirmedTodosToTrade();
     if (window.curPage === 'log' && typeof window.renderLogs === 'function') {
       window.renderLogs();
     }
@@ -299,7 +415,7 @@
   notifyReady();
   window.addEventListener('load', () => {
     hookMyLogs();
-    if (initTarget) goTarget(initTarget);
+    if (initTarget) goTarget(initTarget, initOpenOrder);
     notifyReady();
   });
 })();

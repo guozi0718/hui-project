@@ -33,10 +33,113 @@ export const S = {
   agentRoles: [], agentUsers: [], portalMigrations: [],
 };
 legacyStyles.forEach((name, index) => S.products.push({ ...Product.EMPTY_PRODUCT_DRAFT,
-  id: legacyProductId(name), modelName: name, category: '无源', versionSpec: '标准版',
+  id: legacyProductId(name), productType: '智能校徽类', modelName: name, category: '无源', versionSpec: '标准版',
   ...legacyProductSamples[index], status: '启用', referenced: true, legacyIncomplete: false, legacyStyle: name,
   createdAt: stamp(), createdBy: 'v0.19迁移', updatedAt: stamp(), updatedBy: 'v0.19迁移',
 }));
+
+const MORAL_CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
+export function syncMoralCardCatalog() {
+  try {
+    const payload = {
+      updatedAt: stamp(),
+      products: S.products.filter(p => !p.deleted).map(p => ({
+        id: p.id,
+        productType: Product.inferProductType(p.category, p.productType),
+        modelCode: p.modelCode,
+        modelName: p.modelName,
+        category: p.category,
+        versionSpec: p.versionSpec,
+        supplyPrice: p.supplyPrice,
+        maxPrice: p.maxPrice,
+        status: p.status,
+      })),
+      levels: S.levels.filter(l => !l.deleted).map(l => ({
+        id: l.id,
+        name: l.name,
+        supplyPriceCoefficient: l.supplyPriceCoefficient,
+        authorizedProductIds: [...(l.authorizedProductIds || [])],
+      })),
+      agents: S.agents.filter(a => !a.deleted).map(a => ({
+        id: a.id,
+        agentName: a.agentName,
+        levelId: a.levelId,
+        supplyPriceCoefficient: a.supplyPriceCoefficient,
+        authorizedProductIds: (a.authorizedProducts || []).map(x => x.productId),
+      })),
+    };
+    localStorage.setItem(MORAL_CATALOG_KEY, JSON.stringify(payload));
+  } catch {}
+}
+
+// 兼容已持久化的旧快照：自动补齐德育积分卡产品类型标识及运营后台产品授权数据
+export function completeMoralCardCatalogSamples() {
+  let changed = false;
+  S.products.forEach(p => {
+    const inferred = Product.inferProductType(p.category, p.productType);
+    if (p.productType !== inferred) {
+      p.productType = inferred;
+      changed = true;
+    }
+  });
+  (Product.INITIAL_MORAL_CARD_MODELS || []).forEach(seedModel => {
+    if (!S.products.some(p => p.id === seedModel.id)) {
+      S.products.push(structuredClone(seedModel));
+      changed = true;
+    }
+  });
+  // 若同源运营后台二期写入了最新产品授权目录，优先同步其产品价格与授权关系
+  try {
+    const ext = JSON.parse(localStorage.getItem(MORAL_CATALOG_KEY) || 'null');
+    if (ext && Array.isArray(ext.products)) {
+      ext.products.forEach(ep => {
+        if (!ep?.id) return;
+        const local = S.products.find(p => p.id === ep.id);
+        if (local) {
+          ['productType', 'modelCode', 'modelName', 'category', 'versionSpec', 'supplyPrice', 'maxPrice', 'status'].forEach(k => {
+            if (ep[k] != null && String(ep[k]) !== '' && local[k] !== ep[k]) {
+              local[k] = ep[k];
+              changed = true;
+            }
+          });
+        } else if (Product.inferProductType(ep.category, ep.productType) === '德育积分卡类') {
+          S.products.push({ ...Product.EMPTY_PRODUCT_DRAFT, ...ep, productType: '德育积分卡类', referenced: true });
+          changed = true;
+        }
+      });
+    }
+  } catch {}
+
+  const moralIds = ['product-mc-rfid-1', 'product-mc-qr-1'];
+  if (!S.portalMigrations.includes('agent-moral-card-auth-20261214')) {
+    S.levels.forEach(lv => {
+      if (['level-a', 'level-b'].includes(lv.id)) {
+        lv.authorizedProductIds ||= [];
+        moralIds.forEach(mid => {
+          if (!lv.authorizedProductIds.includes(mid)) {
+            lv.authorizedProductIds.push(mid);
+            changed = true;
+          }
+        });
+      }
+    });
+    S.agents.forEach(ag => {
+      if (['level-a', 'level-b'].includes(ag.levelId)) {
+        ag.authorizedProducts ||= [];
+        moralIds.forEach(mid => {
+          if (!ag.authorizedProducts.some(x => x.productId === mid)) {
+            ag.authorizedProducts.push({ productId: mid });
+            changed = true;
+          }
+        });
+      }
+    });
+    S.portalMigrations.push('agent-moral-card-auth-20261214');
+    changed = true;
+  }
+  syncMoralCardCatalog();
+  return changed;
+}
 
 // 仅补齐旧快照中仍待完善的三款演示产品，不重置已保存的型号或历史套餐。
 export function completeLegacyProductSamples() {
@@ -103,7 +206,16 @@ export function contractUsed(id) { return S.agents.some((item) => item.contractI
 export function isProductSelectable(product) { return product?.status === '启用' && !product.legacyIncomplete; }
 export function productsForSchool(index) {
   const account = M.school[index], school = S.schools.find((item) => item.id === account?.masterSchoolId), agent = agentFor(school);
-  return S.products.filter((item) => isProductSelectable(item) && (!agent || agent.authorizedProducts.some((auth) => auth.productId === item.id)));
+  return S.products.filter((item) => isProductSelectable(item)
+    && Product.inferProductType(item.category, item.productType) === '智能校徽类'
+    && (!agent || agent.authorizedProducts.some((auth) => auth.productId === item.id)));
+}
+export function moralProductsForAgent(agentId) {
+  const agent = S.agents.find((item) => item.id === agentId && !item.deleted);
+  const authIds = new Set((agent?.authorizedProducts || []).map((auth) => auth.productId));
+  return S.products.filter((item) => !item.deleted
+    && Product.inferProductType(item.category, item.productType) === '德育积分卡类'
+    && (!agent || authIds.has(item.id)));
 }
 export function priceRange(product, agent) {
   return agent ? { min: channelPrice(product.supplyPrice, productCoefficient(agent, product.id, S.levels)),
@@ -317,8 +429,9 @@ export function normalizeAgentPrices() {
   return changed;
 }
 normalizeAgentPrices();
+completeMoralCardCatalogSamples();
 
 export const Channel = { S, M, Rules, customers, contracts, customerById, contractById, accountFor, agentFor, agentState,
-  customerUsed, contractUsed, syncSchool, validateSchool, saveSchool, schoolAcademicState, schoolUsernameProblem, schoolRelationError, customerAvailable, accountBlock, productsForSchool, priceRange,
-  activeInvitations, linkedCount, levelImpact, saveLevel, applyLevel, validateOpening, logAgent, captureAgentLog, recordAgentChange, day, stamp, uid, legacyProductId, completeLegacyProductSamples, completeProductStyleSamples, completeProductImageSamples, completeSchoolDemoCodes, removeLegacyLevelRegionScopes, normalizeAgentPrices };
+  customerUsed, contractUsed, syncSchool, validateSchool, saveSchool, schoolAcademicState, schoolUsernameProblem, schoolRelationError, customerAvailable, accountBlock, productsForSchool, moralProductsForAgent, priceRange,
+  activeInvitations, linkedCount, levelImpact, saveLevel, applyLevel, validateOpening, logAgent, captureAgentLog, recordAgentChange, day, stamp, uid, legacyProductId, completeLegacyProductSamples, completeMoralCardCatalogSamples, syncMoralCardCatalog, completeProductStyleSamples, completeProductImageSamples, completeSchoolDemoCodes, removeLegacyLevelRegionScopes, normalizeAgentPrices };
 window.ZxhChannel = Channel;

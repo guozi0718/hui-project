@@ -414,145 +414,196 @@
   color: #6b778c;
 }
 
-/* 就地反馈详情弹窗（像素级对齐学校端 FeedbackWebV5 反馈详情弹窗） */
-.zxh-fb-modal-mask {
+/* 就地反馈详情右侧抽屉（对齐参考抽屉框架与 UI 风格，保留原有反馈详情信息字段） */
+.zxh-fb-drawer-mask {
   position: fixed;
   inset: 0;
   z-index: 4200;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.zxh-fb-drawer-mask.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.zxh-fb-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 640px;
+  max-width: 94vw;
+  height: 100vh;
+  z-index: 4210;
+  background: #fff;
+  box-shadow: -12px 0 30px rgba(0, 0, 0, 0.12);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.22s ease-out, visibility 0s linear 0.22s;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
+  flex-direction: column;
+  font-family: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  color: #1f2937;
+  font-size: 13px;
   box-sizing: border-box;
 }
 
-.zxh-fb-modal {
-  position: relative;
-  width: 780px;
-  max-width: 96vw;
-  max-height: 88vh;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  font-family: 'Microsoft YaHei', Arial, sans-serif;
-  color: #25354b;
+.zxh-fb-drawer.open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.22s ease-out;
 }
 
-.zxh-fb-modal-hd {
+.zxh-fb-drawer-hd {
   flex: none;
-  height: 54px;
-  padding: 0 22px;
-  border-bottom: 1px solid #ebeff5;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e7ebf3;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 16px;
+  gap: 10px;
+}
+
+.zxh-fb-drawer-hd h3 {
+  margin: 0;
+  font-size: 15px;
   font-weight: 600;
-  color: #14263d;
+  color: #1f2937;
+  line-height: 1.4;
 }
 
-.zxh-fb-modal-x {
-  width: 28px;
-  height: 28px;
+.zxh-fd-tag {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 18px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+  background: #f6ffed;
+  color: #52c41a;
+  border: 1px solid #b7eb8f;
+  font-weight: 400;
+}
+
+.zxh-fd-tag.warn {
+  background: #fff7e6;
+  color: #fa8c16;
+  border-color: #ffd591;
+}
+
+.zxh-fb-drawer-x {
+  margin-left: auto;
+  font-size: 16px;
+  line-height: 1;
+  color: #8a93a2;
+  padding: 4px 8px;
+  border-radius: 6px;
   border: 0;
-  background: transparent;
-  color: #7c8798;
-  font-size: 22px;
+  background: none;
   cursor: pointer;
-  border-radius: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  transition: all 0.12s ease;
 }
 
-.zxh-fb-modal-x:hover {
-  background: #f2f5fa;
-  color: #14263d;
+.zxh-fb-drawer-x:hover {
+  background: #f5f6f8;
+  color: #1f2937;
 }
 
-.zxh-fb-modal-bd {
+.zxh-fb-drawer-bd {
   flex: 1;
   overflow-y: auto;
-  padding: 22px 24px 26px;
+  padding: 20px 24px 28px;
 }
 
-.zxh-fb-sec {
-  padding: 0 8px;
-  margin: 0 0 26px;
-}
-
-.zxh-fb-sec:last-child {
-  margin-bottom: 0;
-}
-
-.zxh-fb-sec h4 {
-  margin: 0 0 14px;
-  font-size: 14px;
+.zxh-fd-sec-t {
+  margin: 18px 0 6px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #14263d;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.zxh-fb-kv {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 90px minmax(0, 1fr) 90px minmax(0, 1fr);
-  gap: 12px 18px;
+.zxh-fd-sec-t.first {
+  margin-top: 0;
+}
+
+.zxh-fd-kv {
+  display: flex;
+  align-items: flex-start;
   font-size: 13px;
+  line-height: 20px;
+  padding: 7px 0;
+  border-bottom: 1px dashed #f1f3f7;
 }
 
-.zxh-fb-kv dt {
-  color: #86909c;
+.zxh-fd-kv .k {
+  width: 118px;
+  color: #8a93a2;
+  flex-shrink: 0;
 }
 
-.zxh-fb-kv dd {
-  margin: 0;
-  color: #25354b;
+.zxh-fd-kv .v {
+  color: #1f2937;
+  min-width: 0;
   word-break: break-all;
 }
 
-.zxh-fb-headrow {
-  display: flex;
+.zxh-fd-mono {
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: #374151;
+  font-variant-numeric: tabular-nums;
+}
+
+.zxh-fd-copy {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: -3px 0 -3px 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  color: #8a93a2;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
-.zxh-fb-headrow h4 {
-  margin: 0;
+.zxh-fd-copy:hover {
+  background: #eef5ff;
+  color: #2f6bff;
 }
 
-.zxh-fb-tag {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  background: #e6f7ed;
-  color: #01a239;
+.zxh-fd-copy svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
-.zxh-fb-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  font-size: 12px;
-  color: #86909c;
-  padding-bottom: 18px;
+.zxh-fd-copy.ok,
+.zxh-fd-copy.ok:hover {
+  background: transparent;
+  color: #389e0d;
 }
 
 .zxh-fb-thread {
-  padding-left: 16px;
-  border-left: 1px solid #e7e9ee;
-  margin-left: 4px;
+  position: relative;
+  margin-top: 14px;
+  padding-left: 18px;
+  border-left: 2px solid #e6eaf1;
+  margin-left: 5px;
 }
 
 .zxh-fb-entry {
   position: relative;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .zxh-fb-entry:last-child {
@@ -562,8 +613,8 @@
 .zxh-fb-entry::before {
   content: '';
   position: absolute;
-  left: -21px;
-  top: 6px;
+  left: -24px;
+  top: 5px;
   width: 8px;
   height: 8px;
   background: #b6c2d1;
@@ -572,89 +623,93 @@
 }
 
 .zxh-fb-entry.answer::before {
-  background: #01a239;
+  background: #52c41a;
 }
 
 .zxh-fb-entry header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 13px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .zxh-fb-entry header b {
   font-size: 13px;
-  color: #14263d;
+  font-weight: 600;
+  color: #1f2937;
 }
 
 .zxh-fb-entry header span {
-  font-size: 12px;
-  color: #86909c;
+  font-size: 11.5px;
+  color: #8a93a2;
 }
 
 .zxh-fb-entry header time {
   margin-left: auto;
   font-size: 12px;
-  color: #86909c;
+  color: #8a93a2;
+  font-variant-numeric: tabular-nums;
 }
 
 .zxh-fb-bubble {
-  padding: 12px 14px;
-  background: #f6f8fb;
-  border-radius: 4px;
+  padding: 10px 14px;
+  background: #f5f7fb;
+  border: 1px solid #eef1f5;
+  border-radius: 6px;
   font-size: 13px;
-  line-height: 22px;
-  color: #25354b;
+  line-height: 1.65;
+  color: #1f2937;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .zxh-fb-entry.answer .zxh-fb-bubble {
-  background: #f2fbf3;
+  background: #f6ffed;
+  border-color: #d9f7be;
 }
 
 .zxh-fb-att {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
-  margin-top: 12px;
+  gap: 14px;
+  margin-top: 8px;
   font-size: 12px;
-  line-height: 22px;
-  color: #86909c;
+  line-height: 20px;
+  color: #8a93a2;
 }
 
 .zxh-fb-att > span:first-child {
-  flex: 0 0 44px;
+  flex: 0 0 36px;
 }
 
 .zxh-fb-pics {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .zxh-fb-pic-btn {
-  border: 0;
+  border: 1px solid #e7ebf3;
   padding: 0;
   background: transparent;
   cursor: zoom-in;
-  border-radius: 4px;
+  border-radius: 6px;
   line-height: 0;
+  overflow: hidden;
 }
 
 .zxh-fb-pic-btn img {
-  width: 64px;
-  height: 64px;
+  width: 60px;
+  height: 60px;
   object-fit: cover;
-  border-radius: 4px;
   display: block;
 }
 
 .zxh-fb-lightbox {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 4250;
   background: rgba(16, 24, 40, 0.82);
   display: flex;
   align-items: center;
@@ -677,35 +732,4 @@
   color: #fff;
   font-size: 28px;
   cursor: pointer;
-}
-
-.zxh-fb-modal-ft {
-  flex: none;
-  padding: 12px 22px;
-  border-top: 1px solid #ebeff5;
-  display: flex;
-  justify-content: flex-end;
-  background: #fff;
-}
-
-.zxh-fb-btn {
-  height: 32px;
-  padding: 0 18px;
-  border: 1px solid #d5dce6;
-  border-radius: 4px;
-  background: #fff;
-  color: #25354b;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.zxh-fb-btn:hover {
-  border-color: #01a239;
-  color: #01a239;
-}
-
-@media (max-width: 850px) {
-  .zxh-fb-kv {
-    grid-template-columns: 90px minmax(0, 1fr);
-  }
 }

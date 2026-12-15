@@ -1,4 +1,4 @@
-/* 2.8 待办与消息通知（学校端）：顶栏入口、右侧抽屉、180天保留期过滤、全部已读与就地反馈详情弹窗 */
+/* 2.8 待办与消息通知（学校端）：顶栏入口、右侧抽屉、180天保留期过滤、全部已读与就地反馈详情右侧抽屉 */
 (() => {
   'use strict';
 
@@ -385,7 +385,9 @@
     todo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
     emptyTodo: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="8" width="28" height="32" rx="4"/><path d="M17 18h14"/><path d="M17 25h14"/><path d="M17 32h8"/></svg>',
-    emptyNotify: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M34 19a10 10 0 1 0-20 0c0 10-4 13-4 13h28s-4-3-4-13"/><path d="M26.5 37a3 3 0 0 1-5 0"/></svg>'
+    emptyNotify: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M34 19a10 10 0 1 0-20 0c0 10-4 13-4 13h28s-4-3-4-13"/><path d="M26.5 37a3 3 0 0 1-5 0"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15h-.5A1.5 1.5 0 013 13.5v-9A1.5 1.5 0 014.5 3h9A1.5 1.5 0 0115 4.5V5"/></svg>',
+    copyOk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
   };
 
   function mount(headerEl, endName = '学校后台') {
@@ -583,21 +585,48 @@
 
     function closeFeedbackDetailModal() {
       if (detailModalEl) {
-        detailModalEl.remove();
+        const ref = detailModalEl;
         detailModalEl = null;
+        if (ref.mask) ref.mask.classList.remove('open');
+        if (ref.drawer) ref.drawer.classList.remove('open');
+        setTimeout(() => {
+          ref.lightbox?.remove();
+          ref.mask?.remove();
+          ref.drawer?.remove();
+        }, 220);
       }
     }
 
+    function fdKv(label, valHtml) {
+      return `<div class="zxh-fd-kv"><span class="k">${esc(label)}</span><span class="v">${valHtml || '—'}</span></div>`;
+    }
+
     function openFeedbackDetailInPlace(notifyItem) {
-      closeFeedbackDetailModal();
+      if (detailModalEl) {
+        detailModalEl.lightbox?.remove();
+        detailModalEl.mask?.remove();
+        detailModalEl.drawer?.remove();
+        detailModalEl = null;
+      }
       const ticket = resolveFeedbackTicket(notifyItem);
       if (!ticket) return;
 
-      const messages = (ticket.messages || []).slice().sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+      const originLabel = ({ school: '学校端', teacher: '教师端', parent: '家长端' }[ticket.kind]) || '学校端';
+      const studentVal = ticket.kind === 'parent' ? (ticket.baseline?.child || ticket.identity?.name || '—') : '—';
+      const statusText = ticket.status || '已回复';
+      const isPendingStatus = /待回复|处理中/.test(statusText);
+      const statusTagHtml = `<span class="zxh-fd-tag ${isPendingStatus ? 'warn' : ''}">${esc(statusText)}</span>`;
+      const codeText = String(ticket.code || ticket.id || '');
+      const typeText = ticket.type || notifyItem.feedbackType || '问题反馈';
+
+      const messages = (ticket.messages || [])
+        .filter(m => m.kind !== 'internal' && m.kind !== 'followup')
+        .slice()
+        .sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
       const threadHtml = messages.map(m => {
         const isReply = m.kind === 'reply';
         const author = isReply ? '平台客服' : (m.actorName || ticket.owner?.name || '刘婧老师');
-        const label = m.kind === 'submit' ? '首次反馈' : m.kind === 'followup' ? '追问' : '回复';
+        const label = m.kind === 'submit' ? '首次反馈' : '回复';
         const files = (m.attachments && m.attachments.length) ? m.attachments : (m.kind === 'submit' ? (ticket.attachments || []) : []);
         const attHtml = files.length
           ? `<div class="zxh-fb-att"><span>附件</span><div class="zxh-fb-pics">${files.map(x => `<button type="button" class="zxh-fb-pic-btn" data-fb-img="${esc(x.data || '')}"><img src="${esc(x.data || '')}" alt="${esc(x.name || '反馈附件')}"></button>`).join('')}</div></div>`
@@ -611,61 +640,79 @@
         );
       }).join('');
 
-      const overlay = document.createElement('div');
-      overlay.className = 'zxh-fb-modal-mask';
-      overlay.innerHTML =
-        `<section class="zxh-fb-modal" role="dialog" aria-modal="true" aria-label="反馈详情">` +
-          `<div class="zxh-fb-modal-hd">` +
-            `<span>反馈详情</span>` +
-            `<button type="button" class="zxh-fb-modal-x" data-fb-close aria-label="关闭">×</button>` +
-          `</div>` +
-          `<div class="zxh-fb-modal-bd">` +
-            `<section class="zxh-fb-sec">` +
-              `<h4>反馈人信息</h4>` +
-              `<dl class="zxh-fb-kv">` +
-                `<dt>反馈来源</dt><dd>学校端</dd>` +
-                `<dt>反馈人</dt><dd>${esc(ticket.owner?.name || '刘婧老师')}</dd>` +
-                `<dt>联系电话</dt><dd>${esc(ticket.owner?.phone || '13800138211')}</dd>` +
-                `<dt>关联学生</dt><dd>—</dd>` +
-              `</dl>` +
-            `</section>` +
-            `<section class="zxh-fb-sec">` +
-              `<div class="zxh-fb-headrow"><h4>反馈内容</h4><span class="zxh-fb-tag">${esc(ticket.status || '已回复')}</span></div>` +
-              `<div class="zxh-fb-meta">` +
-                `<span>反馈类型：${esc(ticket.type || notifyItem.feedbackType || '问题反馈')}</span>` +
-                `<span>反馈编号：${esc(ticket.code || ticket.id)}</span>` +
-              `</div>` +
-              `<div class="zxh-fb-thread">${threadHtml}</div>` +
-            `</section>` +
-          `</div>` +
-          `<div class="zxh-fb-modal-ft">` +
-            `<button type="button" class="zxh-fb-btn" data-fb-close>关闭</button>` +
-          `</div>` +
-        `</section>`;
+      const detailMask = document.createElement('div');
+      detailMask.className = 'zxh-fb-drawer-mask';
 
-      overlay.addEventListener('click', e => {
-        const lb = e.target.closest('.zxh-fb-lightbox');
-        if (lb && (e.target === lb || e.target.closest('[data-fb-lb-close]'))) {
-          lb.remove();
+      const detailDrawer = document.createElement('aside');
+      detailDrawer.className = 'zxh-fb-drawer';
+      detailDrawer.setAttribute('role', 'dialog');
+      detailDrawer.setAttribute('aria-modal', 'true');
+      detailDrawer.setAttribute('aria-label', '反馈详情');
+      detailDrawer.innerHTML =
+        `<div class="zxh-fb-drawer-hd">` +
+          `<h3>反馈详情</h3>` +
+          statusTagHtml +
+          `<button type="button" class="zxh-fb-drawer-x" data-fb-close aria-label="关闭">×</button>` +
+        `</div>` +
+        `<div class="zxh-fb-drawer-bd">` +
+          `<div class="zxh-fd-sec-t first">反馈人信息</div>` +
+          fdKv('反馈来源', esc(originLabel)) +
+          fdKv('反馈人', esc(ticket.owner?.name || '刘婧老师')) +
+          fdKv('联系电话', esc(ticket.owner?.phone || '13800138211')) +
+          fdKv('关联学生', esc(studentVal)) +
+          `<div class="zxh-fd-sec-t">反馈内容</div>` +
+          fdKv('反馈编号', `<span class="zxh-fd-mono">${esc(codeText)}</span>` + (codeText ? `<button type="button" class="zxh-fd-copy" data-fb-copy="${esc(codeText)}" title="复制" aria-label="复制">${ICONS.copy}</button>` : '')) +
+          fdKv('反馈类型', esc(typeText)) +
+          fdKv('状态', statusTagHtml) +
+          `<div class="zxh-fb-thread">${threadHtml}</div>` +
+        `</div>`;
+
+      const stateRef = { mask: detailMask, drawer: detailDrawer, lightbox: null };
+
+      detailMask.addEventListener('click', () => closeFeedbackDetailModal());
+
+      detailDrawer.addEventListener('click', e => {
+        if (e.target.closest('[data-fb-close]')) {
+          closeFeedbackDetailModal();
+          return;
+        }
+        const copyBtn = e.target.closest('[data-fb-copy]');
+        if (copyBtn) {
+          const txt = copyBtn.dataset.fbCopy || '';
+          try { navigator.clipboard?.writeText(txt); } catch {}
+          copyBtn.classList.add('ok');
+          copyBtn.innerHTML = ICONS.copyOk;
+          setTimeout(() => {
+            if (copyBtn.isConnected) {
+              copyBtn.classList.remove('ok');
+              copyBtn.innerHTML = ICONS.copy;
+            }
+          }, 1500);
           return;
         }
         const imgBtn = e.target.closest('[data-fb-img]');
         if (imgBtn && imgBtn.dataset.fbImg) {
-          const modalEl = overlay.querySelector('.zxh-fb-modal');
-          modalEl.querySelector('.zxh-fb-lightbox')?.remove();
+          stateRef.lightbox?.remove();
           const box = document.createElement('div');
           box.className = 'zxh-fb-lightbox';
           box.innerHTML = `<button type="button" data-fb-lb-close aria-label="关闭">×</button><img src="${esc(imgBtn.dataset.fbImg)}" alt="附件原图">`;
-          modalEl.append(box);
-          return;
-        }
-        if (e.target === overlay || e.target.closest('[data-fb-close]')) {
-          closeFeedbackDetailModal();
+          box.addEventListener('click', ev => {
+            if (ev.target === box || ev.target.closest('[data-fb-lb-close]')) {
+              box.remove();
+              stateRef.lightbox = null;
+            }
+          });
+          document.body.append(box);
+          stateRef.lightbox = box;
         }
       });
 
-      document.body.append(overlay);
-      detailModalEl = overlay;
+      document.body.append(detailMask, detailDrawer);
+      detailModalEl = stateRef;
+      requestAnimationFrame(() => {
+        detailMask.classList.add('open');
+        detailDrawer.classList.add('open');
+      });
     }
 
     function markItemReadAndOpen(id) {
@@ -743,12 +790,17 @@
       }
     });
 
-    // Esc 键关闭弹窗 / 抽屉
+    // Esc 键关闭灯箱 / 详情抽屉 / 通知抽屉
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
       if (detailModalEl) {
         e.preventDefault();
-        closeFeedbackDetailModal();
+        if (detailModalEl.lightbox) {
+          detailModalEl.lightbox.remove();
+          detailModalEl.lightbox = null;
+        } else {
+          closeFeedbackDetailModal();
+        }
       } else if (activeDrawer) {
         e.preventDefault();
         closeDrawer();

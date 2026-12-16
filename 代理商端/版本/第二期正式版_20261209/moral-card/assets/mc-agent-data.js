@@ -2,8 +2,8 @@
   'use strict';
 
   // 代理商端二期：德育积分卡（全面对齐运营后台德育积分卡一级菜单逻辑，仅展示当前代理商数据，不展示所属代理商/运营模式冗余字段）+ 统一钱包管理数据层
-  const AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v2';
-  const SCHEMA_VER = 2;
+  const AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v3';
+  const SCHEMA_VER = 3;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY_V3 = 'zxh_phase2_moral_card_packages_v3';
   const PKG_KEY_V2 = 'zxh_phase2_moral_card_packages_v2';
@@ -11,7 +11,7 @@
   const OPLOG_KEY = 'zxh-unified-oplog-agent';
   const WD_KEY = 'zxh_agent_withdraw_v1';
   const AGS_KEY = 'zxh_agent_settle_v1';
-  const WALLET_DELTA_KEY = 'zxh_phase2_wallet_net_delta_v1';
+  const WALLET_DELTA_KEY = 'zxh_phase2_wallet_net_delta_v3';
   const BADGE_SYNC_KEY = 'zxh_phase2_badge_settle_snapshot_v1';
 
   const DEFAULT_BADGE_GROSS_YUAN = 26745.00;
@@ -634,10 +634,10 @@
         status: '已收货',
         walletPaid: true,
         walletTxNo: 'WL2026112810150008',
-        submitTime: agoFull(16, '10:15:00'),
-        confirmTime: agoFull(15, '09:00:18'),
-        shipTime: agoFull(13, '15:20:00'),
-        recvTime: agoFull(11, '10:08:42'),
+        submitTime: agoFull(8, '10:15:00'),
+        confirmTime: agoFull(7, '09:00:18'),
+        shipTime: agoFull(5, '15:20:00'),
+        recvTime: agoFull(2, '10:08:42'),
         carrier: '顺丰速运',
         trackingNo: 'SF1688102938471',
         cancelActor: '',
@@ -738,8 +738,8 @@
         status: '退款成功',
         operator: '平台运营审核',
         auditor: '平台运营审核',
-        createdAt: agoFull(14, '14:15:30'),
-        okAt: agoFull(14, '14:15:32'),
+        createdAt: agoFull(4, '14:15:30'),
+        okAt: agoFull(4, '14:15:32'),
         reason: '收货前核减100张二维码积分卡付费数量，审核通过退回代理商钱包余额',
         items: [
           { category: '二维码积分卡', modelName: '二维码标准积分卡', cardName: '值日劳动标兵', unitPrice: 1.08, qty: 100 },
@@ -787,9 +787,9 @@
         reason: '收货前核减100张二维码积分卡付费数量，申请退回渠道采购款至代理商钱包',
         status: '已通过',
         applicant: '周明远（ag_zhou）',
-        applyTime: agoFull(14, '10:50:11'),
+        applyTime: agoFull(4, '10:50:11'),
         auditor: '平台运营审核',
-        auditTime: agoFull(14, '14:15:30'),
+        auditTime: agoFull(4, '14:15:30'),
         auditRemark: '核实批次尚未签收，准予退回 ¥108.00 至代理商钱包余额',
         refundNo: 'MCR2026113014153001',
       },
@@ -809,9 +809,9 @@
         reason: '申请调减50张RFID积分卡',
         status: '已驳回',
         applicant: '林晓雨（ag_lin）',
-        applyTime: agoFull(12, '15:12:08'),
+        applyTime: agoFull(3, '15:12:08'),
         auditor: '平台运营审核',
-        auditTime: agoFull(12, '17:40:19'),
+        auditTime: agoFull(3, '17:40:19'),
         auditRemark: '该定制项已完成芯片写码与覆膜封装，不支持部分核减退款',
         refundNo: '',
       },
@@ -950,7 +950,7 @@
         type: '消费',
         method: '代理商钱包余额扣款',
         amount: -2007.00,
-        time: agoFull(16, '10:15:00'),
+        time: agoFull(8, '10:15:00'),
         batchNo: 'MC2026112909001804',
         orderNo: 'DK2026112810150008',
         refNo: 'DK2026112810150008',
@@ -962,7 +962,7 @@
         type: '退款退回',
         method: '售后退款原路退回钱包',
         amount: 108.00,
-        time: agoFull(14, '14:15:32'),
+        time: agoFull(4, '14:15:32'),
         batchNo: 'MC2026112909001804',
         orderNo: 'DK2026112810150008',
         refundNo: 'MCR2026113014153001',
@@ -1112,7 +1112,7 @@
       const raw = localStorage.getItem(AGENT_BIZ_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.schemaVer === SCHEMA_VER && Array.isArray(parsed.orders)) {
+        if (parsed && Number(parsed.schemaVer) >= SCHEMA_VER && Array.isArray(parsed.orders)) {
           syncSchoolsFromChannel(parsed);
           return parsed;
         }
@@ -1231,7 +1231,7 @@
   function syncWalletDeltaSummary(st) {
     try {
       const w = computeUnifiedWallet(st);
-      localStorage.setItem(WALLET_DELTA_KEY, JSON.stringify({
+      const payload = JSON.stringify({
         agent: 'AG01',
         rechargeTotalCents: Math.round(w.rechargeTotal * 100),
         consumeTotalCents: Math.round(w.consumeTotal * 100),
@@ -1241,8 +1241,10 @@
         totalBookBalanceCents: Math.round(w.totalBookBalance * 100),
         pendingOnlineCnt: w.pendingOnlineCnt,
         pendingOfflineCnt: w.pendingOfflineCnt,
-        updatedAt: nowStr(),
-      }));
+      });
+      if (localStorage.getItem(WALLET_DELTA_KEY) !== payload) {
+        localStorage.setItem(WALLET_DELTA_KEY, payload);
+      }
     } catch {}
   }
 

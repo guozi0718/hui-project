@@ -17,6 +17,8 @@
       'body.zxh-embed .layout { display:block !important; min-height:100vh !important; }',
       'body.zxh-embed .main { margin-left:0 !important; width:100% !important; min-height:100vh !important; }',
       'body.zxh-embed .content, body.zxh-embed .pages { padding:16px 20px 28px !important; }',
+      'body.zxh-embed .page-head { padding-right:108px !important; }',
+      'body.zxh-embed .drawer-hd { padding-right:116px !important; }',
       'body.zxh-embed > #demo-fab { position:fixed !important; top:14px !important; right:20px !important; z-index:900 !important; display:inline-flex !important; align-items:center; }',
       'body.zxh-embed > #demo-fab .demo-pop { position:fixed !important; top:48px !important; right:20px !important; z-index:910 !important; }'
     ].join('\n');

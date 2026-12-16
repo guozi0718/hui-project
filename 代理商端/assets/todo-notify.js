@@ -301,7 +301,6 @@
         read: false,
         docKind: 'cooperation',
         docSnapshot: {
-          appNo: 'CA202612150018',
           status: '已通过',
           school: {
             name: '松柏实验学校',
@@ -339,7 +338,6 @@
         read: false,
         docKind: 'entry',
         docSnapshot: {
-          appNo: 'SA202612150009',
           status: '已通过',
           handleMode: '新建学校并建立代理关系',
           school: {
@@ -526,7 +524,6 @@
         read: false,
         docKind: 'cooperation',
         docSnapshot: {
-          appNo: 'CA202612110006',
           status: '已驳回',
           school: {
             name: '望江中学',
@@ -564,7 +561,6 @@
         read: true,
         docKind: 'entry',
         docSnapshot: {
-          appNo: 'SA202612100014',
           status: '已驳回',
           handleMode: '驳回',
           school: {
@@ -638,7 +634,6 @@
         read: true,
         docKind: 'entry',
         docSnapshot: {
-          appNo: 'SA202612090005',
           status: '已通过',
           handleMode: '仅新建学校',
           school: {
@@ -2203,7 +2198,6 @@
         renderKv('学校办公电话', `<span class="zxh-nd-mono">${esc(sc.officePhone || '—')}</span>`) +
         renderKv('备注', esc(sc.remark || '—')) +
         `<div class="zxh-nd-sec-t">申请与处理记录</div>` +
-        (doc.appNo ? renderKv('申请编号', `<span class="zxh-nd-mono">${esc(doc.appNo)}</span>${renderCopyBtn(doc.appNo, '复制申请编号')}`) : '') +
         renderKv('申请类型', esc(rec.applyType || (isEntry ? '新学校入库' : '已有学校合作'))) +
         renderKv('客户负责人', esc(rec.contact || '—')) +
         renderKv('联系方式', `<span class="zxh-nd-mono">${esc(rec.phone || '—')}</span>`) +
@@ -2216,10 +2210,6 @@
         renderKv('处理人', esc(rec.reviewedBy || '—')) +
         renderKv('审核／处理意见', esc(rec.reviewReason || '—')) +
         renderKv('证明材料', matHtml);
-
-      if (isEntry && doc.status === '已通过') {
-        html += `<div class="zxh-nd-note">审核结果按当时处理方式保留。查看入库学校可核对当前学校资料及渠道关系；合同和学校账号分别办理。</div>`;
-      }
 
       openRightDetailDrawer({
         title: isEntry ? '学校入库申请详情' : '学校合作申请详情',

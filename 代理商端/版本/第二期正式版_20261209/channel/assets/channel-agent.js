@@ -1,7 +1,7 @@
 import './channel-integration.js?v=20261123-contract-pages-permissions';
 import './ops-indicators.js?v=20261123-ops-indicators-home';
 import './channel-package.js?v=20261124-package-channel-profit';
-import './moral-card-package.js?v=20261214-agent-moral-card';
+import './moral-card-package.js?v=20261216-agent-moral-card';
 import { Channel as C, S, M, Rules as R, day, schoolRegion, isProductSelectable } from './channel-store.js?v=20261123-customer-owner-filter-r2';
 import * as Continuity from './channel-continuity.js?v=20261123-contract-pages-permissions';
 import * as A from './channel-agent-service.js?v=20261123-contract-pages-permissions';

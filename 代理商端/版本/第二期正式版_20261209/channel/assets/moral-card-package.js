@@ -1,9 +1,10 @@
 import { Channel as C, S as DB, M, Rules as R, uid } from './channel-store.js?v=20261123-customer-owner-filter-r2';
 import * as T from './channel-agent-team.js?v=20261123-contract-pages-permissions';
 
-// 与运营后台共享二期德育积分卡套餐存储键，代理商端按合作学校账号维度维护且严禁暴露任何线上价格字段
-const PKG_STORAGE_KEY = 'zxh_phase2_moral_card_packages_v2';
-const SCHEMA_VERSION = 2;
+// 对齐运营后台「学校账号 → 德育积分卡套餐」v3 规范（代理商端按合作学校维护，去掉价格字段，实时联动德育积分卡模拟学校提单）
+const PKG_STORAGE_KEY = 'zxh_phase2_moral_card_packages_v3';
+const LEGACY_PKG_KEY = 'zxh_phase2_moral_card_packages_v2';
+const SCHEMA_VERSION = 3;
 const E = esc;
 const STANDARD_GRADES = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '初一', '初二', '初三', '高一', '高二', '高三'];
 
@@ -59,7 +60,9 @@ function defaultSeedPackagesForAgentSchool(agent, schoolObj) {
   return chosen.map((m, idx) => ({
     packageId: `mcpkg-agsch-${schoolObj?.id || idx}-${idx + 1}`,
     productId: m.id,
-    name: `【${m.modelName}】${schoolLabel}德育积分卡`,
+    category: m.category,
+    modelName: m.modelName,
+    name: `【${m.modelName}】德育积分卡`,
     preview: {
       name: `${schoolLabel}_${m.modelName}_样式图.png`,
       url: makeCardSvgDataUri(m.modelName, m.category, m.category === 'RFID积分卡' ? '#165dff' : '#00b42a'),
@@ -80,23 +83,57 @@ function buildDefaultSchoolConfig(agent, schoolObj, key) {
     agentId: agent?.id || '',
     agentName: agent?.agentName || '',
     ownerId: schoolObj?.id || '',
+    masterSchoolId: schoolObj?.masterSchoolId || '',
     ownerName: schoolObj?.name || '',
     enabled: true,
-    freeLimit: 200,
+    rfidFreeLimit: 100,
+    qrFreeLimit: 100,
     paidDefault: 500,
     paidMin: 300,
     paidMax: 100000,
     startDay: 1,
     endDay: 31,
-    updatedAt: C.stamp ? C.stamp() : '2026-12-14 09:30:00',
+    updatedAt: C.stamp ? C.stamp() : '2026-12-16 09:30:00',
     packages: defaultSeedPackagesForAgentSchool(agent, schoolObj),
   };
+}
+
+function migrateDraftToV3(draft, schoolObj) {
+  if (!draft) return draft;
+  if (!Number.isInteger(Number(draft.rfidFreeLimit))) {
+    const legacy = Number.isInteger(Number(draft.freeLimit)) ? Math.floor(Number(draft.freeLimit) / 2) : 100;
+    draft.rfidFreeLimit = legacy;
+  }
+  if (!Number.isInteger(Number(draft.qrFreeLimit))) {
+    const legacy = Number.isInteger(Number(draft.freeLimit)) ? Math.floor(Number(draft.freeLimit) / 2) : 100;
+    draft.qrFreeLimit = legacy;
+  }
+  delete draft.freeLimit;
+  draft.schemaV = SCHEMA_VERSION;
+  draft.masterSchoolId = schoolObj?.masterSchoolId || draft.masterSchoolId || '';
+  draft.ownerName = schoolObj?.name || draft.ownerName || '';
+  (draft.packages || []).forEach(p => {
+    delete p.price;
+    const m = productById(p.productId);
+    if (m) {
+      p.category = m.category;
+      p.modelName = m.modelName;
+    }
+    normalizePkgFiles(p, schoolObj?.name, m?.modelName);
+  });
+  return draft;
 }
 
 function loadStore() {
   let map = {};
   try {
-    map = JSON.parse(localStorage.getItem(PKG_STORAGE_KEY) || '{}') || {};
+    const rawV3 = localStorage.getItem(PKG_STORAGE_KEY);
+    if (rawV3) {
+      map = JSON.parse(rawV3) || {};
+    } else {
+      const rawV2 = localStorage.getItem(LEGACY_PKG_KEY);
+      if (rawV2) map = JSON.parse(rawV2) || {};
+    }
   } catch {
     map = {};
   }
@@ -112,6 +149,21 @@ function saveStore(map) {
   }
 }
 
+function writeSchoolConfigToStore(store, ag, sc, draft) {
+  const key = schoolKeyOf(ag?.id || '', sc);
+  const copy = structuredClone(draft);
+  copy.ownerKey = key;
+  copy.ownerType = 'AGENT_SCHOOL';
+  copy.agentId = ag?.id || '';
+  copy.agentName = ag?.agentName || '';
+  copy.ownerId = sc?.id || '';
+  copy.masterSchoolId = sc?.masterSchoolId || '';
+  copy.ownerName = sc?.name || '';
+  store[key] = copy;
+  if (sc?.name) store[`SCHOOL_NAME:${sc.name}`] = structuredClone(copy);
+  if (sc?.masterSchoolId) store[`SCHOOL_MASTER:${sc.masterSchoolId}`] = structuredClone(copy);
+}
+
 const MC = {
   agentId: '',
   memberId: '',
@@ -122,6 +174,7 @@ const MC = {
   fieldErrors: {},
   pkgIndex: null,
   pkgDraft: null,
+  forceEmpty: false,
 };
 
 function currentAgent() {
@@ -199,7 +252,8 @@ function pullConfigForm() {
     const clean = sanitizeIntegerString(el.value, allowZero);
     return clean === '' ? '' : Number(clean);
   };
-  d.freeLimit = readInt('freeLimit', true);
+  d.rfidFreeLimit = readInt('rfidFreeLimit', true);
+  d.qrFreeLimit = readInt('qrFreeLimit', true);
   d.paidDefault = readInt('paidDefault', false);
   d.paidMin = readInt('paidMin', false);
   d.paidMax = readInt('paidMax', false);
@@ -215,24 +269,23 @@ function isDirty() {
 
 function renderMoralPkgPage() {
   const sc = currentSchoolAccount();
-  const ag = currentAgent();
   if (!sc || !MC.configDraft) {
-    return `<div class="channel-page agent-page"><div class="empty">请从「学校账号管理」操作列首位的「德育积分卡套餐」按钮进入。</div><button type="button" class="btn" data-mc-act="backForce">返回学校账号管理</button></div>`;
+    return `<div class="empty">请从「学校账号管理」列表操作列首位的「德育积分卡套餐」按钮进入。</div>`;
   }
   const d = MC.configDraft;
   const errs = MC.fieldErrors || {};
   const editable = canEditMoralPkg();
-  const ownerDesc = `合作学校：${sc.name}（代理商：${ag?.agentName || '当前代理商'}）`;
+  const ownerDesc = `合作学校：${sc.name}`;
   const dayOptions = selected => Array.from({ length: 31 }, (_, i) => i + 1)
     .map(n => `<option value="${n}" ${Number(selected) === n ? 'selected' : ''}>${n}日</option>`).join('');
 
-  // 代理商端学校账号德育积分卡套餐：严禁设计任何价格字段（去掉销售单价、渠道拿货价、预计利润列）
+  // 对齐运营后台「学校账号 → 德育积分卡套餐」列表结构，按代理商端规则去掉价格字段
   const cols = ['套餐名称', '产品样式', '产品类别', '积分卡款式', '适用年级', '操作'];
-  const list = d.packages || [];
+  const list = MC.forceEmpty ? [] : (d.packages || []);
   const rows = list.map((p, idx) => {
     const st = pkgModelState(p);
-    const cat = st.model?.category || '德育积分卡';
-    const modelLabel = E(st.model?.modelName || '未知款式') + st.badgeHtml;
+    const cat = st.model?.category || p.category || '德育积分卡';
+    const modelLabel = E(st.model?.modelName || p.modelName || '未知款式') + st.badgeHtml;
     const thumbHtml = p.preview?.url
       ? `<span class="mc-pkg-card-thumb"><img src="${E(p.preview.url)}" alt="${E(p.name)}"></span>`
       : `<span class="tip">未上传</span>`;
@@ -247,12 +300,12 @@ function renderMoralPkgPage() {
 
   const tableHtml = rows.length
     ? gridTable(cols, rows)
-    : `<div class="tw"><table><thead><tr>${cols.map(c => `<th>${E(c)}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${cols.length}" style="text-align:center;color:var(--t3);padding:28px 0">暂无积分卡套餐，请点击上方「新增套餐」添加</td></tr></tbody></table></div>`;
+    : `<div class="tw"><table><thead><tr>${cols.map(c => `<th>${E(c)}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${cols.length}" style="text-align:center;color:var(--t3);padding:28px 0">暂无对应数据</td></tr></tbody></table></div>`;
 
   const dis = editable ? '' : 'disabled';
 
-  return `<div class="channel-page agent-page" data-channel-page="agentMoralCardPackage">
-    <div class="backbar">
+  // 注意：.backbar 必须保持为 .card 的直接子元素，由 layout-pages.js 统一提升为单行吸顶返回栏，杜绝重复返回栏
+  return `<div class="backbar">
       <button type="button" class="btn page-back" data-mc-act="back">← 返回</button>
       <span class="sep"></span>
       <h3>德育积分卡套餐</h3>
@@ -272,7 +325,7 @@ function renderMoralPkgPage() {
               <span>开启德育积分卡办理</span>
               <span class="sw ${d.enabled ? 'on' : ''}" data-mc-switch ${editable ? 'data-mc-act="toggleSwitch"' : ''} role="switch" aria-checked="${d.enabled ? 'true' : 'false'}"></span>
             </div>
-            <div class="mc-ctl-tip">关闭后该学校不可新提交德育积分卡定制需求，已锁批进入生产的订单不受影响</div>
+            <div class="mc-ctl-tip">关闭后不可新发起德育积分卡采购或申领，已进入生产的批次不受影响</div>
           </div>
         </div>
 
@@ -280,9 +333,11 @@ function renderMoralPkgPage() {
           <label class="req">免费赠送张数：</label>
           <div class="ctl">
             <div class="mc-ctl-line">
-              <span class="mc-pkg-inline-sep">本校免费赠送张数上限</span>
-              <input class="ipt mc-pkg-num" type="text" inputmode="numeric" data-mc-int="zero" data-mc-field="freeLimit" value="${E(d.freeLimit ?? 0)}" ${dis}>
-              <span class="mc-pkg-inline-sep">张（填 0 表示无免费赠送）</span>
+              <span class="mc-pkg-inline-sep">RFID积分卡免费赠送上限</span>
+              <input class="ipt mc-pkg-num" type="text" inputmode="numeric" data-mc-int="zero" data-mc-field="rfidFreeLimit" value="${E(d.rfidFreeLimit ?? 100)}" ${dis}>
+              <span class="mc-pkg-inline-sep">张，二维码积分卡免费赠送上限</span>
+              <input class="ipt mc-pkg-num" type="text" inputmode="numeric" data-mc-int="zero" data-mc-field="qrFreeLimit" value="${E(d.qrFreeLimit ?? 100)}" ${dis}>
+              <span class="mc-pkg-inline-sep">张（填0表示无免费赠送）</span>
             </div>
             ${errs.freeLimit ? `<div class="mc-ctl-err">${E(errs.freeLimit)}</div>` : ''}
           </div>
@@ -324,14 +379,14 @@ function renderMoralPkgPage() {
         ${errs.packages ? `<div class="mc-ctl-err" style="margin-bottom:8px">${E(errs.packages)}</div>` : ''}
         <div class="mc-pkg-table-wrap">${tableHtml}</div>
       </div>
-    </div>
-  </div>`;
+    </div>`;
 }
 
 function applyChosenModelToDraft(draft, model) {
-  const sc = currentSchoolAccount();
   draft.productId = model ? model.id : '';
-  draft.name = model ? `【${model.modelName}】${sc ? sc.name : ''}德育积分卡`.slice(0, 30) : '';
+  draft.category = model ? model.category : '';
+  draft.modelName = model ? model.modelName : '';
+  draft.name = model ? `【${model.modelName}】德育积分卡` : '';
   draft.preview = null;
   draft.files = { vector: null };
 }
@@ -363,6 +418,8 @@ function openPkgModal(editIndex = null) {
     MC.pkgDraft = {
       packageId: uid('mcpkg'),
       productId: '',
+      category: '',
+      modelName: '',
       name: '',
       preview: null,
       files: { vector: null },
@@ -375,6 +432,10 @@ function openPkgModal(editIndex = null) {
     delete MC.pkgDraft.price;
     const sc = currentSchoolAccount();
     const m = productById(MC.pkgDraft.productId);
+    if (m) {
+      MC.pkgDraft.category = m.category;
+      MC.pkgDraft.modelName = m.modelName;
+    }
     normalizePkgFiles(MC.pkgDraft, sc?.name, m?.modelName);
     MC.pkgDraft.gradeMode ||= (MC.pkgDraft.grades || []).includes('全部年级') ? '全部' : '部分';
   }
@@ -392,7 +453,7 @@ function renderPkgModal() {
       items.length ? items.map(m => {
         const stopBadge = m.status !== '启用' ? ' <span class="tag gr">已停用</span>' : '';
         return `<label class="chk"><input type="radio" name="mc-pkg-product" data-mc-product="${E(m.id)}" value="${E(m.id)}" ${p.productId === m.id ? 'checked' : ''}>${E(m.modelName)}${stopBadge}</label>`;
-      }).join('') : '<span class="tip">暂无已授权款式</span>'
+      }).join('') : '<span class="tip">暂无可选款式</span>'
     }</div>`;
   }).join('');
 
@@ -401,10 +462,10 @@ function renderPkgModal() {
     ? `<p class="mc-ctl-err" style="margin:6px 0">当前套餐绑定历史款式「${E(st.model.modelName)}」（${st.issues.join('、') || '未授权'}），提交保存将被拦截，请重新选择有效款式。</p>`
     : '';
 
-  // 已选款式表：仅「积分卡款式」「套餐名称」两列，绝不包含价格字段
+  // 代理商端学校账号德育积分卡套餐：已选款式表仅保留「积分卡款式」「套餐名称」，去掉价格字段
   const selectedCols = ['积分卡款式', '套餐名称'];
   const selectedRow = [
-    `${E(st.model ? st.model.modelName : '未选择')}${st.badgeHtml}`,
+    `${E(st.model ? st.model.modelName : (p.modelName || '未选择'))}${st.badgeHtml}`,
     `<input class="ipt" data-mc-pkg="name" maxlength="30" value="${E(p.name || '')}" placeholder="请输入套餐名称（1-30字）">`,
   ];
 
@@ -430,7 +491,7 @@ function renderPkgModal() {
           <label class="btn">${p.preview ? '更换图片' : '上传图片'}<input type="file" data-mc-upload="preview" accept="image/jpeg,image/png" hidden></label>
           <button type="button" class="btn" data-mc-act="fillSamplePreview">使用标准样卡图</button>
         </div>
-        <div class="mc-ctl-tip">支持 JPG、PNG 格式，单张不超过 5MB；建议按 85.5mm:54mm 比例上传带当前学校名称与标识的积分卡样式图。</div>
+        <div class="mc-ctl-tip">支持 JPG、PNG 格式，单张不超过 5MB；建议按 85.5mm:54mm 比例上传带学校/品牌标识的积分卡样式图。</div>
       </div>
     </div>
 
@@ -479,7 +540,7 @@ function validateSinglePackage(p, ignoreIndex = null) {
   const model = productById(p.productId);
   if (!model || !isMoralCardModel(model)) return '所选德育积分卡型号不存在，请重新选择';
   if (model.status !== '启用') {
-    return `所选款式「${model.modelName}」处于停用状态，禁止提交，请更换启用款式`;
+    return `所选款式「${model.modelName}」在产品型号管理中处于停用状态，禁止提交，请更换启用款式`;
   }
   const agent = currentAgent();
   if (!agent) return '当前代理商账号不存在或已删除';
@@ -505,12 +566,16 @@ function commitPkgModal() {
   const problem = validateSinglePackage(p, MC.pkgIndex);
   if (problem) return error(problem);
   p.name = String(p.name).trim();
+  const model = productById(p.productId);
+  if (model) {
+    p.category = model.category;
+    p.modelName = model.modelName;
+    model.referenced = true;
+  }
   delete p.price;
   if (MC.pkgIndex === null) MC.configDraft.packages.push(structuredClone(p));
   else MC.configDraft.packages[MC.pkgIndex] = structuredClone(p);
   delete MC.fieldErrors.packages;
-  const model = productById(p.productId);
-  if (model) model.referenced = true;
   MC.pkgDraft = null;
   MC.pkgIndex = null;
   closeLayer();
@@ -530,8 +595,8 @@ function validateAndSaveConfig() {
   MC.fieldErrors = {};
   const isInt = (v, min, max) => v !== '' && Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
 
-  if (!isInt(d.freeLimit, 0, 1000000)) {
-    MC.fieldErrors.freeLimit = '请输入大于等于 0 的整数免费赠送张数上限';
+  if (!isInt(d.rfidFreeLimit, 0, 1000000) || !isInt(d.qrFreeLimit, 0, 1000000)) {
+    MC.fieldErrors.freeLimit = 'RFID积分卡与二维码积分卡免费赠送上限均须填写大于等于 0 的整数';
   }
   if (!isInt(d.paidDefault, 1, 10000000) || !isInt(d.paidMin, 1, 10000000) || !isInt(d.paidMax, 1, 10000000)) {
     MC.fieldErrors.moq = '起订数量各项均须填写大于等于 1 的整数';
@@ -563,16 +628,9 @@ function validateAndSaveConfig() {
   }
 
   d.schemaV = SCHEMA_VERSION;
-  d.updatedAt = C.stamp ? C.stamp() : '2026-12-14 10:00:00';
+  d.updatedAt = C.stamp ? C.stamp() : '2026-12-16 10:00:00';
   const store = loadStore();
-  const key = schoolKeyOf(ag.id, sc);
-  d.ownerKey = key;
-  d.ownerType = 'AGENT_SCHOOL';
-  d.agentId = ag.id;
-  d.agentName = ag.agentName;
-  d.ownerId = sc.id;
-  d.ownerName = sc.name;
-  store[key] = structuredClone(d);
+  writeSchoolConfigToStore(store, ag, sc, d);
   if (!saveStore(store)) return error('保存失败，浏览器本地存储空间不足');
   C.persist?.();
   MC.baseline = JSON.stringify(d);
@@ -580,7 +638,7 @@ function validateAndSaveConfig() {
     window.logDemo(
       '德育积分卡套餐',
       sc.name,
-      `配置德育积分卡套餐：状态=${d.enabled ? '开启' : '关闭'}；免费赠送上限=${d.freeLimit}张；起订数量=默认${d.paidDefault}/最少${d.paidMin}/最多${d.paidMax}张；办理窗口=每月${d.startDay}日至${d.endDay}日；有效套餐=${d.packages.length}个（${d.packages.map(x => x.name).join('、') || '无'}）`
+      `配置德育积分卡套餐：状态=${d.enabled ? '开启' : '关闭'}；RFID免费上限=${d.rfidFreeLimit}张；二维码免费上限=${d.qrFreeLimit}张；起订数量=默认${d.paidDefault}/最少${d.paidMin}/最多${d.paidMax}张；办理窗口=每月${d.startDay}日至${d.endDay}日；有效套餐=${d.packages.length}个（${d.packages.map(x => x.name).join('、') || '无'}）`
     );
   }
   toast('德育积分卡套餐保存成功');
@@ -592,6 +650,7 @@ function leaveMoralPkgPage(force = false) {
     MC.configDraft = null;
     MC.pkgDraft = null;
     MC.fieldErrors = {};
+    MC.forceEmpty = false;
     closeLayer();
     openPage('agentSchoolAccount');
   };
@@ -652,19 +711,15 @@ C.openAgentSchoolMoralPkg = function (agentId, memberId, accountId) {
   MC.accountId = sc.id;
   MC.schoolIndex = idx;
   MC.fieldErrors = {};
+  MC.forceEmpty = false;
 
   const ag = currentAgent();
   const store = loadStore();
   const key = schoolKeyOf(agentId, sc);
-  const saved = store[key];
-  const draft = structuredClone(saved || buildDefaultSchoolConfig(ag, sc, key));
-  (draft.packages || []).forEach(p => {
-    delete p.price;
-    const m = productById(p.productId);
-    normalizePkgFiles(p, sc.name, m?.modelName);
-  });
+  const saved = store[key] || (sc.name ? store[`SCHOOL_NAME:${sc.name}`] : null);
+  const draft = migrateDraftToV3(structuredClone(saved || buildDefaultSchoolConfig(ag, sc, key)), sc);
   if (!saved) {
-    store[key] = structuredClone(draft);
+    writeSchoolConfigToStore(store, ag, sc, draft);
     saveStore(store);
   }
   MC.configDraft = draft;
@@ -678,6 +733,7 @@ C.clearMoralPkgDraft = () => {
   MC.configDraft = null;
   MC.pkgDraft = null;
   MC.fieldErrors = {};
+  MC.forceEmpty = false;
 };
 
 window.addEventListener('click', ev => {
@@ -804,11 +860,9 @@ window.addEventListener('change', ev => {
       };
       reader.readAsDataURL(file);
     } else if (el.dataset.mcUpload === 'pdf') {
-      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
-        return error('矢量文件仅支持 PDF 格式');
-      }
-      if (file.size > 20 * 1024 * 1024) return error('单个 PDF 矢量文件不能超过 20MB');
-      const mb = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return error('矢量文件仅支持 PDF 格式');
+      if (file.size > 20 * 1024 * 1024) return error('矢量 PDF 文件不能超过 20MB');
+      const mb = (file.size / 1024 / 1024).toFixed(2) + ' MB';
       MC.pkgDraft.files.vector = { name: file.name, size: mb };
       renderPkgModal();
     }
@@ -817,10 +871,9 @@ window.addEventListener('change', ev => {
 
 window.addEventListener('input', ev => {
   const el = ev.target;
-  if (el.dataset?.mcInt) {
-    const clean = sanitizeIntegerString(el.value, el.dataset.mcInt === 'zero');
-    if (el.value !== clean) el.value = clean;
+  if (el?.dataset?.mcInt) {
+    const allowZero = el.dataset.mcInt === 'zero';
+    const cleaned = sanitizeIntegerString(el.value, allowZero);
+    if (el.value !== cleaned) el.value = cleaned;
   }
 }, true);
-
-window.ZxhAgentMoralCardPkg = { MC, loadStore, isDirty };

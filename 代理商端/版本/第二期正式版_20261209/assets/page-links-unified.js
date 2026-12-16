@@ -33,8 +33,8 @@ window.UnifiedPages={
       "c": [
         { "id": "mcStatisticsHandle", "t": "办理统计", "route": "mcStatisticsHandle" },
         { "id": "mcTransactionDetails", "t": "办理明细", "route": "mcTransactionDetails" },
-        { "id": "mcRefundApply", "t": "退款申请", "route": "mcRefundApply" },
-        { "id": "mcRefundTransaction", "t": "退款流水", "route": "mcRefundTransaction" }
+        { "id": "mcRefundOrder", "t": "退款单", "route": "mcRefundOrder" },
+        { "id": "mcRefundApply", "t": "退款申请", "route": "mcRefundApply" }
       ]
     },
     {
@@ -181,6 +181,14 @@ window.UnifiedPages={
       "parameters": { "embed": "1", "target": "mcOrder" },
       "readiness": "zxh-content-v1"
     },
+    "mcRefundOrder": {
+      "title": "退款单",
+      "owner": "代理商德育积分卡与钱包（moral-card）",
+      "url": "moral-card/index.html",
+      "self": false,
+      "parameters": { "embed": "1", "target": "mcRefund" },
+      "readiness": "zxh-content-v1"
+    },
     "mcRefundApply": {
       "title": "退款申请",
       "owner": "代理商德育积分卡与钱包（moral-card）",
@@ -190,11 +198,11 @@ window.UnifiedPages={
       "readiness": "zxh-content-v1"
     },
     "mcRefundTransaction": {
-      "title": "退款流水",
+      "title": "退款单",
       "owner": "代理商德育积分卡与钱包（moral-card）",
       "url": "moral-card/index.html",
       "self": false,
-      "parameters": { "embed": "1", "target": "mcRefundFlow" },
+      "parameters": { "embed": "1", "target": "mcRefund" },
       "readiness": "zxh-content-v1"
     },
     "walletMgmt": {

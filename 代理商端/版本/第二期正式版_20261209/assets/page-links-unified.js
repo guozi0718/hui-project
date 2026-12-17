@@ -31,6 +31,7 @@ window.UnifiedPages={
       "t": "德育积分卡",
       "ic": "badge",
       "c": [
+        { "id": "mcProducts", "t": "产品与价格", "route": "mcProducts" },
         { "id": "mcStatisticsHandle", "t": "办理统计", "route": "mcStatisticsHandle" },
         { "id": "mcTransactionDetails", "t": "办理明细", "route": "mcTransactionDetails" },
         { "id": "mcRefundOrder", "t": "退款单", "route": "mcRefundOrder" },
@@ -163,6 +164,14 @@ window.UnifiedPages={
       "url": "channel/index.html",
       "self": false,
       "parameters": { "embed": "1", "agentPage": "refundTransaction" },
+      "readiness": "zxh-content-v1"
+    },
+    "mcProducts": {
+      "title": "产品与价格",
+      "owner": "代理商渠道原型",
+      "url": "channel/index.html",
+      "self": false,
+      "parameters": { "embed": "1", "agentPage": "agentMoralProducts" },
       "readiness": "zxh-content-v1"
     },
     "mcStatisticsHandle": {

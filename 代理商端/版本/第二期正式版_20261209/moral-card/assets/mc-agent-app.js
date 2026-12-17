@@ -14,7 +14,9 @@
 
   const UI = {
     page: 'mcStat', // mcStat | mcOrder | mcRefund | mcRefundApply | walletMgmt
-    statTab: 'sum', // sum | all | wait | prod | ship | done
+    statTab: 'sum', // sum | all | unpaid | wait | prod | ship | done
+    payBatchKey: '',
+    payDraft: { batchKey: '', addrType: '', postageType: 'COD', addrErr: '' },
     orderKpi: '',
     orderDetailNo: '',
     orderCardFilter: { kw: '', cat: '', st: '', page: 1, size: 10 },
@@ -89,7 +91,7 @@
       '退款成功': 'tag-green',
       '已退款': 'tag-red',
       '申请审核中': 'tag-orange',
-      '待支付': 'tag-orange',
+      '待支付': 'tag-red',
       '待审核': 'tag-orange',
       '待打款': 'tag-blue',
       '已通过': 'tag-green',
@@ -258,14 +260,17 @@
     if (o.confirmTime) {
       events.push({ title: '确认下单（锁定生产批次）', ts: o.confirmTime, desc: `合并入生产批次 ${o.batchNo || '--'}，交付制卡厂排产`, cls: o.status === '生产中' ? 'done' : '' });
     }
-    if (o.walletPaid && m.paidAmount > 0) {
-      events.push({ title: '钱包扣款成功', ts: o.submitTime, desc: `代理商钱包实付 ${fmtMoney(m.paidAmount)}（流水 ${o.walletTxNo || '--'}）`, cls: o.status === '待生产' ? 'done' : '' });
+    if (o.walletPaid && (m.paidAmount > 0 || Number(o.postagePaidAmount || 0) > 0)) {
+      const postExtra = Number(o.postagePaidAmount || 0) > 0 ? `（另含固定邮费 ${fmtMoney(o.postagePaidAmount)}）` : '';
+      events.push({ title: '代理商完成批次支付', ts: o.payTime || o.submitTime, desc: `代理商钱包实付 ${fmtMoney(m.paidAmount)}${postExtra}（流水 ${o.walletTxNo || '--'}）`, cls: o.status === '待生产' ? 'done' : '' });
+    } else if (o.walletPaid) {
+      events.push({ title: '代理商确认批次（免费额度抵扣）', ts: o.payTime || o.submitTime, desc: '本单全额使用学校免费赠送额度抵扣（¥0.00），已转入待生产', cls: o.status === '待生产' ? 'done' : '' });
     }
     events.push({
       title: '学校提交定制需求',
       ts: o.submitTime,
-      desc: `共 ${fmtNum(m.totalQty)} 张（免费抵扣 ${fmtNum(m.freeQty)} 张 + 付费 ${fmtNum(m.paidQty)} 张）`,
-      cls: (!o.walletPaid && o.status === '待生产') ? 'done' : '',
+      desc: `共 ${fmtNum(m.totalQty)} 张（免费抵扣 ${fmtNum(m.freeQty)} 张 + 付费 ${fmtNum(m.paidQty)} 张）${o.payBatchNo ? ` · 提单批次 ${o.payBatchNo}` : ''}`,
+      cls: o.status === '待支付' ? 'done' : '',
     });
     return events;
   }
@@ -306,20 +311,52 @@
     };
   }
 
-  // 构建办理统计批次列表（无待确认状态；未确认前学校/代理商取消自动剔除；运营后台收货前取消与售后退款严格保留统计计数）
-  function buildStatBatches(academicYearFilter = '') {
+  // 构建办理统计批次列表（含学校多卡合并提单的「待支付」批次；未确认下单前取消自动剔除；运营后台收货前取消与售后退款严格保留统计计数）
+  function buildStatBatches(academicYearFilter = '', includeUnpaid = true) {
     if (UI.forceEmpty) return [];
     const validOrders = (ST.orders || []).filter(o => {
       if (o.excludedFromStats) return false;
+      if (!includeUnpaid && o.status === '待支付') return false;
       if (academicYearFilter && orderAcademicYear(o) !== academicYearFilter) return false;
       return true;
     });
+    const unpaidBatches = {};
     const waitPools = {};
     const confirmedMap = {};
 
     validOrders.forEach(o => {
       const m = calcOrderMetrics(o);
-      if (!o.batchNo) {
+      if (o.status === '待支付') {
+        const pbNo = o.payBatchNo || ('MP-' + o.orderNo);
+        const ub = unpaidBatches[pbNo] || (unpaidBatches[pbNo] = {
+          key: 'UNPAID:' + pbNo,
+          payBatchNo: pbNo,
+          batchNo: '',
+          status: '待支付',
+          schoolId: o.schoolId,
+          schoolName: o.schoolName,
+          province: o.province, city: o.city, district: o.district,
+          region: `${o.province}${o.city}${o.district}`,
+          submitTime: o.submitTime,
+          confirmTime: '',
+          sortTime: o.submitTime,
+          orders: [],
+          rfidQty: 0, qrQty: 0, rfidFree: 0, rfidPaid: 0, rfidRef: 0, qrFree: 0, qrPaid: 0, qrRef: 0,
+          totalQty: 0, freeQty: 0, paidQty: 0, refundQty: 0, dueAmount: 0, paidAmount: 0, refundAmount: 0, itemCount: 0,
+          categoriesSet: new Set(),
+        });
+        ub.orders.push(o);
+        if (o.submitTime > ub.sortTime) { ub.sortTime = o.submitTime; ub.submitTime = o.submitTime; }
+        ub.rfidQty += m.rfidQty; ub.qrQty += m.qrQty;
+        ub.rfidFree += m.rfidFree; ub.rfidPaid += m.rfidPaid; ub.rfidRef += m.rfidRef;
+        ub.qrFree += m.qrFree; ub.qrPaid += m.qrPaid; ub.qrRef += m.qrRef;
+        ub.totalQty += m.totalQty; ub.freeQty += m.freeQty; ub.paidQty += m.paidQty; ub.refundQty += m.refundQty;
+        ub.dueAmount = Number((ub.dueAmount + m.dueAmount).toFixed(2));
+        ub.paidAmount = Number((ub.paidAmount + m.paidAmount).toFixed(2));
+        ub.refundAmount = Number((ub.refundAmount + m.refundAmount).toFixed(2));
+        ub.itemCount += m.itemCount;
+        m.categories.forEach(c => ub.categoriesSet.add(c));
+      } else if (!o.batchNo) {
         if (o.status !== '待生产' && o.cancelActor !== 'OPS') return;
         const pool = waitPools[o.schoolId] || (waitPools[o.schoolId] = {
           key: 'WAIT:' + o.schoolId,
@@ -330,14 +367,14 @@
           province: o.province, city: o.city, district: o.district,
           region: `${o.province}${o.city}${o.district}`,
           confirmTime: '',
-          sortTime: o.submitTime,
+          sortTime: o.payTime || o.submitTime,
           orders: [],
           rfidQty: 0, qrQty: 0, rfidFree: 0, rfidPaid: 0, rfidRef: 0, qrFree: 0, qrPaid: 0, qrRef: 0,
           totalQty: 0, freeQty: 0, paidQty: 0, refundQty: 0, dueAmount: 0, paidAmount: 0, refundAmount: 0, itemCount: 0,
           categoriesSet: new Set(),
         });
         pool.orders.push(o);
-        if (o.submitTime > pool.sortTime) pool.sortTime = o.submitTime;
+        if ((o.payTime || o.submitTime) > pool.sortTime) pool.sortTime = o.payTime || o.submitTime;
         pool.rfidQty += m.rfidQty; pool.qrQty += m.qrQty;
         pool.rfidFree += m.rfidFree; pool.rfidPaid += m.rfidPaid; pool.rfidRef += m.rfidRef;
         pool.qrFree += m.qrFree; pool.qrPaid += m.qrPaid; pool.qrRef += m.qrRef;
@@ -384,15 +421,15 @@
       }
     });
 
-    const all = [...Object.values(waitPools), ...Object.values(confirmedMap)].map(x => ({
+    const all = [...Object.values(unpaidBatches), ...Object.values(waitPools), ...Object.values(confirmedMap)].map(x => ({
       ...x,
       categories: [...x.categoriesSet],
       orderCount: x.orders.length,
     }));
 
-    const rank = { '待生产': 1, '生产中': 2, '已发货': 3, '已收货': 4 };
+    const rank = { '待支付': 0, '待生产': 1, '生产中': 2, '已发货': 3, '已收货': 4 };
     all.sort((a, b) => {
-      const ra = rank[a.status] || 9, rb = rank[b.status] || 9;
+      const ra = rank[a.status] ?? 9, rb = rank[b.status] ?? 9;
       if (ra !== rb) return ra - rb;
       return String(b.sortTime || '').localeCompare(String(a.sortTime || ''));
     });
@@ -637,6 +674,9 @@
   }
 
   function batchRowActions(b) {
+    if (b.status === '待支付') {
+      return `<button type="button" class="lk" data-act="viewBatch:${esc(b.key)}">查看</button><button type="button" class="lk" data-act="openPayBatch:${esc(b.key)}">支付</button>`;
+    }
     if (b.status === '待生产') {
       const cfmBtn = ST.confirmEnabled !== false
         ? `<button type="button" class="lk" data-act="confirmBatch:${esc(b.schoolId)}">确认下单</button>`
@@ -649,12 +689,339 @@
   }
 
   /* =========================================================================
-   * 页面 1：德育积分卡 -> 办理统计（1:1 对齐运营后台 6 个页签，剔除运营模式/所属代理商，保留模拟学校提单）
+   * 待支付合并批次 -> 独立《批次支付》子页面（待下单制作明细 + 收货地址读取校验 + 邮费选择 + 合计结算）
+   * ========================================================================= */
+  function resolveDefaultShippingAddress(addrType, schoolId) {
+    if (addrType === 'AGENT') {
+      const a = ST.agentDefaultAddress || {};
+      const receiver = String(a.receiver || '').trim();
+      const phone = String(a.phone || '').trim();
+      const address = String(a.address || '').trim();
+      const complete = Boolean(receiver && phone && address);
+      return {
+        complete,
+        receiver,
+        phone,
+        address,
+        label: '代理商默认地址',
+        warnMsg: complete ? '' : '未获取到当前代理商的默认收货地址或收货信息不全（收货人、联系电话、收货地址缺失），请先完善代理商收货资料或改选完整地址。',
+      };
+    }
+    if (addrType === 'SCHOOL') {
+      const sc = (ST.schools || []).find(s => s.id === schoolId) || {};
+      const receiver = String(sc.receiver || '').trim();
+      const phone = String(sc.phone || '').trim();
+      const address = String(sc.address || '').trim();
+      const complete = Boolean(receiver && phone && address);
+      return {
+        complete,
+        receiver,
+        phone,
+        address,
+        label: `学校默认地址（${sc.name || '合作学校'}）`,
+        warnMsg: complete ? '' : `未获取到学校「${sc.name || '当前学校'}」的默认收货地址或收货信息不全（收货人、联系电话或详细地址缺失），请联系学校补全默认收货信息，或改选「代理商地址」。`,
+      };
+    }
+    return { complete: false, receiver: '', phone: '', address: '', label: '', warnMsg: '' };
+  }
+
+  function openPayBatchSubpage(batchKey) {
+    const b = buildStatBatches().find(x => x.key === batchKey && x.status === '待支付');
+    if (!b) return toast('未找到对应的待支付合并批次', 'err');
+    closeModal();
+    closeDrawer();
+    UI.page = 'mcStat';
+    UI.payBatchKey = batchKey;
+    // 收货地址严格无默认选中；点击任一选项时实时读取对应默认地址
+    UI.payDraft = {
+      batchKey,
+      addrType: '',
+      postageType: 'COD', // COD: 到付 | FIXED: 固定价
+      addrErr: '',
+    };
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function renderPayBatchSubpage(b) {
+    const wl = D.computeUnifiedWallet(ST);
+    const pd = UI.payDraft.batchKey === b.key
+      ? UI.payDraft
+      : (UI.payDraft = { batchKey: b.key, addrType: '', postageType: 'COD', addrErr: '' });
+
+    // 展平该合并批次内所有种类的积分卡记录
+    const cardRows = [];
+    const unitPriceMap = new Map();
+    b.orders.forEach(o => {
+      (o.items || []).forEach(it => {
+        const freeN = Number(it.freeQty || 0);
+        const paidN = Number(it.paidQty || 0);
+        const totalN = freeN + paidN;
+        const unitP = Number(it.unitPrice || 0);
+        const lineAmt = Number((paidN * unitP).toFixed(2));
+        unitPriceMap.set(it.category, `${it.category} ${fmtMoney(unitP)}/张`);
+        cardRows.push({
+          seq: cardRows.length + 1,
+          orderNo: o.orderNo,
+          category: it.category,
+          modelName: it.modelName,
+          cardName: it.cardName,
+          dimension: it.dimension,
+          evalItem: it.evalItem || '-',
+          growthScore: it.growthScore,
+          totalQty: totalN,
+          freeQty: freeN,
+          paidQty: paidN,
+          unitPrice: unitP,
+          lineAmount: lineAmt,
+        });
+      });
+    });
+
+    const fixedPostage = Number(D.FIXED_POSTAGE_YUAN || 15);
+    const postageAmt = pd.postageType === 'FIXED' ? fixedPostage : 0;
+    const totalPayable = Number((b.dueAmount + postageAmt).toFixed(2));
+    const addrInfo = pd.addrType ? resolveDefaultShippingAddress(pd.addrType, b.schoolId) : null;
+    const unitSummary = [...unitPriceMap.values()].join(' · ') || '--';
+
+    let addrFeedbackHtml = '';
+    if (pd.addrType && addrInfo) {
+      if (addrInfo.complete) {
+        addrFeedbackHtml = `
+          <div class="pay-addr-echo" role="region" aria-label="已读取默认收货地址">
+            <div class="ae-row"><span class="ae-k">收货人：</span><span class="ae-v"><b>${esc(addrInfo.receiver)}</b><span class="tag tag-green" style="margin-left:8px">${esc(addrInfo.label)}</span></span></div>
+            <div class="ae-row"><span class="ae-k">联系电话：</span><span class="ae-v mono">${esc(addrInfo.phone)}</span></div>
+            <div class="ae-row"><span class="ae-k">收货地址：</span><span class="ae-v">${esc(addrInfo.address)}</span></div>
+          </div>`;
+      } else {
+        addrFeedbackHtml = `
+          <div class="pay-addr-warn" role="alert">
+            <span>⚠</span>
+            <div><b>默认收货地址缺失或信息不全</b><div style="margin-top:2px">${esc(addrInfo.warnMsg)}</div></div>
+          </div>`;
+      }
+    } else if (pd.addrErr) {
+      addrFeedbackHtml = `<div class="pay-addr-warn" role="alert"><span>⚠</span><div>${esc(pd.addrErr)}</div></div>`;
+    }
+
+    const balanceLack = wl.availableBalance < totalPayable;
+
+    return `
+      <div class="od-crumb">
+        <button type="button" class="od-back" data-act="cancelPayBatch">← 返回办理统计</button>
+        <span>德育积分卡 / <button type="button" class="act" data-act="cancelPayBatch" style="padding:0">办理统计</button> / <b style="color:var(--color-text-primary)">待支付批次结算（${esc(b.schoolName)}）</b></span>
+      </div>
+
+      <div class="page-head">
+        <div>
+          <h1 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span>批次订单支付 · ${esc(b.schoolName)}</span>
+            ${statusTag('待支付')}
+          </h1>
+          <p class="ph-desc">提单批次号：<span class="mono">${esc(b.payBatchNo)}</span> · 学校提单时间：${esc(b.submitTime || '--')} · 支付完成后将自动进入「待生产」</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="pay-sec-title">待下单制作</div>
+        <div class="pay-meta-strip">
+          <div class="pm-item">提单学校：<b>${esc(b.schoolName)}</b>（${esc(b.region)}）</div>
+          <span class="pm-sep"></span>
+          <div class="pm-item">代理合作单价：<b class="green">${esc(unitSummary)}</b></div>
+          <span class="pm-sep"></span>
+          <div class="pm-item" style="margin-left:auto">
+            代理商账户可用余额：<b class="green">${fmtMoney(wl.availableBalance)}</b>
+            <button type="button" class="lk" style="margin-left:8px;font-weight:600" data-act="goWalletRecharge">充值</button>
+          </div>
+        </div>
+
+        <div class="at-tbl-scroll" style="border:1px solid var(--color-divider);border-radius:8px">
+          <table class="mc-tbl" style="min-width:960px">
+            <thead>
+              <tr>
+                <th style="width:56px">序号</th>
+                <th>产品类别 / 款式</th>
+                <th>点评卡名称</th>
+                <th>指标维度</th>
+                <th>指定点评项</th>
+                <th>成长值</th>
+                <th>制作张数</th>
+                <th>单价</th>
+                <th>订单金额</th>
+                <th>订单编号</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cardRows.map(r => `<tr>
+                <td>${r.seq}</td>
+                <td><b>${esc(r.category)}</b><div class="sub-muted">${esc(r.modelName)}</div></td>
+                <td><b>${esc(r.cardName)}</b></td>
+                <td>${esc(r.dimension)}</td>
+                <td>${esc(r.evalItem)}</td>
+                <td>+${r.growthScore}</td>
+                <td>
+                  <b>${fmtNum(r.totalQty)}</b>
+                  ${r.freeQty > 0 ? `<div class="sub-muted">免费抵扣 ${fmtNum(r.freeQty)} / 付费 ${fmtNum(r.paidQty)}</div>` : ''}
+                </td>
+                <td class="amt">${fmtMoney(r.unitPrice)}</td>
+                <td class="amt"><b>${fmtMoney(r.lineAmount)}</b></td>
+                <td><span class="mono">${esc(r.orderNo)}</span></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="pay-sec-title">收货与结算信息</div>
+
+        <div class="pay-form-row">
+          <div class="pf-label"><i class="rq">*</i>收货地址：</div>
+          <div class="pf-ctrl">
+            <div class="pay-radio-group" role="radiogroup" aria-label="选择收货地址">
+              <button type="button" class="pay-radio-card ${pd.addrType === 'AGENT' ? 'active' : ''}" data-act="pickPayAddr:AGENT" role="radio" aria-checked="${pd.addrType === 'AGENT'}">
+                <span class="pr-dot"></span>
+                <span>代理商地址</span>
+              </button>
+              <button type="button" class="pay-radio-card ${pd.addrType === 'SCHOOL' ? 'active' : ''}" data-act="pickPayAddr:SCHOOL" role="radio" aria-checked="${pd.addrType === 'SCHOOL'}">
+                <span class="pr-dot"></span>
+                <span>学校地址</span>
+              </button>
+              <span style="font-size:12px;color:var(--color-text-muted)">点击读取对应默认收货地址（必选，无默认选中）</span>
+            </div>
+            ${addrFeedbackHtml}
+          </div>
+        </div>
+
+        <div class="pay-form-row" style="margin-bottom:4px">
+          <div class="pf-label"><i class="rq">*</i>邮费：</div>
+          <div class="pf-ctrl">
+            <div class="pay-radio-group" role="radiogroup" aria-label="选择邮费方式">
+              <button type="button" class="pay-radio-card ${pd.postageType === 'COD' ? 'active' : ''}" data-act="pickPayPostage:COD" role="radio" aria-checked="${pd.postageType === 'COD'}">
+                <span class="pr-dot"></span>
+                <span>到付（¥0.00）</span>
+              </button>
+              <button type="button" class="pay-radio-card ${pd.postageType === 'FIXED' ? 'active' : ''}" data-act="pickPayPostage:FIXED" role="radio" aria-checked="${pd.postageType === 'FIXED'}">
+                <span class="pr-dot"></span>
+                <span>固定价（${fmtMoney(fixedPostage)}）</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        ${balanceLack ? `
+          <div class="pay-addr-warn" style="margin-top:12px">
+            <span>⚠</span>
+            <div>当前代理商账户可用余额（<b>${fmtMoney(wl.availableBalance)}</b>）不足以支付本批次应付合计（<b>${fmtMoney(totalPayable)}</b>），请先点击 <button type="button" class="lk" style="font-weight:600" data-act="goWalletRecharge">去充值</button> 后再完成支付。</div>
+          </div>
+        ` : ''}
+
+        <div class="pay-settle-bar">
+          <div class="ps-metrics">
+            <span>合计数量：<b>${cardRows.length}</b> 种卡 · 共 <b>${fmtNum(b.totalQty)}</b> 张${b.freeQty > 0 ? `<span style="color:var(--color-text-muted);font-size:12px">（含免费赠送 ${fmtNum(b.freeQty)} 张，计费 ${fmtNum(b.paidQty)} 张）</span>` : ''}</span>
+            <span>订单金额：<b>${fmtMoney(b.dueAmount)}</b></span>
+            <span>邮费：<b>${pd.postageType === 'FIXED' ? `固定价 ${fmtMoney(fixedPostage)}` : '到付（¥0.00）'}</b></span>
+            <span>应付合计金额：<span class="pay-total-price">${fmtMoney(totalPayable)}</span></span>
+          </div>
+          <div class="ps-actions">
+            <button type="button" class="btn" data-act="cancelPayBatch">取消</button>
+            <button type="button" class="btn pri" data-act="submitPayBatch">支付</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function submitPayBatch() {
+    const b = buildStatBatches().find(x => x.key === UI.payBatchKey && x.status === '待支付');
+    if (!b) return toast('未找到待支付批次或该批次已支付', 'err');
+    const pd = UI.payDraft;
+    if (!pd.addrType) {
+      pd.addrErr = '请选择收货地址（代理商地址或学校地址）';
+      render();
+      return toast('请选择收货地址', 'err');
+    }
+    const addrInfo = resolveDefaultShippingAddress(pd.addrType, b.schoolId);
+    if (!addrInfo.complete) {
+      pd.addrErr = addrInfo.warnMsg;
+      render();
+      return toast('所选默认收货地址不存在或信息不全，请更换或补全后再支付', 'err');
+    }
+
+    const fixedPostage = Number(D.FIXED_POSTAGE_YUAN || 15);
+    const postageAmt = pd.postageType === 'FIXED' ? fixedPostage : 0;
+    const totalPayable = Number((b.dueAmount + postageAmt).toFixed(2));
+    const wl = D.computeUnifiedWallet(ST);
+    if (totalPayable > 0 && wl.availableBalance < totalPayable) {
+      return toast(`代理商账户可用余额不足（可用 ${fmtMoney(wl.availableBalance)}，应付 ${fmtMoney(totalPayable)}），请先充值`, 'err');
+    }
+
+    const t = D.nowStr();
+    let walletTxNo = '';
+    if (totalPayable > 0) {
+      walletTxNo = D.genNo('WL', 8);
+      const orderNosText = b.orders.map(o => o.orderNo).join('、');
+      ST.walletTxns.push({
+        txNo: walletTxNo,
+        type: '消费',
+        method: '代理商钱包余额扣款',
+        amount: -totalPayable,
+        time: t,
+        orderNo: b.orders[0]?.orderNo || '',
+        refNo: b.payBatchNo || b.orders[0]?.orderNo || '',
+        summary: `批次支付德育积分卡 · ${b.schoolName}（${b.orders.length}种卡共${b.totalQty}张${postageAmt > 0 ? `，含固定邮费${fmtMoney(postageAmt)}` : '，邮费到付'}；关联订单 ${orderNosText}）`,
+        operator: '林晓雨（ag_lin）',
+      });
+    }
+
+    let postageAssigned = false;
+    b.orders.forEach(o => {
+      const m = calcOrderMetrics(o);
+      o.status = '待生产';
+      o.walletPaid = true;
+      o.walletTxNo = walletTxNo;
+      o.payTime = t;
+      o.shipAddrType = pd.addrType;
+      o.shipReceiver = addrInfo.receiver;
+      o.shipPhone = addrInfo.phone;
+      o.shipAddress = addrInfo.address;
+      o.postageType = pd.postageType;
+      if (postageAmt > 0 && !postageAssigned && (m.dueAmount > 0 || o === b.orders[0])) {
+        o.postagePaidAmount = postageAmt;
+        postageAssigned = true;
+      } else {
+        o.postagePaidAmount = 0;
+      }
+    });
+
+    D.saveState(ST);
+    D.pushAgentOpLog(
+      '批次支付',
+      b.payBatchNo,
+      `学校：${b.schoolName}；合并卡种：${b.orders.length}种（共${b.totalQty}张）；收货地址：${pd.addrType === 'AGENT' ? '代理商地址' : '学校地址'}（${addrInfo.receiver} ${addrInfo.phone}）；邮费：${pd.postageType === 'FIXED' ? fmtMoney(fixedPostage) : '到付'}；实付合计：${fmtMoney(totalPayable)}`
+    );
+    UI.payBatchKey = '';
+    UI.payDraft = { batchKey: '', addrType: '', postageType: 'COD', addrErr: '' };
+    UI.statTab = 'wait';
+    render();
+    window.scrollTo(0, 0);
+    toast(`批次 ${b.payBatchNo} 支付成功（实付 ${fmtMoney(totalPayable)}），已转入「待生产」`, 'ok');
+  }
+
+  /* =========================================================================
+   * 页面 1：德育积分卡 -> 办理统计（7 个页签：办理汇总 / 全部订单 / 待支付 / 待生产 / 生产中 / 已发货 / 已收货）
    * ========================================================================= */
   function renderStatPage() {
     const batches = buildStatBatches();
+    if (UI.payBatchKey) {
+      const payTarget = batches.find(x => x.key === UI.payBatchKey && x.status === '待支付');
+      if (payTarget) return renderPayBatchSubpage(payTarget);
+      UI.payBatchKey = '';
+    }
+
     const counts = {
       all: batches.length,
+      unpaid: batches.filter(b => b.status === '待支付').length,
       wait: batches.filter(b => b.status === '待生产').length,
       prod: batches.filter(b => b.status === '生产中').length,
       ship: batches.filter(b => b.status === '已发货').length,
@@ -664,6 +1031,7 @@
     const tabs = [
       ['sum', '办理汇总', null],
       ['all', '全部订单', counts.all],
+      ['unpaid', '待支付', counts.unpaid],
       ['wait', '待生产', counts.wait],
       ['prod', '生产中', counts.prod],
       ['ship', '已发货', counts.ship],
@@ -674,7 +1042,7 @@
     if (UI.statTab === 'sum') {
       const scope = 'stat_sum', f = getF(scope), a = getA(scope);
       const selectedYear = a.academicYear || D.DEFAULT_ACADEMIC_YEAR;
-      const yearBatches = buildStatBatches(selectedYear);
+      const yearBatches = buildStatBatches(selectedYear, false);
       const schoolMap = {};
       yearBatches.forEach(b => {
         const s = schoolMap[b.schoolId] || (schoolMap[b.schoolId] = {
@@ -760,9 +1128,9 @@
         (!a.dist || b.district === a.dist) &&
         (!a.school || b.schoolName.includes(a.school.trim())) &&
         (!a.category || b.categories.includes(a.category)) &&
-        (!a.batchNo || (b.batchNo || '').toLowerCase().includes(a.batchNo.trim().toLowerCase())) &&
+        (!a.batchNo || ((b.batchNo || b.payBatchNo || '').toLowerCase().includes(a.batchNo.trim().toLowerCase()))) &&
         (!a.status || b.status === a.status) &&
-        matchDateRange(b.confirmTime, a.d1, a.d2)
+        matchDateRange(b.confirmTime || b.sortTime, a.d1, a.d2)
       );
       const sum = filtered.reduce((acc, r) => ({
         rfid: acc.rfid + r.rfidQty, qr: acc.qr + r.qrQty, total: acc.total + r.totalQty,
@@ -776,7 +1144,7 @@
           <div class="f-item"><label>学校名称</label><input class="ipt" style="width:155px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="请输入学校名称"></div>
           <div class="f-item"><label>产品类别</label><select class="sel" data-f-scope="${scope}" data-f-key="category"><option value="">全部类别</option><option value="RFID积分卡" ${f.category === 'RFID积分卡' ? 'selected' : ''}>RFID积分卡</option><option value="二维码积分卡" ${f.category === '二维码积分卡' ? 'selected' : ''}>二维码积分卡</option></select></div>
           <div class="f-item"><label>订单编号</label><input class="ipt" style="width:165px" data-f-scope="${scope}" data-f-key="batchNo" value="${esc(f.batchNo || '')}" placeholder="请输入订单编号"></div>
-          <div class="f-item"><label>状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待生产', '生产中', '已发货', '已收货'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <div class="f-item"><label>状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待支付', '待生产', '生产中', '已发货', '已收货'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
           ${dateRangeHtml(scope, f, '下单时间')}
           <div class="f-actions">
             <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
@@ -801,24 +1169,73 @@
               <thead><tr><th>订单编号</th><th>状态</th><th>所在区域</th><th>学校名称</th><th>确认下单时间</th><th>产品类别</th><th>点评卡项数</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>付费金额</th><th>退款张数</th><th>退款金额</th><th>操作</th></tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(b => {
-                  const isWait = b.status === '待生产';
+                  const isUnconfirmed = b.status === '待支付' || b.status === '待生产';
+                  const isUnpaid = b.status === '待支付';
                   return `<tr>
-                    <td>${isWait ? '<span style="color:var(--color-text-muted)">--</span>' : `<span class="mono"><b>${esc(b.batchNo)}</b></span>`}</td>
+                    <td>${isUnconfirmed ? '<span style="color:var(--color-text-muted)">--</span>' : `<span class="mono"><b>${esc(b.batchNo)}</b></span>`}</td>
                     <td>${statusTag(b.status)}</td>
                     <td>${esc(b.region)}</td>
                     <td><b>${esc(b.schoolName)}</b></td>
-                    <td>${isWait ? '<span style="color:var(--color-text-muted)">--</span>' : esc(b.confirmTime)}</td>
+                    <td>${isUnconfirmed ? '<span style="color:var(--color-text-muted)">--</span>' : esc(b.confirmTime)}</td>
                     <td>${esc(b.categories.join('、') || '--')}</td>
                     <td>${b.itemCount} 项</td>
                     <td><b>${fmtNum(b.totalQty)}</b></td>
                     <td>${fmtNum(b.freeQty)}</td>
                     <td>${fmtNum(b.paidQty)}</td>
-                    <td>${fmtMoney(b.paidAmount)}</td>
+                    <td>${isUnpaid ? `${fmtMoney(0)}<div class="sub-muted">待付 ${fmtMoney(b.dueAmount)}</div>` : fmtMoney(b.paidAmount)}</td>
                     <td>${b.refundQty}</td>
                     <td>${fmtMoney(b.refundAmount)}</td>
                     <td>${batchRowActions(b)}</td>
                   </tr>`;
                 }).join('') : `<tr><td colspan="14" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无符合条件的订单记录</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+          ${pg.pagerHtml}
+        </div>`;
+    } else if (UI.statTab === 'unpaid') {
+      const scope = 'stat_unpaid', f = getF(scope), a = getA(scope);
+      const filtered = batches.filter(b =>
+        b.status === '待支付' &&
+        (!a.prov || b.province === a.prov) &&
+        (!a.city || b.city === a.city) &&
+        (!a.dist || b.district === a.dist) &&
+        (!a.school || b.schoolName.includes(a.school.trim())) &&
+        (!a.category || b.categories.includes(a.category)) &&
+        matchDateRange(b.submitTime, a.d1, a.d2)
+      );
+      const pg = paginate(filtered, scope);
+      bodyHtml = `
+        <div class="filter-bar">
+          ${regionSelectorsHtml(scope, f)}
+          <div class="f-item"><label>学校名称</label><input class="ipt" style="width:155px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="请输入学校名称"></div>
+          <div class="f-item"><label>产品类别</label><select class="sel" data-f-scope="${scope}" data-f-key="category"><option value="">全部类别</option><option value="RFID积分卡" ${f.category === 'RFID积分卡' ? 'selected' : ''}>RFID积分卡</option><option value="二维码积分卡" ${f.category === '二维码积分卡' ? 'selected' : ''}>二维码积分卡</option></select></div>
+          ${dateRangeHtml(scope, f, '提交时间')}
+          <div class="f-actions">
+            <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
+            <button type="button" class="btn" data-act="reset:${scope}">重置</button>
+          </div>
+        </div>
+        <div class="card flush">
+          <div class="at-tbl-scroll">
+            <table class="mc-tbl">
+              <thead><tr>
+                <th>所在区域</th><th>学校名称</th><th>提交时间</th><th>卡种数</th><th>RFID积分卡（张）</th><th>二维码积分卡（张）</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>应付金额</th><th>操作</th>
+              </tr></thead>
+              <tbody>
+                ${pg.slice.length ? pg.slice.map(b => `<tr>
+                  <td>${esc(b.region)}</td>
+                  <td><b>${esc(b.schoolName)}</b></td>
+                  <td>${esc(b.submitTime || '--')}</td>
+                  <td>${b.itemCount} 种</td>
+                  <td>${fmtNum(b.rfidQty)}</td>
+                  <td>${fmtNum(b.qrQty)}</td>
+                  <td><b>${fmtNum(b.totalQty)}</b></td>
+                  <td>${fmtNum(b.freeQty)}</td>
+                  <td>${fmtNum(b.paidQty)}</td>
+                  <td class="amt"><b>${fmtMoney(b.dueAmount)}</b></td>
+                  <td>${batchRowActions(b)}</td>
+                </tr>`).join('') : `<tr><td colspan="11" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无处于「待支付」的学校合并批次记录</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -918,7 +1335,8 @@
     const m = calcOrderMetrics(o);
     const allApplies = (ST.refundApplies || []).filter(a => a.orderNo === o.orderNo);
     const linkedRefunds = (ST.refunds || []).filter(r => r.orderNo === o.orderNo);
-    const canPreCancel = o.status === '待生产';
+    const canUnpaidPay = o.status === '待支付';
+    const canPreCancel = o.status === '待生产' || o.status === '待支付';
     const canPostRefund = canApplyRefundOrder(o);
 
     const styleSummary = (o.items || []).map(it => `${it.modelName} × ${fmtNum(Number(it.freeQty || 0) + Number(it.paidQty || 0))} 张`).join('、');
@@ -1135,6 +1553,7 @@
     ` : '';
 
     const topActionsHtml = [
+      canUnpaidPay ? `<button type="button" class="btn pri" data-act="jumpPayFromOrder:${esc(o.orderNo)}">去批次支付</button>` : '',
       canPostRefund ? `<button type="button" class="btn pri" data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : '',
       canPreCancel ? `<button type="button" class="btn danger" data-act="agentCancelOrder:${esc(o.orderNo)}">取消办理</button>` : '',
     ].filter(Boolean).join('');
@@ -1200,7 +1619,8 @@
     const list = baseWithoutStatus.filter(o => !activeSt || o.status === activeSt);
 
     const kpiDefs = [
-      { f: '待生产', label: '待生产', ic: 'c3', color: '#fa8c16', sub: '已提交待合并确认下单' },
+      { f: '待支付', label: '待支付', ic: 'c4', color: '#f5222d', sub: '学校已提单待代理商合并支付' },
+      { f: '待生产', label: '待生产', ic: 'c3', color: '#fa8c16', sub: '已支付待合并确认下单' },
       { f: '生产中', label: '生产中', ic: 'c1', color: 'var(--color-primary)', sub: '已锁定生产批次制卡中' },
       { f: '已发货', label: '已发货', ic: 'c5', color: '#722ed1', sub: '批次已寄出 · 待学校签收' },
       { f: '已收货', label: '已收货', ic: 'c2', color: '#52c41a', sub: '学校已签收 · 本次办理完成' },
@@ -1224,13 +1644,13 @@
         </div>
       </div>
       <div class="kpi-bar-hd"><span>全部办理记录 <b style="font-variant-numeric:tabular-nums">${sourceOrders.length}</b> 单</span><span class="hint">点击卡片筛选，再点取消</span></div>
-      <div class="kpi-bar cols-5">${kpiBarHtml}</div>
+      <div class="kpi-bar cols-6">${kpiBarHtml}</div>
       <div class="filter-bar">
         ${academicYearSelectHtml(scope, f, true)}
         ${regionSelectorsHtml(scope, f)}
         <div class="f-item"><label>学校名称</label><input class="ipt" style="width:150px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="请输入学校名称"></div>
         <div class="f-item"><label>产品类别</label><select class="sel" data-f-scope="${scope}" data-f-key="category"><option value="">全部类别</option><option value="RFID积分卡" ${f.category === 'RFID积分卡' ? 'selected' : ''}>RFID积分卡</option><option value="二维码积分卡" ${f.category === '二维码积分卡' ? 'selected' : ''}>二维码积分卡</option></select></div>
-        <div class="f-item"><label>记录状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待生产', '生产中', '已发货', '已收货', '已取消'].map(s => `<option value="${s}" ${(UI.orderKpi || f.status) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+        <div class="f-item"><label>记录状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待支付', '待生产', '生产中', '已发货', '已收货', '已取消'].map(s => `<option value="${s}" ${(UI.orderKpi || f.status) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
         <div class="f-item"><label>关键词</label><input class="ipt" style="width:215px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="办理记录编号 / 批次号 / 点评卡"></div>
         ${dateRangeHtml(scope, f, '提交时间')}
         <div class="f-actions">
@@ -1247,7 +1667,8 @@
                 const m = calcOrderMetrics(o);
                 const firstIt = o.items?.[0];
                 const summary = firstIt ? `${firstIt.cardName}（${firstIt.dimension} · +${firstIt.growthScore}）${o.items.length > 1 ? ` 等${o.items.length}项` : ''}` : '--';
-                const canPreCancel = o.status === '待生产';
+                const canUnpaidPay = o.status === '待支付';
+                const canPreCancel = o.status === '待生产' || o.status === '待支付';
                 const canPostRefund = canApplyRefundOrder(o);
                 return `<tr${o.status === '已取消' ? ' style="opacity:.72"' : ''}>
                   <td><button type="button" class="act" data-act="openOrderDetail:${esc(o.orderNo)}"><span class="mono">${esc(o.orderNo)}</span></button></td>
@@ -1260,12 +1681,13 @@
                   <td>${fmtNum(m.freeQty)}</td>
                   <td>${fmtNum(m.paidQty)}</td>
                   <td>${m.refundQty}</td>
-                  <td class="amt">${fmtMoney(m.paidAmount)}</td>
+                  <td class="amt">${canUnpaidPay ? `${fmtMoney(0)}<div class="sub-muted">待付 ${fmtMoney(m.dueAmount)}</div>` : fmtMoney(m.paidAmount)}</td>
                   <td>${o.batchNo ? `<span class="mono">${esc(o.batchNo)}</span>` : '—'}</td>
                   <td>${statusTag(o.status)}</td>
                   <td>${esc(o.submitTime)}</td>
                   <td>
                     <button type="button" class="act" data-act="openOrderDetail:${esc(o.orderNo)}">详情</button>
+                    ${canUnpaidPay ? `<button type="button" class="act" data-act="jumpPayFromOrder:${esc(o.orderNo)}">支付</button>` : ''}
                     ${canPostRefund ? `<button type="button" class="act" data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : ''}
                     ${canPreCancel ? `<button type="button" class="act danger" data-act="agentCancelOrder:${esc(o.orderNo)}">取消办理</button>` : ''}
                   </td>
@@ -1822,6 +2244,7 @@
       </div>
     `;
     const foot = `
+      ${b.status === '待支付' ? `<button type="button" class="btn pri" data-act="openPayBatch:${esc(b.key)}">支付</button>` : ''}
       ${b.status === '待生产' && ST.confirmEnabled !== false ? `<button type="button" class="btn pri" data-act="confirmBatch:${esc(b.schoolId)}">确认下单</button>` : ''}
       ${b.batchNo && ST.exportEnabled !== false ? `<button type="button" class="btn" data-act="exportPkg:${esc(b.batchNo)}">明细导出</button>` : ''}
       <button type="button" class="btn" data-act="closeModal">关闭</button>
@@ -1836,9 +2259,10 @@
     const pool = buildStatBatches().find(b => b.status === '待生产' && b.schoolId === schoolId);
     if (!pool) return toast('该校当前没有待生产的记录', 'err');
     const sc = ST.schools.find(s => s.id === schoolId) || {};
-    const receiver = String(sc.receiver || '校方总务处').trim();
-    const phone = String(sc.phone || '13858102345').trim();
-    const address = String(sc.address || pool.region).trim();
+    const savedOrder = pool.orders.find(o => o.shipReceiver && o.shipPhone && o.shipAddress);
+    const receiver = String(savedOrder?.shipReceiver || sc.receiver || '校方总务处').trim();
+    const phone = String(savedOrder?.shipPhone || sc.phone || '13858102345').trim();
+    const address = String(savedOrder?.shipAddress || sc.address || pool.region).trim();
 
     const body = `
       <div class="cfm-addr-title">请确认学校收货地址，若地址有误，请联系学校进行更改</div>
@@ -1882,7 +2306,7 @@
   }
 
   /* =========================================================================
-   * 核心弹窗 3：模拟学校提单（两级学校德育评价指标维度联动 + 单一定制数量输入框 + 按钮「提交」）
+   * 核心弹窗 3：模拟学校提单（支持一次多选/添加多种积分卡合并为一个批次提交至「待支付」）
    * ========================================================================= */
   let newOrderDraft = null;
 
@@ -1904,16 +2328,17 @@
     return mapped.length ? mapped : authModels;
   }
 
-  function buildDraftForSchool(sc) {
+  function buildCardItemDraft(sc, idx = 0) {
     const pkgCfg = D.getSchoolPkgConfig(sc);
     const models = resolveSchoolEnabledModels(sc);
-    const m0 = models.find(x => x.status === '启用') || models[0];
+    const enabledModels = models.filter(x => x.status === '启用');
+    const pickList = enabledModels.length ? enabledModels : models;
+    const mPick = pickList[idx % Math.max(1, pickList.length)] || models[0];
     const tree = D.getSchoolIndicatorTree(sc);
-    const d1 = tree[0] || { id: '', name: '', children: [] };
+    const d1 = tree[idx % Math.max(1, tree.length)] || tree[0] || { id: '', name: '', children: [] };
     const d2 = (d1.children && d1.children[0]) || { id: '', name: '', items: [] };
     return {
-      schoolId: sc.id,
-      modelId: m0?.id || '',
+      modelId: mPick?.id || '',
       cardName: '',
       firstDimId: d1.id,
       secondDimId: d2.id,
@@ -1921,6 +2346,13 @@
       growthScore: '',
       customQty: String(pkgCfg.paidDefault ?? 500),
       errors: {},
+    };
+  }
+
+  function buildDraftForSchool(sc) {
+    return {
+      schoolId: sc.id,
+      cards: [buildCardItemDraft(sc, 0)],
     };
   }
 
@@ -1935,20 +2367,22 @@
     if (!newOrderDraft) return;
     const scVal = document.getElementById('no-school')?.value;
     if (scVal) newOrderDraft.schoolId = scVal;
-    const mVal = document.getElementById('no-model')?.value;
-    if (mVal != null) newOrderDraft.modelId = mVal;
-    const nmEl = document.getElementById('no-cardname');
-    if (nmEl) newOrderDraft.cardName = nmEl.value;
-    const d1El = document.getElementById('no-dim1');
-    if (d1El) newOrderDraft.firstDimId = d1El.value;
-    const d2El = document.getElementById('no-dim2');
-    if (d2El) newOrderDraft.secondDimId = d2El.value;
-    const evEl = document.getElementById('no-eval');
-    if (evEl) newOrderDraft.evalItem = evEl.value;
-    const grEl = document.getElementById('no-growth');
-    if (grEl) newOrderDraft.growthScore = grEl.value;
-    const qtyEl = document.getElementById('no-custom-qty');
-    if (qtyEl) newOrderDraft.customQty = qtyEl.value;
+    (newOrderDraft.cards || []).forEach((c, idx) => {
+      const mVal = document.getElementById(`no-model-${idx}`)?.value;
+      if (mVal != null) c.modelId = mVal;
+      const nmEl = document.getElementById(`no-cardname-${idx}`);
+      if (nmEl) c.cardName = nmEl.value;
+      const d1El = document.getElementById(`no-dim1-${idx}`);
+      if (d1El) c.firstDimId = d1El.value;
+      const d2El = document.getElementById(`no-dim2-${idx}`);
+      if (d2El) c.secondDimId = d2El.value;
+      const evEl = document.getElementById(`no-eval-${idx}`);
+      if (evEl) c.evalItem = evEl.value;
+      const grEl = document.getElementById(`no-growth-${idx}`);
+      if (grEl) c.growthScore = grEl.value;
+      const qtyEl = document.getElementById(`no-custom-qty-${idx}`);
+      if (qtyEl) c.customQty = qtyEl.value;
+    });
   }
 
   function renderNewOrderModal() {
@@ -1957,26 +2391,106 @@
     const sc = ST.schools.find(s => s.id === d.schoolId) || ST.schools[0];
     const pkgCfg = D.getSchoolPkgConfig(sc);
     const models = resolveSchoolEnabledModels(sc);
-    if (!models.some(m => m.id === d.modelId)) {
-      d.modelId = (models.find(m => m.status === '启用') || models[0])?.id || '';
-    }
-    const curModel = models.find(m => m.id === d.modelId) || models[0];
-
-    // 依据选定学校对应的德育评价已有两级指标库（一级维度 -> 二级维度 -> 指定点评项）
     const tree = D.getSchoolIndicatorTree(sc);
-    let curD1 = tree.find(x => x.id === d.firstDimId) || tree[0] || { id: '', name: '', children: [] };
-    d.firstDimId = curD1.id;
-    const d2List = curD1.children || [];
-    let curD2 = d2List.find(x => x.id === d.secondDimId) || d2List[0] || { id: '', name: '', items: [] };
-    d.secondDimId = curD2.id;
-    const evalOpts = curD2.items || [];
-    if (d.evalItem && !evalOpts.includes(d.evalItem)) d.evalItem = '';
 
     const disabledWarn = !pkgCfg.enabled ? `
       <div class="warn-banner">
         <div><b>该学校当前已关闭「德育积分卡办理」功能开关</b><div style="margin-top:2px">如需提单，请先在「客户管理 → 学校账号管理 → 德育积分卡套餐」中开启。</div></div>
       </div>
     ` : '';
+
+    const cardsHtml = (d.cards || []).map((c, idx) => {
+      if (!models.some(m => m.id === c.modelId)) {
+        c.modelId = (models.find(m => m.status === '启用') || models[0])?.id || '';
+      }
+      let curD1 = tree.find(x => x.id === c.firstDimId) || tree[0] || { id: '', name: '', children: [] };
+      c.firstDimId = curD1.id;
+      const d2List = curD1.children || [];
+      let curD2 = d2List.find(x => x.id === c.secondDimId) || d2List[0] || { id: '', name: '', items: [] };
+      c.secondDimId = curD2.id;
+      const evalOpts = curD2.items || [];
+      if (c.evalItem && !evalOpts.includes(c.evalItem)) c.evalItem = '';
+      const errs = c.errors || {};
+
+      return `
+        <div class="no-item-card">
+          <div class="no-item-hd">
+            <span>积分卡 #${idx + 1}</span>
+            ${d.cards.length > 1 ? `<button type="button" class="lk" style="color:var(--color-danger)" data-act="removeDraftCard:${idx}">删除该卡种</button>` : ''}
+          </div>
+
+          <div class="f-row">
+            <label class="req">积分卡款式：</label>
+            <div class="f-ctl">
+              <select class="sel ${errs.model ? 'err' : ''}" id="no-model-${idx}" data-no-model="${idx}" style="max-width:380px;width:100%">
+                ${models.length ? models.map(m => `<option value="${esc(m.id)}" ${m.id === c.modelId ? 'selected' : ''}>${esc(m.category)} · ${esc(m.packageName || m.modelName)}${m.status !== '启用' ? '（已停用）' : ''}</option>`).join('') : '<option value="">该校暂无已配置积分卡套餐</option>'}
+              </select>
+              <div class="f-err">${esc(errs.model || '')}</div>
+            </div>
+          </div>
+
+          <div class="f-row">
+            <label class="req">点评卡名称：</label>
+            <div class="f-ctl">
+              <div class="ipt-counter-wrap">
+                <input class="ipt ${errs.cardName ? 'err' : ''}" id="no-cardname-${idx}" data-no-cardname="${idx}" maxlength="12" value="${esc(c.cardName)}" placeholder="请输入">
+                <span class="ipt-counter" id="no-cardname-cnt-${idx}">${(c.cardName || '').length}/12</span>
+              </div>
+              <div class="f-err" id="no-err-cardname-${idx}">${esc(errs.cardName || '')}</div>
+            </div>
+          </div>
+
+          <div class="f-row">
+            <label class="req">指标维度：</label>
+            <div class="f-ctl">
+              <div class="dim-cascade-box">
+                <select class="sel ${errs.dim ? 'err' : ''}" id="no-dim1-${idx}" data-no-dim1="${idx}" aria-label="一级维度">
+                  ${tree.map(l1 => `<option value="${esc(l1.id)}" ${l1.id === curD1.id ? 'selected' : ''}>${esc(l1.name)}</option>`).join('')}
+                </select>
+                <select class="sel ${errs.dim ? 'err' : ''}" id="no-dim2-${idx}" data-no-dim2="${idx}" aria-label="二级维度">
+                  ${d2List.map(l2 => `<option value="${esc(l2.id)}" ${l2.id === curD2.id ? 'selected' : ''}>${esc(l2.name)}</option>`).join('')}
+                </select>
+              </div>
+              <span class="f-tip">来源：<b>${esc(sc.name)}</b> 德育评价已有两级指标库（先选一级维度，联动二级维度与指定点评项）</span>
+              <div class="f-err">${esc(errs.dim || '')}</div>
+            </div>
+          </div>
+
+          <div class="f-row">
+            <label>指定点评项：</label>
+            <div class="f-ctl">
+              <select class="sel" id="no-eval-${idx}" data-no-eval="${idx}" style="max-width:380px;width:100%">
+                <option value="">请选择</option>
+                ${evalOpts.map(opt => `<option value="${esc(opt)}" ${c.evalItem === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="f-row">
+            <label class="req">奖励成长值：</label>
+            <div class="f-ctl">
+              <div class="growth-box">
+                <span class="growth-plus">+</span>
+                <input class="ipt ${errs.growth ? 'err' : ''}" id="no-growth-${idx}" data-no-growth="${idx}" type="number" min="1" max="999" step="1" style="width:148px" value="${esc(c.growthScore)}" placeholder="请输入">
+              </div>
+              <div class="f-err" id="no-err-growth-${idx}">${esc(errs.growth || '')}</div>
+            </div>
+          </div>
+
+          <div class="f-row" style="margin-bottom:2px">
+            <label class="req">定制数量：</label>
+            <div class="f-ctl">
+              <div style="display:flex;align-items:center;gap:8px">
+                <input class="ipt ${errs.qty ? 'err' : ''}" id="no-custom-qty-${idx}" data-no-qty="${idx}" type="number" min="${pkgCfg.paidMin}" max="${pkgCfg.paidMax}" step="1" style="width:148px" value="${esc(c.customQty)}">
+                <span>张</span>
+              </div>
+              <span class="f-tip">默认单次 <b>${fmtNum(pkgCfg.paidDefault)}</b> 张，须满足该校设置范围：单次最少 <b>${fmtNum(pkgCfg.paidMin)}</b> 张 ～ 单次最多 <b>${fmtNum(pkgCfg.paidMax)}</b> 张</span>
+              <div class="f-err" id="no-err-qty-${idx}">${esc(errs.qty || '')}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
 
     const body = `
       ${disabledWarn}
@@ -1986,82 +2500,19 @@
           <select class="sel" id="no-school" style="max-width:380px;width:100%">
             ${ST.schools.map(s => `<option value="${esc(s.id)}" ${s.id === sc.id ? 'selected' : ''}>${esc(s.name)}（${esc(s.province + s.city + s.district)}）</option>`).join('')}
           </select>
-          <span class="f-tip">切换学校后自动加载该校「德育评价」已有指标库及该校账号配置的默认定制张数与起订范围</span>
+          <span class="f-tip">一次可添加多种积分卡合并提交生卡需求，提交后作为一个合并批次进入代理商「待支付」列表</span>
         </div>
       </div>
 
-      <div class="f-row">
-        <label class="req">积分卡款式：</label>
-        <div class="f-ctl">
-          <select class="sel ${d.errors.model ? 'err' : ''}" id="no-model" style="max-width:380px;width:100%">
-            ${models.length ? models.map(m => `<option value="${esc(m.id)}" ${m.id === d.modelId ? 'selected' : ''}>${esc(m.category)} · ${esc(m.packageName || m.modelName)}${m.status !== '启用' ? '（已停用）' : ''}</option>`).join('') : '<option value="">该校暂无已配置积分卡套餐</option>'}
-          </select>
-          <div class="f-err">${esc(d.errors.model || '')}</div>
-        </div>
-      </div>
+      ${cardsHtml}
 
-      <div class="f-row">
-        <label class="req">点评卡名称：</label>
-        <div class="f-ctl">
-          <div class="ipt-counter-wrap">
-            <input class="ipt ${d.errors.cardName ? 'err' : ''}" id="no-cardname" maxlength="12" value="${esc(d.cardName)}" placeholder="请输入">
-            <span class="ipt-counter" id="no-cardname-cnt">${(d.cardName || '').length}/12</span>
-          </div>
-          <div class="f-err" id="no-err-cardname">${esc(d.errors.cardName || '')}</div>
-        </div>
-      </div>
-
-      <div class="f-row">
-        <label class="req">指标维度：</label>
-        <div class="f-ctl">
-          <div class="dim-cascade-box">
-            <select class="sel ${d.errors.dim ? 'err' : ''}" id="no-dim1" aria-label="一级维度">
-              ${tree.map(l1 => `<option value="${esc(l1.id)}" ${l1.id === curD1.id ? 'selected' : ''}>${esc(l1.name)}</option>`).join('')}
-            </select>
-            <select class="sel ${d.errors.dim ? 'err' : ''}" id="no-dim2" aria-label="二级维度">
-              ${d2List.map(l2 => `<option value="${esc(l2.id)}" ${l2.id === curD2.id ? 'selected' : ''}>${esc(l2.name)}</option>`).join('')}
-            </select>
-          </div>
-          <span class="f-tip">来源：<b>${esc(sc.name)}</b> 德育评价已有两级指标库（先选一级维度，联动二级维度与指定点评项）</span>
-          <div class="f-err">${esc(d.errors.dim || '')}</div>
-        </div>
-      </div>
-
-      <div class="f-row">
-        <label>指定点评项：</label>
-        <div class="f-ctl">
-          <select class="sel" id="no-eval" style="max-width:380px;width:100%">
-            <option value="">请选择</option>
-            ${evalOpts.map(opt => `<option value="${esc(opt)}" ${d.evalItem === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-
-      <div class="f-row">
-        <label class="req">奖励成长值：</label>
-        <div class="f-ctl">
-          <div class="growth-box">
-            <span class="growth-plus">+</span>
-            <input class="ipt ${d.errors.growth ? 'err' : ''}" id="no-growth" type="number" min="1" max="999" step="1" style="width:148px" value="${esc(d.growthScore)}" placeholder="请输入">
-          </div>
-          <div class="f-err" id="no-err-growth">${esc(d.errors.growth || '')}</div>
-        </div>
-      </div>
-
-      <div class="f-row" style="margin-bottom:4px">
-        <label class="req">定制数量：</label>
-        <div class="f-ctl">
-          <div style="display:flex;align-items:center;gap:8px">
-            <input class="ipt ${d.errors.qty ? 'err' : ''}" id="no-custom-qty" type="number" min="${pkgCfg.paidMin}" max="${pkgCfg.paidMax}" step="1" style="width:148px" value="${esc(d.customQty)}">
-            <span>张</span>
-          </div>
-          <span class="f-tip">默认单次 <b>${fmtNum(pkgCfg.paidDefault)}</b> 张，须满足该校设置范围：单次最少 <b>${fmtNum(pkgCfg.paidMin)}</b> 张 ～ 单次最多 <b>${fmtNum(pkgCfg.paidMax)}</b> 张</span>
-          <div class="f-err" id="no-err-qty">${esc(d.errors.qty || '')}</div>
-        </div>
+      <div style="margin-top:4px">
+        <button type="button" class="btn sm" data-act="addDraftCard">+ 添加一种积分卡（同批次合并提单）</button>
       </div>
     `;
 
     openModal('模拟学校提单', body, `
+      <span style="margin-right:auto;font-size:12.5px;color:var(--color-text-secondary)">当前批次共 <b>${d.cards.length}</b> 种积分卡（提交后进入「待支付」）</span>
       <button type="button" class="btn" data-act="closeModal">取消</button>
       <button type="button" class="btn pri" data-act="submitNewOrder">提交</button>
     `);
@@ -2070,8 +2521,7 @@
   function submitNewOrder() {
     pullNewOrderDraft();
     const d = newOrderDraft;
-    if (!d) return;
-    d.errors = {};
+    if (!d || !Array.isArray(d.cards) || !d.cards.length) return;
 
     const sc = ST.schools.find(s => s.id === d.schoolId) || ST.schools[0];
     const pkgCfg = D.getSchoolPkgConfig(sc);
@@ -2081,104 +2531,113 @@
     }
 
     const models = resolveSchoolEnabledModels(sc);
-    const m = models.find(x => x.id === d.modelId);
-    if (!m) d.errors.model = '请选择有效的积分卡款式';
-    else if (m.status !== '启用') d.errors.model = `所选款式「${m.modelName}」已停用，禁止提交`;
-
-    if (!String(d.cardName || '').trim()) {
-      d.errors.cardName = '请输入点评卡名称';
-    }
-
     const tree = D.getSchoolIndicatorTree(sc);
-    const d1 = tree.find(x => x.id === d.firstDimId);
-    const d2 = (d1?.children || []).find(x => x.id === d.secondDimId);
-    if (!d1 || !d2) {
-      d.errors.dim = '请选择完整的一级指标维度与二级指标维度';
-    }
+    let hasError = false;
 
-    const g = Number(d.growthScore);
-    if (!String(d.growthScore ?? '').trim() || !Number.isInteger(g) || g < 1) {
-      d.errors.growth = '请输入奖励分值';
-    }
+    const validated = d.cards.map(c => {
+      c.errors = {};
+      const m = models.find(x => x.id === c.modelId);
+      if (!m) c.errors.model = '请选择有效的积分卡款式';
+      else if (m.status !== '启用') c.errors.model = `所选款式「${m.modelName}」已停用，禁止提交`;
 
-    const qtyRaw = String(d.customQty ?? '').trim();
-    const qtyNum = Number(qtyRaw);
-    if (!qtyRaw || !Number.isInteger(qtyNum) || qtyNum < pkgCfg.paidMin || qtyNum > pkgCfg.paidMax) {
-      d.errors.qty = `定制数量须为 ${pkgCfg.paidMin} ~ ${pkgCfg.paidMax} 之间的整数`;
-    }
+      if (!String(c.cardName || '').trim()) {
+        c.errors.cardName = '请输入点评卡名称';
+      }
 
-    if (Object.keys(d.errors).length) {
+      const d1 = tree.find(x => x.id === c.firstDimId);
+      const d2 = (d1?.children || []).find(x => x.id === c.secondDimId);
+      if (!d1 || !d2) {
+        c.errors.dim = '请选择完整的一级指标维度与二级指标维度';
+      }
+
+      const g = Number(c.growthScore);
+      if (!String(c.growthScore ?? '').trim() || !Number.isInteger(g) || g < 1) {
+        c.errors.growth = '请输入奖励分值';
+      }
+
+      const qtyRaw = String(c.customQty ?? '').trim();
+      const qtyNum = Number(qtyRaw);
+      if (!qtyRaw || !Number.isInteger(qtyNum) || qtyNum < pkgCfg.paidMin || qtyNum > pkgCfg.paidMax) {
+        c.errors.qty = `定制数量须为 ${pkgCfg.paidMin} ~ ${pkgCfg.paidMax} 之间的整数`;
+      }
+
+      if (Object.keys(c.errors).length) hasError = true;
+      return { c, m, d1, d2, g, qtyNum };
+    });
+
+    if (hasError) {
       renderNewOrderModal();
       return;
     }
 
-    // 后端自动按该校对应品类剩余免费额度优先抵扣，超出部分从代理商钱包实时扣付渠道货款
+    // 计算该校对应品类剩余免费额度（按提交顺序依次抵扣），提交后作为合并批次进入「待支付」（暂不扣钱包）
     const quota = D.getSchoolFreeQuotaInfo(ST, sc, D.DEFAULT_ACADEMIC_YEAR);
-    const catRemain = m.category === 'RFID积分卡' ? quota.rfidRemain : quota.qrRemain;
-    const split = D.splitOrderFreeAndPaid(qtyNum, catRemain);
-    const payable = Number((m.channelPrice * split.paidQty).toFixed(2));
-    const wl = D.computeUnifiedWallet(ST);
-    if (payable > 0 && wl.availableBalance < payable) {
-      toast(`当前代理商钱包可用余额不足（可用 ${fmtMoney(wl.availableBalance)}，需扣渠道货款 ${fmtMoney(payable)}），请先充值钱包`, 'err');
-      return;
-    }
-
+    let rfidRemain = quota.rfidRemain;
+    let qrRemain = quota.qrRemain;
     const t = D.nowStr();
-    const orderNo = D.genNo('DK', 8);
-    let walletTxNo = '';
-    if (payable > 0) {
-      walletTxNo = D.genNo('WL', 8);
-      ST.walletTxns.push({
-        txNo: walletTxNo,
-        type: '消费',
-        method: '代理商钱包余额扣款',
-        amount: -payable,
-        time: t,
-        orderNo,
-        refNo: orderNo,
-        summary: `采购德育积分卡 · ${sc.name}（${d.cardName.trim()}，免费抵扣${split.freeQty}张，付费${split.paidQty}张）`,
-        operator: '林晓雨（ag_lin）',
-      });
-    }
+    const payBatchNo = D.genNo('MP', 8);
+    let totalBatchQty = 0;
+    let totalBatchDue = 0;
+    const createdOrders = [];
 
-    const dimText = `${d1.name}-${d2.name}`;
-    ST.orders.unshift({
-      orderNo,
-      batchNo: '',
-      academicYear: D.DEFAULT_ACADEMIC_YEAR,
-      schoolId: sc.id,
-      schoolName: sc.name,
-      province: sc.province, city: sc.city, district: sc.district,
-      status: '待生产',
-      walletPaid: true,
-      walletTxNo,
-      submitTime: t,
-      confirmTime: '',
-      cancelActor: '',
-      excludedFromStats: false,
-      items: [{
-        itemId: 'it-' + Date.now(),
-        category: m.category,
-        modelId: m.id,
-        modelName: m.modelName,
-        cardName: d.cardName.trim(),
-        firstDimension: d1.name,
-        secondDimension: d2.name,
-        dimension: dimText,
-        evalItem: d.evalItem || '',
-        growthScore: g,
-        freeQty: split.freeQty,
-        paidQty: split.paidQty,
-        refundQty: 0,
-        unitPrice: m.channelPrice,
-      }],
+    validated.forEach((v, idx) => {
+      const isRfid = v.m.category === 'RFID积分卡';
+      const split = D.splitOrderFreeAndPaid(v.qtyNum, isRfid ? rfidRemain : qrRemain);
+      if (isRfid) rfidRemain = Math.max(0, rfidRemain - split.freeQty);
+      else qrRemain = Math.max(0, qrRemain - split.freeQty);
+
+      const orderNo = D.genNo('DK', 8);
+      const dimText = `${v.d1.name}-${v.d2.name}`;
+      const lineDue = Number((v.m.channelPrice * split.paidQty).toFixed(2));
+      totalBatchQty += v.qtyNum;
+      totalBatchDue = Number((totalBatchDue + lineDue).toFixed(2));
+
+      createdOrders.push({
+        orderNo,
+        payBatchNo,
+        batchNo: '',
+        academicYear: D.DEFAULT_ACADEMIC_YEAR,
+        schoolId: sc.id,
+        schoolName: sc.name,
+        province: sc.province, city: sc.city, district: sc.district,
+        status: '待支付',
+        walletPaid: false,
+        walletTxNo: '',
+        submitTime: t,
+        payTime: '',
+        confirmTime: '',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [{
+          itemId: `it-${Date.now()}-${idx}`,
+          category: v.m.category,
+          modelId: v.m.id,
+          modelName: v.m.modelName,
+          cardName: v.c.cardName.trim(),
+          firstDimension: v.d1.name,
+          secondDimension: v.d2.name,
+          dimension: dimText,
+          evalItem: v.c.evalItem || '',
+          growthScore: v.g,
+          freeQty: split.freeQty,
+          paidQty: split.paidQty,
+          refundQty: 0,
+          unitPrice: v.m.channelPrice,
+        }],
+      });
     });
 
+    for (let i = createdOrders.length - 1; i >= 0; i--) {
+      ST.orders.unshift(createdOrders[i]);
+    }
+
     D.saveState(ST);
-    D.pushAgentOpLog('提交积分卡订单', orderNo, `学校：${sc.name}；款式：${m.category}-${m.modelName}；点评卡：${d.cardName.trim()}（${dimText}${d.evalItem ? '/' + d.evalItem : ''} +${g}）；定制数量：${qtyNum}张（免费抵扣${split.freeQty}张/付费${split.paidQty}张）；钱包扣款：${fmtMoney(payable)}`);
+    D.pushAgentOpLog('模拟学校提单', payBatchNo, `学校：${sc.name}；合并提单卡种：${createdOrders.length}种（共${totalBatchQty}张）；待支付订单金额：${fmtMoney(totalBatchDue)}`);
     closeModal();
+    UI.statTab = 'unpaid';
+    UI.payBatchKey = '';
     render();
-    toast(`已提交订单 ${orderNo}（定制 ${qtyNum} 张：免费抵扣 ${split.freeQty} 张 + 付费 ${split.paidQty} 张${payable > 0 ? `，钱包已扣款 ${fmtMoney(payable)}` : ''}）`, 'ok');
+    toast(`学校已提交合并批次 ${payBatchNo}（共 ${createdOrders.length} 种卡 / ${fmtNum(totalBatchQty)} 张），请在「待支付」中查看并完成支付`, 'ok');
   }
 
   /* =========================================================================
@@ -2186,7 +2645,7 @@
    * ========================================================================= */
   function showAgentCancelModal(orderNo) {
     const o = ST.orders.find(x => x.orderNo === orderNo);
-    if (!o || o.status !== '待生产') return toast('仅「待生产」（确认下单锁批前）订单支持直接取消办理', 'err');
+    if (!o || !['待生产', '待支付'].includes(o.status)) return toast('仅「待支付」或「待生产」（确认下单锁批前）订单支持直接取消办理', 'err');
     const m = calcOrderMetrics(o);
     const body = `
       ${kvRow('办理记录', `<span class="mono">${esc(o.orderNo)}</span>`)}
@@ -2207,7 +2666,7 @@
 
   function executeAgentCancel(orderNo) {
     const o = ST.orders.find(x => x.orderNo === orderNo);
-    if (!o || o.status !== '待生产') return;
+    if (!o || !['待生产', '待支付'].includes(o.status)) return;
     const input = document.getElementById('ag-cancel-reason');
     const reason = (input?.value || '').trim();
     if (!reason) {
@@ -3529,7 +3988,7 @@
   const DEMO_DOCS = {
     mcStat: {
       t: '德育积分卡 · 办理统计',
-      d: '全面对齐运营后台「德育积分卡 · 办理统计」6 个页签与统计口径，仅展示当前代理商合作学校数据（不展示冗余的运营模式、所属代理商字段），并在右上角保留「+ 模拟学校提单」按钮。\n【模拟学校提单规则】\n1. 指标维度与指定点评项：依据所选合作学校对应的「德育评价」已有两级指标库（先选一级维度、联动二级维度、再联动指定点评项）；\n2. 定制数量：学校提单不区分免费/付费输入框，仅显示单一「定制数量：* 张」（默认自动带出该学校账号在「德育积分卡套餐」配置的每种积分卡默认单次张数，并严格校验单次最少购买张数～单次最多购买张数）；\n3. 自动抵扣与钱包结算：提交后系统自动优先抵扣该校对应产品类别（RFID积分卡/二维码积分卡）的剩余免费赠送张数，超出部分按授权渠道拿货价从代理商钱包扣款。\n【双通道取消与制作包导出】\n未确认下单前取消自动剔除统计并释放免费额度；锁批后（收货前）售后退款审核通过或运营后台取消保留统计计数与双 Sheet + 双 PDF 制作包记录。',
+      d: '涵盖「办理汇总 / 全部订单 / 待支付 / 待生产 / 生产中 / 已发货 / 已收货」7 个页签，仅展示当前代理商合作学校数据，右上角保留「+ 模拟学校提单」按钮。\n【学校合并批次待支付与支付子页面】\n1. 学校一次多选/添加多种积分卡提交生卡需求后，合并为一个提单批次进入代理商端「待支付」（及「全部订单」）；\n2. 点击「查看」可查看该批次每种积分卡的具体配置与数量；点击「支付」进入《批次订单支付》子页面，展示待下单制作明细、单价、订单金额、代理商账户可用余额及充值入口，必选收货地址（代理商地址/学校地址，无默认选中，点击实时读取默认地址并在缺失/不全时拦截提示，完整时回显收货人、联系电话、收货地址），选择邮费（到付/固定价），核算合计数量与金额后完成钱包扣款并转入「待生产」。\n【双通道取消与制作包导出】\n未确认下单前取消自动剔除统计并释放免费额度；锁批后（收货前）售后退款审核通过或运营后台取消保留统计计数与双 Sheet + 双 PDF 制作包记录。',
     },
     mcOrder: {
       t: '德育积分卡 · 办理明细',
@@ -3772,38 +4231,43 @@
     // 模拟学校提单联动：切换目标学校 -> 重载该校德育评价两级指标库 + 该校默认单次张数与套餐款式
     if (el.id === 'no-school' && newOrderDraft) {
       const sc = ST.schools.find(s => s.id === el.value) || ST.schools[0];
-      const keepName = document.getElementById('no-cardname')?.value ?? '';
-      const keepGrowth = document.getElementById('no-growth')?.value ?? '';
       newOrderDraft = buildDraftForSchool(sc);
-      newOrderDraft.cardName = keepName;
-      newOrderDraft.growthScore = keepGrowth;
       renderNewOrderModal();
       return;
     }
-    if (el.id === 'no-model' && newOrderDraft) {
+    if (el.dataset?.noModel != null && newOrderDraft) {
       pullNewOrderDraft();
-      delete newOrderDraft.errors.model;
+      const idx = Number(el.dataset.noModel);
+      if (newOrderDraft.cards?.[idx]?.errors) delete newOrderDraft.cards[idx].errors.model;
       renderNewOrderModal();
       return;
     }
     // 两级指标维度联动：先选一级维度 -> 联动二级维度 -> 联动指定点评项
-    if (el.id === 'no-dim1' && newOrderDraft) {
+    if (el.dataset?.noDim1 != null && newOrderDraft) {
       pullNewOrderDraft();
-      const sc = ST.schools.find(s => s.id === newOrderDraft.schoolId) || ST.schools[0];
-      const tree = D.getSchoolIndicatorTree(sc);
-      const d1 = tree.find(x => x.id === el.value) || tree[0];
-      newOrderDraft.firstDimId = d1?.id || '';
-      newOrderDraft.secondDimId = d1?.children?.[0]?.id || '';
-      newOrderDraft.evalItem = '';
-      delete newOrderDraft.errors.dim;
+      const idx = Number(el.dataset.noDim1);
+      const card = newOrderDraft.cards?.[idx];
+      if (card) {
+        const sc = ST.schools.find(s => s.id === newOrderDraft.schoolId) || ST.schools[0];
+        const tree = D.getSchoolIndicatorTree(sc);
+        const d1 = tree.find(x => x.id === el.value) || tree[0];
+        card.firstDimId = d1?.id || '';
+        card.secondDimId = d1?.children?.[0]?.id || '';
+        card.evalItem = '';
+        if (card.errors) delete card.errors.dim;
+      }
       renderNewOrderModal();
       return;
     }
-    if (el.id === 'no-dim2' && newOrderDraft) {
+    if (el.dataset?.noDim2 != null && newOrderDraft) {
       pullNewOrderDraft();
-      newOrderDraft.secondDimId = el.value;
-      newOrderDraft.evalItem = '';
-      delete newOrderDraft.errors.dim;
+      const idx = Number(el.dataset.noDim2);
+      const card = newOrderDraft.cards?.[idx];
+      if (card) {
+        card.secondDimId = el.value;
+        card.evalItem = '';
+        if (card.errors) delete card.errors.dim;
+      }
       renderNewOrderModal();
       return;
     }
@@ -3860,29 +4324,32 @@
 
   document.addEventListener('input', e => {
     const el = e.target;
-    if (el.id === 'no-cardname' && newOrderDraft) {
-      const cnt = document.getElementById('no-cardname-cnt');
+    if (el.dataset?.noCardname != null && newOrderDraft) {
+      const idx = Number(el.dataset.noCardname);
+      const cnt = document.getElementById(`no-cardname-cnt-${idx}`);
       if (cnt) cnt.textContent = `${el.value.length}/12`;
       const empty = !el.value.trim();
-      const err = document.getElementById('no-err-cardname');
+      const err = document.getElementById(`no-err-cardname-${idx}`);
       if (err) err.textContent = empty ? '请输入点评卡名称' : '';
       el.classList.toggle('err', empty);
       return;
     }
-    if (el.id === 'no-growth' && newOrderDraft) {
+    if (el.dataset?.noGrowth != null && newOrderDraft) {
+      const idx = Number(el.dataset.noGrowth);
       const v = Number(el.value);
       const ok = String(el.value).trim() !== '' && Number.isInteger(v) && v >= 1;
-      const err = document.getElementById('no-err-growth');
+      const err = document.getElementById(`no-err-growth-${idx}`);
       if (err) err.textContent = ok ? '' : '请输入奖励分值';
       el.classList.toggle('err', !ok);
       return;
     }
-    if (el.id === 'no-custom-qty' && newOrderDraft) {
+    if (el.dataset?.noQty != null && newOrderDraft) {
+      const idx = Number(el.dataset.noQty);
       const sc = ST.schools.find(s => s.id === newOrderDraft.schoolId) || ST.schools[0];
       const pkgCfg = D.getSchoolPkgConfig(sc);
       const v = Number(el.value);
       const ok = String(el.value).trim() !== '' && Number.isInteger(v) && v >= pkgCfg.paidMin && v <= pkgCfg.paidMax;
-      const err = document.getElementById('no-err-qty');
+      const err = document.getElementById(`no-err-qty-${idx}`);
       if (err) err.textContent = ok ? '' : `定制数量须为 ${pkgCfg.paidMin} ~ ${pkgCfg.paidMax} 之间的整数`;
       el.classList.toggle('err', !ok);
       return;
@@ -3996,7 +4463,57 @@
         toast(`已复制：${val}`, 'ok');
         break;
       }
-      case 'statTab': UI.statTab = p1; render(); break;
+      case 'statTab': UI.statTab = p1; UI.payBatchKey = ''; render(); break;
+      case 'openPayBatch':
+        openPayBatchSubpage(raw.slice('openPayBatch:'.length));
+        break;
+      case 'cancelPayBatch':
+        UI.payBatchKey = '';
+        render();
+        window.scrollTo(0, 0);
+        break;
+      case 'pickPayAddr': {
+        UI.payDraft.addrType = p1;
+        UI.payDraft.addrErr = '';
+        const b = buildStatBatches().find(x => x.key === UI.payBatchKey);
+        if (b) {
+          const info = resolveDefaultShippingAddress(p1, b.schoolId);
+          if (!info.complete) toast(info.warnMsg, 'err');
+        }
+        render();
+        break;
+      }
+      case 'pickPayPostage':
+        UI.payDraft.postageType = p1;
+        render();
+        break;
+      case 'submitPayBatch':
+        submitPayBatch();
+        break;
+      case 'jumpPayFromOrder': {
+        const ord = ST.orders.find(x => x.orderNo === p1);
+        if (ord && ord.status === '待支付') {
+          const pbNo = ord.payBatchNo || ('MP-' + ord.orderNo);
+          UI.orderDetailNo = '';
+          navigateShell('mcStatisticsHandle', { payBatchKey: 'UNPAID:' + pbNo });
+        }
+        break;
+      }
+      case 'addDraftCard':
+        if (newOrderDraft) {
+          pullNewOrderDraft();
+          const sc = ST.schools.find(s => s.id === newOrderDraft.schoolId) || ST.schools[0];
+          newOrderDraft.cards.push(buildCardItemDraft(sc, newOrderDraft.cards.length));
+          renderNewOrderModal();
+        }
+        break;
+      case 'removeDraftCard':
+        if (newOrderDraft && newOrderDraft.cards.length > 1) {
+          pullNewOrderDraft();
+          newOrderDraft.cards.splice(Number(p1), 1);
+          renderNewOrderModal();
+        }
+        break;
       case 'walletTab': UI.walletTab = p1; render(); break;
       case 'orderKpi':
         UI.orderKpi = (UI.orderKpi === p1 ? '' : p1);
@@ -4337,6 +4854,12 @@
     closeModal();
     closeDrawer();
     UI.page = target === 'mcRefundFlow' ? 'mcRefund' : target;
+    if (UI.page !== 'mcStat') {
+      UI.payBatchKey = '';
+    } else if (params.payBatchKey) {
+      UI.payBatchKey = params.payBatchKey;
+      UI.payDraft = { batchKey: params.payBatchKey, addrType: '', postageType: 'COD', addrErr: '' };
+    }
     if (params.jumpFilter) {
       try {
         const jf = JSON.parse(params.jumpFilter);

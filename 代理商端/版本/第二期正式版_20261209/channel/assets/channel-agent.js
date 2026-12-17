@@ -6,7 +6,7 @@ import { Channel as C, S, M, Rules as R, day, schoolRegion, isProductSelectable 
 import * as Continuity from './channel-continuity.js?v=20261123-contract-pages-permissions';
 import * as A from './channel-agent-service.js?v=20261123-contract-pages-permissions';
 import * as T from './channel-agent-team.js?v=20261123-contract-pages-permissions';
-import { installBusiness, sharedPages, nestedPages, seedBusiness, syncFinanceOrders } from './channel-agent-business.js?v=20261123-contract-pages-permissions';
+import { installBusiness, sharedPages, nestedPages, seedBusiness, syncFinanceOrders } from './channel-agent-business.js?v=20261217-moral-products';
 import { createAdmin } from './channel-agent-admin.js?v=20261123-contract-pages-permissions';
 import { entryNextStep } from './channel-rules/application-records.js?v=20261123-customer-owner-filter-r2';
 import { createSchoolContractPermissions } from './school-contract-permissions.js?v=20261123-contract-pages-permissions';
@@ -352,49 +352,41 @@ function agentCategoriesForType(t) {
     ? [...R.Product.CATEGORIES_BY_TYPE[t]]
     : [...R.Product.CATEGORIES_BY_TYPE['智能校徽类'], ...R.Product.CATEGORIES_BY_TYPE['德育积分卡类']];
 }
-function productsPage() {
+function renderAuthorizedProductsByType(targetProductType, categoryOptions) {
   if (!access().canView) return unavailable();
   C.completeMoralCardCatalogSamples?.();
   const agent = activeAgent(), v = U.values();
-  const allowedCats = agentCategoriesForType(v.filterProductType);
-  const activeCat = v.category && allowedCats.includes(v.category) ? v.category : '';
   const rows = (agent?.authorizedProducts || [])
     .map(auth => ({ auth, product: S.products.find(p => p.id === auth.productId && !p.deleted) }))
     .filter(x => {
       if (!x.product) return false;
-      const pType = agentProductTypeOf(x.product);
-      const statusText = isProductSelectable(x.product) ? '启用' : '停用';
-      return (!v.filterProductType || pType === v.filterProductType)
-        && (!activeCat || x.product.category === activeCat)
-        && matches(v.keyword, x.product.modelCode, x.product.modelName)
-        && (!v.status || statusText === v.status);
+      if (agentProductTypeOf(x.product) !== targetProductType) return false;
+      if (!matches(v.keyword, x.product.modelCode, x.product.modelName)) return false;
+      if (!v.category) return true;
+      if (v.category === '其他') return !categoryOptions.filter(c => c !== '其他').includes(x.product.category);
+      return x.product.category === v.category;
     });
-  const coef = S.levels.find(x => x.id === agent?.levelId)?.supplyPriceCoefficient ?? agent?.supplyPriceCoefficient ?? 1;
-  return U.head('产品与价格') + `<div class="ap-policy">${kv([['当前代理等级', E(S.levels.find(x => x.id === agent.levelId)?.name || '—')], ['渠道拿货折扣系数', Number(coef).toFixed(2)], ['已授权产品数', `${(agent?.authorizedProducts || []).length} 款（含智能校徽类与德育积分卡类）`]])}</div>`
-    + U.filters([
-      ['产品类型', Q('filterProductType', R.Product.PRODUCT_TYPES, v.filterProductType, '全部')],
-      ['产品类别', Q('category', allowedCats, activeCat, '全部')],
-      ['型号编码／名称', I('keyword', v.keyword)],
-      ['状态', Q('status', ['启用', '停用'], v.status, '全部')],
-    ])
-    + U.listing(['产品类型', '型号编码', '型号名称', '产品类别', '版本／规格', '渠道价', '最高销售价', '状态', '操作'], rows.map(({ auth, product: p }) => {
-      const pType = agentProductTypeOf(p);
+  return U.head('产品与价格') + `<div class="ap-policy">${kv([['当前代理等级', E(S.levels.find(x => x.id === agent.levelId)?.name || '—')]])}</div>`
+    + U.filters([['型号编码／名称', I('keyword', v.keyword)], ['产品类别', Q('category', categoryOptions, v.category, '全部')]])
+    + U.listing(['型号编码', '型号名称', '产品类别', '版本／规格', '渠道价', '最高销售价', '状态'], rows.map(({ product: p }) => {
       const range = C.priceRange(p, agent);
-      const typeTag = `<span class="tag tag-${pType === '德育积分卡类' ? 'p' : 'b'}">${E(pType)}</span>`;
-      const suggestedNote = auth.agentSuggestedPrice ? `<small class="sub2">参考报价 ¥${Number(auth.agentSuggestedPrice).toFixed(2)}</small>` : '';
       return [
-        typeTag,
         E(p.modelCode),
-        L(p.modelName, 'productView:' + p.id),
+        E(p.modelName),
         E(p.category),
         E(p.versionSpec || '—'),
         money(range.min),
-        money(range.max) + suggestedNote,
+        money(range.max),
         U.status(isProductSelectable(p) ? '启用' : '停用') + (isProductSelectable(p) && (!Number.isFinite(range.min) || range.min > range.max) ? '<small>价格待调整，暂不可新增套餐</small>' : ''),
-        L('查看', 'productView:' + p.id) + L('编辑', 'productEditAgent:' + p.id),
       ];
     }))
-    + N('渠道价与最高销售价均取自运营后台当前代理商账号「产品授权」配置（渠道价＝产品代理拿货基准价 × 当前代理等级系数）。智能校徽类新套餐售价须在渠道价与最高销售价之间；德育积分卡类由代理商按渠道价通过钱包向平台采购，与学校线下结算。');
+    + N('渠道价＝产品代理拿货基准价 × 当前代理等级系数。新套餐售价须在渠道价与最高销售价之间，停用型号不能新增使用；历史业务保留原快照。');
+}
+function productsPage() {
+  return renderAuthorizedProductsByType('智能校徽类', ['有源', '无源', '其他']);
+}
+function moralProductsPage() {
+  return renderAuthorizedProductsByType('德育积分卡类', ['RFID积分卡', '二维码积分卡']);
 }
 function productViewDialog(productId) {
   const agent = activeAgent(), auth = (agent?.authorizedProducts || []).find(a => a.productId === productId), p = S.products.find(x => x.id === productId && !x.deleted);
@@ -695,7 +687,7 @@ window.addEventListener('change', ev => {
   }
 }, true);
 
-const agentPages = [['agentSchoolCustomer', '学校客户管理', customersPage], ['agentSchoolContract', '学校合同管理', contractsPage], ['agentSchoolAccount', '学校账号管理', accountsPage], ['agentSchoolAccountDetail', '学校账号详情', accountDetailPage], ['agentSchoolAccountForm', '学校账号', () => dlg?.kind === 'portalAccount' && T.allowed(agentId, memberId, dlg.oldId ? 'SCHOOL_ACCOUNT_UPDATE' : 'SCHOOL_ACCOUNT_CREATE') ? renderAccount() : '<p class="empty">请从学校账号列表进入。</p>'], ['agentProducts', '产品与价格', productsPage], ...admin.pages];
+const agentPages = [['agentSchoolCustomer', '学校客户管理', customersPage], ['agentSchoolContract', '学校合同管理', contractsPage], ['agentSchoolAccount', '学校账号管理', accountsPage], ['agentSchoolAccountDetail', '学校账号详情', accountDetailPage], ['agentSchoolAccountForm', '学校账号', () => dlg?.kind === 'portalAccount' && T.allowed(agentId, memberId, dlg.oldId ? 'SCHOOL_ACCOUNT_UPDATE' : 'SCHOOL_ACCOUNT_CREATE') ? renderAccount() : '<p class="empty">请从学校账号列表进入。</p>'], ['agentProducts', '产品与价格', productsPage], ['agentMoralProducts', '产品与价格', moralProductsPage], ...admin.pages];
 agentPages.push(['agentSchoolContractForm', '学校合同', filingFormPage]);
 agentPages.push(['agentSchoolContractPermissions', '权限管理', schoolPermissions.render]);
 agentPages.forEach(([key, title, view]) => { P[key] = { t: title, type: 'agent-' + key }; CUSTOM['agent-' + key] = () => `<div class="channel-page agent-page" data-channel-page="${key}">${view()}</div>`; });

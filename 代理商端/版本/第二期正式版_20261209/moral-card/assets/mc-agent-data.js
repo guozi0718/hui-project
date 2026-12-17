@@ -2,8 +2,8 @@
   'use strict';
 
   // 代理商端二期：德育积分卡（全面对齐运营后台德育积分卡一级菜单逻辑，仅展示当前代理商数据，不展示所属代理商/运营模式冗余字段）+ 统一钱包管理数据层
-  const AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v3';
-  const SCHEMA_VER = 3;
+  const AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v4';
+  const SCHEMA_VER = 4;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY_V3 = 'zxh_phase2_moral_card_packages_v3';
   const PKG_KEY_V2 = 'zxh_phase2_moral_card_packages_v2';
@@ -11,11 +11,12 @@
   const OPLOG_KEY = 'zxh-unified-oplog-agent';
   const WD_KEY = 'zxh_agent_withdraw_v1';
   const AGS_KEY = 'zxh_agent_settle_v1';
-  const WALLET_DELTA_KEY = 'zxh_phase2_wallet_net_delta_v3';
+  const WALLET_DELTA_KEY = 'zxh_phase2_wallet_net_delta_v4';
   const BADGE_SYNC_KEY = 'zxh_phase2_badge_settle_snapshot_v1';
 
   const DEFAULT_BADGE_GROSS_YUAN = 26745.00;
   const DEFAULT_BADGE_RESERVE_YUAN = 2000.00;
+  const FIXED_POSTAGE_YUAN = 15.00;
   const ACADEMIC_YEARS = ['2026-2027学年', '2025-2026学年', '2024-2025学年'];
   const DEFAULT_ACADEMIC_YEAR = '2026-2027学年';
 
@@ -473,11 +474,163 @@
         province: '浙江省', city: '杭州市', district: '上城区',
         receiver: '李敏老师', phone: '13800002026', address: '浙江省杭州市上城区采荷路36号采荷第二小学行政楼102',
       },
+      {
+        id: 'sc-xhsx',
+        name: '西湖实验小学',
+        province: '浙江省', city: '杭州市', district: '西湖区',
+        // 未完善学校默认收货地址（用于真实演示支付子页面选择「学校地址」时的缺省/信息不全校验提示）
+        receiver: '', phone: '', address: '',
+      },
     ];
 
-    // 对齐运营后台德育积分卡逻辑：提单即自动优先抵扣对应品类剩余免费额度并通过代理商钱包实时扣付渠道货款进入「待生产」
+    const agentDefaultAddress = {
+      receiver: '周明远',
+      phone: '13858126600',
+      address: '浙江省杭州市滨江区长河街道网商路599号瀚海智校科技园B座802',
+    };
+
+    // 业务链路：学校一次提交（可多选多种积分卡同时提交生卡）形成一个「待支付」合并批次 -> 代理商在「待支付」点击「支付」完成选址、选邮费与钱包扣款后流转至「待生产」 -> 「确认下单」生成 MC 批次进入「生产中」
     const orders = [
-      // 1. 待生产（学校已提交定制需求，钱包已扣款，待确认下单锁批）
+      // 0-A. 待支付合并批次 1（市实验一小一次提交 3 种积分卡生卡记录）
+      {
+        orderNo: 'DK2026121709201101',
+        payBatchNo: 'MP2026121709201101',
+        batchNo: '',
+        academicYear: '2026-2027学年',
+        schoolId: 'sc-sy1x',
+        schoolName: '市实验一小',
+        province: '浙江省', city: '杭州市', district: '上城区',
+        status: '待支付',
+        walletPaid: false,
+        walletTxNo: '',
+        submitTime: agoFull(0, '09:20:11'),
+        confirmTime: '',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [
+          { itemId: 'it-101', category: 'RFID积分卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准积分卡', cardName: '朗诵艺术之星', firstDimension: '美育', secondDimension: '音乐', dimension: '美育-音乐', evalItem: '课堂合唱表现优秀', growthScore: 3, freeQty: 0, paidQty: 500, refundQty: 0, unitPrice: 3.15 },
+        ],
+      },
+      {
+        orderNo: 'DK2026121709201102',
+        payBatchNo: 'MP2026121709201101',
+        batchNo: '',
+        academicYear: '2026-2027学年',
+        schoolId: 'sc-sy1x',
+        schoolName: '市实验一小',
+        province: '浙江省', city: '杭州市', district: '上城区',
+        status: '待支付',
+        walletPaid: false,
+        walletTxNo: '',
+        submitTime: agoFull(0, '09:20:11'),
+        confirmTime: '',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [
+          { itemId: 'it-102', category: '二维码积分卡', modelId: 'product-mc-qr-1', modelName: '二维码标准积分卡', cardName: '科创探索标兵', firstDimension: '智育', secondDimension: '科创', dimension: '智育-科创', evalItem: '科学实验规范严谨', growthScore: 2, freeQty: 0, paidQty: 500, refundQty: 0, unitPrice: 1.08 },
+        ],
+      },
+      {
+        orderNo: 'DK2026121709201103',
+        payBatchNo: 'MP2026121709201101',
+        batchNo: '',
+        academicYear: '2026-2027学年',
+        schoolId: 'sc-sy1x',
+        schoolName: '市实验一小',
+        province: '浙江省', city: '杭州市', district: '上城区',
+        status: '待支付',
+        walletPaid: false,
+        walletTxNo: '',
+        submitTime: agoFull(0, '09:20:11'),
+        confirmTime: '',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [
+          { itemId: 'it-103', category: '二维码积分卡', modelId: 'product-mc-qr-1', modelName: '二维码标准积分卡', cardName: '护绿志愿小卫士', firstDimension: '劳育', secondDimension: '实践', dimension: '劳育-实践', evalItem: '', growthScore: 1, freeQty: 0, paidQty: 300, refundQty: 0, unitPrice: 1.08 },
+        ],
+      },
+
+      // 0-B. 待支付合并批次 2（杭州市采荷第二小学一次提交 2 种积分卡生卡记录）
+      {
+        orderNo: 'DK2026121616150801',
+        payBatchNo: 'MP2026121616150802',
+        batchNo: '',
+        academicYear: '2026-2027学年',
+        schoolId: 'sc-ch2x',
+        schoolName: '杭州市采荷第二小学',
+        province: '浙江省', city: '杭州市', district: '上城区',
+        status: '待支付',
+        walletPaid: false,
+        walletTxNo: '',
+        submitTime: agoFull(1, '11:15:08'),
+        confirmTime: '',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [
+          { itemId: 'it-104', category: 'RFID积分卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准积分卡', cardName: '荷韵书香达人', firstDimension: '荷韵智育', secondDimension: '荷香阅读', dimension: '荷韵智育-荷香阅读', evalItem: '晨诵午读静心投入', growthScore: 2, freeQty: 0, paidQty: 500, refundQty: 0, unitPrice: 3.15 },
+        ],
+      },
+      {
+        orderNo: 'DK2026121616150802',
+        payBatchNo: 'MP2026121616150802',
+        batchNo: '',
+        academicYear: '2026-2027学年',
+        schoolId: 'sc-ch2x',
+        schoolName: '杭州市采荷第二小学',
+        province: '浙江省', city: '杭州市', district: '上城区',
+        status: '待支付',
+        walletPaid: false,
+        walletTxNo: '',
+        submitTime: agoFull(1, '11:15:08'),
+        confirmTime: '',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [
+          { itemId: 'it-105', category: '二维码积分卡', modelId: 'product-mc-qr-1', modelName: '二维码标准积分卡', cardName: '节粮光盘示范生', firstDimension: '荷健体育', secondDimension: '阳光健康', dimension: '荷健体育-阳光健康', evalItem: '健康就餐光盘惜粮', growthScore: 1, freeQty: 0, paidQty: 400, refundQty: 0, unitPrice: 1.08 },
+        ],
+      },
+
+      // 0-C. 待支付合并批次 3（西湖实验小学一次提交 2 种积分卡生卡记录，学校默认地址暂未填写，用于校验提示）
+      {
+        orderNo: 'DK2026121611053001',
+        payBatchNo: 'MP2026121611053003',
+        batchNo: '',
+        academicYear: '2026-2027学年',
+        schoolId: 'sc-xhsx',
+        schoolName: '西湖实验小学',
+        province: '浙江省', city: '杭州市', district: '西湖区',
+        status: '待支付',
+        walletPaid: false,
+        walletTxNo: '',
+        submitTime: agoFull(1, '10:05:30'),
+        confirmTime: '',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [
+          { itemId: 'it-106', category: 'RFID积分卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准积分卡', cardName: '文明守纪星卡', firstDimension: '德育', secondDimension: '文明礼仪', dimension: '德育-文明礼仪', evalItem: '校园问好仪态大方', growthScore: 2, freeQty: 100, paidQty: 400, refundQty: 0, unitPrice: 3.15 },
+        ],
+      },
+      {
+        orderNo: 'DK2026121611053002',
+        payBatchNo: 'MP2026121611053003',
+        batchNo: '',
+        academicYear: '2026-2027学年',
+        schoolId: 'sc-xhsx',
+        schoolName: '西湖实验小学',
+        province: '浙江省', city: '杭州市', district: '西湖区',
+        status: '待支付',
+        walletPaid: false,
+        walletTxNo: '',
+        submitTime: agoFull(1, '10:05:30'),
+        confirmTime: '',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [
+          { itemId: 'it-107', category: '二维码积分卡', modelId: 'product-mc-qr-1', modelName: '二维码标准积分卡', cardName: '晨读打卡星卡', firstDimension: '智育', secondDimension: '阅读', dimension: '智育-阅读', evalItem: '', growthScore: 1, freeQty: 100, paidQty: 200, refundQty: 0, unitPrice: 1.08 },
+        ],
+      },
+
+      // 1. 待生产（代理商已完成支付，待确认下单锁批）
       {
         orderNo: 'DK2026121509152201',
         batchNo: '',
@@ -1094,6 +1247,7 @@
       schemaVer: SCHEMA_VER,
       agentId: 'AG01',
       agentName: '瀚海智校科技有限公司',
+      agentDefaultAddress,
       confirmEnabled: true,
       shipEnabled: false,
       exportEnabled: true,
@@ -1277,6 +1431,7 @@
     WALLET_DELTA_KEY,
     ACADEMIC_YEARS,
     DEFAULT_ACADEMIC_YEAR,
+    FIXED_POSTAGE_YUAN,
     SCHOOL_MORAL_LIBRARIES,
     REGIONS,
     PLATFORM_RECEIVER,

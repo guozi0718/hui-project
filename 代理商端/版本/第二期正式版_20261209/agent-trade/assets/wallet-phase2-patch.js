@@ -9,8 +9,8 @@
   'use strict';
 
   var BADGE_SYNC_KEY = 'zxh_phase2_badge_settle_snapshot_v1';
-  var AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v3';
-  var WALLET_DELTA_KEY = 'zxh_phase2_wallet_net_delta_v3';
+  var AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v4';
+  var WALLET_DELTA_KEY = 'zxh_phase2_wallet_net_delta_v4';
 
   var T_MC_ORDER = {
     '待生产': 'tag-blue',
@@ -133,14 +133,17 @@
       refundedCents += rq * unitCents;
       styles.push(it.modelName + ' × ' + (fq + pq));
     });
+    var postageCents = Math.round(Number(ord.postagePaidAmount || 0) * 100);
     return {
       freeQty: freeQty,
       paidQty: paidQty,
       totalQty: freeQty + paidQty,
       refundQty: refundQty,
-      totalCents: totalCents,
+      totalCents: totalCents + postageCents,
       freeCents: freeCents,
-      paidCents: paidCents,
+      paidCents: paidCents + postageCents,
+      cardsPaidCents: paidCents,
+      postageCents: postageCents,
       refundedCents: refundedCents,
       styleSummary: styles.join('、')
     };
@@ -209,14 +212,14 @@
         var cardNames = (ord.items || []).map(function (it) { return it.cardName; }).filter(Boolean).join('、');
         mcRows.push({
           agent: agent,
-          t: String(ord.submitTime || ''),
+          t: String(ord.payTime || ord.submitTime || ''),
           type: '积分卡付款',
           amt: -m.paidCents,
           sc: ord.schoolName || '—',
           stu: '—',
           orderNo: ord.orderNo,
           mcKind: 'pay',
-          note: '德育积分卡付款，付费 ' + m.paidQty + ' 张' + (m.freeQty > 0 ? '（赠送 ' + m.freeQty + ' 张）' : '') + (cardNames ? ' · ' + cardNames : '')
+          note: '德育积分卡付款，付费 ' + m.paidQty + ' 张' + (m.freeQty > 0 ? '（赠送 ' + m.freeQty + ' 张）' : '') + (m.postageCents > 0 ? ' · 含固定邮费 ' + formatCents(m.postageCents) : '') + (cardNames ? ' · ' + cardNames : '')
         });
       });
 

@@ -188,8 +188,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
   margin-bottom: 12px;
 }
 .kpi-bar.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kpi-bar.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 1200px) {
-  .kpi-bar, .kpi-bar.cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-bar, .kpi-bar.cols-5, .kpi-bar.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .card.kpi { padding: 14px 16px; margin-bottom: 0; position: relative; }
 .kpi .kpi-label { font-size: 12.5px; color: var(--color-text-secondary); display: flex; align-items: center; gap: 6px; }
@@ -1079,6 +1080,188 @@ table.mc-tbl td.wrap { white-space: normal; max-width: 300px; line-height: 1.45;
   font-size: 12.5px;
 }
 
+/* 待支付批次结算支付子页面 + 多卡种模拟学校提单样式 */
+.pay-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-bottom: 14px;
+}
+.pay-sec-title::before {
+  content: '';
+  width: 3.5px;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--color-primary);
+  flex-shrink: 0;
+}
+.pay-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: #f8fafd;
+  border: 1px solid var(--color-divider);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.pay-meta-left, .pay-meta-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.pay-bal-num {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e7e34;
+  font-variant-numeric: tabular-nums;
+}
+.pay-form-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.pay-form-lbl {
+  width: 96px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 34px;
+}
+.pay-form-lbl.req::before {
+  content: '* ';
+  color: #f5222d;
+  font-weight: 600;
+}
+.pay-form-ctl {
+  flex: 1;
+  min-width: 0;
+}
+.pay-radio-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  min-height: 34px;
+}
+.pay-radio-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+  user-select: none;
+}
+.pay-radio-card:hover {
+  border-color: var(--color-primary);
+}
+.pay-radio-card.on {
+  border-color: var(--color-primary);
+  background: #f0f6ff;
+  color: var(--color-primary);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(47, 107, 255, .1);
+}
+.pay-radio-card input {
+  accent-color: var(--color-primary);
+  margin: 0;
+  cursor: pointer;
+}
+.pay-addr-echo {
+  margin-top: 10px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid #d9e6ff;
+  background: #f8fbff;
+  max-width: 680px;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.pay-addr-echo .row {
+  display: flex;
+  gap: 8px;
+}
+.pay-addr-echo .k {
+  width: 76px;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+.pay-addr-echo .v {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+.pay-addr-warn {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #ffccc7;
+  background: #fff2f0;
+  color: #cf1322;
+  font-size: 12.5px;
+  max-width: 680px;
+  line-height: 1.6;
+}
+.pay-settle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--color-divider);
+  background: #fafbfc;
+  border-radius: 0 0 8px 8px;
+  margin: 8px -20px -18px;
+}
+.pay-sum-items {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.pay-total-price {
+  font-size: 22px;
+  font-weight: 700;
+  color: #f5222d;
+  font-variant-numeric: tabular-nums;
+  margin-left: 4px;
+}
+.no-item-card {
+  border: 1px solid var(--color-divider);
+  border-radius: 8px;
+  padding: 14px 16px 8px;
+  margin-bottom: 12px;
+  background: #fafbfd;
+}
+.no-item-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--color-divider);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
 .mc-toast {
   position: fixed;
   top: 22px;
@@ -1110,8 +1293,8 @@ table.mc-tbl td.wrap { white-space: normal; max-width: 300px; line-height: 1.45;
 <div id="mc-drawer-root"></div>
 <div id="mc-subdrawer-root"></div>
 
-<script src="../assets/demo-panel.js?v=20261216"></script>
-<script src="assets/mc-agent-data.js?v=20261216-04"></script>
-<script src="assets/mc-agent-app.js?v=20261216-04"></script>
+<script src="../assets/demo-panel.js?v=20261217"></script>
+<script src="assets/mc-agent-data.js?v=20261217-01"></script>
+<script src="assets/mc-agent-app.js?v=20261217-01"></script>
 </body>
 </html>

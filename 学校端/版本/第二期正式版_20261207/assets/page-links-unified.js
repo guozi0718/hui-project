@@ -148,32 +148,6 @@ window.UnifiedPages={
         {
           "id": "morality-items",
           "t": "评价项目管理"
-        },
-        {
-          "id": "menu.4.3",
-          "t": "德育积分卡",
-          "c": [
-            {
-              "id": "moral-card-manage",
-              "t": "卡片管理"
-            },
-            {
-              "id": "moral-card-generate",
-              "t": "生卡记录"
-            },
-            {
-              "id": "moral-card-usage",
-              "t": "使用记录"
-            },
-            {
-              "id": "moral-card-reset",
-              "t": "重置记录"
-            },
-            {
-              "id": "moral-card-void",
-              "t": "作废记录"
-            }
-          ]
         }
       ]
     },
@@ -531,41 +505,6 @@ window.UnifiedPages={
       "owner": "endpoint.school",
       "url": "index.html",
       "self": true,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
-    },
-    "moral-card-manage": {
-      "title": "卡片管理",
-      "owner": "学校端（第二期）",
-      "url": null,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
-    },
-    "moral-card-generate": {
-      "title": "生卡记录",
-      "owner": "学校端（第二期）",
-      "url": null,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
-    },
-    "moral-card-usage": {
-      "title": "使用记录",
-      "owner": "学校端（第二期）",
-      "url": null,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
-    },
-    "moral-card-reset": {
-      "title": "重置记录",
-      "owner": "学校端（第二期）",
-      "url": null,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
-    },
-    "moral-card-void": {
-      "title": "作废记录",
-      "owner": "学校端（第二期）",
-      "url": null,
       "parameters": {},
       "readiness": "zxh-content-v1"
     }

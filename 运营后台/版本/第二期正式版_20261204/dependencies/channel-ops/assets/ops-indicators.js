@@ -79,19 +79,19 @@ function renderIndicators() {
     <section class="oi-block"><div class="oi-section-head"><div><h3>周期运营指标</h3><p>校徽使用与付费校徽随统计周期变化</p></div><div class="oi-period-tools"><span class="oi-scope">${E(schoolLabel)}</span><div class="oi-period" role="group" aria-label="运营指标统计周期">${PERIODS.map(item => `<button type="button" class="${activePeriod === item.value ? 'on' : ''}" data-oi="period:${item.value}">${E(item.label)}</button>`).join('')}</div><button type="button" class="btn" data-oi="exportReport">导出</button></div></div>
       ${rangeOpen || applied.period === 'custom' ? `<div class="oi-range-wrap"><div class="oi-range"><label>开始日期<input class="ipt" type="date" data-oi-field="startDate" value="${E(draft.startDate)}" max="${E(draft.endDate || DATA_AS_OF_DATE)}"></label><span class="oi-range-sep">至</span><label>结束日期<input class="ipt" type="date" data-oi-field="endDate" value="${E(draft.endDate)}" min="${E(draft.startDate)}" max="${E(DATA_AS_OF_DATE)}"></label><button type="button" class="btn pri sm" data-oi="applyRange">应用</button><small>最长 366 天；单日按人数，多日按人次</small>${rangeError ? `<span class="oi-error" role="alert">${E(rangeError)}</span>` : ''}</div></div>` : ''}
       <div class="oi-metrics">
-        ${metric('应考勤人数', totals.attendanceIncluded, '人', '本期至少有 1 个应考勤时段', '统计周期内至少存在 1 个应考勤时段的去重学生数。', 'cyan')}
+        ${metric('应考勤人数', totals.attendanceIncluded, '人', '本期至少有 1 个应考勤时段', '统计周期内至少存在 1 个应考勤时段的去重学生数；学生仅在组织关系和考勤安排生效后的日期计入。', 'cyan')}
         ${metric('参与考勤人数', totals.attendanceParticipants, '人', '本期至少产生 1 次考勤记录', '统计周期内至少产生 1 次有效考勤记录的去重学生数。', 'green')}
         ${metric('校徽使用人数', totals.badgeUsers, '人', '本期至少使用校徽打卡 1 次', '统计周期内至少使用校徽完成 1 次有效打卡的去重学生数。', 'purple')}
-        ${metric('校徽使用人次', totals.badgeCheckins, '次', '本期有效校徽打卡记录数', '统计周期内通过校徽完成的有效打卡记录累计数。', 'blue')}
-        ${metric('校徽使用率', dashboard.badgeUseRate, '%', `${fmt(totals.badgeCheckins)} / ${fmt(totals.expectedCheckins)}，应打卡次数`, '校徽使用人次 ÷ 应打卡次数 × 100%。', 'orange')}
+        ${metric('校徽使用人次', totals.badgeCheckins, '次', '本期有效校徽打卡记录数', '统计周期内通过校徽完成的有效打卡记录累计数；同一学生多次打卡会累计。', 'blue')}
+        ${metric('校徽使用率', dashboard.badgeUseRate, '%', `${fmt(totals.badgeCheckins)} / ${fmt(totals.expectedCheckins)}，应打卡次数`, '校徽使用人次 ÷ 考勤范围内应打卡次数 × 100%；应打卡次数按学生实际进入考勤范围后的有效考勤时段计算。', 'orange')}
         ${metric(
           '出勤率',
           dashboard.badgeAttendanceRate,
           '%',
           dashboard.badgeAttendanceMode === 'today'
-            ? `${fmt(dashboard.badgeAttendanceNumerator)} / ${fmt(dashboard.badgeAttendanceDenominator)}，出勤人数 / 总在读学生数`
+            ? `${fmt(dashboard.badgeAttendanceNumerator)} / ${fmt(dashboard.badgeAttendanceDenominator)}，出勤人数 / 应出勤人数`
             : `${fmt(dashboard.badgeAttendanceNumerator)} / ${fmt(dashboard.badgeAttendanceDenominator)}，出勤人次 / 应出勤人次`,
-          '当前筛选条件（含时间）下的出勤率。计算规则：当所选时间为单日（今日或自定义单日）时，按「出勤人数 ÷ 总在读学生数 × 100%」计算；当所选时间为多日（近7天、近30天或自定义多日）时，按「出勤人次 ÷ 应出勤人次 × 100%」计算。',
+          '出勤人（次）数 ÷ 考勤范围内应出勤人（次）数 × 100%',
           'teal'
         )}
       </div>

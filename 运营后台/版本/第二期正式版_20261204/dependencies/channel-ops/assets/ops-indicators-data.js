@@ -154,12 +154,12 @@ function resolvePeriodConfig({ period, startDate, endDate }) {
 function scaledRow(row, config) {
   const attendanceIncluded = Math.min(row.enrolled, Math.round(row.attendanceIncluded * config.attendanceFactor));
   const attendanceParticipants = Math.min(attendanceIncluded, Math.round(row.attendanceParticipants * config.participantFactor));
-  const presentStudents = Math.min(row.enrolled, Math.round(attendanceParticipants * 0.96));
+  const presentStudents = Math.min(attendanceIncluded, Math.round(attendanceParticipants * 0.96));
   const badgeUsers = Math.min(row.enabledDuringPeriod, attendanceParticipants, Math.round(row.badgeUsers * config.badgeUseFactor));
   const expectedCheckins = attendanceIncluded * config.expectedSessions;
-  const expectedAttendanceTimes = row.enrolled * config.expectedSessions;
+  const expectedAttendanceTimes = attendanceIncluded * config.expectedSessions;
   const baseCheckinRate = (rate(row.badgeUsers, row.enabledDuringPeriod) ?? 0) / 100;
-  const basePresentRate = (rate(attendanceParticipants, row.enrolled) ?? 0) / 100;
+  const basePresentRate = (rate(attendanceParticipants, attendanceIncluded) ?? 0) / 100;
   return {
     ...row,
     attendanceIncluded,
@@ -323,9 +323,9 @@ export function buildDashboard(filters = {}) {
     badgeUseRate: rate(totals.badgeCheckins, totals.expectedCheckins),
     badgeAttendanceMode: isSingleDay ? "today" : "period",
     badgeAttendanceNumerator: isSingleDay ? totals.presentStudents : totals.presentAttendanceTimes,
-    badgeAttendanceDenominator: isSingleDay ? totals.enrolled : totals.expectedAttendanceTimes,
+    badgeAttendanceDenominator: isSingleDay ? totals.attendanceIncluded : totals.expectedAttendanceTimes,
     badgeAttendanceRate: isSingleDay
-      ? rate(totals.presentStudents, totals.enrolled)
+      ? rate(totals.presentStudents, totals.attendanceIncluded)
       : rate(totals.presentAttendanceTimes, totals.expectedAttendanceTimes),
     badgeInventory: {
       totalBadges,

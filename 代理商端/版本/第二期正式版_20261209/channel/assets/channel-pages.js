@@ -170,72 +170,36 @@ function changeResponsibleRegionDepth(nextDepth) {
   redrawDialog();
 }
 
-const productTypeOf = p => R.Product.inferProductType(p?.category, p?.productType);
-const categoryOptionsForType = t => t && R.Product.CATEGORIES_BY_TYPE[t]
-  ? [...R.Product.CATEGORIES_BY_TYPE[t]]
-  : [...R.Product.CATEGORIES_BY_TYPE['智能校徽类'], ...R.Product.CATEGORIES_BY_TYPE['德育积分卡类']];
-
 function productPage() {
-  const v = q().values, allowedCats = categoryOptionsForType(v.filterProductType);
-  const activeCat = v.category && allowedCats.includes(v.category) ? v.category : '';
-  const rows = DB.products.filter(x => (!v.filterProductType || productTypeOf(x) === v.filterProductType)
-      && contains([x.modelCode, x.modelName], v.keyword)
-      && (!activeCat || x.category === activeCat)
-      && (!v.status || x.status === v.status))
+  const v = q().values, rows = DB.products.filter(x => contains([x.modelCode, x.modelName], v.keyword) && (!v.category || (v.category === '其他' ? !['有源', '无源'].includes(x.category) : x.category === v.category)) && (!v.status || x.status === v.status))
     .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))
       || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
       || Number(!a.modelCode) - Number(!b.modelCode)
       || String(a.modelCode || '').localeCompare(String(b.modelCode || ''))
       || String(a.id || '').localeCompare(String(b.id || '')));
   return head('产品型号管理', b('新增型号', 'productNew', true))
-    + filters([
-      ['产品类型', select('filterProductType', R.Product.PRODUCT_TYPES, v.filterProductType, '全部')],
-      ['产品类别', select('category', allowedCats, activeCat, '全部')],
-      ['型号编码/名称', input('keyword', v.keyword)],
-      ['状态', select('status', ['启用', '停用'], v.status, '全部')],
-    ])
-    + listing(['产品类型', '型号编码', '型号名称', '产品类别', '版本/规格', '代理拿货基准价', '最高销售价', '状态', '更新时间', '操作'], rows.map(x => [
-      tag(productTypeOf(x), productTypeOf(x) === '德育积分卡类' ? 'p' : 'b'),
-      E(x.modelCode || '待完善'),
-      a(x.modelName, 'productDetail:' + x.id),
-      E(x.category),
-      E(x.versionSpec),
-      money(x.supplyPrice),
-      money(x.maxPrice),
-      x.legacyIncomplete ? status('待完善') : status(x.status),
-      x.updatedAt,
-      a(x.legacyIncomplete ? '完善型号' : '编辑型号', 'productEdit:' + x.id) + a('维护定价', 'productPrice:' + x.id) + a(x.status === '启用' ? '停用' : '启用', 'productToggle:' + x.id),
-    ]));
+    + filters([['型号编码/名称', input('keyword', v.keyword)], ['产品类别', select('category', ['有源', '无源', '其他'], v.category, '全部')], ['状态', select('status', ['启用', '停用'], v.status, '全部')]])
+    + listing(['型号编码', '型号名称', '产品类别', '版本/规格', '代理拿货基准价', '最高销售价', '状态', '更新时间', '操作'], rows.map(x => [E(x.modelCode || '待完善'), a(x.modelName, 'productDetail:' + x.id), x.category, E(x.versionSpec), money(x.supplyPrice), money(x.maxPrice), x.legacyIncomplete ? status('待完善') : status(x.status), x.updatedAt, a(x.legacyIncomplete ? '完善型号' : '编辑型号', 'productEdit:' + x.id) + a('维护定价', 'productPrice:' + x.id) + a(x.status === '启用' ? '停用' : '启用', 'productToggle:' + x.id)]));
 }
 function productDetail(id) {
   const p = get('products', id);
   if (!p) return toast('产品型号不存在，请刷新后重试');
   dialog = { kind: 'productDetail', productId: id };
   open('产品型号详情', kv([
-    ['产品类型', E(productTypeOf(p))], ['型号编码', E(p.modelCode)], ['型号名称', E(p.modelName)], ['产品类别', E(p.category)], ['版本/规格', E(p.versionSpec)],
+    ['型号编码', E(p.modelCode)], ['型号名称', E(p.modelName)], ['产品类别', E(p.category)], ['版本/规格', E(p.versionSpec)],
     ['代理拿货基准价', money(p.supplyPrice)], ['最高销售价', money(p.maxPrice)], ['状态', status(p.status)], ['备注', E(p.remark || '—')]
   ]), [['关闭', 'close']]);
 }
 function productDialog(id = '', pricing = false) {
   const old = get('products', id), d = clone(old || R.Product.EMPTY_PRODUCT_DRAFT);
-  d.productType = productTypeOf(d);
-  if (!(R.Product.CATEGORIES_BY_TYPE[d.productType] || []).includes(d.category)) {
-    d.category = R.Product.CATEGORIES_BY_TYPE[d.productType][0];
-  }
   dialog = { kind: 'product', draft: d, old: old ? clone(old) : null, pricing, productToken: old ? JSON.stringify(old) : '' };
   renderProductDialog();
 }
 function renderProductDialog() {
   const { draft: d, old, pricing } = dialog;
-  d.productType = productTypeOf(d);
-  const catChoices = R.Product.CATEGORIES_BY_TYPE[d.productType] || R.Product.CATEGORIES_BY_TYPE['智能校徽类'];
-  if (!catChoices.includes(d.category)) d.category = catChoices[0];
   const prices = ['supplyPrice', 'maxPrice'].map((key, i) => f(['代理拿货基准价', '最高销售价'][i], key, d[key], 16, true, 'inputmode="decimal"')).join('');
-  const html = pricing ? section('价格信息', prices) + note('调价前将展示影响，确认后可保存；已有套餐与订单保留原价。') : section('基本信息',
-      field('产品类型', select('productType', R.Product.PRODUCT_TYPES, d.productType, null, old && !old.legacyIncomplete ? 'disabled' : ''), true)
-    + f('型号编码', 'modelCode', d.modelCode, 32, true, old ? 'disabled' : '')
-    + f('型号名称', 'modelName', d.modelName, 50)
-    + field('产品类别', select('category', catChoices, d.category, null), true)
+  const html = pricing ? section('价格信息', prices) + note('调价前将展示影响，确认后可保存；已有套餐与订单保留原价。') : section('基本信息', f('型号编码', 'modelCode', d.modelCode, 32, true, old ? 'disabled' : '')
+    + f('型号名称', 'modelName', d.modelName, 50) + field('产品类别', select('category', ['有源', '无源'], d.category, null), true)
     + f('版本/规格', 'versionSpec', d.versionSpec, 100, false)
     + field('备注', `<textarea class="ipt" data-cf="remark" maxlength="200">${E(d.remark)}</textarea>`))
     + (!old || old.legacyIncomplete ? section('价格信息', prices) + field('状态', select('status', ['启用', '停用'], d.status, null), true) : '');
@@ -243,7 +207,6 @@ function renderProductDialog() {
 }
 function saveProduct() {
   pull(); const editing = dialog, { old, pricing } = editing;
-  if (old && !old.legacyIncomplete) editing.draft.productType = productTypeOf(old);
   const scope = pricing ? 'pricing' : old && !old.legacyIncomplete ? 'basic' : 'all';
   return submitProductSave(editing, scope);
 }
@@ -1104,23 +1067,6 @@ window.addEventListener('scroll', () => { if (agentActionMenu) closeAgentActionM
 window.addEventListener('resize', () => { if (agentActionMenu) closeAgentActionMenu(); });
 window.addEventListener('change', ev => {
   const el = ev.target;
-  if (el.dataset.cf === 'productType' && dialog?.kind === 'product') {
-    pull();
-    const cats = categoryOptionsForType(dialog.draft.productType);
-    dialog.draft.category = cats[0] || '';
-    renderProductDialog();
-    return;
-  }
-  if (el.dataset.cf === 'filterProductType' && ['productModel', 'agentProducts'].includes(state.active)) {
-    const filterBox = el.closest('.ch-filters');
-    const catSel = filterBox?.querySelector('[data-cf="category"]');
-    if (catSel) {
-      const cats = categoryOptionsForType(el.value);
-      const keep = cats.includes(catSel.value) ? catSel.value : '';
-      catSel.innerHTML = `<option value="">全部</option>` + cats.map(c => `<option value="${E(c)}" ${c === keep ? 'selected' : ''}>${E(c)}</option>`).join('');
-    }
-    return;
-  }
   if (el.dataset.cf === 'newAgentId' && dialog?.kind === 'schoolTransfer') {
     pull(); Object.assign(dialog.draft, { contractId: '', contractMode: 'existing', filingDraft: null }); renderSchoolTransfer(); return;
   }

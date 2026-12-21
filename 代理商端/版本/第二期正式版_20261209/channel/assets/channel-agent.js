@@ -1,12 +1,11 @@
 import './channel-integration.js?v=20261123-contract-pages-permissions';
 import './ops-indicators.js?v=20261123-ops-indicators-home';
 import './channel-package.js?v=20261124-package-channel-profit';
-import './moral-card-package.js?v=20261216-agent-moral-card';
 import { Channel as C, S, M, Rules as R, day, schoolRegion, isProductSelectable } from './channel-store.js?v=20261123-customer-owner-filter-r2';
 import * as Continuity from './channel-continuity.js?v=20261123-contract-pages-permissions';
 import * as A from './channel-agent-service.js?v=20261123-contract-pages-permissions';
 import * as T from './channel-agent-team.js?v=20261123-contract-pages-permissions';
-import { installBusiness, sharedPages, nestedPages, seedBusiness, syncFinanceOrders } from './channel-agent-business.js?v=20261217-moral-products';
+import { installBusiness, sharedPages, nestedPages, seedBusiness, syncFinanceOrders } from './channel-agent-business.js?v=20261123-contract-pages-permissions';
 import { createAdmin } from './channel-agent-admin.js?v=20261123-contract-pages-permissions';
 import { entryNextStep } from './channel-rules/application-records.js?v=20261123-customer-owner-filter-r2';
 import { createSchoolContractPermissions } from './school-contract-permissions.js?v=20261123-contract-pages-permissions';
@@ -40,7 +39,7 @@ let portal = 'OPS', agentId = 'agent-hangzhou-approved-demo', memberId = '', dlg
 try { agentId = sessionStorage.getItem('zxh-demo-agent') || agentId; memberId = sessionStorage.getItem('zxh-demo-agent-member') || ''; } catch {}
 const activeAgent = () => A.agentById(agentId);
 const access = () => ({ ...A.accessFor(agentId), canView: T.allowed(agentId, memberId),
-  ...Object.fromEntries(Object.entries({ canApplyRelationship: 'SCHOOL_RELATION_APPLY', canApplyEntry: 'SCHOOL_ENTRY_APPLY', canEditCustomers: 'SCHOOL_CUSTOMER_UPDATE', canManageContracts: 'SCHOOL_CONTRACT_CREATE', canOpenAccounts: 'SCHOOL_ACCOUNT_CREATE', canConfigureActivities: 'BADGE_ACTIVITY_VIEW', canConfigureMoralPkg: 'MORAL_PKG_VIEW' }).map(([key, feature]) => [key, T.allowed(agentId, memberId, feature)])),
+  ...Object.fromEntries(Object.entries({ canApplyRelationship: 'SCHOOL_RELATION_APPLY', canApplyEntry: 'SCHOOL_ENTRY_APPLY', canEditCustomers: 'SCHOOL_CUSTOMER_UPDATE', canManageContracts: 'SCHOOL_CONTRACT_CREATE', canOpenAccounts: 'SCHOOL_ACCOUNT_CREATE', canConfigureActivities: 'BADGE_ACTIVITY_VIEW' }).map(([key, feature]) => [key, T.allowed(agentId, memberId, feature)])),
   reason: A.accessFor(agentId).reason || '当前内部账号停用、角色失效或未获授权' });
 const ownSchools = () => S.schools.filter(s => s.currentAgentId === agentId);
 const schoolCustomer = id => { const customer = A.customerForSchool(id); return customer?.agentId === agentId ? customer : null; };
@@ -297,7 +296,7 @@ function accountsPage() {
       const cells = window.ZxhBase.schoolAccountCells(x, M.school.indexOf(x));
       cells[2] = E(x.name);
       cells[5] = L(x.username, 'accountView:' + x.id);
-      return [...cells, `<div class="ch-agent-row-actions">${(access().canConfigureMoralPkg || access().canConfigureActivities) ? L('德育积分卡套餐', 'moralPkg:' + x.id) : ''}${access().canConfigureActivities ? L('校徽活动配置', 'activity:' + x.id) : ''}${L('考勤设置', 'accountAttendance:' + x.id)}${L('编辑', 'accountEdit:' + x.id)}${['SCHOOL_ACCOUNT_PASSWORD', 'SCHOOL_ACCOUNT_DELETE'].some(id => T.allowed(agentId, memberId, id)) ? `<button type="button" class="lk ch-agent-more-trigger" data-ap="accountMore:${E(x.id)}" aria-haspopup="menu" aria-expanded="false">更多 ▾</button>` : ''}</div>`];
+      return [...cells, `<div class="ch-agent-row-actions">${access().canConfigureActivities ? L('校徽活动配置', 'activity:' + x.id) : ''}${L('考勤设置', 'accountAttendance:' + x.id)}${L('编辑', 'accountEdit:' + x.id)}${['SCHOOL_ACCOUNT_PASSWORD', 'SCHOOL_ACCOUNT_DELETE'].some(id => T.allowed(agentId, memberId, id)) ? `<button type="button" class="lk ch-agent-more-trigger" data-ap="accountMore:${E(x.id)}" aria-haspopup="menu" aria-expanded="false">更多 ▾</button>` : ''}</div>`];
     }));
 }
 function accountForm(id = '') {
@@ -344,102 +343,13 @@ function accountDetailPage() {
   if (!allowed()) return N('无权查看或学校账号不存在。') + B('返回列表', 'accountCancel');
   return window.ZxhAccountViews.schoolDetails(M.school.indexOf(x), allowed, B('返回', 'accountCancel'));
 }
-function agentProductTypeOf(p) {
-  return R.Product.inferProductType(p?.category, p?.productType);
-}
-function agentCategoriesForType(t) {
-  return t && R.Product.CATEGORIES_BY_TYPE[t]
-    ? [...R.Product.CATEGORIES_BY_TYPE[t]]
-    : [...R.Product.CATEGORIES_BY_TYPE['智能校徽类'], ...R.Product.CATEGORIES_BY_TYPE['德育积分卡类']];
-}
-function renderAuthorizedProductsByType(targetProductType, categoryOptions) {
-  if (!access().canView) return unavailable();
-  C.completeMoralCardCatalogSamples?.();
-  const agent = activeAgent(), v = U.values();
-  const rows = (agent?.authorizedProducts || [])
-    .map(auth => ({ auth, product: S.products.find(p => p.id === auth.productId && !p.deleted) }))
-    .filter(x => {
-      if (!x.product) return false;
-      if (agentProductTypeOf(x.product) !== targetProductType) return false;
-      if (!matches(v.keyword, x.product.modelCode, x.product.modelName)) return false;
-      if (!v.category) return true;
-      if (v.category === '其他') return !categoryOptions.filter(c => c !== '其他').includes(x.product.category);
-      return x.product.category === v.category;
-    });
-  return U.head('产品与价格') + `<div class="ap-policy">${kv([['当前代理等级', E(S.levels.find(x => x.id === agent.levelId)?.name || '—')]])}</div>`
-    + U.filters([['型号编码／名称', I('keyword', v.keyword)], ['产品类别', Q('category', categoryOptions, v.category, '全部')]])
-    + U.listing(['型号编码', '型号名称', '产品类别', '版本／规格', '渠道价', '最高销售价', '状态'], rows.map(({ product: p }) => {
-      const range = C.priceRange(p, agent);
-      return [
-        E(p.modelCode),
-        E(p.modelName),
-        E(p.category),
-        E(p.versionSpec || '—'),
-        money(range.min),
-        money(range.max),
-        U.status(isProductSelectable(p) ? '启用' : '停用') + (isProductSelectable(p) && (!Number.isFinite(range.min) || range.min > range.max) ? '<small>价格待调整，暂不可新增套餐</small>' : ''),
-      ];
-    }))
-    + N('渠道价＝产品代理拿货基准价 × 当前代理等级系数。新套餐售价须在渠道价与最高销售价之间，停用型号不能新增使用；历史业务保留原快照。');
-}
 function productsPage() {
-  return renderAuthorizedProductsByType('智能校徽类', ['有源', '无源', '其他']);
-}
-function moralProductsPage() {
-  return renderAuthorizedProductsByType('德育积分卡类', ['RFID积分卡', '二维码积分卡']);
-}
-function productViewDialog(productId) {
-  const agent = activeAgent(), auth = (agent?.authorizedProducts || []).find(a => a.productId === productId), p = S.products.find(x => x.id === productId && !x.deleted);
-  if (!auth || !p) throw new Error('该产品未向当前代理商授权或不存在');
-  const pType = agentProductTypeOf(p), range = C.priceRange(p, agent);
-  dlg = { kind: 'portalProductView', productId };
-  show('产品与价格详情', kv([
-    ['产品类型', `<span class="tag tag-${pType === '德育积分卡类' ? 'p' : 'b'}">${E(pType)}</span>`],
-    ['产品类别', E(p.category)],
-    ['型号编码', E(p.modelCode)],
-    ['型号名称', E(p.modelName)],
-    ['版本／规格', E(p.versionSpec || '—')],
-    ['渠道价（运营后台授权）', money(range.min)],
-    ['最高销售价（运营后台授权）', money(range.max)],
-    ['代理内部参考报价', auth.agentSuggestedPrice ? money(auth.agentSuggestedPrice) : '未设置'],
-    ['状态', U.status(isProductSelectable(p) ? '启用' : '停用')],
-    ['产品说明', E(p.remark || '—')],
-    ['渠道备注', E(auth.agentRemark || '—')],
-  ]), [['关闭', 'close'], ...(permittedAction('productEditAgent:' + p.id) ? [['编辑', 'productEditAgent:' + p.id, true]] : [])]);
-}
-function productEditAgentDialog(productId) {
-  const agent = activeAgent(), auth = (agent?.authorizedProducts || []).find(a => a.productId === productId), p = S.products.find(x => x.id === productId && !x.deleted);
-  if (!auth || !p) throw new Error('该产品未向当前代理商授权或不存在');
-  const pType = agentProductTypeOf(p);
-  dlg = {
-    kind: 'portalProductEdit',
-    productId,
-    draft: {
-      productType: pType,
-      category: p.category,
-      suggestedPrice: auth.agentSuggestedPrice ?? '',
-      agentRemark: auth.agentRemark ?? '',
-    },
-  };
-  renderProductEditAgentDialog();
-}
-function renderProductEditAgentDialog() {
-  const agent = activeAgent(), p = S.products.find(x => x.id === dlg.productId && !x.deleted);
-  if (!p) return;
-  const d = dlg.draft, pType = agentProductTypeOf(p), catChoices = agentCategoriesForType(pType), range = C.priceRange(p, agent);
-  show('编辑产品与价格备注', section('授权产品信息（来源运营后台产品授权）',
-      F('产品类型', Q('productType', R.Product.PRODUCT_TYPES, pType, null, 'disabled'), true)
-    + F('产品类别', Q('category', catChoices, p.category, null, 'disabled'), true)
-    + F('型号编码', I('modelCodeView', p.modelCode, 'disabled'), true)
-    + F('型号名称', I('modelNameView', p.modelName, 'disabled'), true)
-    + F('版本／规格', I('versionView', p.versionSpec || '—', 'disabled'))
-    + F('渠道价', I('channelPriceView', money(range.min), 'disabled'), true)
-    + F('最高销售价', I('maxPriceView', money(range.max), 'disabled'), true))
-    + section('代理商渠道配置',
-      U.f('内部参考报价（元）', 'suggestedPrice', d.suggestedPrice, 12, false, 'inputmode="decimal" placeholder="选填，须在渠道价与最高销售价之间"')
-    + F('渠道备注', textarea('agentRemark', d.agentRemark)))
-    + N('产品类型、产品类别、渠道价及最高销售价均同步自运营后台「代理商账号 → 产品授权」，不可在代理商端篡改；若填写内部参考报价，金额不得低于渠道价且不得高于最高销售价。'),
-    [['取消', 'close'], ['保存', 'save', true]]);
+  if (!access().canView) return unavailable();
+  const agent = activeAgent(), v = U.values(), rows = (agent?.authorizedProducts || []).map(auth => ({ auth, product: S.products.find(p => p.id === auth.productId) })).filter(x => x.product && matches(v.keyword, x.product.modelCode, x.product.modelName) && (!v.category || (v.category === '其他' ? !['有源', '无源'].includes(x.product.category) : x.product.category === v.category)));
+  return U.head('产品与价格') + `<div class="ap-policy">${kv([['当前代理等级', E(S.levels.find(x => x.id === agent.levelId)?.name || '—')]])}</div>`
+    + U.filters([['型号编码／名称', I('keyword', v.keyword)], ['产品类别', Q('category', ['有源', '无源', '其他'], v.category, '全部')]])
+    + U.listing(['型号编码', '型号名称', '产品类别', '版本／规格', '渠道价', '最高销售价', '状态'], rows.map(({ product: p }) => { const range = C.priceRange(p, agent); return [E(p.modelCode), E(p.modelName), p.category, E(p.versionSpec), money(range.min), money(range.max), U.status(isProductSelectable(p) ? '启用' : '停用') + (isProductSelectable(p) && (!Number.isFinite(range.min) || range.min > range.max) ? '<small>价格待调整，暂不可新增套餐</small>' : '')]; }))
+    + N('渠道价＝产品代理拿货基准价 × 当前代理等级系数。新套餐售价须在渠道价与最高销售价之间，停用型号不能新增使用；历史业务保留原快照。');
 }
 function cooperationInfo() {
   const agent = activeAgent(); if (!agent) return [];
@@ -499,26 +409,6 @@ function saveDialog() {
     }
     case 'portalAccount': return commitPortal('saveAccount', [agentId, { ...d, reviews: [d.review0, d.review1, d.review2] }], dlg.oldId ? '学校账号已更新' : '学校账号已开通');
     case 'portalPassword': return commitPortal('resetAccountPassword', [agentId, dlg.accountId, d.password, d.confirmPassword], '密码重置已记录（本地演示）');
-    case 'portalProductEdit': {
-      const agent = activeAgent(), auth = (agent?.authorizedProducts || []).find(a => a.productId === dlg.productId), p = S.products.find(x => x.id === dlg.productId && !x.deleted);
-      if (!auth || !p) return error('该产品授权已变化，请刷新后重试');
-      const range = C.priceRange(p, agent);
-      const sp = String(d.suggestedPrice ?? '').trim();
-      if (sp !== '') {
-        if (!/^\d+(\.\d{1,2})?$/.test(sp) || Number(sp) <= 0) return error('请输入大于0且最多两位小数的参考报价');
-        const val = Number(sp);
-        if (Number.isFinite(range.min) && val < range.min) return error(`内部参考报价（¥${val.toFixed(2)}）不能低于运营后台授权渠道价（¥${range.min.toFixed(2)}）`);
-        if (Number.isFinite(range.max) && val > range.max) return error(`内部参考报价（¥${val.toFixed(2)}）不能高于运营后台授权最高销售价（¥${range.max.toFixed(2)}）`);
-        auth.agentSuggestedPrice = val.toFixed(2);
-      } else {
-        delete auth.agentSuggestedPrice;
-      }
-      const remark = String(d.agentRemark ?? '').trim();
-      if (remark.length > 200) return error('渠道备注不能超过200个字符');
-      auth.agentRemark = remark;
-      C.logAgent(agent, '产品与价格', `${agentProductTypeOf(p)} · ${p.modelName}（${p.modelCode}）；渠道价：${money(range.min)}；最高销售价：${money(range.max)}；参考报价：${auth.agentSuggestedPrice ? '¥' + auth.agentSuggestedPrice : '未设置'}`);
-      return finish('产品与价格备注已保存');
-    }
     case 'portalRelationReview': if (portal !== 'OPS') throw new Error('只有运管端可以审核'); return commitPortal('reviewRelation', [dlg.applicationId, d.mode, d.reason], '合作申请已处理');
   }
 }
@@ -605,9 +495,6 @@ function handle(action) {
     case 'accountNew': return accountForm(); case 'accountEdit': return accountForm(id); case 'accountView': return accountView(id);
     case 'accountPassword': { const x = A.accountOwned(agentId, id); dlg = { kind: 'portalPassword', accountId: id, draft: { password: '', confirmPassword: '' } }; return show('重置学校账号密码', kv([['学校', E(x.name)], ['用户名', E(x.username)]]) + U.f('新密码', 'password', '', 20, true, 'type="password" autocomplete="new-password"') + U.f('确认密码', 'confirmPassword', '', 20, true, 'type="password" autocomplete="new-password"') + N('密码6–20位，至少包含数字、英文和特殊字符中的两种；操作记录不保存密码。')); }
     case 'accountDelete': return U.confirm('删除学校账号', '<p>确定删除该学校账号？学校主数据、客户、合同及历史业务记录保留。</p>', () => commitPortal('removeAccount', [agentId, id], '学校账号已删除'));
-    case 'moralPkg': return C.openAgentSchoolMoralPkg(agentId, memberId, id);
-    case 'productView': return productViewDialog(id);
-    case 'productEditAgent': return productEditAgentDialog(id);
     case 'activity': { const x = A.accountOwned(agentId, id), index = M.school.indexOf(x); A.activityAccess(agentId, index); UX.school = index; UX.origin = { page: 'schoolManagement', index, cells: [] }; return openPage('schoolConfig'); }
     case 'activityBack': return (async () => {
       if (state.active !== 'schoolConfig') return;
@@ -625,7 +512,7 @@ function redraw() {
   if (!dlg) return;
   if (dlg.kind === 'portalAccount' && state.active === 'agentSchoolAccountForm') return render();
   if (dlg.kind === 'portalFiling' && state.active === 'agentSchoolContractForm') return render();
-  ({ portalRelation: renderRelation, portalEntry: renderEntry, portalCustomer: renderCustomer, portalFiling: renderFiling, portalAccount: renderAccount, portalRelationReview: renderReview, portalProductEdit: renderProductEditAgentDialog })[dlg.kind]?.();
+  ({ portalRelation: renderRelation, portalEntry: renderEntry, portalCustomer: renderCustomer, portalFiling: renderFiling, portalAccount: renderAccount, portalRelationReview: renderReview })[dlg.kind]?.();
 }
 function viewFile(f) {
   if (!f?.url) return toast('此为样例附件，未附真实原件');
@@ -687,7 +574,7 @@ window.addEventListener('change', ev => {
   }
 }, true);
 
-const agentPages = [['agentSchoolCustomer', '学校客户管理', customersPage], ['agentSchoolContract', '学校合同管理', contractsPage], ['agentSchoolAccount', '学校账号管理', accountsPage], ['agentSchoolAccountDetail', '学校账号详情', accountDetailPage], ['agentSchoolAccountForm', '学校账号', () => dlg?.kind === 'portalAccount' && T.allowed(agentId, memberId, dlg.oldId ? 'SCHOOL_ACCOUNT_UPDATE' : 'SCHOOL_ACCOUNT_CREATE') ? renderAccount() : '<p class="empty">请从学校账号列表进入。</p>'], ['agentProducts', '产品与价格', productsPage], ['agentMoralProducts', '产品与价格', moralProductsPage], ...admin.pages];
+const agentPages = [['agentSchoolCustomer', '学校客户管理', customersPage], ['agentSchoolContract', '学校合同管理', contractsPage], ['agentSchoolAccount', '学校账号管理', accountsPage], ['agentSchoolAccountDetail', '学校账号详情', accountDetailPage], ['agentSchoolAccountForm', '学校账号', () => dlg?.kind === 'portalAccount' && T.allowed(agentId, memberId, dlg.oldId ? 'SCHOOL_ACCOUNT_UPDATE' : 'SCHOOL_ACCOUNT_CREATE') ? renderAccount() : '<p class="empty">请从学校账号列表进入。</p>'], ['agentProducts', '产品与价格', productsPage], ...admin.pages];
 agentPages.push(['agentSchoolContractForm', '学校合同', filingFormPage]);
 agentPages.push(['agentSchoolContractPermissions', '权限管理', schoolPermissions.render]);
 agentPages.forEach(([key, title, view]) => { P[key] = { t: title, type: 'agent-' + key }; CUSTOM['agent-' + key] = () => `<div class="channel-page agent-page" data-channel-page="${key}">${view()}</div>`; });
@@ -707,7 +594,7 @@ function installMenu() {
   const visible = nodes => nodes.map(node => node.c ? { ...node, c: visible(node.c) } : node).filter(node => node.c ? node.c.length : node.k === 'agentPersonalCenter' || window.ZxhFeatureAccess.canPage(node.k));
   MENU.splice(0, MENU.length, ...clone(portal === 'AGENT' ? visible(agentMenu) : opsMenu)); C.portalMode = portal;
 }
-function clearDrafts() { closeLayer(); dlg = null; schoolPermissions.clear(); admin.clear(); window.ZxhFinance?.discardDraft?.(); C.clearMoralPkgDraft?.(); U.setDialog(null); const ctx = window.ZxhBase.context; ctx.draft = null; ctx.dirty = false; UX.dirty = false; UX.packageDraft = null; }
+function clearDrafts() { closeLayer(); dlg = null; schoolPermissions.clear(); admin.clear(); window.ZxhFinance?.discardDraft?.(); U.setDialog(null); const ctx = window.ZxhBase.context; ctx.draft = null; ctx.dirty = false; UX.dirty = false; UX.packageDraft = null; }
 function confirmSwitch(title, message, commit) {
   const previousLayer = layer, previousDialog = U.getDialog();
   return U.confirm(title, message, commit, () => {
@@ -717,18 +604,18 @@ function confirmSwitch(title, message, commit) {
 }
 function switchPortal(mode, force = false) {
   if (!['OPS', 'AGENT'].includes(mode) || mode === portal) return;
-  if (!force && (UX.dirty || C.hasMoralPkgChanges?.() || dlg?.draft || schoolPermissions.hasDraft() || admin.hasDraft() || window.ZxhBase.context.dirty || layer && window.ZxhFinance?.draft)) return confirmSwitch('切换管理端', '<p>切换后将放弃当前未保存的表单内容，是否继续？</p>', () => switchPortal(mode, true));
+  if (!force && (UX.dirty || dlg?.draft || schoolPermissions.hasDraft() || admin.hasDraft() || window.ZxhBase.context.dirty || layer && window.ZxhFinance?.draft)) return confirmSwitch('切换管理端', '<p>切换后将放弃当前未保存的表单内容，是否继续？</p>', () => switchPortal(mode, true));
   saved[portal] = { tabs: [...state.tabs], active: state.active }; clearDrafts(); portal = mode; installMenu();
   state.tabs = [...saved[mode].tabs]; state.active = saved[mode].active; persistIdentity(); history.replaceState(null, '', '#' + state.active); render();
 }
 function changeAgent(id, force = false) {
   if (!A.agentById(id)) return;
-  if (!force && (UX.dirty || C.hasMoralPkgChanges?.() || dlg?.draft || schoolPermissions.hasDraft() || admin.hasDraft() || layer && window.ZxhFinance?.draft)) return confirmSwitch('切换演示代理商', '<p>切换后将放弃当前未保存内容，是否继续？</p>', () => changeAgent(id, true));
+  if (!force && (UX.dirty || dlg?.draft || schoolPermissions.hasDraft() || admin.hasDraft() || layer && window.ZxhFinance?.draft)) return confirmSwitch('切换演示代理商', '<p>切换后将放弃当前未保存内容，是否继续？</p>', () => changeAgent(id, true));
   clearDrafts(); agentId = id; memberId = ''; state.tabs = ['agentSchoolCustomer']; state.active = 'agentSchoolCustomer'; U.resetQuery(); listState().q = {}; persistIdentity(); render();
 }
 function changeMember(id, force = false) {
   if (!T.member(agentId, id)) return;
-  if (!force && (UX.dirty || C.hasMoralPkgChanges?.() || dlg?.draft || schoolPermissions.hasDraft() || admin.hasDraft() || layer && window.ZxhFinance?.draft)) return confirmSwitch('切换使用人', '<p>将放弃尚未保存的内容，是否继续？</p>', () => changeMember(id, true));
+  if (!force && (UX.dirty || dlg?.draft || schoolPermissions.hasDraft() || admin.hasDraft() || layer && window.ZxhFinance?.draft)) return confirmSwitch('切换使用人', '<p>将放弃尚未保存的内容，是否继续？</p>', () => changeMember(id, true));
   clearDrafts(); memberId = id; state.tabs = ['agentSchoolCustomer']; state.active = 'agentSchoolCustomer'; U.resetQuery(); listState().q = {}; persistIdentity(); render();
 }
 const previousPage = pageHTML;

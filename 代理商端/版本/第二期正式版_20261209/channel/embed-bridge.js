@@ -63,8 +63,6 @@
 
   function mapChannelOpType(rawType) {
     const t = String(rawType || '');
-    if (/德育积分卡套餐/.test(t)) return '德育积分卡套餐';
-    if (/产品与价格/.test(t)) return '产品与价格';
     if (/退款/.test(t)) return '申请退款';
     if (/取消办理/.test(t)) return '取消办理';
     if (/下单/.test(t)) return '确认下单';

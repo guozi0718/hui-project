@@ -27,23 +27,10 @@ window.UnifiedPages={
       ]
     },
     {
-      "id": "menu.moralCard",
-      "t": "德育积分卡",
-      "ic": "badge",
-      "c": [
-        { "id": "mcProducts", "t": "产品与价格", "route": "mcProducts" },
-        { "id": "mcStatisticsHandle", "t": "办理统计", "route": "mcStatisticsHandle" },
-        { "id": "mcTransactionDetails", "t": "办理明细", "route": "mcTransactionDetails" },
-        { "id": "mcRefundOrder", "t": "退款单", "route": "mcRefundOrder" },
-        { "id": "mcRefundApply", "t": "退款申请", "route": "mcRefundApply" }
-      ]
-    },
-    {
       "id": "menu.money",
       "t": "财务管理",
       "ic": "money",
       "c": [
-        { "id": "walletMgmt", "t": "钱包管理", "route": "walletMgmt" },
         { "id": "settleDetails", "t": "结算明细", "route": "settleDetails" },
         { "id": "withdrawals", "t": "提现申请", "route": "withdrawals" },
         { "id": "bankAccounts", "t": "收款账户", "route": "bankAccounts" }
@@ -164,62 +151,6 @@ window.UnifiedPages={
       "url": "channel/index.html",
       "self": false,
       "parameters": { "embed": "1", "agentPage": "refundTransaction" },
-      "readiness": "zxh-content-v1"
-    },
-    "mcProducts": {
-      "title": "产品与价格",
-      "owner": "代理商渠道原型",
-      "url": "channel/index.html",
-      "self": false,
-      "parameters": { "embed": "1", "agentPage": "agentMoralProducts" },
-      "readiness": "zxh-content-v1"
-    },
-    "mcStatisticsHandle": {
-      "title": "办理统计",
-      "owner": "代理商德育积分卡与钱包（moral-card）",
-      "url": "moral-card/index.html",
-      "self": false,
-      "parameters": { "embed": "1", "target": "mcStat" },
-      "readiness": "zxh-content-v1"
-    },
-    "mcTransactionDetails": {
-      "title": "办理明细",
-      "owner": "代理商德育积分卡与钱包（moral-card）",
-      "url": "moral-card/index.html",
-      "self": false,
-      "parameters": { "embed": "1", "target": "mcOrder" },
-      "readiness": "zxh-content-v1"
-    },
-    "mcRefundOrder": {
-      "title": "退款单",
-      "owner": "代理商德育积分卡与钱包（moral-card）",
-      "url": "moral-card/index.html",
-      "self": false,
-      "parameters": { "embed": "1", "target": "mcRefund" },
-      "readiness": "zxh-content-v1"
-    },
-    "mcRefundApply": {
-      "title": "退款申请",
-      "owner": "代理商德育积分卡与钱包（moral-card）",
-      "url": "moral-card/index.html",
-      "self": false,
-      "parameters": { "embed": "1", "target": "mcRefundApply" },
-      "readiness": "zxh-content-v1"
-    },
-    "mcRefundTransaction": {
-      "title": "退款单",
-      "owner": "代理商德育积分卡与钱包（moral-card）",
-      "url": "moral-card/index.html",
-      "self": false,
-      "parameters": { "embed": "1", "target": "mcRefund" },
-      "readiness": "zxh-content-v1"
-    },
-    "walletMgmt": {
-      "title": "钱包管理",
-      "owner": "代理商德育积分卡与钱包（moral-card）",
-      "url": "moral-card/index.html",
-      "self": false,
-      "parameters": { "embed": "1", "target": "walletMgmt" },
       "readiness": "zxh-content-v1"
     },
     "settleDetails": {

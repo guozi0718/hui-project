@@ -68,7 +68,6 @@ function persist() {
     }
     stage = 'encode'; const encoded = encodeSnapshot(snapshot());
     stage = 'write'; localStorage.setItem(key, encoded);
-    C.syncMoralCardCatalog?.();
     knownSnapshot = encoded; lastFailure = null;
     document.getElementById?.('ch-storage-recovery')?.remove();
     return true;
@@ -107,8 +106,8 @@ function restoreValue(value) {
     }
     C.syncFinanceOrders?.();
   }
-  const moralCompleted = C.completeMoralCardCatalogSamples?.(), agentPricesNormalized = C.normalizeAgentPrices(), productsCompleted = C.completeLegacyProductSamples(), schoolsCompleted = C.completeSchoolDemoCodes(), levelPoliciesUpdated = C.removeLegacyLevelRegionScopes(), configsUpdated = C.migrateActivityConfigs?.();
-  if (moralCompleted || agentPricesNormalized || productsCompleted || schoolsCompleted || levelPoliciesUpdated || configsUpdated) persist();
+  const agentPricesNormalized = C.normalizeAgentPrices(), productsCompleted = C.completeLegacyProductSamples(), schoolsCompleted = C.completeSchoolDemoCodes(), levelPoliciesUpdated = C.removeLegacyLevelRegionScopes(), configsUpdated = C.migrateActivityConfigs?.();
+  if (agentPricesNormalized || productsCompleted || schoolsCompleted || levelPoliciesUpdated || configsUpdated) persist();
   return true;
 }
 // 开户/邀请最终提交从最新快照重读，并使用同源Web Locks串行提交。

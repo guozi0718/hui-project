@@ -884,9 +884,9 @@ window.UB_PROFILE_KEY='zxh_agent_profile_v3';   // v3：角色显示为「基础
     <div class="kpi-bar" id="sl-kpis"></div>
     <div class="card flush">
       <div class="filter-bar">
-        <input class="search" id="sl-q" maxlength="50" placeholder="办理记录编号 / 学生 / 退款或提现单号" oninput="SL.q=this.value.trim().toLowerCase();renderSettle()">
+        <input class="search" id="sl-q" maxlength="50" placeholder="办理记录编号 / 学生 / 提现单号" oninput="SL.q=this.value.trim().toLowerCase();renderSettle()">
         <select id="sl-tp" onchange="SL.tp=this.value;renderSettle()">
-          <option value="">全部变动类型</option><option>办理入账</option><option>退款扣减</option><option>积分卡付款</option><option>积分卡退款申请</option><option>积分卡退款退回</option><option>积分卡退款失败</option><option>提现申请扣除</option><option>提现退回</option><option>结清退还</option><option>代理商补缴</option><option>平台核销</option>
+          <option value="">全部变动类型</option><option>办理入账</option><option>退款扣减</option><option>提现申请扣除</option><option>提现退回</option><option>结清退还</option><option>代理商补缴</option><option>平台核销</option>
         </select>
         <div class="fb-combo" id="sl-sc-cb">
           <input id="sl-sc-in" placeholder="全部学校" autocomplete="off" onfocus="cbOpen('sl-sc')" oninput="cbInput('sl-sc')" onkeydown="if(event.key==='Escape')cbClose('sl-sc')">
@@ -3836,7 +3836,7 @@ CB_CFG['sl-sc']={opts:SCHOOL_OPTS,empty:'无匹配学校',val:()=>SL.sc,onSet:v=
 const slAll=()=>settleLedger(ME.agent,WDS);
 function slRows(){
   return slAll().filter(x=>(!SL.tp||x.type===SL.tp)&&(!SL.sc||x.sc===SL.sc)&&
-    (!SL.q||[x.orderNo,x.stu,x.rfNo,x.raNo,x.wdNo,x.sc].join(' ').toLowerCase().includes(SL.q))&&inRange(SL,x.t)).reverse();
+    (!SL.q||[x.orderNo,x.stu,x.rfNo,x.wdNo].join(' ').toLowerCase().includes(SL.q))&&inRange(SL,x.t)).reverse();
 }
 function slFilterParts(){
   const p=[];
@@ -3847,13 +3847,12 @@ function slFilterParts(){
   return p;
 }
 function slReset(){SL={q:'',tp:'',sc:'',dt:'m'};setVal('sl-q','');setVal('sl-tp','');cbClear('sl-sc');dtReset('sl');setVal('sl-dt','m');renderSettle()}
-/* 变动金额：入账 / 退回为 +，扣减 / 扣除为 −，无余额变动的申请/驳回记录为 ¥0.00 */
-const slAmt=v=>v===0?'<span style="color:var(--color-text-secondary)">'+fmtK(0)+'</span>':'<span style="color:'+(v>0?'#389e0d':'var(--color-text-primary)')+'">'+(v>0?'+':'−')+fmtK(Math.abs(v))+'</span>';
+/* 变动金额：入账 / 退回为 +，扣减 / 扣除为 − */
+const slAmt=v=>'<span style="color:'+(v>0?'#389e0d':'var(--color-text-primary)')+'">'+(v>0?'+':'−')+fmtK(Math.abs(v))+'</span>';
 const slWdSt=r=>tag(r.st,T_WD)+(r.st==='已打款'&&r.payAt?'<span class="sub2" style="display:inline;margin-left:6px">'+r.payAt.slice(0,16)+' 打款</span>':'');
 function renderSettle(){
   const all=slAll(),sum=f=>all.filter(f).reduce((s,x)=>s+x.amt,0);
   const inc=all.filter(x=>x.type==='办理入账'),ded=all.filter(x=>x.type==='退款扣减');
-  const mcPay=all.filter(x=>x.type==='积分卡付款'),mcRef=all.filter(x=>x.type==='积分卡退款退回');
   const cuts=WDS.filter(r=>(r.agent||'AG01')===ME.agent&&['待审核','待打款','已打款'].includes(r.st));
   const ing=cuts.filter(r=>r.st!=='已打款').reduce((s,r)=>s+wdCut(r),0),paid=cuts.filter(r=>r.st==='已打款').reduce((s,r)=>s+wdCut(r),0);
   const pend=lgPending(ME.agent),bal=all.length?all[all.length-1].bal:0,done=agNoSchool(ME.agent)&&agSettles(ME.agent).length;
@@ -3862,25 +3861,25 @@ function renderSettle(){
   document.getElementById('sl-kpis').innerHTML=
     card('c3','结算余额',fmtK(bal),bal<0?'#f5222d':'#fa8c16',done?'已结清':'退款预留金 '+fmtK(agReserve(ME.agent))+' · 可提现 '+fmtK(agAvail(bal,ME.agent)))+
     card('c1','待入账',fmtK(pend.reduce((s,x)=>s+x.amt,0)),'var(--color-primary)','今日支付 '+pend.length+' 单，次日计入')+
-    card('c2','累计入账',fmtK(sum(x=>x.type==='办理入账')),'#52c41a','共 '+inc.length+' 单'+(mcRef.length?' · 积分卡退回 '+fmtK(sum(x=>x.type==='积分卡退款退回'))+'（'+mcRef.length+' 笔）':''))+
-    card('c4','退款扣减',fmtK(-sum(x=>x.type==='退款扣减')),'#f5222d','共 '+ded.length+' 笔'+(mcPay.length?' · 积分卡付款 '+fmtK(-sum(x=>x.type==='积分卡付款'))+'（'+mcPay.length+' 笔）':''))+
+    card('c2','累计入账',fmtK(sum(x=>x.type==='办理入账')),'#52c41a','共 '+inc.length+' 单')+
+    card('c4','退款扣减',fmtK(-sum(x=>x.type==='退款扣减')),'#f5222d','共 '+ded.length+' 笔')+
     card('c5','提现实扣',fmtK(ing+paid),'#722ed1','处理中 '+fmtK(ing)+' · 已打款 '+fmtK(paid));
   const rows=slRows();
   setTip('sl-tip',slFilterParts());
   const page=pgSlice('sl',rows,'笔');
   document.getElementById('sl-tb').innerHTML=rows.length?page.map(x=>{
     const isWd=!!x.wdNo;
-    const doc=x.termNo?'—':isWd?'<span class="mono">'+x.wdNo+'</span>':'<span class="mono">'+x.orderNo+'</span>'+(x.rfNo?'<div class="sub2">退款单 <span class="mono">'+x.rfNo+'</span></div>':x.raNo?'<div class="sub2">申请单 <span class="mono">'+x.raNo+'</span></div>':'');
-    const who=isWd||x.termNo?'—':x.sc+'<div class="sub2">'+(x.stu||'—')+'</div>';
-    const note=x.note+(x.type==='提现申请扣除'?'<div style="margin-top:4px">'+slWdSt(x.wd)+'</div>':x.mcStHtml?'<div style="margin-top:4px">'+x.mcStHtml+'</div>':'');
-    const op=x.hist?'—':x.termNo?'<button class="act row-main" onclick="openAgsD('+x.settleIdx+')">详情</button>':isWd?(pageCan('withdraw')?'<button class="act row-main" onclick="openWdD(\''+x.wdNo+'\')">详情</button>':'—'):x.mcKind?(window.slMcOpHtml?window.slMcOpHtml(x):'—'):pageCan('order')?'<button class="act row-main" onclick="openOrder(\''+x.orderNo+'\')">详情</button>':'—';
+    const doc=x.termNo?'—':isWd?'<span class="mono">'+x.wdNo+'</span>':'<span class="mono">'+x.orderNo+'</span>'+(x.rfNo?'<div class="sub2">退款单 <span class="mono">'+x.rfNo+'</span></div>':'');
+    const who=isWd||x.termNo?'—':x.sc+'<div class="sub2">'+x.stu+'</div>';
+    const note=x.note+(x.type==='提现申请扣除'?'<div style="margin-top:4px">'+slWdSt(x.wd)+'</div>':'');
+    const op=x.hist?'—':x.termNo?'<button class="act row-main" onclick="openAgsD('+x.settleIdx+')">详情</button>':isWd?(pageCan('withdraw')?'<button class="act row-main" onclick="openWdD(\''+x.wdNo+'\')">详情</button>':'—'):pageCan('order')?'<button class="act row-main" onclick="openOrder(\''+x.orderNo+'\')">详情</button>':'—';
     return '<tr><td style="white-space:nowrap;font-variant-numeric:tabular-nums">'+x.t+'</td><td style="white-space:nowrap">'+x.type+'</td><td>'+doc+'</td><td style="white-space:nowrap">'+who+'</td>'+
       '<td class="amt" style="white-space:nowrap">'+slAmt(x.amt)+'</td><td class="amt" style="white-space:nowrap'+(x.bal<0?';color:#f5222d':'')+'">'+fmtK(x.bal)+'</td>'+
       '<td style="max-width:260px;color:var(--color-text-secondary)">'+note+'</td><td>'+op+'</td></tr>';
   }).join(''):'<tr><td colspan="8" class="empty">暂无符合条件的结算流水</td></tr>';
 }
 EXPORT_CFG.sl={name:'结算明细',unit:'笔',rows:slRows,parts:slFilterParts,st:()=>SL,
-  cols:[['流水时间',x=>x.t],['变动类型',x=>x.type],['办理记录编号',x=>x.orderNo||'—'],['退款单编号',x=>x.rfNo||'—'],['退款申请编号',x=>x.raNo||'—'],['提现单号',x=>x.wdNo||'—'],['学校',x=>x.sc||'—'],['学生',x=>x.stu||'—'],
+  cols:[['流水时间',x=>x.t],['变动类型',x=>x.type],['办理记录编号',x=>x.orderNo||'—'],['退款单编号',x=>x.rfNo||'—'],['提现单号',x=>x.wdNo||'—'],['学校',x=>x.sc||'—'],['学生',x=>x.stu||'—'],
     ['变动金额(元)',x=>csvAmt(x.amt)],['结算余额(元)',x=>csvAmt(x.bal)],['说明',x=>x.note],['提现状态',x=>x.wd?x.wd.st:'—'],['打款时间',x=>x.wd&&x.wd.payAt||'—']]};
 
 /* =================================================================
@@ -4206,8 +4205,6 @@ function showMenuPopup(group){
 <script src="assets/search-input.js"></script>
 <script src="assets/stat-phase2-patch.js?v=20261210-01"></script>
 <script src="assets/batch-orders-phase2.js?v=20261210-01"></script>
-<script src="../moral-card/assets/mc-agent-data.js?v=20261217-01"></script>
-<script src="assets/wallet-phase2-patch.js?v=20261217-01"></script>
-<script src="embed-bridge.js?v=20261216-04"></script>
+<script src="embed-bridge.js?v=20261210-01"></script>
 </body>
 </html>

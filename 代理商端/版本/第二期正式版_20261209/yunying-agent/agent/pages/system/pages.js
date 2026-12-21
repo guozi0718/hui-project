@@ -12,25 +12,8 @@ P.personalCenter={t:'个人中心',type:'form',cls:'narrow',btnsBottom:[['保存
 P.operationRoleMgmt={t:'角色管理',filters:[DR('添加时间'),I('角色名称')],fold:9,toolbar:[['添加角色','dlg:roleAdd']],
  cols:['添加时间','角色名称','角色描述','添加人'],rows:i=>[dt(i),r(['超级管理员','运营','客服','财务','测试权限'],i),r(['拥有全部权限','日常运营','处理用户反馈','对账与退款'],i),'admin'],
  ops:[['设置权限','page:operationSetPermission'],['查看权限','page:operationViewPermission'],['编辑','dlg:roleEdit'],['删除','confirm:确认删除该角色吗？','red']],total:5,noPager:1};
-// 代理商后台角色权限树（同步二期：学校账号德育积分卡套餐、德育积分卡四菜单、财务管理钱包管理；系统设置仅保留个人中心、账号管理、角色管理、操作日志）。
-const agentSystemPermTree=()=>{
- const base=opsPermTree().map(group=>{
-  if(group.t==='系统设置')return {...group,c:group.c.filter(page=>['个人中心','账号管理','角色管理','操作日志'].includes(page.t))};
-  if(group.t==='客户管理')return {...group,c:group.c.map(item=>item.t==='开户管理'?{...item,c:(item.c||[]).map(p=>p.t==='学校账号'?{...p,c:[{t:'德育积分卡套餐'},...(p.c||[])]}:p)}:item)};
-  if(group.t==='智能校徽')return {...group,c:[{t:'产品与价格',c:[{t:'查看'},{t:'编辑'}]},...(group.c||[])]};
-  if(group.t==='财务结算')return {t:'财务管理',c:[{t:'钱包管理',c:[{t:'钱包充值'},{t:'查看消费订单'},{t:'撤回充值申请'},{t:'导出'}]},{t:'结算明细',c:[{t:'详情'},{t:'导出'}]},{t:'提现申请',c:[{t:'申请提现'},{t:'钱包充值'},{t:'撤回'},{t:'导出'}]},{t:'收款账户',c:[{t:'新增账户'},{t:'删除'}]}]};
-  return group;
- });
- const badgeIdx=base.findIndex(g=>g.t==='智能校徽');
- const moralGroup={t:'德育积分卡',c:[
-  {t:'办理统计',c:[{t:'确认下单并钱包支付'},{t:'明细导出'},{t:'查看'}]},
-  {t:'办理明细',c:[{t:'查看'},{t:'取消办理'},{t:'申请退款'},{t:'导出'}]},
-  {t:'退款申请',c:[{t:'详情'},{t:'撤回'},{t:'导出'}]},
-  {t:'退款流水',c:[{t:'详情'},{t:'导出'}]}
- ]};
- if(badgeIdx>=0)base.splice(badgeIdx+1,0,moralGroup);else base.push(moralGroup);
- return base;
-};
+// 代理商后台的系统设置权限仅保留：个人中心、账号管理、角色管理、操作日志。
+const agentSystemPermTree=()=>opsPermTree().map(group=>group.t==='系统设置'?{...group,c:group.c.filter(page=>['个人中心','账号管理','角色管理','操作日志'].includes(page.t))}:group);
 P.operationSetPermission={t:'权限管理',type:'perm',parent:'operationRoleMgmt',tree:agentSystemPermTree,role:'测试权限',edit:1};
 P.operationViewPermission={...P.operationSetPermission,edit:0};
 P.operationUserMgmt={t:'账号管理',filters:[DR('添加时间'),I('用户名'),S('角色'),I('姓名')],toolbar:[['添加账号','dlg:userAdd']],

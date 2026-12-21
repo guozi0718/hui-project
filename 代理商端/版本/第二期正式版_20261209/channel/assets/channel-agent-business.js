@@ -2,12 +2,12 @@ import { Channel as C, S, M, Rules as R, stamp, day } from './channel-store.js?v
 import * as T from './channel-agent-team.js?v=20261123-contract-pages-permissions';
 
 export const sharedPages = ['simulatLogin', 'statisticsHandle', 'transactionDetails', 'refundTransaction'];
-export const nestedPages = ['transactionDetailsView', 'orderDetails', 'schoolAttendanceConfig', 'agentMoralCardPackage'];
+export const nestedPages = ['transactionDetailsView', 'orderDetails', 'schoolAttendanceConfig'];
 const pageFeature = { simulatLogin: 'SIMULATE_LOGIN', statisticsHandle: 'BADGE_STATS_VIEW', transactionDetails: 'BADGE_RECORD_VIEW',
   transactionDetailsView: 'BADGE_RECORD_VIEW', orderDetails: 'BADGE_STATS_VIEW', refundTransaction: 'REFUND_FLOW_VIEW',
   refundOrder: 'REFUND_FLOW_VIEW', payOrder: 'BADGE_RECORD_VIEW',
   agentBadgeDevices: 'BADGE_DEVICE_VIEW', agentAttendanceEquipment: 'ATTENDANCE_DEVICE_VIEW', agentRoles: 'TEAM_ROLE_VIEW', agentUsers: 'TEAM_ACCOUNT_VIEW',
-  agentSchoolCustomer: 'SCHOOL_VIEW', agentSchoolContract: 'SCHOOL_CONTRACT_VIEW', agentSchoolContractPermissions: 'SCHOOL_CONTRACT_PERMISSION_VIEW', agentSchoolAccount: 'SCHOOL_ACCOUNT_VIEW', agentSchoolAccountDetail: 'SCHOOL_ACCOUNT_VIEW', agentSchoolAccountForm: 'SCHOOL_ACCOUNT_VIEW', agentSchoolContractForm: 'SCHOOL_CONTRACT_VIEW', agentProducts: 'PRODUCT_PRICE_VIEW', agentMoralProducts: 'PRODUCT_PRICE_VIEW', schoolConfig: 'BADGE_ACTIVITY_VIEW', agentMoralCardPackage: 'MORAL_PKG_VIEW' };
+  agentSchoolCustomer: 'SCHOOL_VIEW', agentSchoolContract: 'SCHOOL_CONTRACT_VIEW', agentSchoolContractPermissions: 'SCHOOL_CONTRACT_PERMISSION_VIEW', agentSchoolAccount: 'SCHOOL_ACCOUNT_VIEW', agentSchoolAccountDetail: 'SCHOOL_ACCOUNT_VIEW', agentSchoolAccountForm: 'SCHOOL_ACCOUNT_VIEW', agentSchoolContractForm: 'SCHOOL_CONTRACT_VIEW', agentProducts: 'PRODUCT_PRICE_VIEW', schoolConfig: 'BADGE_ACTIVITY_VIEW' };
 export function installBusiness({ mode, agentId, userId }) {
   const isAgent = () => mode() === 'AGENT';
   const has = feature => T.allowed(agentId(), userId(), feature);

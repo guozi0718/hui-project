@@ -117,7 +117,12 @@
       if (overlayPool[k] && overlayPool[k].wrap) setWrapVisible(overlayPool[k].wrap, false);
     });
     activeKind = '';
-    document.querySelectorAll('.zxh-custom-menu-item').forEach(function (el) { el.classList.remove('t-is-active'); });
+    document.querySelectorAll('.zxh-custom-menu-item, .zxh-custom-submenu, .zxh-custom-submenu-head').forEach(function (el) {
+      el.classList.remove('t-is-active');
+    });
+    document.querySelectorAll('ul.t-menu.zxh-custom-active').forEach(function (ul) {
+      ul.classList.remove('zxh-custom-active');
+    });
     ensureDemoPop();
   }
 
@@ -211,17 +216,66 @@
     }
   }
 
+  function ensureCustomMenuStyles() {
+    if (document.getElementById('zxh-custom-menu-style')) return;
+    var st = document.createElement('style');
+    st.id = 'zxh-custom-menu-style';
+    st.textContent =
+      '.t-default-menu.t-is-collapsed .zxh-custom-submenu > .t-menu__sub{display:none!important}' +
+      '.aside-menu__container ul.t-menu.zxh-custom-active .t-menu__item:not(.zxh-custom-menu-item):not(.zxh-custom-submenu-head).t-is-active,' +
+      '.aside-menu__container ul.t-menu.zxh-custom-active > .t-submenu:not(.zxh-custom-submenu).t-is-opened > .t-menu__item.t-is-opened.t-is-active{' +
+        'color:var(--td-text-color-primary,rgba(0,0,0,.9))!important;background:none!important}' +
+      '.aside-menu__container ul.t-menu.zxh-custom-active .t-menu__item:not(.zxh-custom-menu-item):not(.zxh-custom-submenu-head).t-is-active:after{' +
+        'display:none!important}' +
+      '.aside-menu__container ul.t-menu.zxh-custom-active .t-submenu:not(.zxh-custom-submenu).t-is-active > .t-menu__item{' +
+        'color:var(--td-text-color-primary,rgba(0,0,0,.9))!important}';
+    document.head.appendChild(st);
+  }
+
+  function setSchoolAffairsOpened(opened) {
+    var subLi = document.querySelector('.zxh-custom-submenu[data-submenu-key="school-affairs"]');
+    if (!subLi) return;
+    var head = subLi.querySelector('.zxh-custom-submenu-head');
+    var arrow = subLi.querySelector('.t-fake-arrow');
+    var subUl = subLi.querySelector('.t-menu__sub');
+    subLi.classList.toggle('t-is-opened', !!opened);
+    if (head) head.classList.toggle('t-is-opened', !!opened);
+    if (arrow) arrow.classList.toggle('t-fake-arrow--active', !!opened);
+    if (subUl) {
+      subUl.classList.toggle('t-is-opened', !!opened);
+      subUl.style.display = opened ? '' : 'none';
+    }
+  }
+
+  function openCustomMenuPage(key, src) {
+    showOverlay(key, src, false);
+    markCustomMenu(key);
+  }
+
   function markCustomMenu(key) {
     document.querySelectorAll('.zxh-custom-menu-item').forEach(function (el) {
       el.classList.toggle('t-is-active', el.dataset.customKey === key);
     });
+    var isNotice = (key === 'family-notice');
+    document.querySelectorAll('.zxh-custom-submenu[data-submenu-key="school-affairs"]').forEach(function (subLi) {
+      subLi.classList.toggle('t-is-active', isNotice);
+      var head = subLi.querySelector('.zxh-custom-submenu-head');
+      if (head) head.classList.toggle('t-is-active', isNotice);
+    });
+    if (isNotice) setSchoolAffairsOpened(true);
+    var menuList = document.querySelector('.t-default-menu__inner ul.t-menu, .t-menu__content ul.t-menu, aside ul.t-menu');
+    if (menuList) {
+      menuList.classList.toggle('zxh-custom-active', key === 'family-notice' || key === 'school-feedback');
+    }
   }
 
   document.addEventListener('click', function (e) {
-    var inCustom = e.target && e.target.closest && e.target.closest('.zxh-custom-menu-item, #zxh-proto-dot, #zxh-proto-modal, #demo-fab, #demo-pop');
+    var inCustom = e.target && e.target.closest && e.target.closest('.zxh-custom-menu-item, .zxh-custom-submenu-head, #zxh-proto-dot, #zxh-proto-modal, #demo-fab, #demo-pop');
     if (inCustom) return;
     var navClick = e.target && e.target.closest && e.target.closest('.t-menu__item, .t-tabs__nav-item');
     if (navClick) {
+      var isSubmenuHeader = !!(navClick.classList && navClick.classList.contains('t-menu__item') && navClick.parentElement && navClick.parentElement.classList && navClick.parentElement.classList.contains('t-submenu'));
+      if (isSubmenuHeader) return;
       var clickedTxt = (navClick.textContent || '').trim();
       // 若在班级管理子视图（升班与毕业 / 学籍变动记录）中再次点击左侧「班级管理」菜单，自动回到班级管理主列表
       if (clickedTxt === '班级管理' && overlayPool['org-classes'] && overlayPool['org-classes'].iframe) {
@@ -240,14 +294,11 @@
     }
   }, true);
 
-  // 3. 在真实左侧菜单「班级评价」之后依序插入「家校通知」「学校反馈」（家校通知在学校反馈前，设备管理在学校反馈后）
+  // 3. 在真实左侧菜单「班级评价」之后依序插入一级菜单「校务管理」（下含二级菜单「家校通知」）与一级菜单「学校反馈」（设备管理在学校反馈后）
   function ensureCustomMenus() {
+    ensureCustomMenuStyles();
     var menuList = document.querySelector('.t-default-menu__inner ul.t-menu, .t-menu__content ul.t-menu, aside ul.t-menu');
     if (!menuList || menuList.querySelector('.zxh-custom-menu-item')) return;
-    var items = [
-      { key: 'family-notice', title: '家校通知', icon: 'icon-wenben', src: 'notice/index.html?role=school&school=s1&embedded=1' },
-      { key: 'school-feedback', title: '学校反馈', icon: 'icon-kefu', src: 'feedback/index.html?page=school-feedback&content=1' }
-    ];
     var topItems = Array.prototype.slice.call(menuList.children);
     var classEvalLi = null, deviceLi = null;
     for (var i = 0; i < topItems.length; i++) {
@@ -256,21 +307,62 @@
       if (!deviceLi && txt.indexOf('设备管理') === 0) deviceLi = topItems[i];
     }
     var refNode = classEvalLi ? classEvalLi.nextSibling : deviceLi;
-    items.forEach(function (it) {
-      var li = document.createElement('li');
-      li.className = 't-menu__item t-menu__item--plain zxh-custom-menu-item';
-      li.dataset.customKey = it.key;
-      li.style.cssText = 'cursor:pointer;padding-left:20px;display:flex;align-items:center;';
-      li.innerHTML = '<i class="iconfont ' + it.icon + '" style="font-size:16px;margin-right:8px"></i><span class="t-menu__content">' + it.title + '</span>';
-      li.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        showOverlay(it.key, it.src, false);
-        markCustomMenu(it.key);
-      });
-      if (refNode && refNode.parentNode === menuList) menuList.insertBefore(li, refNode);
-      else menuList.appendChild(li);
+
+    // 3.1 一级菜单「校务管理」 -> 二级菜单「家校通知」
+    var noticeSrc = 'notice/index.html?role=school&school=s1&embedded=1';
+    var subLi = document.createElement('li');
+    subLi.className = 't-submenu zxh-custom-submenu';
+    subLi.dataset.submenuKey = 'school-affairs';
+    subLi.innerHTML =
+      '<div class="t-menu__item zxh-custom-submenu-head" style="cursor:pointer;">' +
+        '<i class="iconfont icon-wenben"></i>' +
+        '<span class="t-menu__content">校务管理</span>' +
+        '<svg class="t-fake-arrow t-fake-arrow--transform" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-left:auto;">' +
+          '<path d="M3.75 5.7998L7.99274 10.0425L12.2361 5.79921" stroke="black" stroke-opacity="0.9" stroke-width="1.3"></path>' +
+        '</svg>' +
+      '</div>' +
+      '<ul class="t-menu__sub" style="--padding-left:44px;display:none;">' +
+        '<li class="t-menu__item t-menu__item--plain t-submenu__item zxh-custom-menu-item" data-custom-key="family-notice" style="cursor:pointer;">' +
+          '<span class="t-menu__content">家校通知</span>' +
+        '</li>' +
+      '</ul>';
+    var subHead = subLi.querySelector('.zxh-custom-submenu-head');
+    subHead.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (menuList.closest('.t-default-menu.t-is-collapsed')) {
+        openCustomMenuPage('family-notice', noticeSrc);
+        return;
+      }
+      setSchoolAffairsOpened(!subLi.classList.contains('t-is-opened'));
     });
+    var noticeLi = subLi.querySelector('[data-custom-key="family-notice"]');
+    noticeLi.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openCustomMenuPage('family-notice', noticeSrc);
+    });
+    if (refNode && refNode.parentNode === menuList) menuList.insertBefore(subLi, refNode);
+    else menuList.appendChild(subLi);
+
+    // 3.2 一级菜单「学校反馈」
+    var feedbackSrc = 'feedback/index.html?page=school-feedback&content=1';
+    var feedbackLi = document.createElement('li');
+    feedbackLi.className = 't-menu__item zxh-custom-menu-item';
+    feedbackLi.dataset.customKey = 'school-feedback';
+    feedbackLi.style.cssText = 'cursor:pointer;';
+    feedbackLi.innerHTML = '<i class="iconfont icon-kefu"></i><span class="t-menu__content">学校反馈</span>';
+    feedbackLi.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openCustomMenuPage('school-feedback', feedbackSrc);
+    });
+    if (refNode && refNode.parentNode === menuList) menuList.insertBefore(feedbackLi, refNode);
+    else menuList.appendChild(feedbackLi);
+
+    if (activeKind === 'family-notice' || activeKind === 'school-feedback') {
+      markCustomMenu(activeKind);
+    }
   }
 
   // 支持 URL 显式直达 ?page=school-feedback / ?page=family-notice

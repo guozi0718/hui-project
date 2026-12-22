@@ -174,8 +174,14 @@ window.UnifiedPages={
       ]
     },
     {
-      "id": "family-notice",
-      "t": "家校通知"
+      "id": "menu.8",
+      "t": "校务管理",
+      "c": [
+        {
+          "id": "family-notice",
+          "t": "家校通知"
+        }
+      ]
     },
     {
       "id": "school-feedback",

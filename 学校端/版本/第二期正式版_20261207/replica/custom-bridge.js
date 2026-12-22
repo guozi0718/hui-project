@@ -342,7 +342,7 @@
       '<div class="t-menu__item zxh-custom-submenu-head" style="cursor:pointer;">' +
         '<i class="iconfont icon-wenben"></i>' +
         '<span class="t-menu__content">校务管理</span>' +
-        '<svg class="t-fake-arrow t-fake-arrow--transform" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-left:auto;">' +
+        '<svg class="t-fake-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-left:auto;">' +
           '<path d="M3.75 5.7998L7.99274 10.0425L12.2361 5.79921" stroke="black" stroke-opacity="0.9" stroke-width="1.3"></path>' +
         '</svg>' +
       '</div>' +

@@ -8,7 +8,7 @@ const C=window.NoticeCore,KEY='hui-project:miniapp:notification:v1',LEGACY_KEY='
 const role=root.classList.contains('notice-module-teacher')?'teacher':'parent';
 const CHILD='c52-1';
 const THEMES=[{id:'plain',name:'简洁白底'},{id:'green',name:'清新绿底'},{id:'paper',name:'暖色浅底'}];
-const LIMIT={title:40,text:3000,images:9,videoSec:600};
+const LIMIT={title:50,text:3000,images:9,videoSec:600};
 const S={page:'list',tab:role==='teacher'?'campus':'all',query:'',applied:'',filters:{status:'',ack:'',kind:''},
  draft:null,base:0,dirty:false,origin:'kind',id:'',modal:null,tplCat:'热门推荐',tplQuery:'',tplId:'',
  statsKind:'student',statsFilter:'unread',errors:{},toastTimer:null,mode:'new',demo:{},failNext:'',landingMode:'stranger',landingPrev:null,landingDone:false};
@@ -110,7 +110,7 @@ function demo(){const L=[];const p=S.page;if(p==='edit')L.push('【普通通知�
  else if(p==='list')L.push('【入口与页面栈】家长首页“通知”入口进入；顶部返回回首页。全部/待办、搜索、详情、确认和签字都在 sc-notification 内切换。','【范围】只显示当前登录学生的通知，无切换孩子模块（PRD PAR-01）。待办=本人尚未完成阅读/确认/签字的通知。','【卡片】封面、标题、来源、日期和本人操作状态；橙色为待办，灰色为已完成（PRD PAR-02）。搜索点击“搜索”后生效。');
  else if(p==='kind')L.push('【模板中心】顶部为普通通知、美文通知两个入口；不提供独立链接通知（PRD TCH-06）。','【模板数据】138张源卡片按分类展示；已采集正文块按记录回显，图片资源位均已填入缓存原图（本轮未逐项源UI核验）；正文采集缺口继续按模板状态说明显示，不以截图或仿写补造。模板仅用于美文通知。');
  else if(p==='tpl')L.push('【模板预览】当前模板：'+(tpl(S.tplId)?.title||'—')+'。使用后进入美文通知编辑，标题、封面、正文均可修改。');
- else if(p==='edit')L.push('【普通通知】标题必填≤40字；单一正文文本块合计≤3000字；图片附件≤9张；视频附件单个≤10分钟；链接附件只校验以 http:// 或 https:// 开头；PDF附件最多5份、每份≤20MB（PRD TCH-03）。','【发布设置】发布对象（学生/教师）、查收方式、以学校名义、定时发送（开启默认次日09:00:00）。','【草稿】保存草稿直接保存当前内容和已填写的发布设置，不校验标题、正文等字段；重新编辑时全部回显。预览和正式发布仍执行字段校验。');
+ else if(p==='edit')L.push('【普通通知】标题必填≤50字；单一正文文本块合计≤3000字；图片附件≤9张；视频附件单个≤10分钟；链接附件只校验以 http:// 或 https:// 开头；PDF附件最多5份、每份≤20MB（PRD TCH-03）。','【发布设置】发布对象（学生/教师）、查收方式、以学校名义、定时发送（开启默认次日09:00:00）。','【草稿】保存草稿直接保存当前内容和已填写的发布设置，不校验标题、正文等字段；重新编辑时全部回显。预览和正式发布仍执行字段校验。');
  else if(p==='beauty')L.push('【美文通知】用 ⊕ 在任意位置插入文字/图片/视频/链接模块；每个内容块顶部显示模块类型及“上移、下移、删除”，每次移动一格，首尾不可移动时按钮置灰；删除前二次确认。模块顺序即接收端显示顺序（PRD TCH-04）。','【下一步】至少一个有效模块才可预览；保存草稿跳过字段内容校验，预览与发布仍校验。');
  else if(p==='preview')L.push('【美文预览】按当前背景只读展示；“选择背景”打开底部弹层：简洁白底、清新绿底、暖色浅底（PRD TCH-07）。“上一步”返回编辑，“下一步”进入发布设置。');
  else if(p==='settings')L.push('【发布对象选择】学生按年级、班级、在读学生三级树展示；班级文字缩进一级，学生姓名与班级文字左对齐。年级/班级可展开选择；教师页签的全选与全不选即时切换并同步选中人数。勾选整班后的范围续接说明位于已选人数下方。','【发布设置】必须明确发布对象、查收方式、学校名义和发送方式；通知不设截止时间，也无默认30天限制。定时发送选择年月日及精确到秒的时分秒，须晚于当前时间；正式发布时才生成两渠道消息。');

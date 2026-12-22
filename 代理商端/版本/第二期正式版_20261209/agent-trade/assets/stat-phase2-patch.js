@@ -13,7 +13,106 @@
 
   const draftState = { making: { d1: '', d2: '' }, shipped: { d1: '', d2: '' }, recv: { d1: '', d2: '' } };
   const appliedState = { making: { d1: '', d2: '' }, shipped: { d1: '', d2: '' }, recv: { d1: '', d2: '' } };
-  const PKG_CACHE = {}; // { [batchNo]: { at, rule, schoolName, packages: [{ style, styleFull, name, stus, mb, rows, orderCount }] } }
+  const PKG_STORAGE_KEY = 'zxh_agent_stat_pkg_cache_v2';
+  const PKG_TTL_MS = 7 * 86400000;
+  const PKG_CACHE = {}; // { [batchNo]: { at, exp, rule, schoolName, packages: [{ style, styleFull, name, stus, mb, rows, orderCount }] } }
+
+  function deserializePkgSnap(raw) {
+    if (!raw || !Array.isArray(raw.packages)) return null;
+    const atMs = Number(raw.atMs || (raw.at ? new Date(raw.at).getTime() : 0));
+    const expMs = Number(raw.expMs || (atMs ? atMs + PKG_TTL_MS : 0));
+    if (!atMs || !expMs || expMs <= Date.now()) return null;
+    return {
+      at: new Date(atMs),
+      exp: new Date(expMs),
+      schoolName: raw.schoolName || '演示学校',
+      rule: raw.rule || { enabled: true, parts: ['学级', '班级名称'], stageFormat: '学段带括号', entryFormat: '4位+级', ruleText: '入学级（4位+级）+班级名称', grades: '全部年级' },
+      packages: raw.packages.map(p => ({
+        style: p.style,
+        styleFull: p.styleFull || `【${p.style}】智能校徽`,
+        name: p.name,
+        stus: Number(p.stus || 0),
+        orderCount: Number(p.orderCount || 0),
+        mb: p.mb || '0.00',
+        rows: Array.isArray(p.rows) ? p.rows : [],
+      })),
+    };
+  }
+
+  function loadPkgCacheFromStorage() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PKG_STORAGE_KEY) || '{}') || {};
+      let dirty = false;
+      Object.keys(parsed).forEach(batchNo => {
+        const snap = deserializePkgSnap(parsed[batchNo]);
+        if (snap) {
+          PKG_CACHE[batchNo] = snap;
+        } else {
+          delete parsed[batchNo];
+          dirty = true;
+        }
+      });
+      if (dirty) localStorage.setItem(PKG_STORAGE_KEY, JSON.stringify(parsed));
+    } catch {}
+  }
+
+  function getCachedPkgSnapshot(batchNo) {
+    const mem = PKG_CACHE[batchNo];
+    if (mem && mem.exp && mem.exp.getTime() > Date.now()) return mem;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PKG_STORAGE_KEY) || '{}') || {};
+      const snap = deserializePkgSnap(parsed[batchNo]);
+      if (snap) {
+        PKG_CACHE[batchNo] = snap;
+        return snap;
+      }
+    } catch {}
+    delete PKG_CACHE[batchNo];
+    return null;
+  }
+
+  function saveCachedPkgSnapshot(batchNo, snap) {
+    PKG_CACHE[batchNo] = snap;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PKG_STORAGE_KEY) || '{}') || {};
+      parsed[batchNo] = {
+        atMs: snap.at.getTime(),
+        expMs: snap.exp.getTime(),
+        schoolName: snap.schoolName,
+        rule: snap.rule,
+        packages: snap.packages.map(p => ({
+          style: p.style,
+          styleFull: p.styleFull,
+          name: p.name,
+          stus: p.stus,
+          orderCount: p.orderCount,
+          mb: p.mb,
+          rows: p.rows.map(r => ({
+            orderNo: r.orderNo,
+            itemIdx: r.itemIdx,
+            gradeRank: r.gradeRank,
+            classRank: r.classRank,
+            classCode: r.classCode,
+            stu: r.stu,
+            badgeSn: r.badgeSn,
+            photoName: r.photoName,
+            styleFull: r.styleFull,
+            qty: r.qty,
+            epc: r.epc,
+            qrUrl: r.qrUrl,
+          })),
+        })),
+      };
+      localStorage.setItem(PKG_STORAGE_KEY, JSON.stringify(parsed));
+    } catch {}
+  }
+
+  loadPkgCacheFromStorage();
+  window.addEventListener('storage', e => {
+    if (e.key === null || (e.key === PKG_STORAGE_KEY && !e.newValue)) {
+      Object.keys(PKG_CACHE).forEach(k => delete PKG_CACHE[k]);
+    }
+  });
 
   const pad2 = n => String(n).padStart(2, '0');
 
@@ -330,7 +429,7 @@
     return out;
   }
 
-  /* ---------- 2. 联动学校账号「校徽活动配置」的校徽编号规则（含学段/学级/班级编号/年级名称/班级名称） + 固定年级 & 班级编号升序 ---------- */
+  /* ---------- 2. 联动学校账号「校徽活动配置」的校徽编号规则 + 年级管理 & 班级管理稳定顺序 + 同班办理记录编号升序 ---------- */
   function readLatestBadgeRule(schoolName) {
     const fallback = { enabled: true, parts: ['学级', '班级名称'], stageFormat: '学段带括号', entryFormat: '4位+级', ruleText: '入学级（4位+级）+班级名称', grades: '全部年级' };
     try {
@@ -341,53 +440,149 @@
     }
   }
 
-  function parseGradeAndClass(cls) {
+  // 年级管理菜单标准稳定顺序（含学前、小学一至六年级、初中初一/七年级至初三/九年级、高中高一至高三）
+  const CANONICAL_GRADE_DEFS = [
+    { prefix: '小小班', gradeNo: -3, canonical: '小小班', stage: '幼儿园' },
+    { prefix: '小班', gradeNo: -2, canonical: '小班', stage: '幼儿园' },
+    { prefix: '中班', gradeNo: -1, canonical: '中班', stage: '幼儿园' },
+    { prefix: '大班', gradeNo: 0, canonical: '大班', stage: '幼儿园' },
+    { prefix: '学前', gradeNo: 0.5, canonical: '学前班', stage: '幼儿园' },
+    { prefix: '一年级', gradeNo: 1, canonical: '一年级', stage: '小学' },
+    { prefix: '二年级', gradeNo: 2, canonical: '二年级', stage: '小学' },
+    { prefix: '三年级', gradeNo: 3, canonical: '三年级', stage: '小学' },
+    { prefix: '四年级', gradeNo: 4, canonical: '四年级', stage: '小学' },
+    { prefix: '五年级', gradeNo: 5, canonical: '五年级', stage: '小学' },
+    { prefix: '六年级', gradeNo: 6, canonical: '六年级', stage: '小学' },
+    { prefix: '初一', gradeNo: 7, canonical: '初一', stage: '初中' },
+    { prefix: '七年级', gradeNo: 7, canonical: '七年级', stage: '初中' },
+    { prefix: '初二', gradeNo: 8, canonical: '初二', stage: '初中' },
+    { prefix: '八年级', gradeNo: 8, canonical: '八年级', stage: '初中' },
+    { prefix: '初三', gradeNo: 9, canonical: '初三', stage: '初中' },
+    { prefix: '九年级', gradeNo: 9, canonical: '九年级', stage: '初中' },
+    { prefix: '高一', gradeNo: 10, canonical: '高一', stage: '高中' },
+    { prefix: '十年级', gradeNo: 10, canonical: '高一', stage: '高中' },
+    { prefix: '高二', gradeNo: 11, canonical: '高二', stage: '高中' },
+    { prefix: '十一年级', gradeNo: 11, canonical: '高二', stage: '高中' },
+    { prefix: '高三', gradeNo: 12, canonical: '高三', stage: '高中' },
+    { prefix: '十二年级', gradeNo: 12, canonical: '高三', stage: '高中' },
+    { prefix: '一', gradeNo: 1, canonical: '一年级', stage: '小学' },
+    { prefix: '二', gradeNo: 2, canonical: '二年级', stage: '小学' },
+    { prefix: '三', gradeNo: 3, canonical: '三年级', stage: '小学' },
+    { prefix: '四', gradeNo: 4, canonical: '四年级', stage: '小学' },
+    { prefix: '五', gradeNo: 5, canonical: '五年级', stage: '小学' },
+    { prefix: '六', gradeNo: 6, canonical: '六年级', stage: '小学' },
+    { prefix: '七', gradeNo: 7, canonical: '七年级', stage: '初中' },
+    { prefix: '八', gradeNo: 8, canonical: '八年级', stage: '初中' },
+    { prefix: '九', gradeNo: 9, canonical: '九年级', stage: '初中' },
+  ];
+
+  // 读取学校「年级管理 / 班级管理」已持久化的稳定顺序（若存在自定义顺序优先采用，否则按标准年级管理与班级管理稳定顺序）
+  function readSchoolOrgRosterOrder(schoolName) {
+    const gradeIndexMap = new Map();
+    const classIndexMap = new Map();
+    try {
+      const chSnap = JSON.parse(localStorage.getItem('zxh-channel-ops-v1') || 'null');
+      const scAcc = (chSnap?.M?.school || []).find(s => s && !s.deleted && s.name === schoolName);
+      if (scAcc && Array.isArray(scAcc.grades)) {
+        scAcc.grades.forEach((g, idx) => {
+          if (g && g.name && !gradeIndexMap.has(g.name)) gradeIndexMap.set(g.name, idx);
+        });
+      }
+    } catch {}
+    try {
+      const jar = JSON.parse(localStorage.getItem('__zxh_org_virtual_cookie_jar_v1__') || 'null');
+      if (jar && typeof jar === 'object') {
+        Object.values(jar).forEach(val => {
+          if (!val || typeof val !== 'string') return;
+          try {
+            const decoded = decodeURIComponent(val);
+            if (!decoded.startsWith('{')) return;
+            const obj = JSON.parse(decoded);
+            if (Array.isArray(obj.grades)) {
+              obj.grades.forEach((g, idx) => {
+                const nm = g?.name || g?.gradeName;
+                if (nm && !gradeIndexMap.has(nm)) gradeIndexMap.set(nm, idx);
+              });
+            }
+            if (Array.isArray(obj.classes)) {
+              obj.classes.forEach((c, idx) => {
+                const gn = c?.gradeName || '';
+                const cn = c?.name || c?.className || '';
+                if (cn) classIndexMap.set(`${gn}|${cn}`, idx);
+              });
+            }
+          } catch {}
+        });
+      }
+    } catch {}
+    return { gradeIndexMap, classIndexMap };
+  }
+
+  function parseGradeAndClass(cls, rosterOrder) {
     const s = String(cls || '').trim();
-    const gMap = {
-      '高一': 10, '高二': 11, '高三': 12,
-      '初一': 7, '初二': 8, '初三': 9,
-      '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9,
-    };
-    let gradeNo = 99, gradeName = s, stage = '小学';
-    for (const [k, v] of Object.entries(gMap)) {
-      if (s.startsWith(k)) {
-        gradeNo = v;
-        if (v >= 10) {
-          stage = '高中';
-          gradeName = ['高一', '高二', '高三'][v - 10];
-        } else if (k.startsWith('初') || v >= 7) {
-          stage = '初中';
-          gradeName = k.startsWith('初') ? k : (['七', '八', '九'][v - 7] + '年级');
-        } else {
-          stage = '小学';
-          gradeName = ['一', '二', '三', '四', '五', '六'][v - 1] + '年级';
-        }
+    let gradeNo = 99, gradeName = s, stage = '小学', rest = s;
+    for (const def of CANONICAL_GRADE_DEFS) {
+      if (s.startsWith(def.prefix)) {
+        gradeNo = def.gradeNo;
+        gradeName = def.canonical;
+        stage = def.stage;
+        rest = s.slice(def.prefix.length);
         break;
       }
     }
-    const cm = s.match(/[（(](\d+)[)）]/) || s.match(/(\d+)\s*班/) || s.match(/(\d+)/);
-    const classNo = cm ? parseInt(cm[1], 10) : 99;
-    return { gradeNo, gradeName, stage, classNo, classCode: gradeNo <= 12 ? `${gradeNo}-${classNo}` : s };
+    const cm = rest.match(/[（(](\d+)[)）]/) || rest.match(/(\d+)\s*班/) || s.match(/[（(](\d+)[)）]/) || s.match(/(\d+)\s*班/) || rest.match(/(\d+)/);
+    const classNo = cm ? parseInt(cm[1], 10) : 9999;
+    const classLabel = Number.isFinite(classNo) && classNo < 9999 ? `${classNo}班` : (rest.replace(/^[·\-/\s]+/, '') || s);
+    const customGradeIdx = rosterOrder?.gradeIndexMap?.has(gradeName) ? rosterOrder.gradeIndexMap.get(gradeName) : null;
+    const customClassIdx = rosterOrder?.classIndexMap?.has(`${gradeName}|${classLabel}`)
+      ? rosterOrder.classIndexMap.get(`${gradeName}|${classLabel}`)
+      : (rosterOrder?.classIndexMap?.has(`|${classLabel}`) ? rosterOrder.classIndexMap.get(`|${classLabel}`) : null);
+
+    const gradeRank = customGradeIdx !== null ? customGradeIdx : (1000 + gradeNo);
+    const classRank = customClassIdx !== null ? customClassIdx : (10000 + classNo);
+    const classCode = (gradeNo >= 1 && gradeNo <= 12 && classNo < 9999) ? `${gradeNo}-${classNo}` : s;
+    return { gradeNo, gradeName, stage, classNo, classLabel, gradeRank, classRank, classCode };
+  }
+
+  function isRuleGradeApplicable(rule, gc) {
+    const g = rule?.grades;
+    if (!g || g === '全部年级') return true;
+    const list = Array.isArray(g) ? g : String(g).split(/[、,，\s]+/).filter(Boolean);
+    if (!list.length || list.includes('全部年级')) return true;
+    const aliases = new Set([gc.gradeName]);
+    if (gc.gradeNo >= 7 && gc.gradeNo <= 9) {
+      aliases.add(['初一', '初二', '初三'][gc.gradeNo - 7]);
+      aliases.add(['七', '八', '九'][gc.gradeNo - 7] + '年级');
+    }
+    return list.some(item => aliases.has(item));
   }
 
   function formatBadgeSn(rule, gc) {
-    if (rule.enabled === false) return '--';
+    if (rule.enabled === false || !isRuleGradeApplicable(rule, gc)) return '--';
     if (rule.rawPattern === '学校代码+入学年份+流水号') {
-      const yr = String(2027 - Math.min(9, Math.max(1, gc.gradeNo)));
-      return `XH${yr}${pad2(gc.gradeNo)}${pad2(gc.classNo)}01`;
+      const gNum = Math.max(1, Math.floor(gc.gradeNo));
+      const yr = String(2027 - Math.min(9, gNum));
+      return `XH${yr}${pad2(gNum)}${pad2(gc.classNo < 9999 ? gc.classNo : 1)}01`;
     }
     const stageVal = gc.stage || '小学';
-    const entryYear = gc.gradeNo >= 10
-      ? String(2027 - (gc.gradeNo - 9))
-      : String(2027 - Math.min(9, Math.max(1, gc.gradeNo)));
+    const gNum = Math.max(1, Math.floor(gc.gradeNo));
+    const entryYear = gNum >= 10
+      ? String(2027 - (gNum - 9))
+      : String(2027 - Math.min(9, gNum));
+    const clsNum = gc.classNo < 9999 ? gc.classNo : 1;
     const map = {
       '学段': (rule.stageFormat || '学段带括号') === '学段不带括号' ? stageVal : `（${stageVal}）`,
       '学级': rule.entryFormat === '4位' ? entryYear : `${entryYear}级`,
-      '班级编号': pad2(gc.classNo),
+      '班级编号': pad2(clsNum),
       '年级名称': gc.gradeName,
-      '班级名称': `${gc.classNo}班`,
+      '班级名称': gc.classNo < 9999 ? `${clsNum}班` : gc.classLabel,
     };
-    return (rule.parts || ['学级', '班级名称']).map(p => map[p] || '').join('') || `${entryYear}级${gc.classNo}班`;
+    return (rule.parts || ['学级', '班级名称']).map(p => map[p] || '').join('') || `${entryYear}级${clsNum}班`;
+  }
+
+  function compareAsciiAsc(a, b) {
+    const sa = String(a ?? ''), sb = String(b ?? '');
+    return sa < sb ? -1 : sa > sb ? 1 : 0;
   }
 
   /* 批次制作包包含判定（全部订单 / 生产中 / 已发货 / 已收货所有「明细导出」与「重新生成制作包」共用）：
@@ -400,25 +595,43 @@
     return true;
   }
 
+  /* 表内稳定排序规则：
+   * 1. 优先按年级顺序排列（采用年级管理菜单的稳定顺序）；
+   * 2. 同年级内按班级顺序排列（采用班级管理菜单的稳定顺序）；
+   * 3. 同班级内按办理记录编号（o.no）严格升序稳定兜底（同记录多枚按枚序号升序）；
+   * 4. Excel「序号」列在排序完成后按 1..N 连续编号，PDF 版面逐页与 Excel 行顺序 1:1 一致。
+   */
+  function compareExportDetailRows(a, b) {
+    if (a.gradeRank !== b.gradeRank) return a.gradeRank - b.gradeRank;
+    if (a.classRank !== b.classRank) return a.classRank - b.classRank;
+    const clsCmp = compareAsciiAsc(a.classLabel || a.classCode, b.classLabel || b.classCode);
+    if (clsCmp !== 0) return clsCmp;
+    const orderCmp = compareAsciiAsc(a.orderNo, b.orderNo);
+    if (orderCmp !== 0) return orderCmp;
+    return (a.itemIdx || 0) - (b.itemIdx || 0);
+  }
+
   function buildBatchPackageSnapshot(batchNo) {
-    const orders = (typeof ORDERS !== 'undefined'
+    const rawOrders = typeof ORDERS !== 'undefined'
       ? ORDERS.filter(o => isBatchExportOrderIncluded(o, batchNo))
-      : []
-    ).slice().sort((a, b) => {
-      const ga = parseGradeAndClass(a.cls), gb = parseGradeAndClass(b.cls);
-      return (ga.gradeNo - gb.gradeNo) || (ga.classNo - gb.classNo) || String(a.no || '').localeCompare(String(b.no || ''));
-    });
-    const schoolName = (typeof stSchool === 'function' ? stSchool((orders[0] || {}).sc).name : '') || (orders[0] || {}).sc || '演示学校';
+      : [];
+    const schoolName = (typeof stSchool === 'function' ? stSchool((rawOrders[0] || {}).sc).name : '') || (rawOrders[0] || {}).sc || '演示学校';
+    const rosterOrder = readSchoolOrgRosterOrder(schoolName);
     const rule = readLatestBadgeRule(schoolName);
     const byStyle = {};
-    orders.forEach(o => {
-      const gc = parseGradeAndClass(o.cls);
+
+    rawOrders.forEach(o => {
+      const gc = parseGradeAndClass(o.cls, rosterOrder);
       const badgeSn = formatBadgeSn(rule, gc);
       const styleFull = `【${o.style}】智能校徽`;
       const items = o.items || [];
       items.forEach((it, idx) => {
         (byStyle[o.style] = byStyle[o.style] || []).push({
-          o, it, idx,
+          orderNo: String(o.no || ''),
+          itemIdx: idx,
+          gradeRank: gc.gradeRank,
+          classRank: gc.classRank,
+          classLabel: gc.classLabel,
           classCode: gc.classCode,
           stu: o.stu,
           badgeSn,
@@ -430,10 +643,11 @@
         });
       });
     });
+
     const packages = Object.keys(byStyle).map(st => {
-      const rows = byStyle[st];
+      const rows = byStyle[st].slice().sort(compareExportDetailRows);
       const stus = new Set(rows.map(r => r.stu)).size;
-      const orderCount = new Set(rows.map(r => r.o.no)).size;
+      const orderCount = new Set(rows.map(r => r.orderNo)).size;
       return {
         style: st,
         styleFull: `【${st}】智能校徽`,
@@ -444,7 +658,9 @@
         name: `${batchNo}_【${st}】智能校徽_完整字段版.zip`,
       };
     });
-    return { at: new Date(), schoolName, rule: { ...rule, parts: [...(rule.parts || [])] }, packages };
+    const at = new Date();
+    const exp = new Date(at.getTime() + PKG_TTL_MS);
+    return { at, exp, schoolName, rule: { ...rule, parts: [...(rule.parts || [])] }, packages };
   }
 
   /* ---------- 3. 下单时间筛选组件（对齐运营后台二期双框互锁日历选择器） ---------- */
@@ -565,12 +781,12 @@
   }
 
   function renderPkgModal(b) {
-    const snap = PKG_CACHE[b];
+    const snap = getCachedPkgSnapshot(b);
     if (!snap) return;
     const ps = snap.packages;
     const stus = ps.reduce((a, p) => a + p.stus, 0);
     const mb = ps.reduce((a, p) => a + Number(p.mb), 0).toFixed(2);
-    const exp = new Date(snap.at.getTime() + 7 * 86400000);
+    const exp = snap.exp || new Date(snap.at.getTime() + PKG_TTL_MS);
     const ruleLabel = snap.rule.enabled === false ? '未启用校徽编号' : (snap.rule.ruleText || (snap.rule.parts || []).join('+'));
     const tsFn = typeof pkgTs === 'function' ? pkgTs : d => d.toISOString().slice(0, 16).replace('T', ' ');
 
@@ -664,7 +880,8 @@
         const cls = CLASS_TEMPLATES[(bIdx * 3 + k * 2) % CLASS_TEMPLATES.length];
         const [stu, parent] = STU_POOL[(bIdx * 5 + k) % STU_POOL.length];
         if (baseOrders.some(x => x.stu === stu && x.cls === cls)) continue;
-        const no = 'SS202608' + String(1600000000 + bIdx * 100 + k * 7 + (seq++)).slice(-10);
+        const noPrefix = (k >= 6) ? 1500000000 : 1600000000;
+        const no = 'SS202608' + String(noPrefix + bIdx * 100 + k * 7 + (seq++)).slice(-10);
         const isTwo = (k % 3 === 0);
         const firstFree = (k % 2 === 0);
         const epcHex = n => n.toString(16).toUpperCase().padStart(16, '0');
@@ -848,21 +1065,26 @@
       window.renderStat.__p2Patched = true;
     }
 
-    // 3. 覆盖制作包导出：首次自动取最新校徽编号规则生成并缓存；点「下载」直接下载原包；点「重新生成制作包」按最新规则重生成
+    // 3. 覆盖制作包导出：首次自动取最新校徽编号规则生成并持久化缓存（7天保留期）；同一制作包多次点击「下载」（含切换菜单、修改校徽编号规则或刷新页面后）直接复用原快照不受影响；点击「重新生成制作包」按最新规则重生成并覆盖缓存
     window.openPkg = function (b) {
       if (!checkAgentPkgPerm()) return;
-      if (!PKG_CACHE[b]) PKG_CACHE[b] = buildBatchPackageSnapshot(b);
+      let snap = getCachedPkgSnapshot(b);
+      if (!snap) {
+        snap = buildBatchPackageSnapshot(b);
+        saveCachedPkgSnapshot(b, snap);
+      }
       renderPkgModal(b);
     };
     window.pkgRegen = function (b) {
       if (!checkAgentPkgPerm()) return;
-      PKG_CACHE[b] = buildBatchPackageSnapshot(b);
+      const snap = buildBatchPackageSnapshot(b);
+      saveCachedPkgSnapshot(b, snap);
       renderPkgModal(b);
       if (typeof toast === 'function') toast('已按最新校徽编号规则重新生成制作包');
     };
     window.pkgDown = function (b, i) {
       if (!checkAgentPkgPerm()) return;
-      const snap = PKG_CACHE[b];
+      const snap = getCachedPkgSnapshot(b);
       if (!snap || !snap.packages[i]) return;
       const p = snap.packages[i];
       const xlsxBytes = buildBatchXlsxBytes(snap.schoolName, b, p.orderCount, p.stus, p.rows.length, p.rows);

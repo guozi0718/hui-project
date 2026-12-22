@@ -26,6 +26,7 @@ function gradesFor(filters) {
   return gradeOptions(filters.school === 'all' ? 'all' : school?.name || '__missing__', scopedCohorts(filters));
 }
 const fmt = value => new Intl.NumberFormat('zh-CN').format(value ?? 0);
+const fmtNum = value => new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value ?? 0);
 const pct = value => value == null ? '—' : `${Number(value).toFixed(1)}%`;
 const E = esc;
 let draft = { ...DEFAULT }, applied = { ...DEFAULT }, rangeOpen = false, rangeError = '';
@@ -36,26 +37,21 @@ ICON.metrics = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
 MENU.splice(1, 0, { k: 'opsIndicators', t: '运营指标', ic: 'metrics' });
 CUSTOM.opsIndicators = renderIndicators;
 
+const INFO_ICON_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.25"/><path d="M8 7.2v4M8 4.9h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+function infoTip(label, definition) {
+  return `<span class="oi-tip"><button type="button" class="oi-tip-btn" aria-label="${E(label)}指标口径">${INFO_ICON_SVG}</button><span role="tooltip" class="oi-tip-pop"><strong>${E(label)}</strong><span>${E(definition)}</span></span></span>`;
+}
 function selectField(label, key, options) {
   return `<label class="oi-field"><span>${E(label)}</span><select class="sel" data-oi-field="${key}" ${key === 'agent' && options.length - 1 > 10 ? 'data-field="渠道"' : ''} aria-label="${E(label)}">${options.map(([value, text]) => `<option value="${E(value)}" ${String(draft[key]) === String(value) ? 'selected' : ''}>${E(text)}</option>`).join('')}</select></label>`;
 }
 function metric(label, value, unit, detail, definition, tone) {
-  return `<div class="oi-metric oi-${tone}" title="${E(definition)}"><div class="oi-metric-label"><i></i>${E(label)} <span class="oi-help" aria-label="${E(definition)}">ⓘ</span></div><div class="oi-metric-value"><strong>${unit === '%' ? value == null ? '—' : Number(value).toFixed(1) : fmt(value)}</strong><small>${value == null && unit === '%' ? '' : E(unit)}</small></div><p>${E(detail)}</p></div>`;
+  return `<div class="oi-metric oi-${tone}"><div class="oi-metric-label"><i></i><span>${E(label)}</span>${infoTip(label, definition)}</div><div class="oi-metric-value"><strong>${unit === '%' ? value == null ? '—' : Number(value).toFixed(1) : fmt(value)}</strong><small>${value == null && unit === '%' ? '' : E(unit)}</small></div><p>${E(detail)}</p></div>`;
 }
 function summaryValue(label, value, unit, definition, action = '') {
-  return `<div class="oi-summary-value" title="${E(definition)}"><span>${E(label)} <span class="oi-help">ⓘ</span></span><div>${action ? `<button type="button" class="oi-value-link" data-oi="${action}">${fmt(value)} ${E(unit)} ›</button>` : `<strong>${unit === '%' ? pct(value) : fmt(value) + ' ' + E(unit)}</strong>`}</div></div>`;
+  return `<div class="oi-summary-value"><span class="oi-label-tip"><span>${E(label)}</span>${infoTip(label, definition)}</span><div>${action ? `<button type="button" class="oi-value-link" data-oi="${action}">${fmt(value)} ${E(unit)} ›</button>` : `<strong>${unit === '%' ? pct(value) : fmt(value) + ' ' + E(unit)}</strong>`}</div></div>`;
 }
-function paidCard(label, total, refunded, valid, unit, definition, refTip = '', validTip = '') {
-  const fmtVal = v => unit === '元' ? `¥${fmt(v)}` : `${fmt(v)} ${E(unit)}`;
-  return `<div class="oi-paid-card" title="${E(definition)}">
-    <div class="oi-paid-label">${E(label)} <span class="oi-help" aria-label="${E(definition)}">ⓘ</span></div>
-    <div class="oi-paid-main">${fmtVal(total)}</div>
-    <div class="oi-paid-split">
-      <span class="oi-paid-ref"${refTip ? ` title="${E(refTip)}"` : ''}>已退款 <b>${fmtVal(refunded)}</b></span>
-      <span class="oi-paid-sep">｜</span>
-      <span class="oi-paid-ok"${validTip ? ` title="${E(validTip)}"` : ''}>有效付费 <b>${fmtVal(valid)}</b></span>
-    </div>
-  </div>`;
+function payMetricCell(label, value, unit, definition) {
+  return `<div class="oi-pay-cell"><span class="oi-pay-label"><span>${E(label)}</span>${infoTip(label, definition)}</span><div class="oi-pay-val"><strong>${fmtNum(value)}</strong><small>${E(unit)}</small></div></div>`;
 }
 function renderIndicators() {
   const dashboard = dashboardFor(applied), { totals, paymentMetrics: payment, claimMetrics: claim, badgeInventory } = dashboard;
@@ -97,18 +93,26 @@ function renderIndicators() {
       </div>
       <div class="oi-subcard">
         <div class="oi-subhead"><div><h4>付费校徽</h4><p>统计当前筛选条件与周期内的付费办理、周期内退款与有效付费情况</p></div><span class="oi-scope">${E(periodLabel)} · ${E(schoolLabel)}</span></div>
-        <div class="oi-paid-grid">
-          ${paidCard('付费校徽总数', payment.paidBadgeTotal, payment.paidBadgeRefunded, payment.paidBadgeValid, '个', '付费校徽总数：筛选周期内全部订单的付费校徽总数。已退款：筛选周期内所有退款的校徽数（不限制办理订单是否属于筛选周期，只筛选退款时间处于当前时间周期）。有效付费：筛选周期内全部订单中付费校徽总数 − 筛选周期内全部订单的付费校徽总数中退款的校徽数。', '筛选周期内所有退款的校徽数（不限制订单是否属于筛选周期，只筛选退款时间处于当前时间周期）', '筛选周期内全部订单中付费校徽总数 − 筛选周期内全部订单的付费校徽总数中退款的校徽数')}
-          ${paidCard('付费总金额', payment.paidAmountTotal, payment.paidAmountRefunded, payment.paidAmountValid, '元', '付费总金额：筛选周期内全部订单的付费校徽实付总金额（单位：元）。已退款：筛选周期内所有退款的校徽的金额数（不限制办理订单是否属于筛选周期，只筛选退款时间处于当前时间周期）。有效付费：筛选周期内全部订单中付费校徽总金额数 − 筛选周期内全部订单的付费校徽总数中退款校徽的金额数。', '筛选周期内所有退款的校徽的金额数（不限制办理订单是否属于筛选周期，只筛选退款时间处于当前时间周期）', '筛选周期内全部订单中付费校徽总金额数 − 筛选周期内全部订单的付费校徽总数中退款校徽的金额数')}
+        <div class="oi-pay-strip">
+          ${payMetricCell('付费校徽总数', payment.paidBadgeTotal, '个', '当前筛选范围与统计周期内全部已支付订单中的付费校徽总张数（不含首枚免费赠送校徽）。')}
+          ${payMetricCell('付费校徽总金额', payment.paidAmountTotal, '元', '当前筛选范围与统计周期内全部已支付订单中的付费校徽实付总金额（单位：元）。')}
+          ${payMetricCell('已退款校徽总数', payment.paidBadgeRefunded, '个', '当前筛选范围内、退款时间处于当前统计周期内的所有退款校徽总张数（不限制原办理订单是否属于当前统计周期）。')}
+          ${payMetricCell('已退款校徽总金额', payment.paidAmountRefunded, '元', '当前筛选范围内、退款时间处于当前统计周期内的所有退款校徽总金额（不限制原办理订单是否属于当前统计周期）。')}
+          ${payMetricCell('有效校徽总数', payment.paidBadgeValid, '个', '筛选周期内全部订单中付费校徽总数减去该批订单中已退款的校徽张数。')}
+          ${payMetricCell('有效校徽总金额', payment.paidAmountValid, '元', '筛选周期内全部订单中付费校徽总金额减去该批订单中已退款校徽的金额。')}
         </div>
       </div>
     </section>
     <div class="oi-section-head oi-current"><div><h3>当前状态</h3><p>全平台累计付费、学生认领和校徽状态分布不受统计周期控制</p></div><span class="oi-scope">${E(schoolLabel)}</span></div>
     <section class="oi-block oi-lifetime-block">
       <div class="oi-subhead"><div><h4>全部累计（全平台）</h4><p>全平台历史累计付费校徽与金额汇总</p></div><span class="oi-scope oi-scope-gray">不受筛选条件与统计周期影响</span></div>
-      <div class="oi-paid-grid">
-        ${paidCard('全部付费校徽总数', payment.lifetimePaidBadgeTotal, payment.lifetimePaidBadgeRefunded, payment.lifetimePaidBadgeValid, '个', '全平台历史累计付款办理的全部付费校徽总数，不受当前筛选条件（含时间）影响。其中：「已退款」统计截至目前全平台累计已退款的校徽数量；「有效付费」统计截至目前未退款的有效付费校徽数量。')}
-        ${paidCard('全部付费总金额', payment.lifetimePaidAmountTotal, payment.lifetimePaidAmountRefunded, payment.lifetimePaidAmountValid, '元', '全平台历史累计付款办理订单的实付总金额（单位：元），不受当前筛选条件（含时间）影响。其中：「已退款」统计截至目前全平台累计已退款的总金额；「有效付费」统计截至目前未退款的有效付费总金额。')}
+      <div class="oi-pay-strip">
+        ${payMetricCell('全部付费校徽总数', payment.lifetimePaidBadgeTotal, '个', '全平台历史累计已支付办理订单中的全部付费校徽总张数（不含首枚免费赠送校徽），不受筛选条件与统计周期影响。')}
+        ${payMetricCell('全部付费校徽总金额', payment.lifetimePaidAmountTotal, '元', '全平台历史累计已支付办理订单中的全部付费校徽实付总金额（单位：元），不受筛选条件与统计周期影响。')}
+        ${payMetricCell('已退款校徽总数', payment.lifetimePaidBadgeRefunded, '个', '截至当前时间全平台历史累计已退款的付费校徽总张数，不受筛选条件与统计周期影响。')}
+        ${payMetricCell('已退款校徽总金额', payment.lifetimePaidAmountRefunded, '元', '截至当前时间全平台历史累计已退款的付费校徽总金额（单位：元），不受筛选条件与统计周期影响。')}
+        ${payMetricCell('有效校徽总数', payment.lifetimePaidBadgeValid, '个', '全平台全部付费校徽总数减去全平台累计已退款校徽总数，不受筛选条件与统计周期影响。')}
+        ${payMetricCell('有效校徽总金额', payment.lifetimePaidAmountValid, '元', '全平台全部付费校徽总金额减去全平台累计已退款校徽总金额，不受筛选条件与统计周期影响。')}
       </div>
     </section>
     <div class="oi-state-grid"><section class="oi-block"><div class="oi-subhead"><div><h4>学生认领</h4><p>至少一位家长认领即计为已认领</p></div></div><div class="oi-claim-grid">
@@ -337,16 +341,16 @@ function exportOpsReport() {
   const badgeColumns = [
     { label: '统计维度 / 学校名称', width: 155, type: 'str' },
     { label: '周期内付费校徽总数', width: 122, type: 'int' },
-    { label: '周期内已退款校徽数', width: 122, type: 'int' },
-    { label: '周期内有效付费校徽数', width: 130, type: 'int' },
     { label: '周期内付费总金额（元）', width: 138, type: 'amt' },
+    { label: '周期内已退款校徽数', width: 122, type: 'int' },
     { label: '周期内已退款金额（元）', width: 138, type: 'amt' },
+    { label: '周期内有效付费校徽数', width: 130, type: 'int' },
     { label: '周期内有效付费金额（元）', width: 146, type: 'amt' },
     { label: '累计全部付费校徽总数', width: 134, type: 'int' },
-    { label: '累计已退款校徽数', width: 122, type: 'int' },
-    { label: '累计有效付费校徽数', width: 128, type: 'int' },
     { label: '累计全部付费总金额（元）', width: 150, type: 'amt' },
+    { label: '累计已退款校徽数', width: 122, type: 'int' },
     { label: '累计已退款金额（元）', width: 134, type: 'amt' },
+    { label: '累计有效付费校徽数', width: 128, type: 'int' },
     { label: '累计有效付费金额（元）', width: 142, type: 'amt' },
     { label: '已完成认领', width: 92, type: 'int' },
     { label: '当前待认领', width: 92, type: 'int' },
@@ -375,10 +379,12 @@ function exportOpsReport() {
       isSummary,
       values: [
         label,
-        p.paidBadgeTotal, p.paidBadgeRefunded, p.paidBadgeValid,
-        p.paidAmountTotal, p.paidAmountRefunded, p.paidAmountValid,
-        p.lifetimePaidBadgeTotal, p.lifetimePaidBadgeRefunded, p.lifetimePaidBadgeValid,
-        p.lifetimePaidAmountTotal, p.lifetimePaidAmountRefunded, p.lifetimePaidAmountValid,
+        p.paidBadgeTotal, p.paidAmountTotal,
+        p.paidBadgeRefunded, p.paidAmountRefunded,
+        p.paidBadgeValid, p.paidAmountValid,
+        p.lifetimePaidBadgeTotal, p.lifetimePaidAmountTotal,
+        p.lifetimePaidBadgeRefunded, p.lifetimePaidAmountRefunded,
+        p.lifetimePaidBadgeValid, p.lifetimePaidAmountValid,
         c.claimedStudents, c.pendingClaimStudents, toRatio(c.claimRate),
         b.totalBadges, b.involvedStudents, Number(b.averageBadgesPerStudent.toFixed(1)),
         t.pending, t.enabled, t.disabled, t.recovery, t.refunded,

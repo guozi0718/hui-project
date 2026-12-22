@@ -239,7 +239,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "opsIndicators",
-        "v": "20261221-01"
+        "v": "20261222-01"
       },
       "readiness": "zxh-content-v1"
     },

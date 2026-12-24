@@ -148,36 +148,32 @@ window.UnifiedPages={
         {
           "id": "morality-items",
           "t": "评价项管理"
-        }
-      ]
-    },
-    {
-      "id": "menu.4.3",
-      "t": "德育点评卡",
-      "c": [
-        {
-          "id": "moral-card-manage",
-          "t": "卡片管理"
         },
         {
-          "id": "moral-card-detail",
-          "t": "卡号明细"
-        },
-        {
-          "id": "moral-card-generate",
-          "t": "生卡记录"
-        },
-        {
-          "id": "moral-card-usage",
-          "t": "使用记录"
-        },
-        {
-          "id": "moral-card-reset",
-          "t": "重置记录"
-        },
-        {
-          "id": "moral-card-void",
-          "t": "作废记录"
+          "id": "menu.4.3",
+          "t": "德育点评卡",
+          "c": [
+            {
+              "id": "moral-card-manage",
+              "t": "卡片管理"
+            },
+            {
+              "id": "moral-card-generate",
+              "t": "生卡记录"
+            },
+            {
+              "id": "moral-card-usage",
+              "t": "使用记录"
+            },
+            {
+              "id": "moral-card-reset",
+              "t": "重置记录"
+            },
+            {
+              "id": "moral-card-void",
+              "t": "作废记录"
+            }
+          ]
         }
       ]
     },
@@ -434,13 +430,6 @@ window.UnifiedPages={
     },
     "moral-card-manage": {
       "title": "卡片管理",
-      "owner": "学校端（第二期）",
-      "url": null,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
-    },
-    "moral-card-detail": {
-      "title": "卡号明细",
       "owner": "学校端（第二期）",
       "url": null,
       "parameters": {},

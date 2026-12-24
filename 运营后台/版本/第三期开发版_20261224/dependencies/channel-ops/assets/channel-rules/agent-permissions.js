@@ -21,9 +21,8 @@ export const AGENT_PERMISSION_GROUPS = [
   ]],
   ['德育点评卡', [
     ['产品与价格', [['MC_PRICE_VIEW', '查看产品与价格']]],
-    ['办理统计', [['MC_STAT_VIEW', '查看办理统计及详情'], ['MC_STAT_ORDER', '去下单／提交生产'], ['MC_STAT_EXPORT', '明细导出'], ['MC_STAT_SHIP', '发货'], ['MC_STAT_RECEIVE', '确认收货']]],
+    ['办理统计', [['MC_STAT_VIEW', '查看办理统计及详情'], ['MC_STAT_ORDER', '支付／确认生产'], ['MC_STAT_EXPORT', '明细导出'], ['MC_STAT_SHIP', '发货']]],
     ['办理明细', [['MC_ORDER_VIEW', '查看办理明细及详情'], ['MC_ORDER_EXPORT', '导出'], ['MC_ORDER_CANCEL', '取消办理'], ['MC_REFUND_APPLY', '申请退款']]],
-    ['退款单', [['MC_REFUND_VIEW', '查看退款单及详情'], ['MC_REFUND_EXPORT', '导出']]],
     ['退款申请', [['MC_REFUND_APPLY_VIEW', '查看退款申请及详情'], ['MC_REFUND_WITHDRAW', '撤回'], ['MC_REFUND_APPLY_EXPORT', '导出']]],
   ]],
   ['设备管理', [
@@ -31,7 +30,7 @@ export const AGENT_PERMISSION_GROUPS = [
     ['考勤设备', [['ATTENDANCE_DEVICE_VIEW', '查看设备'], ['DEVICE_CONFIG', '配置设备'], ['DEVICE_VIDEO_VIEW', '视频预览']]],
   ]],
   ['财务管理', [
-    ['钱包管理', [['WALLET_VIEW', '查看钱包管理'], ['WALLET_RECHARGE', '钱包充值'], ['WALLET_PAY_ORDER_OP', '支付单操作'], ['WALLET_OFFLINE_APP_OP', '线下申请操作']]],
+    ['钱包管理', [['WALLET_VIEW', '查看钱包管理'], ['WALLET_RECHARGE', '线下充值申请'], ['WALLET_OFFLINE_APP_OP', '线下申请操作']]],
     ['结算明细', [['SETTLEMENT_VIEW', '查看结算明细及关联单据'], ['SETTLEMENT_EXPORT', '导出结算明细']]],
     ['提现申请', [['WITHDRAWAL_VIEW', '查看提现申请及详情'], ['WITHDRAWAL_CREATE', '申请提现'], ['WITHDRAWAL_WITHDRAW', '撤回提现申请'], ['WITHDRAWAL_EXPORT', '导出提现申请']]],
     ['收款账户', [['PAYEE_ACCOUNT_VIEW', '查看收款账户'], ['PAYEE_ACCOUNT_CREATE', '新增收款账户'], ['PAYEE_ACCOUNT_DELETE', '删除收款账户']]],
@@ -47,10 +46,10 @@ export const AGENT_CONTRACT_PERMISSIONS = AGENT_PERMISSION_GROUPS.flatMap(([, pa
 export const AGENT_DEFAULT_PERMISSION_IDS = AGENT_CONTRACT_PERMISSIONS.map(item => item.id).filter(id => id !== 'BADGE_BATCH_SHIP' && id !== 'MC_STAT_SHIP');
 const V05_MORAL_DEFAULT_IDS = [
   'AGENT_PROFILE_VIEW', 'AGENT_ADDRESS_MANAGE', 'SCHOOL_MORAL_CARD_PKG',
-  'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_STAT_ORDER', 'MC_STAT_EXPORT', 'MC_STAT_RECEIVE',
+  'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_STAT_ORDER', 'MC_STAT_EXPORT',
   'MC_ORDER_VIEW', 'MC_ORDER_EXPORT', 'MC_ORDER_CANCEL', 'MC_REFUND_APPLY',
-  'MC_REFUND_VIEW', 'MC_REFUND_EXPORT', 'MC_REFUND_APPLY_VIEW', 'MC_REFUND_WITHDRAW', 'MC_REFUND_APPLY_EXPORT',
-  'WALLET_VIEW', 'WALLET_RECHARGE', 'WALLET_PAY_ORDER_OP', 'WALLET_OFFLINE_APP_OP',
+  'MC_REFUND_APPLY_VIEW', 'MC_REFUND_WITHDRAW', 'MC_REFUND_APPLY_EXPORT',
+  'WALLET_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP',
 ];
 const legacy = {
   SCHOOL_VIEW: ['SCHOOL_VIEW', 'SCHOOL_APPLICATION_VIEW', 'SCHOOL_APPLICATION_WITHDRAW', 'SCHOOL_CONTRACT_VIEW', 'SCHOOL_CONTRACT_PERMISSION_VIEW', 'SCHOOL_ACCOUNT_VIEW', 'PRODUCT_PRICE_VIEW'],

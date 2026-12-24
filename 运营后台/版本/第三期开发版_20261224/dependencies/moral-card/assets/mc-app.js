@@ -117,6 +117,7 @@
       '随主单推进': 'tag-gray',
       '申请审核中': 'tag-orange',
       '已作废': 'tag-gray',
+      '已作废（CANCEL_VOID）': 'tag-gray',
       '已停用': 'tag-gray',
     };
     return `<span class="tag ${map[st] || 'tag-gray'}">${esc(st)}</span>`;
@@ -267,21 +268,22 @@
     if (!o) return [];
     const cards = [];
     let seq = 1;
+    const isPostProdVoid = o.voidReason === 'CANCEL_VOID' || (o.status === '已取消' && !!o.batchNo);
     (o.items || []).forEach(it => {
       const freeN = Number(it.freeQty || 0);
       const paidN = Number(it.paidQty || 0);
       const refN = Number(it.refundQty || 0);
       const pendN = getItemPendingAuditQty(o.orderNo, it.itemId);
       const tot = freeN + paidN;
+      const remainActive = Math.max(0, tot - refN);
       for (let i = 0; i < tot; i++) {
         const isFree = i < freeN;
-        const paidIdx = i - freeN;
         const cardNo = formatUnifiedCardNo(o, it, seq);
         const qrUrl = `https://mc.zhixiaohui.com/q/${cardNo}`;
         let st = '随主单推进';
-        if (o.status === '已取消') st = '已作废';
-        else if (!isFree && paidIdx >= Math.max(0, paidN - refN)) st = '已退款';
-        else if (!isFree && paidIdx >= Math.max(0, paidN - refN - pendN)) st = '申请审核中';
+        if (o.status === '已取消') st = isPostProdVoid ? '已作废（CANCEL_VOID）' : '已作废';
+        else if (i >= remainActive) st = isPostProdVoid ? '已作废（CANCEL_VOID）' : '已退款';
+        else if (i >= Math.max(0, remainActive - pendN)) st = '申请审核中';
         else if (o.status === '已收货') st = '已交付';
         cards.push({
           seq,
@@ -324,7 +326,7 @@
       }
     });
     if (o.confirmTime) {
-      events.push({ ts: o.confirmTime, title: '提交生产', desc: `生产批次 ${o.batchNo || '--'}`, cls: '' });
+      events.push({ ts: o.confirmTime, title: '确认生产', desc: `订单批次 ${o.batchNo || '--'}`, cls: '' });
     }
     if (o.payTime || (o.status !== '待下单' && !(o.status === '已取消' && !o.payTime && !o.confirmTime))) {
       const payDesc = o.mode === '直营'
@@ -890,8 +892,6 @@
       <div class="card">
         <div class="sec-t">基本信息</div>
         ${kvRow('办理记录编号', `<span class="mono">${esc(o.orderNo)}</span>${copyBtnHtml(o.orderNo)}`)}
-        ${kvRow('所属提报批次', `<span class="mono">${esc(o.mpNo || '—')}</span>${o.mpNo ? copyBtnHtml(o.mpNo) : ''}`)}
-        ${kvRow('办理学年', esc(orderAcademicYear(o)))}
         ${kvRow('学校', `${esc(o.schoolName)} ${modeBadgeHtml(o.mode, o.agentName)}`)}
         ${o.mode === '代理' ? kvRow('所属代理商', esc(o.agentName || '—')) : ''}
         ${kvRow('款式 / 数量', `${esc(styleSummary || '—')}（共 ${fmtNum(m.totalQty)} 张）`)}
@@ -973,11 +973,11 @@
           <input class="at-search" id="od-card-kw" style="min-width:200px" value="${esc(cf.kw || '')}" placeholder="搜索点评卡卡号 / 点评卡名称">
           <select id="od-card-st">
             <option value="">全部卡片状态</option>
-            ${['随主单推进', '已交付', '申请审核中', '已退款', '已作废'].map(s => `<option value="${s}" ${cf.st === s ? 'selected' : ''}>${s}</option>`).join('')}
+            ${['随主单推进', '已交付', '申请审核中', '已退款', '已作废', '已作废（CANCEL_VOID）'].map(s => `<option value="${s}" ${cf.st === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
           ${(cf.kw || cf.cat || cf.st) ? `<button type="button" class="act" data-act="resetOrderCardFilter">清除筛选</button>` : ''}
         </div>
-        <div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:10px">
+        <div style="display:flex;align-items:center;justify-content:flex-start;margin-bottom:10px">
           <button type="button" class="btn sm" data-act="exportOrderCardsXlsx:${esc(o.orderNo)}">导出本单卡号与二维码</button>
         </div>
         <div class="at-tbl-scroll">
@@ -1063,17 +1063,6 @@
       </div>
     ` : '';
 
-    const refundsCardHtml = linkedRefunds.length ? `
-      <div class="card">
-        <div class="sec-t">关联退款单</div>
-        ${linkedRefunds.map(r => kvRow(
-          D.normalizeRefundType(r.refundType),
-          `<button type="button" class="act" data-act="jumpRefundDrawer:${esc(r.refundNo)}"><span class="mono">${esc(r.refundNo)}</span></button>
-          <div class="sub2">${statusTag(r.status || '退款成功')} <span class="amt">${fmtMoney(r.refundAmount)}</span> · ${fmtNum(r.refundQty)} 张 · ${esc((r.createdAt || '').slice(0, 16))}</div>`
-        )).join('')}
-      </div>
-    ` : '';
-
     const topActionsHtml = [
       ...pendingAudits.map(a => `<button type="button" class="btn pri" data-act="jumpAuditDrawer:${esc(a.auditNo)}">审核退款申请</button>`),
       canPartRefund && D.hasOpsPerm('德育点评卡/办理明细/退款') ? `<button type="button" class="btn pri" data-act="opsRefundOrder:${esc(o.orderNo)}">直接退款</button>` : '',
@@ -1106,20 +1095,13 @@
           ${progressCardHtml}
           ${logisticsCardHtml}
           ${auditsCardHtml}
-          ${refundsCardHtml}
         </div>
       </div>
     `;
   }
 
-  function renderOrdersPage() {
-    if (UI.orderDetailNo) {
-      const targetOrder = BIZ.orders.find(x => x.orderNo === UI.orderDetailNo);
-      if (targetOrder) return renderOrderDetailSubpage(targetOrder);
-      UI.orderDetailNo = '';
-    }
-
-    const scope = 'mc_order', f = getF(scope), a = getA(scope);
+  function getFilteredOpsOrders() {
+    const scope = 'mc_order', a = getA(scope);
     const opsOrders = (BIZ.orders || []).filter(o => o && o.status !== '待下单' && o.status !== '待支付');
     const baseWithoutStatus = [...opsOrders]
       .sort((x, y) => String(y.submitTime || '').localeCompare(String(x.submitTime || '')))
@@ -1146,6 +1128,18 @@
       if (activeSt === '部分退款') return !hasPendingRf && m.refundQty > 0 && m.refundQty < m.totalQty && o.status !== '已取消';
       return o.status === activeSt;
     });
+    return { opsOrders, baseWithoutStatus, list };
+  }
+
+  function renderOrdersPage() {
+    if (UI.orderDetailNo) {
+      const targetOrder = BIZ.orders.find(x => x.orderNo === UI.orderDetailNo);
+      if (targetOrder) return renderOrderDetailSubpage(targetOrder);
+      UI.orderDetailNo = '';
+    }
+
+    const scope = 'mc_order', f = getF(scope);
+    const { opsOrders, baseWithoutStatus, list } = getFilteredOpsOrders();
 
     const kpiDefs = [
       { f: '待生产', label: '待生产', ic: 'c3', color: '#fa8c16', sub: '待按批确认生产' },
@@ -1224,7 +1218,7 @@
                     ${showCancel ? permBtnHtml('取消', `opsCancelOrder:${o.orderNo}`, '德育点评卡/办理明细/取消办理', true) : ''}
                   </td>
                 </tr>`;
-              }).join('') : `<tr><td colspan="17" style="text-align:center;color:var(--color-text-muted);padding:40px 0">暂无对应数据</td></tr>`}
+              }).join('') : `<tr><td colspan="16" style="text-align:center;color:var(--color-text-muted);padding:40px 0">暂无对应数据</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1485,7 +1479,7 @@
     const pendingApps = BIZ.rechargeApps.filter(a => a.status === '待审核').length;
     const levelNames = [...new Set(walletRows.map(r => r.levelName).filter(Boolean))];
     const canRechargeEntry = D.hasOpsPerm('财务结算/代理商账户/充值录入');
-    const canRechargeAudit = D.hasOpsPerm('财务结算/代理商账户/充值审核');
+    const canRechargeAudit = D.hasOpsPerm('财务结算/代理商结算明细/充值审核');
 
     let tabBody = '';
     if (UI.walletTab === 'accounts') {
@@ -1564,7 +1558,7 @@
         <div class="card flush">
           <div class="filter-bar">
             <div class="f-item"><label>关键词</label><input class="ipt" style="width:220px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="申请单号 / 代理商名称 / 银行流水号"></div>
-            <div class="f-item"><label>打款方式</label><select class="sel" data-f-scope="${scope}" data-f-key="payMethod"><option value="">全部方式</option><option value="对公银行转账" ${f.payMethod === '对公银行转账' ? 'selected' : ''}>对公银行转账</option><option value="线下银行汇款" ${f.payMethod === '线下银行汇款' ? 'selected' : ''}>线下银行汇款</option></select></div>
+            <div class="f-item"><label>打款方式</label><select class="sel" data-f-scope="${scope}" data-f-key="payMethod"><option value="">全部方式</option><option value="公对公打款" ${f.payMethod === '公对公打款' ? 'selected' : ''}>公对公打款</option><option value="私人对公打款" ${f.payMethod === '私人对公打款' ? 'selected' : ''}>私人对公打款</option></select></div>
             <div class="f-item"><label>审核状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待审核', '已入账', '已驳回', '已撤回'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
             ${dateRangeHtml(scope, f, '提交时间')}
             <div class="f-actions">
@@ -3072,7 +3066,7 @@
 
     const makeTitleRows = (catLabel, itemCnt, cardQty) => [
       { text: `${batch.schoolName}德育点评卡制作明细`, style: 1, height: 26 },
-      { text: `生产批次号:${batch.mcNo} | 提报批次号:${batch.mpNo} | 产品类别:${catLabel} | 款式数:${itemCnt} | 制作张数:${cardQty}`, style: 4, height: 22 },
+      { text: `款式数:${itemCnt} | 制作张数:${cardQty}`, style: 4, height: 22 },
     ];
 
     const xlsxBytes = buildMultiSheetXlsxBytes([
@@ -3359,16 +3353,15 @@
     BIZ = D.loadBiz();
     const o = BIZ.orders.find(x => x.orderNo === orderNo);
     if (!o) return;
-    if (!canCancelOrder(o)) return toast('当前记录状态不支持取消办理', 'err');
     if (hasPendingRefundAudit(o.orderNo)) {
       return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
     }
+    if (!canCancelOrder(o)) return toast('当前记录状态不支持取消办理', 'err');
     const m = calcOrderMetrics(o);
     const remainAmt = o.status === '待下单' ? 0 : Number(Math.max(0, m.paidAmount - m.refundAmount).toFixed(2));
     const isPreProd = o.status === '待下单' || o.status === '待生产';
     const body = `
       ${kvRow('办理记录', `<span class="mono">${esc(o.orderNo)}</span>`)}
-      ${kvRow('提报批次号', `<span class="mono">${esc(o.mpNo || '—')}</span>`)}
       ${kvRow('学校', `${esc(o.schoolName)} ${modeBadgeHtml(o.mode, o.agentName)}`)}
       ${kvRow('记录状态', statusTag(o.status))}
       ${m.freeQty > 0 ? kvRow('赠送额度释放', `取消后自动释放该校免费赠送额度 <b>${fmtNum(m.freeQty)}</b> 张`) : ''}
@@ -3376,7 +3369,7 @@
       ${o.mode === '代理' && remainAmt > 0 ? kvRow('退回钱包金额', `<b>${fmtMoney(remainAmt)}</b>（写入「运营取消退款」并退回「${esc(o.agentName)}」钱包）`) : ''}
       <div style="margin-top:12px">
         <label style="display:block;font-size:12.5px;color:var(--color-text-secondary);margin-bottom:6px">取消说明 <span style="color:#f5222d">*</span></label>
-        <input class="ipt" id="ops-cancel-reason" style="width:100%" maxlength="200" placeholder="请输入取消办理原因">
+        <textarea class="ipt" id="ops-cancel-reason" rows="3" style="width:100%;height:auto;padding:8px 10px" maxlength="200" placeholder="请输入取消办理原因"></textarea>
         <div class="f-err" id="ops-cancel-err" style="margin-top:5px"></div>
       </div>
     `;
@@ -3391,10 +3384,10 @@
     BIZ = D.loadBiz();
     const o = BIZ.orders.find(x => x.orderNo === orderNo);
     if (!o) return;
-    if (!canCancelOrder(o)) return toast('该记录状态已更新，请刷新后重试', 'err');
     if (hasPendingRefundAudit(o.orderNo)) {
       return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
     }
+    if (!canCancelOrder(o)) return toast('该记录状态已更新，请刷新后重试', 'err');
     const input = document.getElementById('ops-cancel-reason');
     const reason = (input?.value || '').trim();
     if (!reason) {
@@ -3438,6 +3431,10 @@
     o.cancelTime = t;
     o.cancelReason = reason;
     o.excludedFromStats = isPreProd;
+    if (['生产中', '已发货'].includes(prevSt)) {
+      o.voidReason = 'CANCEL_VOID';
+      o.voidCount = (o.items || []).reduce((s, it) => s + Number(it.freeQty || 0) + Number(it.paidQty || 0), 0);
+    }
 
     if (wasPaid && o.mode === '代理' && addRefundQty > 0 && addRefundAmt > 0) {
       const refundNo = D.genNo('MCR');
@@ -3693,6 +3690,7 @@
     }
 
     const opsU = D.currentOpsUser();
+    const prevSt = o.status;
     const hadPriorRefund = (o.items || []).some(it => Number(it.refundQty || 0) > 0);
     const t = D.nowStr();
     const refundedCats = new Set();
@@ -3707,6 +3705,10 @@
     });
 
     const allCardsExhausted = (o.items || []).every(it => (Number(it.paidQty || 0) + Number(it.freeQty || 0)) - Number(it.refundQty || 0) <= 0);
+    if (['生产中', '已发货'].includes(prevSt)) {
+      o.voidReason = 'CANCEL_VOID';
+      o.voidCount = (o.items || []).reduce((s, it) => s + Number(it.refundQty || 0), 0);
+    }
     if (allCardsExhausted) {
       o.status = '已取消';
       o.cancelActor = 'OPS';
@@ -3716,7 +3718,7 @@
       (o.items || []).forEach(it => { it.opsCancelled = true; });
     }
 
-    const refundType = (!hadPriorRefund && allPaidExhausted) ? '运营全额退款' : '运营部分退款';
+    const refundType = (!hadPriorRefund && allCardsExhausted) ? '运营全额退款' : '运营部分退款';
     const refundItems = opsRefundDraft.entries
       .filter(en => en.refundable > 0 && en.checked && en.selQty > 0)
       .map(en => ({
@@ -3807,20 +3809,7 @@
     if (!r) return toast('未找到该退款单', 'err');
     closeModal();
     closeDrawer();
-    if (UI.page === 'mcRefund') {
-      render();
-      showRefundDrawer(refundNo);
-      return;
-    }
-    try { sessionStorage.setItem(JUMP_NAV_TARGET_KEY, JSON.stringify({ type: 'refundDrawer', refundNo })); } catch {}
-    if (window.parent && window.parent !== window && window.parent.UnifiedShell?.navigate) {
-      window.parent.UnifiedShell.navigate('moralCard.refunds');
-    } else {
-      try { sessionStorage.removeItem(JUMP_NAV_TARGET_KEY); } catch {}
-      UI.page = 'mcRefund';
-      render();
-      showRefundDrawer(refundNo);
-    }
+    showRefundDrawer(refundNo);
   }
 
   function jumpToAuditDrawer(auditNo) {
@@ -3854,7 +3843,6 @@
       <div style="display:flex;flex-direction:column;align-items:center;padding:14px;background:#fafbfe;border:1px solid var(--color-border);border-radius:8px;margin-bottom:14px">
         <div style="padding:12px;background:#fff;border:1px solid var(--color-divider);border-radius:8px;box-shadow:0 2px 8px rgba(15,23,42,.05)">${bigSvg}</div>
         <div class="mono" style="margin-top:10px;font-size:13px;font-weight:600;color:var(--color-text-primary)">${esc(card.cardNo)}</div>
-        <div style="margin-top:6px;font-size:11.5px;color:#d46b08">仅平台运营内部可见 · 严禁向学校或代理商外发电子二维码</div>
       </div>
       ${kvRow('学校', `${esc(o.schoolName)} ${modeBadgeHtml(o.mode, o.agentName)}`)}
       ${kvRow('产品类别 / 款式', `${esc(card.category)} · ${esc(card.modelName)}`)}
@@ -3880,8 +3868,6 @@
     const cards = buildOrderCards(o);
     const body = `
       ${kvRow('办理记录编号', `<span class="mono">${esc(o.orderNo)}</span>${copyBtnHtml(o.orderNo)}`)}
-      ${kvRow('提报批次号', `<span class="mono">${esc(o.mpNo || '—')}</span>`)}
-      ${kvRow('办理学年', esc(orderAcademicYear(o)))}
       ${kvRow('学校', `${esc(o.schoolName)} ${modeBadgeHtml(o.mode, o.agentName)}`)}
       ${o.mode === '代理' ? kvRow('所属代理商', esc(o.agentName || '—')) : ''}
       ${kvRow('办理数量', `共 ${fmtNum(m.totalQty)} 张（赠送 ${fmtNum(m.freeQty)} 张 · 付费 ${fmtNum(m.paidQty)} 张）`)}
@@ -4071,10 +4057,6 @@
       showAuditDrawer(auditNo, 'view');
       return toast(`该退款申请状态已变更为「${a.status}」，请刷新查看`, 'err');
     }
-    const o = BIZ.orders.find(x => x.orderNo === a.orderNo);
-    if (isApprove && o && o.status === '已收货') {
-      return toast('该办理记录已确认收货，不支持线上审核退款', 'err');
-    }
     if (isApprove) {
       const body = `
         ${kvRow('申请编号', `<span class="mono">${esc(a.auditNo)}</span>`)}
@@ -4130,11 +4112,6 @@
     }
 
     const order = BIZ.orders.find(o => o.orderNo === a.orderNo);
-    if (approve && order && order.status === '已收货') {
-      closeModal();
-      render();
-      return toast('该批次已确认收货，不支持线上退款退回钱包', 'err');
-    }
 
     const opsU = D.currentOpsUser();
     const t = D.nowStr();
@@ -4178,9 +4155,14 @@
     a.refundNo = refundNo;
 
     if (order) {
+      const prevSt = order.status;
       const item = (order.items || []).find(i => i.itemId === a.itemId) || order.items?.[0];
-      if (item) item.refundQty = Math.min(Number(item.paidQty || 0), Number(item.refundQty || 0) + Number(a.applyQty || 0));
-      const allExhausted = (order.items || []).every(it => Number(it.paidQty || 0) - Number(it.refundQty || 0) <= 0 && Number(it.freeQty || 0) <= 0);
+      if (item) item.refundQty = Math.min(Number(item.paidQty || 0) + Number(item.freeQty || 0), Number(item.refundQty || 0) + Number(a.applyQty || 0));
+      if (['生产中', '已发货'].includes(prevSt)) {
+        order.voidReason = 'CANCEL_VOID';
+        order.voidCount = (order.items || []).reduce((s, it) => s + Number(it.refundQty || 0), 0);
+      }
+      const allExhausted = (order.items || []).every(it => (Number(it.paidQty || 0) + Number(it.freeQty || 0)) - Number(it.refundQty || 0) <= 0);
       if (allExhausted) {
         order.status = '已取消';
         order.cancelActor = 'OPS';
@@ -4489,7 +4471,7 @@
   }
 
   function showRechargeAppAuditModal(appNo) {
-    if (!D.hasOpsPerm('财务结算/代理商账户/充值审核')) return toast('当前角色暂无充值审核权限', 'err');
+    if (!D.hasOpsPerm('财务结算/代理商结算明细/充值审核')) return toast('当前角色暂无充值审核权限', 'err');
     BIZ = D.loadBiz();
     const a = BIZ.rechargeApps.find(x => x.appNo === appNo);
     if (!a) return;
@@ -4537,7 +4519,7 @@
   }
 
   function executeRechargeAppAudit(appNo, approve) {
-    if (!D.hasOpsPerm('财务结算/代理商账户/充值审核')) return toast('当前角色暂无充值审核权限', 'err');
+    if (!D.hasOpsPerm('财务结算/代理商结算明细/充值审核')) return toast('当前角色暂无充值审核权限', 'err');
     const remark = (document.getElementById('rcapp-remark')?.value || '').trim();
     if (!approve && !remark) {
       const err = document.getElementById('rcapp-err');
@@ -4584,7 +4566,8 @@
         targetPage: 'agentWallet',
         opsTodoCategory: '充值审核',
         opsHandledTitle: `已驳回线下充值申请 ${a.appNo}`,
-        opsTargetPage: 'finance.agentWallet',
+        opsTargetPage: 'adminTrade.agentSettle',
+        opsTargetParams: { slView: 'rechargeAudit' },
       });
       closeModal();
       render();
@@ -4630,7 +4613,8 @@
       targetPage: 'agentWallet',
       opsTodoCategory: '充值审核',
       opsHandledTitle: `已通过线下充值申请 ${a.appNo}`,
-      opsTargetPage: 'finance.agentWallet',
+      opsTargetPage: 'adminTrade.agentSettle',
+      opsTargetParams: { slView: 'rechargeAudit' },
     });
     closeModal();
     render();
@@ -5323,7 +5307,7 @@
           freeQty += m.freeQty;
           paidQty += m.paidQty;
           rfQty += m.refundQty;
-          paidAmt += isDirect ? 0 : m.actualPaid;
+          paidAmt += isDirect ? 0 : m.paidAmount;
           rfAmt += isDirect ? 0 : m.refundAmount;
           const firstIt = o.items?.[0] || {};
           return `<tr>
@@ -5334,7 +5318,7 @@
             <td>${fmtNum(m.freeQty)}</td>
             <td>${fmtNum(m.paidQty)}</td>
             <td>${fmtNum(m.refundQty)}</td>
-            <td>${isDirect ? '¥0.00' : fmtMoney(m.actualPaid)}</td>
+            <td>${isDirect ? '¥0.00' : fmtMoney(m.paidAmount)}</td>
             <td class="mono">${esc(o.batchNo || '--')}</td>
             <td>${statusTag(o.status)}</td>
             <td>${esc(o.submitTime || '--')}</td>
@@ -5436,11 +5420,13 @@
       case 'previewWithdrawTx': previewWithdrawModal(p1); break;
       case 'exportOrdersXlsx': {
         if (!D.hasOpsPerm('德育点评卡/办理明细/导出')) { toast('当前角色暂无导出权限', 'err'); break; }
-        const headers = ['办理记录编号', '提报批次号', '办理学年', '生产批次号', '所在区域', '学校名称', '运营模式', '所属代理商', '产品类别', '点评卡名称', '点评维度', '点评面值', '办理张数', '赠送张数', '付费张数', '退款张数', '实付金额(元)', '记录状态', '提交时间'];
-        const rows = BIZ.orders.map(o => {
+        const { list } = getFilteredOpsOrders();
+        if (!list.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+        const headers = ['办理记录编号', '订单批次号', '学校名称', '运营模式', '所属代理商', '产品类别', '点评卡名称', '点评维度', '点评面值', '办理张数', '赠送张数', '付费张数', '退款张数', '实付金额(元)', '记录状态', '提交时间'];
+        const rows = list.map(o => {
           const m = calcOrderMetrics(o);
           const it0 = (o.items && o.items[0]) || {};
-          return [o.orderNo, o.mpNo || '--', orderAcademicYear(o), o.batchNo || '--', o.province + o.city + o.district, o.schoolName, o.mode, o.mode === '直营' ? '--' : (o.agentName || '--'), m.categories.join('、'), dispCat(it0.cardName || '--'), it0.dimension || '--', it0.growthScore != null ? `+${it0.growthScore}` : '--', m.totalQty, m.freeQty, m.paidQty, m.refundQty, (o.status === '待下单' ? 0 : m.paidAmount).toFixed(2), o.status, o.submitTime];
+          return [o.orderNo, o.batchNo || '--', o.schoolName, o.mode, o.mode === '直营' ? '--' : (o.agentName || '--'), m.categories.join('、'), dispCat(it0.cardName || '--'), it0.dimension || '--', it0.growthScore != null ? `+${it0.growthScore}` : '--', m.totalQty, m.freeQty, m.paidQty, m.refundQty, (o.mode === '直营' ? 0 : m.paidAmount).toFixed(2), o.status, o.submitTime];
         });
         downloadBlob(buildSimpleXlsxBytes('德育点评卡办理明细', headers, rows), '德育点评卡办理明细报表.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         toast('已导出德育点评卡办理明细报表.xlsx', 'ok');
@@ -5556,7 +5542,7 @@
       else if (nav && nav.type === 'auditDrawer' && nav.auditNo) showAuditDrawer(nav.auditNo, 'audit');
     } else if (pg === 'agentWallet' && navParams?.openAppNo) {
       const hitApp = BIZ.rechargeApps.find(a => a.appNo === navParams.openAppNo);
-      if (hitApp && hitApp.status === '待审核' && D.hasOpsPerm('财务结算/代理商账户/充值审核')) {
+      if (hitApp && hitApp.status === '待审核' && D.hasOpsPerm('财务结算/代理商结算明细/充值审核')) {
         showRechargeAppAuditModal(hitApp.appNo, true);
       } else if (hitApp) {
         previewVoucherByApp(hitApp.appNo);
@@ -5604,30 +5590,30 @@
         }
       } else if (act === 'simulateBatchChanged') {
         BIZ = D.loadBiz();
-        const waitMp = buildMpBatches().find(b => b.status === '待下单' && b.activeOrders.length > 0);
-        if (!waitMp) { toast('当前暂无待下单批次可模拟变更', 'err'); return; }
-        UI.statTab = 'waitOrder';
+        const waitProdMp = buildMpBatches().find(b => b.status === '待生产' && b.activeOrders.length > 0);
+        if (!waitProdMp) { toast('当前暂无待生产批次可模拟变更', 'err'); return; }
+        UI.statTab = 'waitProd';
         render();
-        showPlaceOrderModal(waitMp.mpNo);
-        // 模拟在运营打开下单确认弹窗后、点击确认前，学校在后台取消了其中 1 条 DK
+        showSubmitProdModal(waitProdMp.mpNo);
+        // 模拟在运营打开确认生产弹窗后、点击确认前，该批次下 1 条待生产明细发生并发取消
         const fresh = D.loadBiz();
-        const target = fresh.orders.find(x => x.mpNo === waitMp.mpNo && x.status === '待下单');
+        const target = fresh.orders.find(x => x.mpNo === waitProdMp.mpNo && x.status === '待生产');
         if (target) {
           target.status = '已取消';
-          target.cancelActor = 'SCHOOL';
+          target.cancelActor = 'OPS';
           target.cancelTime = D.nowStr();
-          target.cancelReason = '学校在运营下单确认前并发取消了该款式记录';
+          target.cancelReason = '确认生产前并发取消该款式记录';
           target.excludedFromStats = true;
           D.saveBiz(fresh);
         }
-        toast('已模拟学校并发取消该批次明细，请点击弹窗「确认」验证快照拦截！');
+        toast('已模拟待生产批次明细并发变更，请点击弹窗「确认生产」验证快照拦截！');
       } else if (act === 'simulateMcaBlockCancel') {
         BIZ = D.loadBiz();
-        const target = BIZ.orders.find(o => o.status === '待生产' && o.mode === '代理') || BIZ.orders.find(o => o.status === '待生产');
-        if (!target) { toast('暂无待生产办理记录', 'err'); return; }
+        const target = BIZ.orders.find(o => ['待生产', '生产中', '已发货'].includes(o.status) && o.mode === '代理') || BIZ.orders.find(o => ['待生产', '生产中', '已发货'].includes(o.status));
+        if (!target) { toast('暂无可演示的办理记录', 'err'); return; }
         if (!hasPendingRefundAudit(target.orderNo)) {
           const it = (target.items || [])[0] || { category: 'RFID点评卡', modelName: 'RFID标准点评卡', cardName: '礼仪示范卡', unitPrice: 3.5, paidQty: 100 };
-          const qty = Math.min(50, Math.max(1, Number(it.paidQty || 10)));
+          const qty = Math.min(50, Math.max(1, Number(it.paidQty || it.freeQty || 10)));
           BIZ.refundAudits.unshift({
             auditNo: D.genNo('MCA'),
             orderNo: target.orderNo,
@@ -5635,7 +5621,7 @@
             batchNo: target.batchNo || '',
             itemId: it.itemId || '',
             schoolName: target.schoolName,
-            mode: '代理',
+            mode: target.mode || '代理',
             agentId: target.agentId || 'agent-suzhou-borui',
             agentName: target.agentName || '苏州博睿校园服务',
             category: dispCat(it.category),

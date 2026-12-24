@@ -153,46 +153,8 @@
   }
 
   var origSettleLedger = window.settleLedger;
-
-  // 统一合并智能校徽与德育点评卡结算流水（单页框架，按时间递增重算统一余额）
-  if (typeof origSettleLedger === 'function') {
-    window.settleLedger = function (agId, wdsList) {
-      var badgeRows = origSettleLedger.apply(this, arguments).map(function (r) {
-        return Object.assign({}, r, { prod: '智能校徽' });
-      });
-      var mcRows = [];
-      try {
-        mcRows = buildMcSettleRows().map(function (r) {
-          return Object.assign({}, r, { prod: '德育点评卡', stu: '' });
-        });
-      } catch (e) {}
-      var merged = badgeRows.concat(mcRows).sort(function (a, b) {
-        var cmp = String(a.t || '').localeCompare(String(b.t || ''));
-        if (cmp !== 0) return cmp;
-        return String(a.no || '').localeCompare(String(b.no || ''));
-      });
-      var runBal = 0;
-      merged.forEach(function (item) {
-        runBal += Number(item.amt || 0);
-        item.bal = runBal;
-      });
-      return merged;
-    };
-  }
-
-  window.slMcOpHtml = function (x) {
-    if (!x || !x.mcKind) return '—';
-    if (x.mcKind === 'pay') {
-      return '<button class="act row-main" onclick="openMcOrderD(\'' + esc(x.orderNo) + '\')">详情</button>';
-    }
-    if (x.mcKind === 'apply' || x.mcKind === 'fail') {
-      return '<button class="act row-main" onclick="openMcRaD(\'' + esc(x.raNo) + '\')">详情</button>';
-    }
-    if (x.mcKind === 'refund') {
-      return '<button class="act row-main" onclick="openMcRefundD(\'' + esc(x.rfNo) + '\')">详情</button>';
-    }
-    return '—';
-  };
+  // 保持全局 window.settleLedger 为纯智能校徽分润池，不被德育点评卡流水污染；
+  // 合并视图仅通过 window.getMergedSettleLedger 提供给结算明细列表。
 
   // 纯智能校徽分润快照同步（供钱包管理核算校徽转入）
   function syncBadgeSettleSnapshot(wdsList) {
@@ -912,9 +874,11 @@
     openDrawer('退款单', mkTag('退款成功', T_MC_RF), h, '');
   };
 
-  // 合并智能校徽与德育点评卡结算流水（按时间升序统一计算余额）
+  // 合并智能校徽与德育点评卡结算流水（资金池严格隔离：校徽行保留原分润 bal，点评卡行保留对应钱包 balCents，不重算统一余额）
   window.getMergedSettleLedger = function (agent, wds) {
-    var base = (typeof window.settleLedger === 'function') ? window.settleLedger(agent, wds) : [];
+    var base = (typeof origSettleLedger === 'function')
+      ? origSettleLedger(agent, wds)
+      : ((typeof window.settleLedger === 'function') ? window.settleLedger(agent, wds) : []);
     var badgeRows = (base || []).map(function (r) {
       return Object.assign({}, r, { prod: '智能校徽' });
     });
@@ -939,11 +903,6 @@
       var rb = MC_RANK[b.type] || 0;
       if (ra !== rb) return ra - rb;
       return String(a.no || a.orderNo || '').localeCompare(String(b.no || b.orderNo || ''));
-    });
-    var running = 0;
-    merged.forEach(function (x) {
-      running += Number(x.amt || 0);
-      x.bal = running;
     });
     return merged;
   };

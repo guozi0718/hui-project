@@ -50878,7 +50878,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         a9((t7 = t7.apply(e10, A20)).next());
       });
       Zn5 = { __name: "addressUpload", emits: ["change"], setup(e10, { expose: A20, emit: t7 }) {
-        const r10 = on2({ id: "", receiverName: "", receiverPhone: "", receiverDetailAddr: "", _ver: 1 }), permLocked = te(false), B24 = M(() => `${r10.id ? "修改" : "新增"}收货地址`), s11 = {
+        const r10 = on2({ id: "", receiverName: "", receiverPhone: "", receiverDetailAddr: "", _ver: 1 }), permLocked = te(false), B24 = M(() => `${r10.id ? "编辑" : "新增"}收货地址`), s11 = {
           receiverName: [
             { validator: (v) => { const s = String(v || "").trim(); return s.length >= 1 && s.length <= 20 ? { result: true, type: "success" } : { result: false, message: "收货人限 1～20 字", type: "error" }; } }
           ],
@@ -80721,7 +80721,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const pc = delPrecheck.value || {};
           if (pc.status === "BLOCK_PENDING") {
             delModalVisible.value = false;
-            router.push({ path: "/moralCardGenerate", query: pc.firstMpNo ? { openMpNo: pc.firstMpNo } : {} });
+            router.push({ path: "/moralCardGenerate" });
             return;
           }
           if (!pc.canDelete || delPermLocked.value) {
@@ -80778,7 +80778,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             _: 1
           }, 8, ["data", "loading", "max-height", "selected-row-keys"])]),
           B(G26, {
-            key: "del-item-dlg-" + (pc.status || "init") + "-" + (pc.dkCount || 0) + "-" + ((pc.mpNos || []).join("_")),
+            key: "del-item-dlg-" + (pc.status || "init") + "-" + (pc.dkCount || 0) + "-" + ((pc.dkNos || pc.mpNos || []).join("_")),
             width: "520px",
             visible: Xe5(delModalVisible),
             "onUpdate:visible": (v) => { delModalVisible.value = v; },
@@ -80786,7 +80786,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             confirmBtn: isBlockedTransit
               ? null
               : isBlockedPending
-                ? (hasGenMenuPerm ? { content: "前往生卡记录 › 批次详情", theme: "primary", disabled: Xe5(delPermLocked) } : null)
+                ? (hasGenMenuPerm ? { content: "前往生卡记录", theme: "primary", disabled: Xe5(delPermLocked) } : null)
                 : { content: "确认删除", theme: "danger", disabled: Xe5(delPermLocked) },
             cancelBtn: isBlockedPending || isBlockedTransit ? "关闭" : "取消",
             onOnConfirm: confirmPrecheckedDelete
@@ -80795,26 +80795,26 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               const livePc = Xe5(delPrecheck) || {};
               const blockedPending = livePc.status === "BLOCK_PENDING";
               const blockedTransit = livePc.status === "BLOCK_IN_TRANSIT";
-              const mpText = (livePc.mpNos && livePc.mpNos.length) ? livePc.mpNos.join("、") : "--";
+              const dkText = (livePc.dkNos && livePc.dkNos.length) ? livePc.dkNos.join("、") : "--";
               return [
                 Je6("div", { style: { padding: "8px 4px", fontSize: "14px", color: "#374151", lineHeight: "1.75" } }, [
                   Xe5(delConcurrentTip) ? Je6("div", { style: { padding: "8px 10px", marginBottom: "10px", background: "#FFF3E8", border: "1px solid #FFD5B2", borderRadius: "4px", fontSize: "12.5px", color: "#D35A00", fontWeight: "600" } }, va3(Xe5(delConcurrentTip)), 1) : aa4("", true),
                   blockedPending
                     ? Je6("div", null, [
-                        Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "当前关联 " + va3(livePc.dkCount || 0) + " 条未取消的生卡办理记录尚未生产，暂无法删除该点评项。", 1),
-                        Je6("div", { style: { fontSize: "13px", color: "#111827", marginBottom: "6px" } }, "涉及提报批次：" + va3(mpText), 1),
-                        Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "如需删除，请先前往《生卡记录 › 批次详情》取消对应单条办理记录。")
+                        Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "当前关联 " + va3(livePc.dkCount || 0) + " 条未取消的生卡订单尚未生产，暂无法删除该点评项。", 1),
+                        Je6("div", { style: { fontSize: "13px", color: "#111827", marginBottom: "6px" } }, "涉及订单编号：" + va3(dkText), 1),
+                        Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "如需删除，请先前往「生卡记录」取消对应订单。")
                       ])
                     : blockedTransit
                       ? Je6("div", null, [
-                          Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "关联批次正在制作或配送中（共 " + va3(livePc.dkCount || 0) + " 条未取消办理记录），暂无法删除该点评项。", 1),
-                          Je6("div", { style: { fontSize: "13px", color: "#111827" } }, "涉及提报批次：" + va3(mpText), 1)
+                          Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "关联订单正在制作或配送中（共 " + va3(livePc.dkCount || 0) + " 条未取消订单），暂无法删除该点评项。", 1),
+                          Je6("div", { style: { fontSize: "13px", color: "#111827" } }, "涉及订单编号：" + va3(dkText), 1)
                         ])
                       : livePc.hasRelated
                         ? Je6("div", null, [
-                            Je6("div", { style: { fontWeight: "600", color: "#111827", marginBottom: "6px" } }, "确认删除所选点评项吗？"),
+                            Je6("div", { style: { fontWeight: "600", color: "#111827", marginBottom: "6px" } }, "确认删除所选点评项吗？删除后不可恢复，同时关联该点评项的点评卡也会无法正常使用（如登记积分、兑换商品）。"),
                             Je6("div", { style: { color: "#D35A00", fontWeight: "600", marginBottom: "6px" } }, "当前点评项关联 " + va3(livePc.templateCount || 0) + " 种点评卡，共有 " + va3(livePc.cardTotalCount || 0) + " 张实体卡，其中 " + va3(livePc.cardUnusedCount || 0) + " 张待使用。", 1),
-                            Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "删除后不可恢复，关联点评卡将无法继续登记积分，历史评价记录及学生已获得积分不受影响。")
+                            Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "历史评价记录及学生已获得积分不受影响。")
                           ])
                         : Je6("div", null, "确认删除所选点评项吗？删除后不可恢复，同时关联该点评项的点评卡也会无法正常使用（如登记积分、兑换商品）。")
                 ])
@@ -80908,7 +80908,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const pc = dimDelPrecheck.value || {};
           if (pc.status === "BLOCK_PENDING") {
             Q31.value = false;
-            dimRouter.push({ path: "/moralCardGenerate", query: pc.firstMpNo ? { openMpNo: pc.firstMpNo } : {} });
+            dimRouter.push({ path: "/moralCardGenerate" });
             return;
           }
           if (!pc.canDelete || dimDelPermLocked.value) {
@@ -80963,7 +80963,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               var Ve25, ze23;
               return [Je6("div", kt15, [Je6("div", { class: "flex-1 w-full", onClick: (Rt16) => I21(B24, ne17, f14, Z26) }, [Je6("div", Vt12, [Je6("div", Ut14, va3(B24 == null ? void 0 : B24.dimensionName) + "\uFF08" + va3(("format" in e10 ? e10.format : Xe5(d13))(B24.totalCount)) + "\uFF09 ", 1), B24.systemDefault === "1" ? (nt4(), It(tn9, { key: 0, theme: "primary", size: "small" }, { default: Me6(() => [...i13[18] || (i13[18] = [vo2("\u7CFB\u7EDF\u81EA\u589E", -1)])]), _: 1 })) : aa4("", true)]), B(ge17, { align: "center", class: "mt-8px", size: "6px" }, { default: Me6(() => [Je6("div", null, [i13[19] || (i13[19] = Je6("span", null, "\u8868\u626C ", -1)), Je6("span", null, va3(("format" in e10 ? e10.format : Xe5(d13))(B24 == null ? void 0 : B24.praiseCount) || 0), 1)]), i13[21] || (i13[21] = Je6("span", null, "|", -1)), Je6("div", null, [i13[20] || (i13[20] = Je6("span", null, "\u5F85\u6539\u8FDB ", -1)), Je6("span", null, va3(("format" in e10 ? e10.format : Xe5(d13))(B24 == null ? void 0 : B24.improveCount) || 0), 1)])]), _: 2 }, 1024)], 8, $t13), ((Ve25 = f14 == null ? void 0 : f14.children) == null ? void 0 : Ve25.length) > 1 ? (nt4(), It($e30, { key: 0, class: "!w-20px flex-shrink-0 ml-8px", options: [...B24.systemDefault === "1" ? [] : [{ content: "\u4FEE\u6539\u540D\u79F0", flagType: "edit", subItem: B24, index: Z26, subIndex: ne17 }, { content: "\u5220\u9664\u6307\u6807", flagType: "delete", subItem: B24, index: Z26, subIndex: ne17 }], ...ne17 > 0 ? [{ content: "\u4E0A\u79FB", flagType: "up", subItem: B24, index: Z26, subIndex: ne17 }] : [], ...ne17 < ((ze23 = f14 == null ? void 0 : f14.children) == null ? void 0 : ze23.length) - 1 ? [{ content: "\u4E0B\u79FB", flagType: "down", subItem: B24, index: Z26, subIndex: ne17 }] : []], trigger: "click", onClick: z25 }, { default: Me6(() => [B(me15, { auth: "CommentManagement-Operate", shape: "square", variant: "text" }, { icon: Me6(() => [B(Le21, { name: "ellipsis", size: "16" })]), _: 1 })]), _: 1 }, 8, ["options"])) : aa4("", true)])];
             }), _: 2 }, 1032, ["class"]))), 128))])) : aa4("", true)]))], 64))), 128)) : (nt4(), so2(Re, { key: 1 }, [Xe5(g15) ? (nt4(), It(ge17, { key: 0, direction: "vertical", align: "center", class: "mt-40px flex" }, { default: Me6(() => [B(on9)]), _: 1 })) : aa4("", true)], 64))], 4)];
-          }), _: 1 }, 8, ["style"]), B(fe16, { style: co2({ height: T16.value + "px", width: "calc(100% - 328px)" }), class: "flex-shrink-0" }, { default: Me6(() => [B(ln8, { modelValue: Xe5(_21).condition.commentType, "onUpdate:modelValue": i13[2] || (i13[2] = (ce19) => Xe5(_21).condition.commentType = ce19), onChange: V27, lazy: true, destroyOnHide: true, style: { "margin-top": "-16px" } }, { default: Me6(() => [B(Me28, { value: "PRAISE", label: "\u8868\u626C" }, { default: Me6(() => [B(He21, { ref_key: "commentListRef", ref: w17, commentType: "PRAISE", formData: Xe5(_21), dynamicHeight: T16.value, onRefreshTree: ee20 }, null, 8, ["formData", "dynamicHeight"])]), _: 1 }), B(Me28, { value: "IMPROVE", label: "\u5F85\u6539\u8FDB" }, { default: Me6(() => [B(He21, { ref_key: "commentListRef", ref: w17, commentType: "IMPROVE", formData: Xe5(_21), dynamicHeight: T16.value, onRefreshTree: ee20 }, null, 8, ["formData", "dynamicHeight"])]), _: 1 })]), _: 1 }, 8, ["modelValue"])]), _: 1 }, 8, ["style"])])]), _: 1 }, 512), B(an10, { ref_key: "importRef", ref: H22, headerTitle: "\u5BFC\u5165\u70B9\u8BC4\u9879", templetType: false, templetText: "\u70B9\u8BC4\u9879\u6A21\u677F", importUrl: "/scMoralEvalDimension/commentItem/importItem", templetErrorUrl: "/scMoralEvalDimension/commentItem/importExcelError", errorType: false, templetUrl: "/scMoralEvalDimension/commentItem/downloadTemplate", onUpdate: s11 }, null, 512), B(rn8, { key: "del-dim-dlg-" + ((Xe5(dimDelPrecheck) && Xe5(dimDelPrecheck).status) || "init") + "-" + ((Xe5(dimDelPrecheck) && Xe5(dimDelPrecheck).dkCount) || 0), width: "520px", visible: Xe5(Q31), "onUpdate:visible": i13[3] || (i13[3] = (ce19) => Fe3(Q31) ? Q31.value = ce19 : null), header: ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" || (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT") ? "无法删除指标维度" : "确认删除指标维度", confirmBtn: (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT" ? null : ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" ? { content: "前往生卡记录 › 批次详情", theme: "primary", disabled: Xe5(dimDelPermLocked) } : { content: "确认删除", theme: "danger", disabled: Xe5(dimDelPermLocked) }), cancelBtn: ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" || (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT") ? "关闭" : "取消", onOnConfirm: G26 }, { default: Me6(() => { const dpc = Xe5(dimDelPrecheck) || {}; const dmp = (dpc.mpNos && dpc.mpNos.length) ? dpc.mpNos.join("、") : "--"; return [Je6("div", { style: { padding: "8px 4px", fontSize: "14px", color: "#374151", lineHeight: "1.75" } }, [Xe5(dimDelTip) ? Je6("div", { style: { padding: "8px 10px", marginBottom: "10px", background: "#FFF3E8", border: "1px solid #FFD5B2", borderRadius: "4px", fontSize: "12.5px", color: "#D35A00", fontWeight: "600" } }, va3(Xe5(dimDelTip)), 1) : aa4("", true), dpc.status === "BLOCK_PENDING" ? Je6("div", null, [Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "该指标维度关联 " + va3(dpc.dkCount || 0) + " 条未取消的生卡办理记录尚未生产，暂无法删除。", 1), Je6("div", { style: { fontSize: "13px", color: "#111827", marginBottom: "6px" } }, "涉及提报批次：" + va3(dmp), 1), Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "如需删除，请先前往《生卡记录 › 批次详情》取消对应单条办理记录。")]) : dpc.status === "BLOCK_IN_TRANSIT" ? Je6("div", null, [Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "关联批次正在制作或配送中（共 " + va3(dpc.dkCount || 0) + " 条未取消办理记录），暂无法删除。", 1), Je6("div", { style: { fontSize: "13px", color: "#111827" } }, "涉及提报批次：" + va3(dmp), 1)]) : dpc.hasRelated ? Je6("div", null, [Je6("div", { style: { fontWeight: "600", color: "#111827", marginBottom: "6px" } }, "确认删除该指标维度吗？"), Je6("div", { style: { color: "#D35A00", fontWeight: "600", marginBottom: "6px" } }, "该指标维度关联 " + va3(dpc.templateCount || 0) + " 种点评卡，共有 " + va3(dpc.cardTotalCount || 0) + " 张实体卡，其中 " + va3(dpc.cardUnusedCount || 0) + " 张待使用。", 1), Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "删除后不可恢复，关联点评卡将无法继续登记积分，历史评价记录及学生已获得积分不受影响。")]) : Je6("div", null, "确认删除该指标维度吗？删除后不可恢复。")])] }), _: 2 }, 1032, ["visible", "header", "confirmBtn", "cancelBtn"]), B(Qe22, { ref_key: "commentUpdateRef", ref: $20, onChange: s11 }, null, 512), B(Zn7, { ref_key: "updateLevelOneRef", ref: n9, onChange: s11 }, null, 512), B(Qn7, { ref_key: "updateLevelTwoRef", ref: k18, onChange: s11 }, null, 512)], 64);
+          }), _: 1 }, 8, ["style"]), B(fe16, { style: co2({ height: T16.value + "px", width: "calc(100% - 328px)" }), class: "flex-shrink-0" }, { default: Me6(() => [B(ln8, { modelValue: Xe5(_21).condition.commentType, "onUpdate:modelValue": i13[2] || (i13[2] = (ce19) => Xe5(_21).condition.commentType = ce19), onChange: V27, lazy: true, destroyOnHide: true, style: { "margin-top": "-16px" } }, { default: Me6(() => [B(Me28, { value: "PRAISE", label: "\u8868\u626C" }, { default: Me6(() => [B(He21, { ref_key: "commentListRef", ref: w17, commentType: "PRAISE", formData: Xe5(_21), dynamicHeight: T16.value, onRefreshTree: ee20 }, null, 8, ["formData", "dynamicHeight"])]), _: 1 }), B(Me28, { value: "IMPROVE", label: "\u5F85\u6539\u8FDB" }, { default: Me6(() => [B(He21, { ref_key: "commentListRef", ref: w17, commentType: "IMPROVE", formData: Xe5(_21), dynamicHeight: T16.value, onRefreshTree: ee20 }, null, 8, ["formData", "dynamicHeight"])]), _: 1 })]), _: 1 }, 8, ["modelValue"])]), _: 1 }, 8, ["style"])])]), _: 1 }, 512), B(an10, { ref_key: "importRef", ref: H22, headerTitle: "\u5BFC\u5165\u70B9\u8BC4\u9879", templetType: false, templetText: "\u70B9\u8BC4\u9879\u6A21\u677F", importUrl: "/scMoralEvalDimension/commentItem/importItem", templetErrorUrl: "/scMoralEvalDimension/commentItem/importExcelError", errorType: false, templetUrl: "/scMoralEvalDimension/commentItem/downloadTemplate", onUpdate: s11 }, null, 512), B(rn8, { key: "del-dim-dlg-" + ((Xe5(dimDelPrecheck) && Xe5(dimDelPrecheck).status) || "init") + "-" + ((Xe5(dimDelPrecheck) && Xe5(dimDelPrecheck).dkCount) || 0), width: "520px", visible: Xe5(Q31), "onUpdate:visible": i13[3] || (i13[3] = (ce19) => Fe3(Q31) ? Q31.value = ce19 : null), header: ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" || (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT") ? "无法删除指标维度" : "确认删除指标维度", confirmBtn: (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT" ? null : ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" ? { content: "前往生卡记录", theme: "primary", disabled: Xe5(dimDelPermLocked) } : { content: "确认删除", theme: "danger", disabled: Xe5(dimDelPermLocked) }), cancelBtn: ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" || (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT") ? "关闭" : "取消", onOnConfirm: G26 }, { default: Me6(() => { const dpc = Xe5(dimDelPrecheck) || {}; const ddk = (dpc.dkNos && dpc.dkNos.length) ? dpc.dkNos.join("、") : "--"; return [Je6("div", { style: { padding: "8px 4px", fontSize: "14px", color: "#374151", lineHeight: "1.75" } }, [Xe5(dimDelTip) ? Je6("div", { style: { padding: "8px 10px", marginBottom: "10px", background: "#FFF3E8", border: "1px solid #FFD5B2", borderRadius: "4px", fontSize: "12.5px", color: "#D35A00", fontWeight: "600" } }, va3(Xe5(dimDelTip)), 1) : aa4("", true), dpc.status === "BLOCK_PENDING" ? Je6("div", null, [Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "该指标维度关联 " + va3(dpc.dkCount || 0) + " 条未取消的生卡订单尚未生产，暂无法删除。", 1), Je6("div", { style: { fontSize: "13px", color: "#111827", marginBottom: "6px" } }, "涉及订单编号：" + va3(ddk), 1), Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "如需删除，请先前往「生卡记录」取消对应订单。")]) : dpc.status === "BLOCK_IN_TRANSIT" ? Je6("div", null, [Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "关联订单正在制作或配送中（共 " + va3(dpc.dkCount || 0) + " 条未取消订单），暂无法删除。", 1), Je6("div", { style: { fontSize: "13px", color: "#111827" } }, "涉及订单编号：" + va3(ddk), 1)]) : dpc.hasRelated ? Je6("div", null, [Je6("div", { style: { fontWeight: "600", color: "#111827", marginBottom: "6px" } }, "确认删除该指标维度吗？"), Je6("div", { style: { color: "#D35A00", fontWeight: "600", marginBottom: "6px" } }, "该指标维度关联 " + va3(dpc.templateCount || 0) + " 种点评卡，共有 " + va3(dpc.cardTotalCount || 0) + " 张实体卡，其中 " + va3(dpc.cardUnusedCount || 0) + " 张待使用。", 1), Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "删除后不可恢复，关联点评卡将无法继续登记积分，历史评价记录及学生已获得积分不受影响。")]) : Je6("div", null, "确认删除该指标维度吗？删除后不可恢复。")])] }), _: 2 }, 1032, ["visible", "header", "confirmBtn", "cancelBtn"]), B(Qe22, { ref_key: "commentUpdateRef", ref: $20, onChange: s11 }, null, 512), B(Zn7, { ref_key: "updateLevelOneRef", ref: n9, onChange: s11 }, null, 512), B(Qn7, { ref_key: "updateLevelTwoRef", ref: k18, onChange: s11 }, null, 512)], 64);
         };
       } };
       Oo4 = rf2(wt12, [["__scopeId", "data-v-8b09ed14"]]);
@@ -81993,13 +81993,13 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 return;
               }
               if (res && res.code === "00000") {
-                $message.success(editForm.id ? "修改点评卡成功" : "新建点评卡成功");
+                $message.success(editForm.id ? "编辑点评卡成功" : "新建点评卡成功");
                 editVisible.value = false;
                 fetchTable();
               } else {
                 const msg = (res && res.message) || "保存失败";
                 $message.error(msg);
-                if (msg.indexOf("已提报，仅可修改备注") >= 0) {
+                if (msg.indexOf("已锁定") >= 0 || msg.indexOf("不可编辑") >= 0 || msg.indexOf("已提报") >= 0) {
                   editLockedCore.value = true;
                   editWasLockedWhenOpened.value = true;
                   fetchTable();
@@ -82016,7 +82016,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const delRow = te(null);
           const openDeleteModal = (row) => {
             if (row.everSubmitted) {
-              $message.warning("该点评卡已提报，仅可修改备注");
+              $message.warning("该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可删除。");
               return;
             }
             delRow.value = row;
@@ -82140,8 +82140,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 return;
               }
               if (res && res.code === "00000") {
-                const mpNo = (res.data && res.data.mpNo) || "";
-                $message.success("已提报生卡批次 " + mpNo + "（状态：待下单），可在「生卡记录」查看进度");
+                $message.success("已提报生卡订单（状态：待确认），可在「生卡记录」查看进度");
                 genVisible.value = false;
                 fetchTable();
               } else {
@@ -82318,7 +82317,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   ],
                   scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
                   totalGenCount: ({ row }) => [
-                    h("span", { style: { color: "#111827", fontWeight: "600" } }, String((Number(row.madeCount) || 0) + (Number(row.pendingMakeCount) || 0)))
+                    h("a", {
+                      style: { color: "#111827", cursor: "pointer", fontWeight: "600", textDecoration: "underline" },
+                      onClick: () => goCardDetail(row, "")
+                    }, String((Number(row.madeCount) || 0) + (Number(row.pendingMakeCount) || 0)))
                   ],
                   madeCount: ({ row }) => [
                     h("a", {
@@ -82340,20 +82342,20 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   ],
                   approval: ({ row }) => [
                     h("div", { class: "mc-act-row" }, [
-                      h(Vg2, { variant: "text", theme: "primary", onClick: () => goCardDetail(row, "") }, { default: () => "卡号明细" }),
+                      h(Vg2, { variant: "text", theme: "primary", onClick: () => goCardDetail(row, "") }, { default: () => "卡片明细" }),
                       h(Vg2, { variant: "text", theme: "primary", onClick: () => openGenerateModal(row) }, { default: () => "生卡" }),
                       h(Vg2, {
                         variant: "text",
                         theme: "primary",
                         disabled: Boolean(row.everSubmitted),
-                        title: row.everSubmitted ? "该点评卡已提报过，核心信息已锁定不可编辑" : "",
+                        title: row.everSubmitted ? "该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可编辑。" : "",
                         onClick: () => openEditModal(row)
                       }, { default: () => "编辑" }),
                       h(Vg2, {
                         variant: "text",
                         theme: "danger",
                         disabled: Boolean(row.everSubmitted),
-                        title: row.everSubmitted ? "该点评卡已提报过，核心信息永久锁定不可删除" : "",
+                        title: row.everSubmitted ? "该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可删除。" : "",
                         onClick: () => openDeleteModal(row)
                       }, { default: () => "删除" })
                     ])
@@ -82377,7 +82379,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   editLockedCore.value
                     ? h("div", {
                         style: { padding: "8px 12px", background: "#FFF3E8", border: "1px solid #FFD5B2", borderRadius: "4px", fontSize: "12.5px", color: "#D35A00" }
-                      }, "该点评卡已提报过生卡（含已取消记录），卡面核心信息已永久锁定不可编辑。")
+                      }, "该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可编辑。")
                     : null,
                   h("div", { style: { display: "flex", alignItems: "center" } }, [
                     h("div", { style: { width: "112px", textAlign: "right", paddingRight: "12px", fontSize: "14px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"), "卡片类型"]),
@@ -82607,7 +82609,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 
             // 弹窗4：卡号快捷查询
             h(E9, {
-              width: "880px",
+              width: "1020px",
               visible: lookupVisible.value,
               "onUpdate:visible": (v) => { lookupVisible.value = v; },
               header: "卡号快捷查询",
@@ -82629,25 +82631,29 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "13px" } }, [
                       h("thead", null, [
                         h("tr", { style: { background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" } }, [
-                          h("th", { style: { padding: "8px" } }, "卡号"),
+                          h("th", { style: { padding: "8px", whiteSpace: "nowrap" } }, "卡号"),
                           h("th", { style: { padding: "8px" } }, "点评卡名称"),
                           h("th", { style: { padding: "8px" } }, "卡片类型"),
-                          h("th", { style: { padding: "8px" } }, "当前可登记积分"),
+                          h("th", { style: { padding: "8px", whiteSpace: "nowrap" } }, "面值"),
+                          h("th", { style: { padding: "8px", whiteSpace: "nowrap" } }, "当前可登记积分"),
                           h("th", { style: { padding: "8px" } }, "使用学生"),
                           h("th", { style: { padding: "8px" } }, "就读班级"),
+                          h("th", { style: { padding: "8px", whiteSpace: "nowrap" } }, "制作时间"),
                           h("th", { style: { padding: "8px" } }, "状态"),
                           h("th", { style: { padding: "8px" } }, "操作")
                         ])
                       ]),
                       h("tbody", null, lookupList.value.length
                         ? lookupList.value.map((c) => h("tr", { key: c.id, style: { borderBottom: "1px solid #F3F4F6", textAlign: "center" } }, [
-                            h("td", { style: { padding: "8px", fontFamily: "monospace", fontWeight: "600" } }, c.cardNo),
+                            h("td", { style: { padding: "8px", fontFamily: "monospace", fontWeight: "600", whiteSpace: "nowrap" } }, c.cardNo),
                             h("td", { style: { padding: "8px" } }, c.cardTemplateName),
                             h("td", { style: { padding: "8px" } }, [renderMediumTag(c.cardMedium, c.cardMediumName)]),
+                            h("td", { style: { padding: "8px", color: "#009848", fontWeight: "600", whiteSpace: "nowrap" } }, "+" + (c.scoreValue || 0)),
                             h("td", { style: { padding: "8px", fontWeight: "600", color: c.availableScore > 0 ? "#009848" : "#6B7280" } },
                               String(c.availableScore || 0) + (c.evalContentValid === false ? "（关联评价内容已删除）" : "")),
                             h("td", { style: { padding: "8px" } }, c.lastStudentName || c.usedStudentName || c.studentName || "--"),
                             h("td", { style: { padding: "8px" } }, c.lastClassName || c.usedClassName || c.className || "--"),
+                            h("td", { style: { padding: "8px", whiteSpace: "nowrap" } }, c.madeTime || c.createdTime || "--"),
                             h("td", { style: { padding: "8px" } }, [renderCardStatusTag(c.status, c.statusName)]),
                             h("td", { style: { padding: "8px" } }, [
                               h(Vg2, {
@@ -82657,10 +82663,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                                   lookupVisible.value = false;
                                   router.push({ path: "/moralCardDetail", query: { cardNo: c.cardNo } });
                                 }
-                              }, { default: () => "卡号明细" })
+                              }, { default: () => "卡片明细" })
                             ])
                           ]))
-                        : [h("tr", null, [h("td", { colspan: 8, style: { padding: "24px", textAlign: "center", color: "#9CA3AF" } }, "暂无对应数据")])])
+                        : [h("tr", null, [h("td", { colspan: 10, style: { padding: "24px", textAlign: "center", color: "#9CA3AF" } }, "暂无对应数据")])])
                     ])
                   ])
                 ])
@@ -82785,6 +82791,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               $message.warning("请选择尚未进入待清点池的点评卡进行回收");
               return;
             }
+            if (eligible.length > 500) {
+              $message.warning("单次批量操作最多支持 500 张点评卡");
+              return;
+            }
             rcyTargets.value = eligible;
             rcySnapshots.value = buildSnapshots(eligible);
             rcyDiffMsg.value = "";
@@ -82845,6 +82855,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               $message.warning("请选择处于「待使用」或「已使用」状态的点评卡");
               return;
             }
+            if (eligible.length > 500) {
+              $message.warning("单次批量操作最多支持 500 张点评卡");
+              return;
+            }
             voidTargets.value = eligible;
             voidSnapshots.value = buildSnapshots(eligible);
             voidReason.value = "";
@@ -82887,7 +82901,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               return;
             }
             if (res && res.code === "00000") {
-              $message.success("已对 " + res.data.voidCount + " 张点评卡添加作废冻结锁（已保存各卡作废前状态）");
+              $message.success("已作废 " + res.data.voidCount + " 张点评卡（已保存各卡作废前状态）");
               voidVisible.value = false;
               fetchTable();
             } else {
@@ -82907,6 +82921,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             const eligible = (rows || []).filter((r) => r.status === "VOID");
             if (!eligible.length) {
               $message.warning("请选择处于「已作废」状态的点评卡");
+              return;
+            }
+            if (eligible.length > 500) {
+              $message.warning("单次批量操作最多支持 500 张点评卡");
               return;
             }
             reenableTargets.value = eligible;
@@ -82955,7 +82973,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 
           const columns = [
             { colKey: "row-select", type: "multiple", width: 48 },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 150 },
+            { title: "卡号", colKey: "cardNo", align: "center", width: 200 },
             { title: "当前可登记积分", colKey: "availableScore", align: "center", width: 165, cell: "availableScore" },
             { title: "状态", colKey: "status", align: "center", width: 130, cell: "status" },
             { title: "制作时间", colKey: "madeTime", align: "center", width: 170, cell: (_h, { row }) => row.madeTime || row.createdTime || "--" },
@@ -82994,8 +83012,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           innerHTML: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>'
                         }),
                         h("span", { style: { fontSize: "15px", fontWeight: "700", color: "#111827" } },
-                          currentTpl.value ? ("当前点评卡：" + currentTpl.value.cardTemplateName) : "卡号明细"),
-                        currentTpl.value ? renderMediumTag(currentTpl.value.cardMedium, currentTpl.value.cardMediumName) : null
+                          currentTpl.value ? ("当前点评卡：" + currentTpl.value.cardTemplateName) : "卡片明细"),
+                        currentTpl.value ? renderMediumTag(currentTpl.value.cardMedium, currentTpl.value.cardMediumName) : null,
+                        currentTpl.value ? h("span", { style: { fontSize: "13px", color: "#4B5563" } },
+                          "指标维度：" + (currentTpl.value.dimensionText || ((currentTpl.value.firstDimensionName || "") + "-" + (currentTpl.value.secondDimensionName || "")))) : null,
+                        currentTpl.value ? h("span", { style: { fontSize: "13px", color: "#4B5563" } },
+                          "指定点评项：" + (currentTpl.value.isGeneralCard ? "通用" : (currentTpl.value.itemName || "--"))) : null,
+                        currentTpl.value ? h("span", { style: { fontSize: "13px", color: "#009848", fontWeight: "600" } },
+                          "面值：+" + (currentTpl.value.scoreValue || 0)) : null
                       ]),
                       h("div", { style: { display: "flex", alignItems: "center", gap: "16px", fontSize: "13px", flexWrap: "wrap" } }, [
                         h("span", null, ["已制成：", h("b", { style: { color: "#111827" } }, String(summary.value.madeTotal || 0))]),
@@ -83013,25 +83037,6 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                             modelValue: query.value.condition.cardNo,
                             "onUpdate:modelValue": (v) => { query.value.condition.cardNo = v; },
                             placeholder: "请输入卡号",
-                            clearable: true
-                          })]
-                        }),
-                        h(dr4, { label: "点评卡名称" }, {
-                          default: () => [h(ut3, {
-                            class: "!w-165px",
-                            modelValue: query.value.condition.cardTemplateName,
-                            "onUpdate:modelValue": (v) => { query.value.condition.cardTemplateName = v; },
-                            placeholder: "请输入点评卡名称",
-                            clearable: true
-                          })]
-                        }),
-                        h(dr4, { label: "卡片类型" }, {
-                          default: () => [h(xt2, {
-                            class: "!w-150px",
-                            modelValue: query.value.condition.cardMedium,
-                            "onUpdate:modelValue": (v) => { query.value.condition.cardMedium = v; },
-                            options: CARD_MEDIUM_OPTIONS,
-                            placeholder: "全部",
                             clearable: true
                           })]
                         }),
@@ -83198,7 +83203,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 default: () => [
                   renderAtomicDiffAlert(reenableDiffMsg.value, reenableDiffs.value),
                   h("div", { style: { fontSize: "14px", color: "#374151", lineHeight: "1.75" } },
-                    "确认重新启用所选 " + reenableTargets.value.length + " 张点评卡吗？确认后将恢复点评卡的作废前状态。其中，待使用状态的点评卡仍可继续登记积分。")
+                    "确认重新启用所选 " + reenableTargets.value.length + " 张点评卡吗？（其中待使用 " + reUnusedCnt + " 张 / 已使用 " + reUsedCnt + " 张）。确认后将恢复点评卡的作废前状态，待使用状态的点评卡仍可继续登记积分。")
                 ]
               }),
 
@@ -83217,7 +83222,25 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const tableState = on2(new eL2());
           const tableCardRef = te(null);
           const dateRange = te([]);
+          const dimTree = te([]);
           const lightbox = useImageLightbox();
+
+          const dimensionOptions = M(() => {
+            const opts = [];
+            (dimTree.value || []).forEach((d1) => {
+              (d1.children || []).forEach((d2) => {
+                opts.push({ label: d1.dimensionName + "-" + d2.dimensionName, value: String(d2.id) });
+              });
+            });
+            return opts;
+          });
+
+          const loadMeta = async () => {
+            const res = await cr4({ url: "/scMoralCard/meta", method: "get" });
+            if (res && res.code === "00000" && res.data) {
+              dimTree.value = res.data.dimensions || [];
+            }
+          };
 
           const makeInitQuery = () => ({
             current: 1,
@@ -83225,8 +83248,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             condition: {
               mpNo: "",
               mcNo: "",
+              dkNo: "",
+              dimensionId: "",
               cardTemplateName: "",
-              cardMedium: "",
               mpStatus: "",
               startDate: "",
               endDate: ""
@@ -83440,10 +83464,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             }
           };
           Ae2(() => {
+            loadMeta();
             fetchTable();
-            if (route.query && route.query.openMpNo) {
-              openBatchDetail(String(route.query.openMpNo));
-            }
             window.addEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
           zn2(() => {
@@ -83467,13 +83489,22 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           clearable: true
                         })]
                       }),
-                      h(dr4, { label: "卡片类型" }, {
+                      h(dr4, { label: "订单编号" }, {
+                        default: () => [h(ut3, {
+                          class: "!w-170px",
+                          modelValue: query.value.condition.dkNo,
+                          "onUpdate:modelValue": (v) => { query.value.condition.dkNo = v; },
+                          placeholder: "请输入订单编号",
+                          clearable: true
+                        })]
+                      }),
+                      h(dr4, { label: "指标维度" }, {
                         default: () => [h(xt2, {
-                          class: "!w-150px",
-                          modelValue: query.value.condition.cardMedium,
-                          "onUpdate:modelValue": (v) => { query.value.condition.cardMedium = v; },
-                          options: CARD_MEDIUM_OPTIONS,
-                          placeholder: "全部",
+                          class: "!w-180px",
+                          modelValue: query.value.condition.dimensionId,
+                          "onUpdate:modelValue": (v) => { query.value.condition.dimensionId = v || ""; },
+                          options: dimensionOptions.value,
+                          placeholder: "请选择指标维度",
                           clearable: true
                         })]
                       }),
@@ -83546,7 +83577,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           variant: "text",
                           theme: "primary",
                           disabled: !canCancel,
-                          title: canCancel ? "" : "仅待支付、待生产状态支持取消订单",
+                          title: canCancel ? "" : "仅待确认、待生产状态支持取消订单",
                           onClick: () => { if (canCancel) openCancelDkModal(row); }
                         }, { default: () => "取消" })
                       ])];
@@ -83667,12 +83698,12 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 ]
               }),
 
-              // 单条 DK 取消办理确认弹窗
+              // 取消订单确认弹窗
               h(E9, {
                 width: "520px",
                 visible: cancelDkVisible.value,
                 "onUpdate:visible": (v) => { cancelDkVisible.value = v; },
-                header: "取消办理确认",
+                header: "取消订单",
                 confirmBtn: { content: "确认", theme: "danger", disabled: cancelDkPermDisabled.value || cancelDkProducingBlocked.value },
                 cancelBtn: "取消",
                 onOnConfirm: submitCancelDk
@@ -83683,7 +83714,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       ? h("div", { style: { padding: "8px 10px", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: "4px", color: "#991B1B", fontWeight: "600" } }, "已进入生产，无法取消")
                       : null,
                     h("div", { style: { fontWeight: "600", color: "#111827" } },
-                      "确认取消办理记录 " + dkTgt.dkNo + "（" + dkTgt.cardTemplateName + "，共 " + dkTgt.count + " 张）吗？确认后无法恢复。"),
+                      "确认取消订单 " + dkTgt.dkNo + "（" + dkTgt.cardTemplateName + "，共 " + dkTgt.count + " 张）吗？确认后无法恢复。"),
                     dkTgt.dkStatus === "WAIT_PRODUCE" && dkTgt.paidSubmitted
                       ? h("div", { style: { padding: "8px 10px", background: "#ECF2FE", border: "1px solid #BFD3FE", borderRadius: "4px", fontSize: "12.5px", color: "#0052D9" } },
                           "已付费用将退回原付款钱包。")
@@ -83877,7 +83908,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "班级", colKey: "className", align: "center", width: 120, ellipsis: true, cell: "className" },
             { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 115, cell: "cardMedium" },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 175 },
+            { title: "卡号", colKey: "cardNo", align: "center", width: 200 },
             { title: "一级维度", colKey: "firstDimensionName", align: "center", width: 95 },
             { title: "二级维度", colKey: "secondDimensionName", align: "center", width: 105 },
             { title: "点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true },
@@ -84170,6 +84201,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               $message.warning("请先勾选已核对实物的待清点点评卡");
               return;
             }
+            if (rows.length > 500) {
+              $message.warning("单次批量操作最多支持 500 张点评卡");
+              return;
+            }
             resetTargets.value = rows;
             resetSnapshots.value = rows.map((r) => ({
               cardNo: r.cardNo,
@@ -84228,7 +84263,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               return;
             }
             if (res && res.code === "00000") {
-              $message.success("已完成清点重置（批次 " + res.data.resetBatchNo + "，共 " + res.data.resetCount + " 张），全部开启新一轮回到待使用");
+              $message.success("已完成清点重置（共 " + res.data.resetCount + " 张），全部开启新一轮回到待使用");
               resetModalVisible.value = false;
               fetchAll();
             } else {
@@ -84246,7 +84281,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 
           const pendingColumns = [
             { colKey: "row-select", type: "multiple", width: 48 },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 140 },
+            { title: "卡号", colKey: "cardNo", align: "center", width: 200 },
             { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 150, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 118, cell: "cardMedium" },
             { title: "指标维度", colKey: "dimensionText", align: "center", width: 165, ellipsis: true },
@@ -84477,7 +84512,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   h("div", { style: { fontSize: "14px", color: "#374151", lineHeight: "1.75" } }, [
                     h("div", { style: { fontWeight: "600" } }, "确认重置所选 " + resetTargets.value.length + " 张点评卡吗？"),
                     h("div", { style: { marginTop: "4px" } }, "其中待使用 " + cntA + " 张、已使用 " + cntB + " 张、已作废 " + cntC + " 张。"),
-                    h("div", { style: { marginTop: "6px", fontSize: "13px", color: "#4B5563" } }, "确认后全部开启新一轮并回到待使用，已作废卡也将解除作废锁恢复使用。学生已获得的历史积分不受影响。")
+                    h("div", { style: { marginTop: "6px", fontSize: "13px", color: "#4B5563" } }, "确认后全部开启新一轮并回到待使用，已作废卡也将解除作废状态恢复使用。学生已获得的历史积分不受影响。")
                   ])
                 ]
               }),
@@ -84511,7 +84546,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           ])
                         ]),
                         h("tbody", null, (rb.items || []).map((it) => h("tr", { key: it.cardNo, style: { borderBottom: "1px solid #F3F4F6", textAlign: "center" } }, [
-                          h("td", { style: { padding: "8px", fontFamily: "monospace", fontWeight: "600" } }, it.cardNo),
+                          h("td", { style: { padding: "8px", fontFamily: "monospace", fontWeight: "600", whiteSpace: "nowrap" } }, it.cardNo),
                           h("td", { style: { padding: "8px" } }, it.cardTemplateName),
                           h("td", { style: { padding: "8px" } }, [renderMediumTag(it.cardMedium, it.cardMediumName)]),
                           h("td", { style: { padding: "8px" } }, it.recycleTime || "--"),
@@ -84639,6 +84674,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               $message.warning("请勾选需要作废的待使用或已使用点评卡");
               return;
             }
+            if (addSelectedNos.value.length > 500) {
+              $message.warning("单次批量操作最多支持 500 张点评卡");
+              return;
+            }
             if (!String(addReason.value || "").trim()) {
               $message.warning("请填写作废原因");
               return;
@@ -84690,6 +84729,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               $message.warning("请勾选当前仍处于「已作废」且尚未恢复的记录");
               return;
             }
+            if (eligible.length > 500) {
+              $message.warning("单次批量操作最多支持 500 张点评卡");
+              return;
+            }
             reTargets.value = eligible;
             reDiffMsg.value = "";
             reDiffs.value = [];
@@ -84735,7 +84778,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               width: 48,
               disabled: ({ row }) => !row.canReenable
             },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 175 },
+            { title: "卡号", colKey: "cardNo", align: "center", width: 200 },
             { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 115, cell: "cardMedium" },
             { title: "作废前状态", colKey: "prevStatus", align: "center", width: 110, cell: "prevStatus" },
@@ -84946,7 +84989,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                                         onChange: (ev) => toggleAddPick(c, ev.target.checked)
                                       })
                                     ]),
-                                    h("td", { style: { padding: "7px 6px", fontFamily: "monospace", fontWeight: "600" } }, c.cardNo),
+                                    h("td", { style: { padding: "7px 6px", fontFamily: "monospace", fontWeight: "600", whiteSpace: "nowrap" } }, c.cardNo),
                                     h("td", { style: { padding: "7px 6px" } }, c.cardTemplateName),
                                     h("td", { style: { padding: "7px 6px" } }, [renderMediumTag(c.cardMedium, c.cardMediumName)]),
                                     h("td", { style: { padding: "7px 6px" } }, [renderCardStatusTag(c.status, c.statusName)]),
@@ -84990,7 +85033,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 default: () => [
                   renderAtomicDiffAlert(reDiffMsg.value, reDiffs.value),
                   h("div", { style: { fontSize: "14px", color: "#374151", lineHeight: "1.75" } },
-                    "确认重新启用所选 " + reTargets.value.length + " 张点评卡吗？确认后将恢复点评卡的作废前状态。其中，待使用状态的点评卡仍可继续登记积分。")
+                    "确认重新启用所选 " + reTargets.value.length + " 张点评卡吗？（其中待使用 " + xUnused + " 张 / 已使用 " + yUsed + " 张）。确认后将恢复点评卡的作废前状态，待使用状态的点评卡仍可继续登记积分。")
                 ]
               })
             ]);
@@ -102482,7 +102525,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         };
       } };
       j$ = rf2($$, [["__scopeId", "data-v-a2f28362"]]);
-      F$ = [{ path: "/", component: j$, redirect: "/home", children: [{ path: "/home", name: "Home", meta: { key: "Home", title: "\u8003\u52E4\u6570\u636E\u770B\u677F" }, component: () => ge16(() => Promise.resolve().then(() => (init_attendanceDataDashboard_D4cN7Zg2_1796289770386(), attendanceDataDashboard_D4cN7Zg2_1796289770386_exports)), __vite__mapDeps([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35])) }, { path: "/attendanceDataDashboard", name: "AttendanceDataDashboard", meta: { key: "AttendanceDataDashboard", title: "\u63A7\u8F8D\u4FDD\u5B66\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_moralDataDashboard_CJgQYlP_1796289770386(), moralDataDashboard_CJgQYlP_1796289770386_exports)), __vite__mapDeps([36, 37, 38, 6, 1, 2, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 33, 34, 39])) }, { path: "/dossierMgmt", name: "DossierMgmt", meta: { key: "DossierMgmt", title: "\u5B66\u6821\u6863\u6848" }, component: () => ge16(() => Promise.resolve().then(() => (init_dossierMgmt_IK6LhwOj_1796289770386(), dossierMgmt_IK6LhwOj_1796289770386_exports)), __vite__mapDeps([40, 41, 42, 43, 8, 44, 45, 46, 47, 48, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 54, 55, 1, 56, 57, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 64])) }, { path: "/gradeMgmt", name: "GradeMgmt", meta: { key: "GradeMgmt", title: "\u5E74\u7EA7\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_gradeMgmt_hU_e5vwm_1796289770386(), gradeMgmt_hU_e5vwm_1796289770386_exports)), __vite__mapDeps([65, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 50, 11, 13, 16, 17, 18, 7, 10, 14, 19, 20, 21, 22, 23, 60, 49, 58, 59, 27, 28, 29, 30, 61, 62, 63, 71, 72])) }, { path: "/classMgmt", name: "ClassMgmt", meta: { key: "ClassMgmt", title: "\u73ED\u7EA7\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_currentClass_vhqJ_nwn_1796289770386(), currentClass_vhqJ_nwn_1796289770386_exports)), __vite__mapDeps([73, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 1, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 7, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 60, 28, 29, 49, 56, 57, 71, 58, 59, 27, 30, 61, 62, 63, 74])) }, { path: "/classGraduation", name: "ClassGraduation", meta: { key: "ClassGraduation", parent: "ClassMgmt", title: "\u5347\u73ED\u4E0E\u6BD5\u4E1A", name: "classGraduation", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_classGraduation_1dSnupMx_1796289770386(), classGraduation_1dSnupMx_1796289770386_exports)), __vite__mapDeps([75, 76, 42, 43, 8, 44, 77, 78, 16, 17, 18, 11, 12, 13, 24, 25, 10, 14, 15, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 79, 80, 81, 82, 83, 56, 57, 84, 85, 86])) }, { path: "/classUpgrade", name: "ClassUpgrade", meta: { key: "ClassUpgrade", parent: "ClassMgmt", title: "\u5347\u73ED\u4E0E\u6BD5\u4E1A", name: "classUpgrade", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_classUpgrade_BPQa_hoK_1796289770386(), classUpgrade_BPQa_hoK_1796289770386_exports)), __vite__mapDeps([78, 16, 17, 18, 11, 8, 12, 13, 24, 25, 10, 14, 15, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 58, 43, 44, 59, 60, 61, 62, 52, 63, 79, 80, 81])) }, { path: "/schoolrollRecord", name: "SchoolrollRecord", meta: { key: "SchoolrollRecord", parent: "ClassMgmt", title: "\u5B66\u7C4D\u53D8\u52A8\u8BB0\u5F55", name: "schoolrollRecord", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_schoolrollRecord_ZPbFNpuS_1796289770386(), schoolrollRecord_ZPbFNpuS_1796289770386_exports)), __vite__mapDeps([87, 76, 42, 43, 8, 44, 77, 67, 68, 49, 2, 41, 45, 16, 17, 18, 58, 59, 20, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 79, 80, 71, 51, 53, 56, 57, 88])) }, { path: "/studentMgmt", name: "StudentMgmt", meta: { key: "StudentMgmt", title: "\u5B66\u751F\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_DA5SF0JH_1796289770386(), index_DA5SF0JH_1796289770386_exports)), __vite__mapDeps([89, 46, 47, 41, 42, 43, 8, 44, 45, 67, 68, 90, 91, 48, 92, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 51, 52, 31, 53, 56, 57, 1, 2, 50, 61, 62, 24, 25, 26, 27, 28, 29, 30, 32, 54, 55, 93, 79, 80, 94, 95, 83, 84, 96, 58, 59, 60, 63, 97, 49, 71, 69, 70, 66, 98])) }, { path: "/postMgmt", name: "PostMgmt", meta: { key: "PostMgmt", title: "\u804C\u52A1\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_jKpTVyfQ_1796289770386(), index_jKpTVyfQ_1796289770386_exports)), __vite__mapDeps([99, 46, 47, 48, 41, 42, 43, 8, 44, 45, 79, 80, 16, 17, 18, 11, 12, 13, 7, 9, 10, 14, 15, 19, 20, 21, 22, 23, 58, 59, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 100, 101, 102, 51, 53, 103])) }, { path: "/teacherMgmt", name: "TeacherMgmt", meta: { key: "TeacherMgmt", title: "\u6559\u5E08\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_CBbaRpFy_1796289770386(), index_CBbaRpFy_1796289770386_exports)), __vite__mapDeps([104, 46, 47, 105, 41, 42, 43, 8, 44, 45, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 66, 67, 68, 90, 91, 48, 92, 1, 49, 71, 69, 70, 106])) }, { path: "/teacherUpdate", name: "TeacherUpdate", meta: { key: "TeacherUpdate", title: "\u6559\u5E08\u7BA1\u7406\u66F4\u65B0", parent: "TeacherMgmt", name: "teacherUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_teacherUpdate_C2q9EaRw_1796289770386(), teacherUpdate_C2q9EaRw_1796289770386_exports)), __vite__mapDeps([107, 41, 42, 43, 8, 44, 45, 76, 77, 108, 20, 17, 21, 79, 80, 16, 18, 109, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 62, 7, 10, 14, 19, 22, 23, 56, 57, 110])) }, { path: "/teacherAuditDetail", name: "TeacherAuditDetail", meta: { key: "TeacherAuditDetail", title: "\u6559\u5E08\u5BA1\u6838\u8BE6\u60C5", parent: "TeacherMgmt", name: "teacherAuditDetail", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_teacherAuditDetail_CsYSeJQQ_1796289770386(), teacherAuditDetail_CsYSeJQQ_1796289770386_exports)), __vite__mapDeps([111, 76, 42, 43, 8, 44, 77, 108, 20, 17, 21, 79, 80, 16, 18, 109, 54, 12, 55, 51, 9, 52, 15, 31, 53, 112])) }, { path: "/operationRoleMgmt", name: "OperationRoleMgmt", meta: { key: "OperationRoleMgmt", title: "\u89D2\u8272\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleMgmt_D9v8oFA6_1796289770386(), operationRoleMgmt_D9v8oFA6_1796289770386_exports)), __vite__mapDeps([113, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 50, 11, 13, 54, 55, 49, 2, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 114])) }, { path: "/operationRoleUpdate", name: "OperationRoleUpdate", meta: { key: "OperationRoleUpdate", title: "\u89D2\u8272\u7BA1\u7406\u66F4\u65B0", parent: "OperationRoleMgmt", name: "operationRoleUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleUpdate_B4HFwUCy_1796289770386(), operationRoleUpdate_B4HFwUCy_1796289770386_exports)), __vite__mapDeps([115, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 54, 55, 56, 57])) }, { path: "/operationRoleDetail", name: "OperationRoleDetail", meta: { key: "OperationRoleDetail", title: "\u89D2\u8272\u7BA1\u7406\u8BE6\u60C5", parent: "OperationRoleMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleDetail_D9wVLFMF_1796289770386(), operationRoleDetail_D9wVLFMF_1796289770386_exports)), __vite__mapDeps([116, 115, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 54, 55, 56, 57])) }, { path: "/operationSetPermission", name: "OperationSetPermission", meta: { key: "OperationSetPermission", title: "\u914D\u7F6E\u6743\u9650", parent: "OperationRoleMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_setPermission_CtRCxlKJ_1796289770386(), setPermission_CtRCxlKJ_1796289770386_exports)), __vite__mapDeps([117, 76, 42, 43, 8, 44, 77, 20, 17, 21, 118, 119, 9, 31, 59, 22, 14, 15, 120, 56, 57, 121])) }, { path: "/personalCenter", name: "PersonalCenter", meta: { key: "PersonalCenter", title: "\u4E2A\u4EBA\u4E2D\u5FC3" }, component: () => ge16(() => Promise.resolve().then(() => (init_personalCenter_CPEdcDEu_1796289770386(), personalCenter_CPEdcDEu_1796289770386_exports)), __vite__mapDeps([122, 46, 47, 41, 42, 43, 8, 44, 45, 51, 9, 12, 52, 15, 31, 53, 11, 13, 56, 57, 50, 123])) }, { path: "/operationUserMgmt", name: "OperationUserMgmt", meta: { key: "OperationUserMgmt", title: "\u7528\u6237\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserMgmt_DqL7XItl_1796289770386(), operationUserMgmt_DqL7XItl_1796289770386_exports)), __vite__mapDeps([124, 41, 42, 43, 8, 44, 45, 66, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 67, 68, 50, 11, 13, 7, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 49, 2, 58, 59, 27, 28, 29, 30, 60, 61, 62, 63, 125])) }, { path: "/operatioUserUpdate", name: "OperationUserUpdate", meta: { key: "OperationUserUpdate", title: "\u7528\u6237\u7BA1\u7406\u66F4\u65B0", parent: "OperationUserMgmt", name: "operationUserUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserUpdate_jsd2fEXf_1796289770386(), operationUserUpdate_jsd2fEXf_1796289770386_exports)), __vite__mapDeps([126, 76, 42, 43, 8, 44, 77, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 7, 10, 14, 16, 18, 19, 20, 21, 22, 23, 54, 55, 56, 57])) }, { path: "/operationUserDetail", name: "OperationUserDetail", meta: { key: "OperationUserDetail", title: "\u7528\u6237\u7BA1\u7406\u8BE6\u60C5", parent: "OperationUserMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserDetail_SLDD2Tq5_1796289770386(), operationUserDetail_SLDD2Tq5_1796289770386_exports)), __vite__mapDeps([127, 126, 76, 42, 43, 8, 44, 77, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 7, 10, 14, 16, 18, 19, 20, 21, 22, 23, 54, 55, 56, 57])) }, { path: "/operationUserReset", name: "OperationUserReset", meta: { key: "OperationUserReset", title: "\u7528\u6237\u7BA1\u7406\u91CD\u7F6E\u5BC6\u7801", parent: "OperationUserMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserReset_BquaD5Ye_1796289770386(), operationUserReset_BquaD5Ye_1796289770386_exports)), __vite__mapDeps([128, 76, 42, 43, 8, 44, 77, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 56, 57])) }, { path: "/weekTeacherMgmt", name: "WeekTeacherMgmt", meta: { key: "WeekTeacherMgmt", title: "\u503C\u5468\u8001\u5E08\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_weekTeacherMgmt_C7m2MdEv_1796289770386(), weekTeacherMgmt_C7m2MdEv_1796289770386_exports)), __vite__mapDeps([129, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 11, 13, 16, 17, 18, 20, 21, 27, 28, 29, 7, 10, 14, 19, 22, 23, 30, 61, 62, 24, 25, 26, 32, 58, 59, 60, 63, 130])) }, { path: "/wechatPushSettings", name: "WechatPushSettings", meta: { key: "WechatPushSettings", title: "\u516C\u4F17\u53F7\u4FE1\u606F\u63A8\u9001\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_wechatPushSettings_Db40Cbiu_1796289770386(), wechatPushSettings_Db40Cbiu_1796289770386_exports)), __vite__mapDeps([131, 46, 47, 48, 25, 10, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 132, 133])) }, { path: "/dailyAttendanceSheet", name: "DailyAttendanceSheet", meta: { key: "DailyAttendanceSheet", title: "\u65E5\u8003\u52E4\u8868" }, component: () => ge16(() => Promise.resolve().then(() => (init_dailyAttendanceSheet_BTOo5N_z_1796289770386(), dailyAttendanceSheet_BTOo5N_z_1796289770386_exports)), __vite__mapDeps([134, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 49, 135, 136, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/attendanceRecord", name: "AttendanceRecord", meta: { key: "AttendanceRecord", title: "\u6253\u5361\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_attendanceRecord_CToFhfeM_1796289770386(), attendanceRecord_CToFhfeM_1796289770386_exports)), __vite__mapDeps([137, 138, 42, 43, 8, 44, 2, 139, 67, 68, 140, 93, 95, 28, 11, 12, 13, 29, 83, 56, 57, 84, 9, 96, 141, 90, 41, 45, 91, 48, 69, 51, 52, 15, 31, 53, 70, 1, 49, 136, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 79, 80, 24, 25, 26, 32])) }, { path: "/classAttendanceStatistics", name: "ClassAttendanceStatistics", meta: { key: "ClassAttendanceStatistics", title: "\u73ED\u7EA7\u8003\u52E4\u7EDF\u8BA1" }, component: () => ge16(() => Promise.resolve().then(() => (init_classAttendanceStatistics_kjG3O3Zx_1796289770386(), classAttendanceStatistics_kjG3O3Zx_1796289770386_exports)), __vite__mapDeps([142, 46, 47, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 49, 136, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/timetableArrangements", name: "TimetableArrangements", meta: { key: "TimetableArrangements", title: "\u73ED\u6B21\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangements_C0JjNA01_1796289770386(), timetableArrangements_C0JjNA01_1796289770386_exports)), __vite__mapDeps([143, 67, 68, 48, 135, 49, 2, 58, 43, 8, 44, 59, 20, 17, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63])) }, { path: "/timetableArrangementsAdd", name: "TimetableArrangementsAdd", meta: { key: "TimetableArrangementsAdd", title: "\u65B0\u589E\u73ED\u6B21", parent: "TimetableArrangements", name: "timetableArrangementsAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangementsAdd_3CLVtKH_1796289770386(), timetableArrangementsAdd_3CLVtKH_1796289770386_exports)), __vite__mapDeps([144, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 54, 55, 61, 17, 62, 25, 10, 14, 16, 18, 19, 26, 7, 20, 21, 22, 23, 56, 57, 145])) }, { path: "/timetableArrangementsRecord", name: "TimetableArrangementsRecord", meta: { key: "TimetableArrangementsRecord", title: "\u4FEE\u6539\u8BB0\u5F55", parent: "TimetableArrangements", name: "timetableArrangementsRecord", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangementsRecord_BMqNoqV1_1796289770386(), timetableArrangementsRecord_BMqNoqV1_1796289770386_exports)), __vite__mapDeps([146, 76, 42, 43, 8, 44, 77, 67, 68, 48, 49, 2, 135, 58, 59, 20, 17, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 56, 57])) }, { path: "/rosterSettings", name: "RosterSettings", meta: { key: "RosterSettings", title: "\u6392\u73ED\u8868\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_rosterSettings_vnYA2cek_1796289770386(), rosterSettings_vnYA2cek_1796289770386_exports)), __vite__mapDeps([147, 67, 68, 48, 1, 2, 148, 149, 150, 151, 82, 83, 56, 57, 84, 85, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 61, 31, 62, 152, 60, 43, 44, 153])) }, { path: "/rosterSettingsAdd", name: "RosterSettingsAdd", meta: { key: "RosterSettingsAdd", title: "\u6392\u73ED\u8868\u8BBE\u7F6E", parent: "RosterSettings", name: "rosterSettingsAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_rosterSettingsAdd_DQg11ZEW_1796289770386(), rosterSettingsAdd_DQg11ZEW_1796289770386_exports)), __vite__mapDeps([154, 41, 42, 43, 8, 44, 45, 76, 77, 1, 2, 49, 155, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 135, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 118, 119, 120, 82, 83, 84, 85, 156, 24, 25, 26, 32, 79, 80, 150, 151])) }, { path: "/schedulingSpecialDates", name: "SchedulingSpecialDates", meta: { key: "SchedulingSpecialDates", title: "\u7279\u6B8A\u65E5\u671F\u6392\u73ED" }, component: () => ge16(() => Promise.resolve().then(() => (init_schedulingSpecialDates_CZ1MUOTL_1796289770386(), schedulingSpecialDates_CZ1MUOTL_1796289770386_exports)), __vite__mapDeps([157, 138, 42, 43, 8, 44, 2, 139, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/schedulingSpecialDatesAdd", name: "SchedulingSpecialDatesAdd", meta: { key: "SchedulingSpecialDatesAdd", title: "\u65B0\u589E\u7279\u6B8A\u65E5\u671F\u6392\u73ED", parent: "SchedulingSpecialDates", name: "schedulingSpecialDatesAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_schedulingSpecialDatesAdd_B1n_vz0N_1796289770386(), schedulingSpecialDatesAdd_B1n_vz0N_1796289770386_exports)), __vite__mapDeps([158, 41, 42, 43, 8, 44, 45, 76, 77, 1, 2, 49, 155, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 135, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 118, 119, 120, 82, 83, 84, 85, 156, 24, 25, 26, 32, 150, 151])) }, { path: "/transportSettings", name: "TransportSettings", meta: { key: "TransportSettings", title: "\u653E\u5B66\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_transportSettings_C44rOsX7_1796289770386(), transportSettings_C44rOsX7_1796289770386_exports)), __vite__mapDeps([159, 46, 47, 150, 151, 56, 57, 51, 9, 12, 52, 15, 31, 53, 61, 8, 17, 62, 25, 10, 11, 13, 14, 16, 18, 19, 26, 132, 20, 21, 7, 22, 23, 160])) }, { path: "/leaveMgmt", name: "LeaveMgmt", meta: { key: "LeaveMgmt", title: "\u8BF7\u5047\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_leaveMgmt_CX4psVmM_1796289770386(), leaveMgmt_CX4psVmM_1796289770386_exports)), __vite__mapDeps([161, 46, 47, 48, 1, 2, 93, 16, 17, 18, 95, 28, 11, 8, 12, 13, 29, 83, 56, 57, 84, 9, 42, 43, 44, 96, 100, 101, 41, 45, 7, 10, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 162])) }, { path: "/dismissalRecord", name: "DismissalRecord", meta: { key: "DismissalRecord", title: "\u653E\u5B66\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_dismissalRecord_DAmCmyhv_1796289770386(), dismissalRecord_DAmCmyhv_1796289770386_exports)), __vite__mapDeps([163, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 2, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32, 148, 149])) }, { path: "/afterSchoolQRCode", name: "AfterSchoolQRCode", meta: { key: "AfterSchoolQRCode", title: "\u653E\u5B66\u4E8C\u7EF4\u7801" }, component: () => ge16(() => Promise.resolve().then(() => (init_afterSchoolQRCode_BlITpUjH_1796289770386(), afterSchoolQRCode_BlITpUjH_1796289770386_exports)), __vite__mapDeps([164, 67, 68, 140, 93, 2, 95, 28, 11, 8, 12, 13, 29, 83, 56, 57, 84, 9, 42, 43, 44, 96, 141, 90, 41, 45, 91, 48, 69, 51, 52, 15, 31, 53, 70, 49, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 79, 80, 33, 34])) }, { path: "/schoolyearManagement", name: "SchoolyearManagement", meta: { key: "SchoolyearManagement", title: "\u5B66\u5E74\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_schoolyear_Management_D_IxgmPe_1796289770386(), schoolyear_Management_D_IxgmPe_1796289770386_exports)), __vite__mapDeps([165, 48, 1, 2, 41, 42, 43, 8, 44, 45, 66, 24, 25, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 150, 151, 58, 59, 60, 61, 62, 52, 63, 166])) }, { path: "/operationLog", name: "OperationLog", meta: { key: "OperationLog", title: "\u64CD\u4F5C\u65E5\u5FD7" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationLog_DI9ySHLK_1796289770386(), operationLog_DI9ySHLK_1796289770386_exports)), __vite__mapDeps([167, 46, 47, 48, 1, 2, 41, 42, 43, 8, 44, 45, 93, 11, 12, 13, 7, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 168])) }, { path: "/commentManagement", name: "CommentManagement", meta: { key: "CommentManagement", title: "\u8BC4\u4EF7\u9879\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_commentManagement_CF0ae_AF_1796289770386(), commentManagement_CF0ae_AF_1796289770386_exports)), __vite__mapDeps([169, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 170, 1, 171, 138, 139, 148, 149, 172, 140, 141, 50, 173, 119, 174, 150, 151, 175, 82, 85, 49, 152, 176])) }, { path: "/commentRecord", name: "CommentRecord", meta: { key: "CommentRecord", title: "\u8BC4\u4EF7\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_commentRecord_D5DJQyIH_1796289770386(), commentRecord_D5DJQyIH_1796289770386_exports)), __vite__mapDeps([177, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 69, 70, 92, 170, 1, 171, 138, 139, 148, 149, 172, 49, 173, 119, 174, 178])) }, { path: "/qualityRecord", name: "QualityRecord", meta: { key: "QualityRecord", title: "\u8BC4\u4EF7\u62A5\u544A" }, component: () => ge16(() => Promise.resolve().then(() => (init_qualityRecord_rQWqyYhV_1796289770386(), qualityRecord_rQWqyYhV_1796289770386_exports)), __vite__mapDeps([179, 90, 41, 42, 43, 8, 44, 45, 91, 66, 67, 68, 48, 50, 49, 2, 1, 170, 56, 57, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 51, 52, 53, 93, 58, 59, 60, 61, 62, 63, 180])) }, { path: "/moralCardManage", name: "MoralCardManage", meta: { key: "MoralCardManage", title: "\u5361\u7247\u7BA1\u7406" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcManage_exports)) }, { path: "/moralCardDetail", name: "MoralCardDetail", meta: { key: "MoralCardDetail", title: "\u5361\u53F7\u660E\u7EC6", parent: "MoralCardManage", name: "moralCardDetail" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcDetail_exports)) }, { path: "/moralCardGenerate", name: "MoralCardGenerate", meta: { key: "MoralCardGenerate", title: "\u751F\u5361\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcGenerate_exports)) }, { path: "/moralCardUsage", name: "MoralCardUsage", meta: { key: "MoralCardUsage", title: "\u4F7F\u7528\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcGenerate_exports && zxhMpcUsage_exports)) }, { path: "/moralCardReset", name: "MoralCardReset", meta: { key: "MoralCardReset", title: "\u91CD\u7F6E\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcReset_exports)) }, { path: "/moralCardVoid", name: "MoralCardVoid", meta: { key: "MoralCardVoid", title: "\u4F5C\u5E9F\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcVoid_exports)) }, { path: "/classEvaluationOverview", name: "ClassEvaluationOverview", meta: { key: "ClassEvaluationOverview", title: "\u73ED\u7EA7\u8BC4\u4EF7\u6982\u89C8" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationOverview_DYDVGXg_1796289770386(), classEvaluationOverview_DYDVGXg_1796289770386_exports)), __vite__mapDeps([181, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 48, 69, 70, 92, 170, 1, 3, 49, 150, 151, 71])) }, { path: "/classEvaluationRecord", name: "ClassEvaluationRecord", meta: { key: "ClassEvaluationRecord", title: "\u73ED\u7EA7\u8BC4\u4EF7\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationRecord_DzK_Ee6O_1796289770386(), classEvaluationRecord_DzK_Ee6O_1796289770386_exports)), __vite__mapDeps([182, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 69, 70, 92, 171, 138, 139, 148, 149, 172, 1, 49, 3, 170, 183])) }, { path: "/checkManagement", name: "CheckManagement", meta: { key: "CheckManagement", title: "\u68C0\u67E5\u9879\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_checkManagement_CIlqFpuK_1796289770386(), checkManagement_CIlqFpuK_1796289770386_exports)), __vite__mapDeps([184, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 170, 1, 50, 173, 119, 174, 54, 55, 175, 82, 85, 49, 150, 151, 152, 33, 34, 185])) }, { path: "/classEvaluationSettings", name: "ClassEvaluationSettings", meta: { key: "ClassEvaluationSettings", title: "\u73ED\u7EA7\u8BC4\u4EF7\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationSettings_B1DDaQ1Q_1796289770386(), classEvaluationSettings_B1DDaQ1Q_1796289770386_exports)), __vite__mapDeps([186, 67, 68, 48, 49, 2, 150, 151])) }, { path: "/equipmentMgmt", name: "EquipmentMgmt", meta: { key: "EquipmentMgmt", title: "\u8BBE\u5907\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_equipmentMgmt_CiuiVQss_1796289770386(), equipmentMgmt_CiuiVQss_1796289770386_exports)), __vite__mapDeps([187, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 2, 58, 43, 8, 44, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 188])) }, { path: "/warningConfig", name: "WarningConfig", meta: { key: "WarningConfig", title: "\u9884\u8B66\u914D\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_warningConfig_Bh7YyMUt_1796289770386(), warningConfig_Bh7YyMUt_1796289770386_exports)), __vite__mapDeps([189, 46, 47, 48, 102, 150, 151, 28, 11, 8, 12, 13, 29, 56, 57, 190])) }, { path: "/protectingEdu", name: "ProtectingEdu", meta: { key: "ProtectingEdu", title: "\u63A7\u8F8D\u4FDD\u5B66\u770B\u677F" }, component: () => ge16(() => Promise.resolve().then(() => (init_protectingEdu_CZLRlY0R_1796289770386(), protectingEdu_CZLRlY0R_1796289770386_exports)), __vite__mapDeps([191, 37, 38, 33, 34, 6, 148, 149, 192])) }, { path: "/preventingDropoutWarning", name: "PreventingDropoutWarning", meta: { key: "PreventingDropoutWarning", title: "\u63A7\u8F8D\u4FDD\u5B66\u9884\u8B66" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutWarning_jqReLVwO_1796289770386(), preventingDropoutWarning_jqReLVwO_1796289770386_exports)), __vite__mapDeps([193, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 92, 7, 8, 10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 194, 41, 42, 43, 44, 45, 171, 138, 2, 139, 93, 94, 79, 80, 95, 28, 29, 83, 84, 96, 58, 59, 27, 30, 60, 61, 62, 63, 97, 148, 149, 172, 50, 24, 25, 26, 32, 54, 55, 49, 195, 196])) }, { path: "/preventingDropoutledger", name: "PreventingDropoutledger", meta: { key: "PreventingDropoutledger", title: "\u63A7\u8F8D\u4FDD\u5B66\u53F0\u8D26" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutledger_o5N_Rd0C_1796289770386(), preventingDropoutledger_o5N_Rd0C_1796289770386_exports)), __vite__mapDeps([197, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 194, 171, 138, 2, 139, 93, 94, 79, 80, 95, 28, 11, 13, 29, 83, 84, 96, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 97, 148, 149, 172, 50, 24, 25, 26, 32, 54, 55, 49, 195, 198])) }, { path: "/preventingDropoutCare", name: "PreventingDropoutCare", meta: { key: "PreventingDropoutCare", title: "\u5173\u7231\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutCare_CngwKIz2_1796289770386(), preventingDropoutCare_CngwKIz2_1796289770386_exports)), __vite__mapDeps([199, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 95, 28, 11, 13, 29, 83, 84, 96, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 148, 149, 200])) }] }, { path: "/login", name: "Login", component: () => ge16(() => Promise.resolve().then(() => (init_index_CAPb0Muk_1796289770386(), index_CAPb0Muk_1796289770386_exports)), __vite__mapDeps([201, 1, 2, 50, 11, 8, 12, 13, 51, 9, 52, 15, 31, 53, 20, 17, 21, 202])) }, { path: "/forgotPassword", name: "ForgotPassword", component: () => ge16(() => Promise.resolve().then(() => (init_forgotPassword_CImTbdNa_1796289770386(), forgotPassword_CImTbdNa_1796289770386_exports)), __vite__mapDeps([203, 1, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 8, 13, 42, 43, 44, 204])) }];
+      F$ = [{ path: "/", component: j$, redirect: "/home", children: [{ path: "/home", name: "Home", meta: { key: "Home", title: "\u8003\u52E4\u6570\u636E\u770B\u677F" }, component: () => ge16(() => Promise.resolve().then(() => (init_attendanceDataDashboard_D4cN7Zg2_1796289770386(), attendanceDataDashboard_D4cN7Zg2_1796289770386_exports)), __vite__mapDeps([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35])) }, { path: "/attendanceDataDashboard", name: "AttendanceDataDashboard", meta: { key: "AttendanceDataDashboard", title: "\u63A7\u8F8D\u4FDD\u5B66\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_moralDataDashboard_CJgQYlP_1796289770386(), moralDataDashboard_CJgQYlP_1796289770386_exports)), __vite__mapDeps([36, 37, 38, 6, 1, 2, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 33, 34, 39])) }, { path: "/dossierMgmt", name: "DossierMgmt", meta: { key: "DossierMgmt", title: "\u5B66\u6821\u6863\u6848" }, component: () => ge16(() => Promise.resolve().then(() => (init_dossierMgmt_IK6LhwOj_1796289770386(), dossierMgmt_IK6LhwOj_1796289770386_exports)), __vite__mapDeps([40, 41, 42, 43, 8, 44, 45, 46, 47, 48, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 54, 55, 1, 56, 57, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 64])) }, { path: "/gradeMgmt", name: "GradeMgmt", meta: { key: "GradeMgmt", title: "\u5E74\u7EA7\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_gradeMgmt_hU_e5vwm_1796289770386(), gradeMgmt_hU_e5vwm_1796289770386_exports)), __vite__mapDeps([65, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 50, 11, 13, 16, 17, 18, 7, 10, 14, 19, 20, 21, 22, 23, 60, 49, 58, 59, 27, 28, 29, 30, 61, 62, 63, 71, 72])) }, { path: "/classMgmt", name: "ClassMgmt", meta: { key: "ClassMgmt", title: "\u73ED\u7EA7\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_currentClass_vhqJ_nwn_1796289770386(), currentClass_vhqJ_nwn_1796289770386_exports)), __vite__mapDeps([73, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 1, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 7, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 60, 28, 29, 49, 56, 57, 71, 58, 59, 27, 30, 61, 62, 63, 74])) }, { path: "/classGraduation", name: "ClassGraduation", meta: { key: "ClassGraduation", parent: "ClassMgmt", title: "\u5347\u73ED\u4E0E\u6BD5\u4E1A", name: "classGraduation", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_classGraduation_1dSnupMx_1796289770386(), classGraduation_1dSnupMx_1796289770386_exports)), __vite__mapDeps([75, 76, 42, 43, 8, 44, 77, 78, 16, 17, 18, 11, 12, 13, 24, 25, 10, 14, 15, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 79, 80, 81, 82, 83, 56, 57, 84, 85, 86])) }, { path: "/classUpgrade", name: "ClassUpgrade", meta: { key: "ClassUpgrade", parent: "ClassMgmt", title: "\u5347\u73ED\u4E0E\u6BD5\u4E1A", name: "classUpgrade", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_classUpgrade_BPQa_hoK_1796289770386(), classUpgrade_BPQa_hoK_1796289770386_exports)), __vite__mapDeps([78, 16, 17, 18, 11, 8, 12, 13, 24, 25, 10, 14, 15, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 58, 43, 44, 59, 60, 61, 62, 52, 63, 79, 80, 81])) }, { path: "/schoolrollRecord", name: "SchoolrollRecord", meta: { key: "SchoolrollRecord", parent: "ClassMgmt", title: "\u5B66\u7C4D\u53D8\u52A8\u8BB0\u5F55", name: "schoolrollRecord", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_schoolrollRecord_ZPbFNpuS_1796289770386(), schoolrollRecord_ZPbFNpuS_1796289770386_exports)), __vite__mapDeps([87, 76, 42, 43, 8, 44, 77, 67, 68, 49, 2, 41, 45, 16, 17, 18, 58, 59, 20, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 79, 80, 71, 51, 53, 56, 57, 88])) }, { path: "/studentMgmt", name: "StudentMgmt", meta: { key: "StudentMgmt", title: "\u5B66\u751F\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_DA5SF0JH_1796289770386(), index_DA5SF0JH_1796289770386_exports)), __vite__mapDeps([89, 46, 47, 41, 42, 43, 8, 44, 45, 67, 68, 90, 91, 48, 92, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 51, 52, 31, 53, 56, 57, 1, 2, 50, 61, 62, 24, 25, 26, 27, 28, 29, 30, 32, 54, 55, 93, 79, 80, 94, 95, 83, 84, 96, 58, 59, 60, 63, 97, 49, 71, 69, 70, 66, 98])) }, { path: "/postMgmt", name: "PostMgmt", meta: { key: "PostMgmt", title: "\u804C\u52A1\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_jKpTVyfQ_1796289770386(), index_jKpTVyfQ_1796289770386_exports)), __vite__mapDeps([99, 46, 47, 48, 41, 42, 43, 8, 44, 45, 79, 80, 16, 17, 18, 11, 12, 13, 7, 9, 10, 14, 15, 19, 20, 21, 22, 23, 58, 59, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 100, 101, 102, 51, 53, 103])) }, { path: "/teacherMgmt", name: "TeacherMgmt", meta: { key: "TeacherMgmt", title: "\u6559\u5E08\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_CBbaRpFy_1796289770386(), index_CBbaRpFy_1796289770386_exports)), __vite__mapDeps([104, 46, 47, 105, 41, 42, 43, 8, 44, 45, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 66, 67, 68, 90, 91, 48, 92, 1, 49, 71, 69, 70, 106])) }, { path: "/teacherUpdate", name: "TeacherUpdate", meta: { key: "TeacherUpdate", title: "\u6559\u5E08\u7BA1\u7406\u66F4\u65B0", parent: "TeacherMgmt", name: "teacherUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_teacherUpdate_C2q9EaRw_1796289770386(), teacherUpdate_C2q9EaRw_1796289770386_exports)), __vite__mapDeps([107, 41, 42, 43, 8, 44, 45, 76, 77, 108, 20, 17, 21, 79, 80, 16, 18, 109, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 62, 7, 10, 14, 19, 22, 23, 56, 57, 110])) }, { path: "/teacherAuditDetail", name: "TeacherAuditDetail", meta: { key: "TeacherAuditDetail", title: "\u6559\u5E08\u5BA1\u6838\u8BE6\u60C5", parent: "TeacherMgmt", name: "teacherAuditDetail", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_teacherAuditDetail_CsYSeJQQ_1796289770386(), teacherAuditDetail_CsYSeJQQ_1796289770386_exports)), __vite__mapDeps([111, 76, 42, 43, 8, 44, 77, 108, 20, 17, 21, 79, 80, 16, 18, 109, 54, 12, 55, 51, 9, 52, 15, 31, 53, 112])) }, { path: "/operationRoleMgmt", name: "OperationRoleMgmt", meta: { key: "OperationRoleMgmt", title: "\u89D2\u8272\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleMgmt_D9v8oFA6_1796289770386(), operationRoleMgmt_D9v8oFA6_1796289770386_exports)), __vite__mapDeps([113, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 50, 11, 13, 54, 55, 49, 2, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 114])) }, { path: "/operationRoleUpdate", name: "OperationRoleUpdate", meta: { key: "OperationRoleUpdate", title: "\u89D2\u8272\u7BA1\u7406\u66F4\u65B0", parent: "OperationRoleMgmt", name: "operationRoleUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleUpdate_B4HFwUCy_1796289770386(), operationRoleUpdate_B4HFwUCy_1796289770386_exports)), __vite__mapDeps([115, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 54, 55, 56, 57])) }, { path: "/operationRoleDetail", name: "OperationRoleDetail", meta: { key: "OperationRoleDetail", title: "\u89D2\u8272\u7BA1\u7406\u8BE6\u60C5", parent: "OperationRoleMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleDetail_D9wVLFMF_1796289770386(), operationRoleDetail_D9wVLFMF_1796289770386_exports)), __vite__mapDeps([116, 115, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 54, 55, 56, 57])) }, { path: "/operationSetPermission", name: "OperationSetPermission", meta: { key: "OperationSetPermission", title: "\u914D\u7F6E\u6743\u9650", parent: "OperationRoleMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_setPermission_CtRCxlKJ_1796289770386(), setPermission_CtRCxlKJ_1796289770386_exports)), __vite__mapDeps([117, 76, 42, 43, 8, 44, 77, 20, 17, 21, 118, 119, 9, 31, 59, 22, 14, 15, 120, 56, 57, 121])) }, { path: "/personalCenter", name: "PersonalCenter", meta: { key: "PersonalCenter", title: "\u4E2A\u4EBA\u4E2D\u5FC3" }, component: () => ge16(() => Promise.resolve().then(() => (init_personalCenter_CPEdcDEu_1796289770386(), personalCenter_CPEdcDEu_1796289770386_exports)), __vite__mapDeps([122, 46, 47, 41, 42, 43, 8, 44, 45, 51, 9, 12, 52, 15, 31, 53, 11, 13, 56, 57, 50, 123])) }, { path: "/operationUserMgmt", name: "OperationUserMgmt", meta: { key: "OperationUserMgmt", title: "\u7528\u6237\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserMgmt_DqL7XItl_1796289770386(), operationUserMgmt_DqL7XItl_1796289770386_exports)), __vite__mapDeps([124, 41, 42, 43, 8, 44, 45, 66, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 67, 68, 50, 11, 13, 7, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 49, 2, 58, 59, 27, 28, 29, 30, 60, 61, 62, 63, 125])) }, { path: "/operatioUserUpdate", name: "OperationUserUpdate", meta: { key: "OperationUserUpdate", title: "\u7528\u6237\u7BA1\u7406\u66F4\u65B0", parent: "OperationUserMgmt", name: "operationUserUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserUpdate_jsd2fEXf_1796289770386(), operationUserUpdate_jsd2fEXf_1796289770386_exports)), __vite__mapDeps([126, 76, 42, 43, 8, 44, 77, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 7, 10, 14, 16, 18, 19, 20, 21, 22, 23, 54, 55, 56, 57])) }, { path: "/operationUserDetail", name: "OperationUserDetail", meta: { key: "OperationUserDetail", title: "\u7528\u6237\u7BA1\u7406\u8BE6\u60C5", parent: "OperationUserMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserDetail_SLDD2Tq5_1796289770386(), operationUserDetail_SLDD2Tq5_1796289770386_exports)), __vite__mapDeps([127, 126, 76, 42, 43, 8, 44, 77, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 7, 10, 14, 16, 18, 19, 20, 21, 22, 23, 54, 55, 56, 57])) }, { path: "/operationUserReset", name: "OperationUserReset", meta: { key: "OperationUserReset", title: "\u7528\u6237\u7BA1\u7406\u91CD\u7F6E\u5BC6\u7801", parent: "OperationUserMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserReset_BquaD5Ye_1796289770386(), operationUserReset_BquaD5Ye_1796289770386_exports)), __vite__mapDeps([128, 76, 42, 43, 8, 44, 77, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 56, 57])) }, { path: "/weekTeacherMgmt", name: "WeekTeacherMgmt", meta: { key: "WeekTeacherMgmt", title: "\u503C\u5468\u8001\u5E08\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_weekTeacherMgmt_C7m2MdEv_1796289770386(), weekTeacherMgmt_C7m2MdEv_1796289770386_exports)), __vite__mapDeps([129, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 11, 13, 16, 17, 18, 20, 21, 27, 28, 29, 7, 10, 14, 19, 22, 23, 30, 61, 62, 24, 25, 26, 32, 58, 59, 60, 63, 130])) }, { path: "/wechatPushSettings", name: "WechatPushSettings", meta: { key: "WechatPushSettings", title: "\u516C\u4F17\u53F7\u4FE1\u606F\u63A8\u9001\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_wechatPushSettings_Db40Cbiu_1796289770386(), wechatPushSettings_Db40Cbiu_1796289770386_exports)), __vite__mapDeps([131, 46, 47, 48, 25, 10, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 132, 133])) }, { path: "/dailyAttendanceSheet", name: "DailyAttendanceSheet", meta: { key: "DailyAttendanceSheet", title: "\u65E5\u8003\u52E4\u8868" }, component: () => ge16(() => Promise.resolve().then(() => (init_dailyAttendanceSheet_BTOo5N_z_1796289770386(), dailyAttendanceSheet_BTOo5N_z_1796289770386_exports)), __vite__mapDeps([134, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 49, 135, 136, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/attendanceRecord", name: "AttendanceRecord", meta: { key: "AttendanceRecord", title: "\u6253\u5361\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_attendanceRecord_CToFhfeM_1796289770386(), attendanceRecord_CToFhfeM_1796289770386_exports)), __vite__mapDeps([137, 138, 42, 43, 8, 44, 2, 139, 67, 68, 140, 93, 95, 28, 11, 12, 13, 29, 83, 56, 57, 84, 9, 96, 141, 90, 41, 45, 91, 48, 69, 51, 52, 15, 31, 53, 70, 1, 49, 136, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 79, 80, 24, 25, 26, 32])) }, { path: "/classAttendanceStatistics", name: "ClassAttendanceStatistics", meta: { key: "ClassAttendanceStatistics", title: "\u73ED\u7EA7\u8003\u52E4\u7EDF\u8BA1" }, component: () => ge16(() => Promise.resolve().then(() => (init_classAttendanceStatistics_kjG3O3Zx_1796289770386(), classAttendanceStatistics_kjG3O3Zx_1796289770386_exports)), __vite__mapDeps([142, 46, 47, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 49, 136, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/timetableArrangements", name: "TimetableArrangements", meta: { key: "TimetableArrangements", title: "\u73ED\u6B21\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangements_C0JjNA01_1796289770386(), timetableArrangements_C0JjNA01_1796289770386_exports)), __vite__mapDeps([143, 67, 68, 48, 135, 49, 2, 58, 43, 8, 44, 59, 20, 17, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63])) }, { path: "/timetableArrangementsAdd", name: "TimetableArrangementsAdd", meta: { key: "TimetableArrangementsAdd", title: "\u65B0\u589E\u73ED\u6B21", parent: "TimetableArrangements", name: "timetableArrangementsAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangementsAdd_3CLVtKH_1796289770386(), timetableArrangementsAdd_3CLVtKH_1796289770386_exports)), __vite__mapDeps([144, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 54, 55, 61, 17, 62, 25, 10, 14, 16, 18, 19, 26, 7, 20, 21, 22, 23, 56, 57, 145])) }, { path: "/timetableArrangementsRecord", name: "TimetableArrangementsRecord", meta: { key: "TimetableArrangementsRecord", title: "\u4FEE\u6539\u8BB0\u5F55", parent: "TimetableArrangements", name: "timetableArrangementsRecord", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangementsRecord_BMqNoqV1_1796289770386(), timetableArrangementsRecord_BMqNoqV1_1796289770386_exports)), __vite__mapDeps([146, 76, 42, 43, 8, 44, 77, 67, 68, 48, 49, 2, 135, 58, 59, 20, 17, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 56, 57])) }, { path: "/rosterSettings", name: "RosterSettings", meta: { key: "RosterSettings", title: "\u6392\u73ED\u8868\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_rosterSettings_vnYA2cek_1796289770386(), rosterSettings_vnYA2cek_1796289770386_exports)), __vite__mapDeps([147, 67, 68, 48, 1, 2, 148, 149, 150, 151, 82, 83, 56, 57, 84, 85, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 61, 31, 62, 152, 60, 43, 44, 153])) }, { path: "/rosterSettingsAdd", name: "RosterSettingsAdd", meta: { key: "RosterSettingsAdd", title: "\u6392\u73ED\u8868\u8BBE\u7F6E", parent: "RosterSettings", name: "rosterSettingsAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_rosterSettingsAdd_DQg11ZEW_1796289770386(), rosterSettingsAdd_DQg11ZEW_1796289770386_exports)), __vite__mapDeps([154, 41, 42, 43, 8, 44, 45, 76, 77, 1, 2, 49, 155, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 135, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 118, 119, 120, 82, 83, 84, 85, 156, 24, 25, 26, 32, 79, 80, 150, 151])) }, { path: "/schedulingSpecialDates", name: "SchedulingSpecialDates", meta: { key: "SchedulingSpecialDates", title: "\u7279\u6B8A\u65E5\u671F\u6392\u73ED" }, component: () => ge16(() => Promise.resolve().then(() => (init_schedulingSpecialDates_CZ1MUOTL_1796289770386(), schedulingSpecialDates_CZ1MUOTL_1796289770386_exports)), __vite__mapDeps([157, 138, 42, 43, 8, 44, 2, 139, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/schedulingSpecialDatesAdd", name: "SchedulingSpecialDatesAdd", meta: { key: "SchedulingSpecialDatesAdd", title: "\u65B0\u589E\u7279\u6B8A\u65E5\u671F\u6392\u73ED", parent: "SchedulingSpecialDates", name: "schedulingSpecialDatesAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_schedulingSpecialDatesAdd_B1n_vz0N_1796289770386(), schedulingSpecialDatesAdd_B1n_vz0N_1796289770386_exports)), __vite__mapDeps([158, 41, 42, 43, 8, 44, 45, 76, 77, 1, 2, 49, 155, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 135, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 118, 119, 120, 82, 83, 84, 85, 156, 24, 25, 26, 32, 150, 151])) }, { path: "/transportSettings", name: "TransportSettings", meta: { key: "TransportSettings", title: "\u653E\u5B66\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_transportSettings_C44rOsX7_1796289770386(), transportSettings_C44rOsX7_1796289770386_exports)), __vite__mapDeps([159, 46, 47, 150, 151, 56, 57, 51, 9, 12, 52, 15, 31, 53, 61, 8, 17, 62, 25, 10, 11, 13, 14, 16, 18, 19, 26, 132, 20, 21, 7, 22, 23, 160])) }, { path: "/leaveMgmt", name: "LeaveMgmt", meta: { key: "LeaveMgmt", title: "\u8BF7\u5047\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_leaveMgmt_CX4psVmM_1796289770386(), leaveMgmt_CX4psVmM_1796289770386_exports)), __vite__mapDeps([161, 46, 47, 48, 1, 2, 93, 16, 17, 18, 95, 28, 11, 8, 12, 13, 29, 83, 56, 57, 84, 9, 42, 43, 44, 96, 100, 101, 41, 45, 7, 10, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 162])) }, { path: "/dismissalRecord", name: "DismissalRecord", meta: { key: "DismissalRecord", title: "\u653E\u5B66\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_dismissalRecord_DAmCmyhv_1796289770386(), dismissalRecord_DAmCmyhv_1796289770386_exports)), __vite__mapDeps([163, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 2, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32, 148, 149])) }, { path: "/afterSchoolQRCode", name: "AfterSchoolQRCode", meta: { key: "AfterSchoolQRCode", title: "\u653E\u5B66\u4E8C\u7EF4\u7801" }, component: () => ge16(() => Promise.resolve().then(() => (init_afterSchoolQRCode_BlITpUjH_1796289770386(), afterSchoolQRCode_BlITpUjH_1796289770386_exports)), __vite__mapDeps([164, 67, 68, 140, 93, 2, 95, 28, 11, 8, 12, 13, 29, 83, 56, 57, 84, 9, 42, 43, 44, 96, 141, 90, 41, 45, 91, 48, 69, 51, 52, 15, 31, 53, 70, 49, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 79, 80, 33, 34])) }, { path: "/schoolyearManagement", name: "SchoolyearManagement", meta: { key: "SchoolyearManagement", title: "\u5B66\u5E74\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_schoolyear_Management_D_IxgmPe_1796289770386(), schoolyear_Management_D_IxgmPe_1796289770386_exports)), __vite__mapDeps([165, 48, 1, 2, 41, 42, 43, 8, 44, 45, 66, 24, 25, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 150, 151, 58, 59, 60, 61, 62, 52, 63, 166])) }, { path: "/operationLog", name: "OperationLog", meta: { key: "OperationLog", title: "\u64CD\u4F5C\u65E5\u5FD7" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationLog_DI9ySHLK_1796289770386(), operationLog_DI9ySHLK_1796289770386_exports)), __vite__mapDeps([167, 46, 47, 48, 1, 2, 41, 42, 43, 8, 44, 45, 93, 11, 12, 13, 7, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 168])) }, { path: "/commentManagement", name: "CommentManagement", meta: { key: "CommentManagement", title: "\u8BC4\u4EF7\u9879\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_commentManagement_CF0ae_AF_1796289770386(), commentManagement_CF0ae_AF_1796289770386_exports)), __vite__mapDeps([169, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 170, 1, 171, 138, 139, 148, 149, 172, 140, 141, 50, 173, 119, 174, 150, 151, 175, 82, 85, 49, 152, 176])) }, { path: "/commentRecord", name: "CommentRecord", meta: { key: "CommentRecord", title: "\u8BC4\u4EF7\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_commentRecord_D5DJQyIH_1796289770386(), commentRecord_D5DJQyIH_1796289770386_exports)), __vite__mapDeps([177, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 69, 70, 92, 170, 1, 171, 138, 139, 148, 149, 172, 49, 173, 119, 174, 178])) }, { path: "/qualityRecord", name: "QualityRecord", meta: { key: "QualityRecord", title: "\u8BC4\u4EF7\u62A5\u544A" }, component: () => ge16(() => Promise.resolve().then(() => (init_qualityRecord_rQWqyYhV_1796289770386(), qualityRecord_rQWqyYhV_1796289770386_exports)), __vite__mapDeps([179, 90, 41, 42, 43, 8, 44, 45, 91, 66, 67, 68, 48, 50, 49, 2, 1, 170, 56, 57, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 51, 52, 53, 93, 58, 59, 60, 61, 62, 63, 180])) }, { path: "/moralCardManage", name: "MoralCardManage", meta: { key: "MoralCardManage", title: "\u5361\u7247\u7BA1\u7406" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcManage_exports)) }, { path: "/moralCardDetail", name: "MoralCardDetail", meta: { key: "MoralCardDetail", title: "\u5361\u7247\u660E\u7EC6", parent: "MoralCardManage", name: "moralCardDetail" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcDetail_exports)) }, { path: "/moralCardGenerate", name: "MoralCardGenerate", meta: { key: "MoralCardGenerate", title: "\u751F\u5361\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcGenerate_exports)) }, { path: "/moralCardUsage", name: "MoralCardUsage", meta: { key: "MoralCardUsage", title: "\u4F7F\u7528\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcGenerate_exports && zxhMpcUsage_exports)) }, { path: "/moralCardReset", name: "MoralCardReset", meta: { key: "MoralCardReset", title: "\u91CD\u7F6E\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcReset_exports)) }, { path: "/moralCardVoid", name: "MoralCardVoid", meta: { key: "MoralCardVoid", title: "\u4F5C\u5E9F\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcVoid_exports)) }, { path: "/classEvaluationOverview", name: "ClassEvaluationOverview", meta: { key: "ClassEvaluationOverview", title: "\u73ED\u7EA7\u8BC4\u4EF7\u6982\u89C8" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationOverview_DYDVGXg_1796289770386(), classEvaluationOverview_DYDVGXg_1796289770386_exports)), __vite__mapDeps([181, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 48, 69, 70, 92, 170, 1, 3, 49, 150, 151, 71])) }, { path: "/classEvaluationRecord", name: "ClassEvaluationRecord", meta: { key: "ClassEvaluationRecord", title: "\u73ED\u7EA7\u8BC4\u4EF7\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationRecord_DzK_Ee6O_1796289770386(), classEvaluationRecord_DzK_Ee6O_1796289770386_exports)), __vite__mapDeps([182, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 69, 70, 92, 171, 138, 139, 148, 149, 172, 1, 49, 3, 170, 183])) }, { path: "/checkManagement", name: "CheckManagement", meta: { key: "CheckManagement", title: "\u68C0\u67E5\u9879\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_checkManagement_CIlqFpuK_1796289770386(), checkManagement_CIlqFpuK_1796289770386_exports)), __vite__mapDeps([184, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 170, 1, 50, 173, 119, 174, 54, 55, 175, 82, 85, 49, 150, 151, 152, 33, 34, 185])) }, { path: "/classEvaluationSettings", name: "ClassEvaluationSettings", meta: { key: "ClassEvaluationSettings", title: "\u73ED\u7EA7\u8BC4\u4EF7\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationSettings_B1DDaQ1Q_1796289770386(), classEvaluationSettings_B1DDaQ1Q_1796289770386_exports)), __vite__mapDeps([186, 67, 68, 48, 49, 2, 150, 151])) }, { path: "/equipmentMgmt", name: "EquipmentMgmt", meta: { key: "EquipmentMgmt", title: "\u8BBE\u5907\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_equipmentMgmt_CiuiVQss_1796289770386(), equipmentMgmt_CiuiVQss_1796289770386_exports)), __vite__mapDeps([187, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 2, 58, 43, 8, 44, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 188])) }, { path: "/warningConfig", name: "WarningConfig", meta: { key: "WarningConfig", title: "\u9884\u8B66\u914D\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_warningConfig_Bh7YyMUt_1796289770386(), warningConfig_Bh7YyMUt_1796289770386_exports)), __vite__mapDeps([189, 46, 47, 48, 102, 150, 151, 28, 11, 8, 12, 13, 29, 56, 57, 190])) }, { path: "/protectingEdu", name: "ProtectingEdu", meta: { key: "ProtectingEdu", title: "\u63A7\u8F8D\u4FDD\u5B66\u770B\u677F" }, component: () => ge16(() => Promise.resolve().then(() => (init_protectingEdu_CZLRlY0R_1796289770386(), protectingEdu_CZLRlY0R_1796289770386_exports)), __vite__mapDeps([191, 37, 38, 33, 34, 6, 148, 149, 192])) }, { path: "/preventingDropoutWarning", name: "PreventingDropoutWarning", meta: { key: "PreventingDropoutWarning", title: "\u63A7\u8F8D\u4FDD\u5B66\u9884\u8B66" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutWarning_jqReLVwO_1796289770386(), preventingDropoutWarning_jqReLVwO_1796289770386_exports)), __vite__mapDeps([193, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 92, 7, 8, 10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 194, 41, 42, 43, 44, 45, 171, 138, 2, 139, 93, 94, 79, 80, 95, 28, 29, 83, 84, 96, 58, 59, 27, 30, 60, 61, 62, 63, 97, 148, 149, 172, 50, 24, 25, 26, 32, 54, 55, 49, 195, 196])) }, { path: "/preventingDropoutledger", name: "PreventingDropoutledger", meta: { key: "PreventingDropoutledger", title: "\u63A7\u8F8D\u4FDD\u5B66\u53F0\u8D26" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutledger_o5N_Rd0C_1796289770386(), preventingDropoutledger_o5N_Rd0C_1796289770386_exports)), __vite__mapDeps([197, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 194, 171, 138, 2, 139, 93, 94, 79, 80, 95, 28, 11, 13, 29, 83, 84, 96, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 97, 148, 149, 172, 50, 24, 25, 26, 32, 54, 55, 49, 195, 198])) }, { path: "/preventingDropoutCare", name: "PreventingDropoutCare", meta: { key: "PreventingDropoutCare", title: "\u5173\u7231\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutCare_CngwKIz2_1796289770386(), preventingDropoutCare_CngwKIz2_1796289770386_exports)), __vite__mapDeps([199, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 95, 28, 11, 13, 29, 83, 84, 96, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 148, 149, 200])) }] }, { path: "/login", name: "Login", component: () => ge16(() => Promise.resolve().then(() => (init_index_CAPb0Muk_1796289770386(), index_CAPb0Muk_1796289770386_exports)), __vite__mapDeps([201, 1, 2, 50, 11, 8, 12, 13, 51, 9, 52, 15, 31, 53, 20, 17, 21, 202])) }, { path: "/forgotPassword", name: "ForgotPassword", component: () => ge16(() => Promise.resolve().then(() => (init_forgotPassword_CImTbdNa_1796289770386(), forgotPassword_CImTbdNa_1796289770386_exports)), __vite__mapDeps([203, 1, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 8, 13, 42, 43, 44, 204])) }];
       L$ = () => Ye25(void 0, null, function* () {
         const e10 = yield cr4({ url: "/paymentVersion/getSystemVersion/SCHOOL_VERSION", method: "get" }), { code: t7, data: n9 } = e10;
         if (t7 === "00000") {

@@ -344,17 +344,11 @@ function renderMoralPkgPage() {
 
   const cols = ['套餐名称', '产品类别', '点评卡款式', '销售单价', '操作'];
   const list = MC.forceEmpty ? [] : (d.packages || []);
-  const ag = currentAgent();
   const rows = list.map((p, idx) => {
     const st = pkgModelState(p);
     const cat = normCat(st.model?.category || p.category || '德育点评卡');
     const modelLabel = E(normCardText(st.model?.modelName || p.modelName || '未知款式')) + st.badgeHtml;
-    let displayPrice = Number(p.price);
-    if (!Number.isFinite(displayPrice) || p.price === undefined || p.price === '') {
-      const range = (st.model && ag && C.priceRange) ? C.priceRange(st.model, ag) : { min: 0 };
-      displayPrice = Number.isFinite(range.min) ? range.min : 0;
-    }
-    const priceCell = `¥${displayPrice.toFixed(2)}`;
+    const priceCell = '--';
     const ops = editable
       ? `${st.disabled ? `<button type="button" class="lk gray is-perm-disabled" disabled title="失效款式不可编辑">编辑</button>` : `<button type="button" class="lk" data-mc-act="pkgEdit:${idx}">编辑</button>`}<button type="button" class="lk red" data-mc-act="pkgDelete:${idx}">删除</button>`
       : `<span class="tip">只读</span>`;
@@ -460,18 +454,7 @@ function pullPkgModalValues() {
   const p = MC.pkgDraft;
   if (!p || !layer) return;
   const nameEl = layer.querySelector('[data-mc-pkg="name"]');
-  const priceEl = layer.querySelector('[data-mc-pkg="price"]');
   if (nameEl) p.name = nameEl.value;
-  if (priceEl) p.price = priceEl.value;
-}
-
-function agentPkgPriceHint(p) {
-  const model = productById(p.productId);
-  const ag = currentAgent();
-  if (!model || !ag) return '';
-  const range = C.priceRange ? C.priceRange(model, ag) : { min: Number(model.supplyPrice || 0), max: Number(model.maxPrice || 9999.99) };
-  if (!Number.isFinite(range.min)) return '';
-  return `<span class="channel-price-hint" style="display:block;font-size:12px;color:var(--t3);margin-top:6px">渠道价 ¥${range.min.toFixed(2)}　最高销售价 ¥${Number(range.max).toFixed(2)}</span>`;
 }
 
 function openPkgModal(editIndex = null, triggerEl = null) {
@@ -489,13 +472,13 @@ function openPkgModal(editIndex = null, triggerEl = null) {
       category: '',
       modelName: '',
       name: '',
-      price: '',
       _autoName: '',
       preview: null,
       files: { vector: null },
     };
   } else {
     MC.pkgDraft = structuredClone(MC.configDraft.packages[editIndex]);
+    delete MC.pkgDraft.price;
     delete MC.pkgDraft.gradeMode;
     delete MC.pkgDraft.grades;
     MC.pkgDraft._autoName = '';
@@ -504,11 +487,6 @@ function openPkgModal(editIndex = null, triggerEl = null) {
     if (m) {
       MC.pkgDraft.category = normCat(m.category);
       MC.pkgDraft.modelName = normCardText(m.modelName);
-      if (MC.pkgDraft.price === undefined || MC.pkgDraft.price === '') {
-        const ag = currentAgent();
-        const range = (ag && C.priceRange) ? C.priceRange(m, ag) : { min: 0 };
-        MC.pkgDraft.price = Number.isFinite(range.min) ? range.min.toFixed(2) : '';
-      }
     }
     normalizePkgFiles(MC.pkgDraft, sc?.name, MC.pkgDraft.modelName);
   }
@@ -557,7 +535,7 @@ function renderPkgModal() {
   const selectedRow = [
     selectedLabel,
     `<input class="ipt" data-mc-pkg="name" maxlength="30" value="${E(p.name || '')}" placeholder="请输入套餐名称（1～30字）">`,
-    `<div><input class="ipt" data-mc-pkg="price" inputmode="decimal" value="${E(p.price ?? '')}" placeholder="请输入销售单价">${agentPkgPriceHint(p)}</div>`,
+    `<span class="tip">--</span>`,
   ];
 
   const previewImg = p.preview?.url
@@ -664,19 +642,6 @@ function validateSinglePackage(p, ignoreIndex = null) {
   const dup = (MC.configDraft?.packages || []).some((item, idx) => idx !== ignoreIndex && String(item.name || '').trim() === name);
   if (dup) return '套餐名称已存在';
 
-  const rawPrice = String(p.price ?? '').trim();
-  if (rawPrice === '' || !/^\d+(\.\d{1,2})?$/.test(rawPrice)) {
-    return '请输入有效的销售单价（非负数字，最多保留 2 位小数）';
-  }
-  const sale = Number(rawPrice);
-  const range = C.priceRange ? C.priceRange(model, agent) : { min: Number(model.supplyPrice || 0), max: Number(model.maxPrice || 9999.99) };
-  if (Number.isFinite(range.min) && sale < range.min) {
-    return `销售单价（¥${sale.toFixed(2)}）不能低于渠道价（¥${range.min.toFixed(2)}）`;
-  }
-  if (Number.isFinite(range.max) && sale > range.max) {
-    return `销售单价（¥${sale.toFixed(2)}）不能高于最高销售价（¥${range.max.toFixed(2)}）`;
-  }
-
   if (!p.preview?.url) return '请上传产品样式图';
   if (!p.files?.vector?.name) return '请上传制作版式 PDF';
   return '';
@@ -693,7 +658,7 @@ function commitPkgModal(triggerEl = null) {
   const problem = validateSinglePackage(p, MC.pkgIndex);
   if (problem) return error(problem);
   p.name = String(p.name).trim();
-  p.price = Number(p.price || 0).toFixed(2);
+  delete p.price;
   const model = productById(p.productId);
   if (model) {
     p.category = normCat(model.category);

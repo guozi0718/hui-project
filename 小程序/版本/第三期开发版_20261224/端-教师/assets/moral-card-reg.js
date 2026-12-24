@@ -475,6 +475,7 @@
     simExpireMakeupOnSubmit: false,
     simUnbindBeforeSubmit: false,
     simStuChangedBeforeSubmit: false,
+    simArchivedCycle: false,
     includeTeacherGradSample: false,
     cameraAuth: 'granted', // 'granted' | 'denied'
     cameraRecheckPass: true,
@@ -1469,7 +1470,7 @@
             return;
           }
           if (target.recycledPendingReset) {
-            skippedReasons.push(`${target.cardNo}：该卡已回收，待学校清点`);
+            skippedReasons.push(`${target.cardNo}：该卡已在回收清点池中，无需重复回收`);
             return;
           }
           const dimFullText = formatFullDimension(target);
@@ -1583,8 +1584,10 @@
       return;
     }
     logs.forEach(lg => {
-      if ((!specificCardNo || lg.cardNo === specificCardNo) && lg.statusText === '待学校清点重置') {
+      if ((!specificCardNo || lg.cardNo === specificCardNo) && (lg.statusText === '待学校清点重置' || !lg.resetDone)) {
         lg.statusText = '学校已清点重置';
+        lg.resetDone = true;
+        lg.resetStatus = 'RESET_DONE';
       }
     });
     saveCards(cards);
@@ -1809,7 +1812,7 @@
     renderCardReg();
     window.go('sc-cardreg');
     if (fromCardRegFramework) {
-      showToast(`已添加点评卡 ${card.cardNo}（共 ${regState.cardList.length} 张）`);
+      showToast('已添加 1 张点评卡');
     }
   };
 
@@ -1897,11 +1900,10 @@
         + res.succeeded.map(s => `
           <div class="card cr-item-card" style="padding:10px 13px;margin-bottom:8px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-              <b style="font-size:13.5px;color:var(--ink)">${esc(s.cardName)}</b>
-              <span style="color:#0E8F76;font-size:12.5px;font-weight:700">+${esc(s.score)} ★ 已入账</span>
+              <b style="font-size:13.5px;color:var(--ink);font-variant-numeric:tabular-nums">${esc(s.cardNo)}</b>
+              <span style="color:#0E8F76;font-size:13px;font-weight:700">+${esc(s.score)} ★</span>
             </div>
-            <div class="muted" style="margin-top:4px;font-size:12px;font-variant-numeric:tabular-nums">${esc(s.cardNo)}</div>
-            <div class="muted" style="margin-top:2px;font-size:12px;line-height:1.45">${esc(s.dimFullText || (s.rec && s.rec.dimFullText) || '--')} · ${esc(s.itemName)}</div>
+            <div class="muted" style="margin-top:4px;font-size:12px;line-height:1.45">${esc(s.dimFullText || (s.rec && s.rec.dimFullText) || '--')} · ${esc(s.itemName)}</div>
           </div>
         `).join('')
       : '';
@@ -1914,7 +1916,7 @@
               <b style="font-size:13.5px;color:var(--ink)">${esc(f.cardName || '德育点评卡')}</b>
               <span class="chip red plain" style="font-size:11px">未入账</span>
             </div>
-            <div class="muted" style="margin-top:3px;font-size:12px">卡号 ${esc(f.cardNo)}</div>
+            <div class="muted" style="margin-top:3px;font-size:12px;font-variant-numeric:tabular-nums">${esc(f.cardNo)}</div>
             <div class="cr-inline-err">${esc(f.reason)}</div>
           </div>
         `).join('')
@@ -1953,9 +1955,9 @@
     const root = document.getElementById('cardreg-root');
     if (!root) return;
 
-    /* 0. 直达无登记权限（教师无权限/无可点评班级，或强制非本校无权限）统一拦截提示「无权登记本校点评卡」 */
+    /* 0. 直达无登记权限（教师无权限/无可点评班级，或强制非本校无权限）统一拦截提示「暂无访问权限」并隐藏继续扫码按钮 */
     if (!hasCardRegFeaturePerm() || regState.forceNonSchool) {
-      root.innerHTML = renderInvalidLanding('无权登记本校点评卡', '');
+      root.innerHTML = renderInvalidLanding('暂无访问权限', '', { hideRescan: true });
       return;
     }
 
@@ -2098,7 +2100,8 @@
     `;
   }
 
-  function renderInvalidLanding(msg, cardNo) {
+  function renderInvalidLanding(msg, cardNo, opts) {
+    const hideRescan = !!(opts && opts.hideRescan);
     return `
       <div class="cr-empty-wrap">
         <div class="cr-empty-ic">
@@ -2108,8 +2111,8 @@
         </div>
         <div style="font-size:15px;font-weight:700;color:var(--ink);line-height:1.6;max-width:276px;margin:0 auto">${esc(msg)}</div>
         ${cardNo ? `<div style="font-size:13px;color:var(--ink-3);margin-top:8px;font-variant-numeric:tabular-nums">点评卡号：${esc(cardNo)}</div>` : ''}
-        <button type="button" class="btn pri" style="margin-top:22px;padding:11px 38px;border-radius:22px;font-size:14.5px" onclick="cardRegRescan()">继续扫码登记</button>
-        <div style="margin-top:10px"><button type="button" class="btn ghost" style="padding:9px 38px;border-radius:20px;font-size:13.5px" onclick="cardRegBack()">返回</button></div>
+        ${hideRescan ? '' : '<button type="button" class="btn pri" style="margin-top:22px;padding:11px 38px;border-radius:22px;font-size:14.5px" onclick="cardRegRescan()">继续扫码登记</button>'}
+        <div style="margin-top:${hideRescan ? '22px' : '10px'}"><button type="button" class="btn ghost" style="padding:9px 38px;border-radius:20px;font-size:13.5px" onclick="cardRegBack()">返回</button></div>
       </div>
     `;
   }
@@ -2432,18 +2435,37 @@
     wrap.innerHTML = html || '<div style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:32px 0">未找到匹配学生</div>';
   }
 
-  window.cardRegPickStu = function (name, clsKey, clsName, girl, statusFlag, statusLabel, diffDays) {
-    regState.studentName = name;
-    regState.clsKey = clsKey;
-    regState.clsName = clsName;
-    regState.studentGirl = !!girl;
-    regState.studentStatus = Number(statusFlag) || 0;
-    regState.studentStatusLabel = statusLabel || '';
-    regState.studentDiffDays = Number(diffDays) || 0;
-    regState.studentWarning = '';
-    regState.dirty = true;
-    closeHalfSheet();
-    renderCardReg();
+  window.cardRegPickStu = function (name, clsKey, clsName, girl, statusFlag, statusLabel, diffDays, skipConfirm) {
+    const isSwitchingStu = !!regState.studentName && (regState.studentName !== name || regState.clsKey !== clsKey);
+    const applyPick = clearCards => {
+      regState.studentName = name;
+      regState.clsKey = clsKey;
+      regState.clsName = clsName;
+      regState.studentGirl = !!girl;
+      regState.studentStatus = Number(statusFlag) || 0;
+      regState.studentStatusLabel = statusLabel || '';
+      regState.studentDiffDays = Number(diffDays) || 0;
+      regState.studentWarning = '';
+      if (clearCards) {
+        regState.cardList = [];
+        regState.editingTchCardNo = '';
+        regState.appendNotice = '';
+      }
+      regState.dirty = true;
+      closeHalfSheet();
+      renderCardReg();
+    };
+    if (!skipConfirm && regState.cardList.length > 0 && isSwitchingStu) {
+      confirmDialog(
+        '切换点评学生',
+        '确认切换点评学生吗？当前未提交的点评卡将被清空。',
+        () => applyPick(true),
+        '确认切换',
+        '取消'
+      );
+      return;
+    }
+    applyPick(false);
   };
 
   /* ---------- 选择发卡老师半屏（选填：教师端当前登录教师置顶标「本人」，支持一键清空不选记为 --） ---------- */
@@ -2453,7 +2475,6 @@
     openHalfSheet(`
       <div id="cr-tch-sheet">
         <h3>选择发卡老师（选填）</h3>
-        <div class="muted" style="margin:-2px 0 8px">未选择发卡老师时，提交后记录为 --</div>
         <input type="search" class="cr-sheet-search" style="margin:2px 0 10px;background:#F6F8FB" placeholder="搜索在职老师姓名" oninput="cardRegTchFilter(this.value)">
         <div class="cr-pick-list" id="cr-tch-list"></div>
         <button class="btn ghost blk" style="margin-top:12px" onclick="closeSheet()">取消</button>
@@ -2572,15 +2593,21 @@
       regState.simUnbindBeforeSubmit = false;
       if (ROLE === 'parent') {
         const unboundList = loadUnboundKids();
-        unboundList.push(regState.studentName);
-        saveUnboundKids(unboundList);
+        if (regState.studentName && !unboundList.includes(regState.studentName)) {
+          unboundList.push(regState.studentName);
+          saveUnboundKids(unboundList);
+        }
       }
       regState.studentName = '';
       regState.clsName = '';
       regState.clsKey = '';
-      regState.studentWarning = '请重新选择学生';
+      regState.studentStatus = 0;
+      regState.studentStatusLabel = '';
+      regState.studentDiffDays = 0;
+      const unbindMsg = ROLE === 'parent' ? '您与该学生的绑定关系已失效，无法登记' : '请重新选择学生';
+      regState.studentWarning = unbindMsg;
       renderCardReg();
-      showToast('请重新选择学生');
+      showToast(unbindMsg);
       return;
     }
 
@@ -2602,9 +2629,12 @@
         regState.studentName = '';
         regState.clsName = '';
         regState.clsKey = '';
-        regState.studentWarning = '请重新选择学生';
+        regState.studentStatus = 0;
+        regState.studentStatusLabel = '';
+        regState.studentDiffDays = 0;
+        regState.studentWarning = '您与该学生的绑定关系已失效，无法登记';
         renderCardReg();
-        showToast('请重新选择学生');
+        showToast('您与该学生的绑定关系已失效，无法登记');
         return;
       }
       if (hitKid.expiredMakeup) {
@@ -2993,6 +3023,10 @@
         const cardEl = typeof tedCard !== 'undefined' ? tedCard : null;
         const targetId = (cardEl && cardEl.dataset) ? cardEl.dataset.cardEvId : '';
         const rec = targetId ? loadCardEvals().find(x => x.id === targetId) : null;
+        if (regState.simArchivedCycle || (rec && rec.archivedCycle)) {
+          showToast('已归档周期的评价记录不支持撤销');
+          return;
+        }
         if (regState.simScoreLedgerMismatch || (rec && rec.ledgerScoreMismatch)) {
           regState.simScoreLedgerMismatch = false;
           showToast('点评与积分记录不一致，请核对');
@@ -3016,8 +3050,12 @@
       window.tevDelConfirm = function () {
         const cardEl = typeof tedCard !== 'undefined' ? tedCard : null;
         const evId = cardEl && cardEl.dataset ? cardEl.dataset.cardEvId : '';
+        const rec = evId ? loadCardEvals().find(x => x.id === evId) : null;
+        if (regState.simArchivedCycle || (rec && rec.archivedCycle)) {
+          showToast('已归档周期的评价记录不支持撤销');
+          return;
+        }
         if (evId) {
-          const rec = loadCardEvals().find(x => x.id === evId);
           if (rec && rec.revoked) {
             closeHalfSheet();
             cardEl.remove();
@@ -3042,6 +3080,10 @@
       window.tedRemoveCard = function () {
         const cardEl = typeof tedCard !== 'undefined' ? tedCard : null;
         const targetId = (cardEl && cardEl.dataset) ? cardEl.dataset.cardEvId : '';
+        if (regState.simArchivedCycle) {
+          showToast('已归档周期的评价记录不支持撤销');
+          return;
+        }
         if (regState.simDeletePermRevoked) {
           const okBtn = document.querySelector('#sheet-body .btn.red');
           if (okBtn) { okBtn.disabled = true; okBtn.style.opacity = '0.45'; okBtn.style.pointerEvents = 'none'; }
@@ -3058,6 +3100,10 @@
         }
         const evals = loadCardEvals();
         const rec = evals.find(x => x.id === targetId);
+        if (rec && rec.archivedCycle) {
+          showToast('已归档周期的评价记录不支持撤销');
+          return;
+        }
         if (rec && rec.ledgerScoreMismatch) {
           showToast('点评与积分记录不一致，请核对');
           return;
@@ -3680,8 +3726,21 @@
       window.go('sc-home');
       ensureCameraAuthorized('sc-home', () => window.go('sc-scan'));
     } else {
-      window.go('sc-eval');
-      window.startCardRegScan('sc-eval', true);
+      window.go('sc-cardreg');
+      renderCardReg();
+      ensureCameraAuthorized('sc-cardreg', () => {
+        recycleScanMode = false;
+        hideRecycleScanTray();
+        cardScanMode = true;
+        cardScanAppend = true;
+        cardScanReturn = 'sc-cardreg';
+        syncScanDemoByMode('cardreg');
+        if (ROLE === 'parent' && typeof window.scanOpen === 'function') {
+          window.scanOpen('sc-cardreg', null);
+        } else {
+          window.go('sc-scan');
+        }
+      });
     }
   };
 
@@ -3699,12 +3758,15 @@
       if (typeof closeDemo === 'function') closeDemo();
       renderCardReg();
       window.go('sc-cardreg');
-      showToast('已模拟直达无权登记页：拦截提示「无权登记本校点评卡」');
+      showToast('已模拟直达无权登记页：拦截提示「暂无访问权限」');
       return;
     } else {
       regState.simNoRegPerm = false;
       regState.simNoScopedClass = false;
       regState.simNoRecyclePerm = false;
+      regState.simDeletePermRevoked = false;
+      regState.simScoreLedgerMismatch = false;
+      regState.simArchivedCycle = false;
     }
     syncFeaturePermButtons();
     if (typeof closeDemo === 'function') closeDemo();
@@ -3774,11 +3836,11 @@
       if (tbh) tbh.changeDate = '2026-06-06';
       if (ROLE === 'parent') {
         saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓晴'));
-        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30);
+        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30, true);
         showToast('已切换林晓晴至毕业第 30 天（23:59:59 内补登期有效）：提交后归入原班级快照，不计入在读排行');
       } else {
         regState.includeTeacherGradSample = true;
-        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30);
+        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30, true);
         showToast('已切换林晓晴至毕业第 30 天（23:59:59 内补登期有效）：提交后标补登归档，不计入在读排行');
       }
       return;
@@ -3812,9 +3874,9 @@
     if (mode === 'expire-on-submit') {
       if (ROLE === 'parent') {
         saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓晴'));
-        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30);
+        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30, true);
       } else {
-        window.cardRegPickStu('陈思远', 'c32', '3年级-2班', 0, 2, '已离校（补登期）', 30);
+        window.cardRegPickStu('陈思远', 'c32', '3年级-2班', 0, 2, '已离校（补登期）', 30, true);
       }
       regState.simExpireMakeupOnSubmit = true;
       showToast('已模拟：所选补登学生提交瞬间恰跨过第 30 天宽限期，点击「提交登记」将二次复核拦截');
@@ -3963,6 +4025,7 @@
   window.cardRegScoreMismatchDemo = function () {
     regState.simScoreLedgerMismatch = true;
     regState.simDeletePermRevoked = false;
+    regState.simArchivedCycle = false;
     if (typeof closeDemo === 'function') closeDemo();
     window.go('sc-eval');
     showToast('已预挂载「点评与积分记录不一致」：请点击任意一条点评记录的「删除 → 确认」触发拦截');
@@ -3971,9 +4034,108 @@
   window.cardRegDeletePermRevokeDemo = function () {
     regState.simDeletePermRevoked = true;
     regState.simScoreLedgerMismatch = false;
+    regState.simArchivedCycle = false;
     if (typeof closeDemo === 'function') closeDemo();
     window.go('sc-eval');
     showToast('已预挂载「提交瞬间删除权限收回」：请点击任意点评记录的「删除 → 确认」验证按钮置灰拦截');
+  };
+
+  window.cardRegArchivedCycleDemo = function () {
+    regState.simArchivedCycle = true;
+    regState.simScoreLedgerMismatch = false;
+    regState.simDeletePermRevoked = false;
+    if (typeof closeDemo === 'function') closeDemo();
+    window.go('sc-eval');
+    showToast('已预挂载「已归档清零周期」只读锁定：请点击任意点评记录的「删除」触发拦截');
+  };
+
+  window.cardRegMax20Demo = function () {
+    regState.simNoRegPerm = false;
+    regState.simNoScopedClass = false;
+    regState.forceNonSchool = false;
+    regState.metaSim = '';
+    const cards = loadCards();
+    const demoNos = [];
+    for (let i = 1; i <= 20; i++) {
+      const no = 'DP26121010019000' + String(i).padStart(2, '0');
+      demoNos.push(no);
+      let c = cards.find(x => x.cardNo === no);
+      if (!c) {
+        c = {
+          cardNo: no,
+          cardName: '德育点评卡',
+          cardType: '二维码点评卡',
+          schoolId: resolveCanonicalSchoolId(DEFAULT_SCHOOL),
+          school: DEFAULT_SCHOOL,
+          dimKey: 'de',
+          dimName: '德育',
+          secondDimName: '文明礼仪与行为规范',
+          fixedItem: '礼貌待人',
+          score: 2,
+          status: 'unused',
+          cycleCount: 1,
+          recycledPendingReset: false,
+          secToken: 'SEC-DEMO20-' + String(i).padStart(2, '0')
+        };
+        cards.push(c);
+      } else {
+        c.status = 'unused';
+        c.recycledPendingReset = false;
+        delete c.usedInfo;
+      }
+    }
+    const card21 = cards.find(x => x.cardNo === 'DP2612101001100029');
+    if (card21) {
+      card21.status = 'unused';
+      card21.recycledPendingReset = false;
+      delete card21.usedInfo;
+    }
+    saveCards(cards);
+    clearUncommittedDraft(false);
+    regState.from = 'sc-eval';
+    regState.listSchool = DEFAULT_SCHOOL;
+    regState.studentName = '林晓乐';
+    regState.clsKey = 'c32';
+    regState.clsName = '3年级-2班';
+    regState.studentGirl = false;
+    regState.cardList = demoNos.map(no => ({ cardNo: no, scannedCycle: 1, teacherName: '', inlineError: '' }));
+    if (typeof closeDemo === 'function') closeDemo();
+    renderCardReg();
+    window.go('sc-cardreg');
+    window.scanMoralCard('DP2612101001100029', { from: 'sc-cardreg', append: true });
+  };
+
+  window.cardRegParentUnbindOnSubmitDemo = function () {
+    if (ROLE !== 'parent') return;
+    regState.simNoRegPerm = false;
+    regState.forceNonSchool = false;
+    saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓乐'));
+    if (!regState.cardList.length) {
+      const cards = loadCards();
+      const c = cards.find(x => x.cardNo === 'DP2612101001100029');
+      if (c) {
+        c.status = 'unused';
+        c.recycledPendingReset = false;
+        delete c.usedInfo;
+        saveCards(cards);
+      }
+      regState.cardList = [{ cardNo: 'DP2612101001100029', scannedCycle: (c && c.cycleCount) || 1, teacherName: '', inlineError: '' }];
+    }
+    regState.submitResult = null;
+    regState.landingError = '';
+    regState.studentName = '林晓乐';
+    regState.clsKey = 'c32';
+    regState.clsName = '3年级-2班';
+    regState.studentGirl = false;
+    regState.studentStatus = 0;
+    regState.studentStatusLabel = '';
+    regState.studentDiffDays = 0;
+    regState.studentWarning = '';
+    regState.simUnbindBeforeSubmit = true;
+    if (typeof closeDemo === 'function') closeDemo();
+    renderCardReg();
+    window.go('sc-cardreg');
+    showToast('已预挂载「提交前解绑」：请点击「提交登记」验证绑定关系失效拦截');
   };
 
   /* 9. 教师撤回点评（含已重置开启新轮次后的旧轮次撤回隔离）& 家长消息撤回态（保持绑定有效）演示 */
@@ -4215,6 +4377,9 @@
     regState.simExpireMakeupOnSubmit = false;
     regState.simUnbindBeforeSubmit = false;
     regState.simStuChangedBeforeSubmit = false;
+    regState.simDeletePermRevoked = false;
+    regState.simScoreLedgerMismatch = false;
+    regState.simArchivedCycle = false;
     regState.includeTeacherGradSample = false;
     regState.cameraAuth = 'granted';
     regState.cameraRecheckPass = true;
@@ -4281,11 +4446,11 @@
       ['正常扫入 · 已作废点评卡回收（三态可回收 DP2612051001100307，回收后保持已作废）', "scanCardIntoRecycleQueue('DP2612051001100307')"],
       ['正常扫入 · 关联表扬项已删卡回收（DP2612101001100036，照常可回收清点）', "scanCardIntoRecycleQueue('DP2612101001100036')"],
       ['一键连扫三态 · 批量扫入已使用+待使用+已作废 3 张卡一起回收', 'scanMultiCardsIntoRecycleDemo()'],
-      ['回收拦截 · 重复回收待清点未重置卡（「该卡已回收，待学校清点」DP2612101001100035）', "scanCardIntoRecycleQueue('DP2612101001100035')"],
+      ['回收拦截 · 重复回收待清点未重置卡（「该卡已在回收清点池中，无需重复回收」DP2612101001100035）', "scanCardIntoRecycleQueue('DP2612101001100035')"],
       ['回收拦截 · 非点评卡二维码（「请扫描点评卡二维码」）', "scanCardIntoRecycleQueue('',{otherQr:true})"],
       ['回收拦截 · 二维码防伪校验未通过', "scanCardIntoRecycleQueue('DP2612101001100029',{forged:true})"],
       ['回收拦截 · 尚未制作完成卡（「该点评卡暂不可用」DP2612141001100399）', "scanCardIntoRecycleQueue('DP2612141001100399')"],
-      ['回收拦截 · 非本校点评卡（「请扫描本校点评卡」DP2612109009100088）', "scanCardIntoRecycleQueue('DP2612109009100088')"]
+      ['回收拦截 · 非本校点评卡（「非本校点评卡，无法回收」DP2612109009100088）', "scanCardIntoRecycleQueue('DP2612109009100088')"]
     ];
   }
 
@@ -4301,19 +4466,19 @@
     if (mode === 'cardreg') {
       demoInfo['sc-scan'] = {
         t: '扫一扫（德育点评卡登记 · v0.5）',
-        d: '【8 类严格扫码核验顺序与双身份隔离】\n核验顺序：① 非点评卡二维码（留在相机短提示「请扫描点评卡二维码」，原清单不变）→ ② 防伪凭证核验（优先于业务状态与学校核验，失败进入结果页「二维码防伪校验未通过」）→ ③ 尚未制作完成（「该点评卡暂不可用」）→ ④ 发卡学校与单一身份核验（教师端仅核本校在职教师及登记权限，家长端仅核本校已正式绑定孩子，无权统一提示「无权登记本校点评卡」，绝不跨身份自动跳转）→ ⑤ 已使用（「该点评卡已登记使用」，家长端仅本人仍有效绑定且未撤回才展示详情，他人孩子/已解绑/已撤回严格脱敏）→ ⑥ 已作废（「该点评卡已作废」）→ ⑦ 关联维度或指定项已删（「关联评价内容已删除」）→ ⑧ 待使用（含教师已回收待清点未重置的待使用卡）正常带入待登记清单。',
+        d: '【8 类严格扫码核验顺序与双身份隔离】\n核验顺序：① 非点评卡二维码（留在相机短提示「请扫描点评卡二维码」，原清单不变）→ ② 防伪凭证核验（优先于业务状态与学校核验，失败进入结果页「二维码防伪校验未通过」）→ ③ 尚未制作完成（「该点评卡暂不可用」）→ ④ 发卡学校与单一身份核验（教师端仅核本校在职教师及登记权限，家长端仅核本校已正式绑定孩子，无权统一提示「无权登记本校点评卡」，绝不跨身份自动跳转）→ ⑤ 已使用（「该点评卡已登记使用」，家长端仅本人仍有效绑定且未撤回才展示详情，他人孩子/已解绑/已撤回严格脱敏）→ ⑥ 已作废（「该点评卡已作废」）→ ⑦ 关联维度或指定项已删（「关联的指标维度/点评项已删除」）→ ⑧ 待使用（含教师已回收待清点未重置的待使用卡）正常带入待登记清单。',
         a: getCardRegScanActions()
       };
     } else if (mode === 'recycle') {
       demoInfo['sc-scan'] = {
         t: '扫一扫（点评卡回收 · 三态可回收）',
-        d: '【三态全兼容扫码回收】\n本校已交付的「待使用」「已使用」「已作废」三态实体点评卡（含关联评价项已删除的卡）均可正常扫入待回收清单。仅拦截：非点评卡二维码、防伪校验未通过、暂不可用（未制作完成）、外校卡、本批重复扫入、以及已处于待清点队列尚未被学校重置的重复回收（提示「该卡已回收，待学校清点」）。',
+        d: '【三态全兼容扫码回收】\n本校已交付的「待使用」「已使用」「已作废」三态实体点评卡（含关联评价项已删除的卡）均可正常扫入待回收清单。仅拦截：非点评卡二维码、防伪校验未通过、暂不可用（未制作完成）、外校卡（「非本校点评卡，无法回收」）、本批重复扫入、以及已处于待清点队列尚未被学校重置的重复回收（提示「该卡已在回收清点池中，无需重复回收」）。',
         a: getCardRecycleScanActions()
       };
     } else {
       const dualCard = ROLE === 'teacher' ? 'DP2612101007100018' : 'DP2612101008100012';
       const homeCardEntry = [
-        ['【点评卡 v0.5】扫到本校待登记德育点评卡（DP2612101001100029，直达登记不改写引导知悉记录）', "scanMoralCard('DP2612101001100029',{from:'sc-home'})"],
+        ['【点评卡 v0.5】扫到本校待登记德育点评卡（DP2612101001100029，直达登记框架页）', "scanMoralCard('DP2612101001100029',{from:'sc-home'})"],
         ['【点评卡 v0.5】双身份严格隔离（扫另一身份学校卡 → 不自动切身份，提示「无权登记本校点评卡」）', `scanMoralCard('${dualCard}',{from:'sc-home'})`],
         ['【点评卡 v0.5】相机未授权（点「去设置」复查通过自动进扫码）', "cardRegCameraDeniedDemo(true,'sc-home')"],
         ['【点评卡 v0.5】相机未授权（复查仍未开启/点「返回」回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],
@@ -4338,17 +4503,19 @@
     const roleBatchExtras = ROLE === 'teacher'
       ? [
           ['预填 3 张多卡待提交清单（不自动提交）', "cardRegBatchScenarioDemo('load3')"],
+          ['连扫超 20 张上限拦截（已扫 20 张再扫第 21 张提示先提交）', 'cardRegMax20Demo()'],
           ['预挂载冲突 · 家长抢先登记其中 1 张（点「提交登记」核验部分成功 + 立即回收仅带成功卡）', "cardRegBatchScenarioDemo('partial-conflict')"],
           ['预挂载冲突 · 发卡老师提交瞬间离职（点「提交登记」核验单卡暂停、其余入账）', "cardRegBatchScenarioDemo('teacher-resigned')"],
           ['毕业/离校第 30 天（23:59:59 内补登期有效，林晓晴归档原班不入在读排行）', "cardRegMakeupPeriodDemo('day30')"],
           ['毕业/离校第 31 天（00:00:00 起超期锁定，林晓晴整行置灰拦截）', "cardRegMakeupPeriodDemo('day31')"],
           ['提交瞬间 · 所选补登学生恰跨过 30 天宽限期拦截', "cardRegMakeupPeriodDemo('expire-on-submit')"],
           ['无登记权限 · 素质评价入口按钮置灰 + 点击轻提示', "cardRegTogglePermDemo('no-perm')"],
-          ['无登记权限 · 直达登记页拦截提示「无权登记本校点评卡」', "cardRegTogglePermDemo('direct-intercept')"],
+          ['无登记权限 · 直达登记页拦截提示「暂无访问权限」', "cardRegTogglePermDemo('direct-intercept')"],
           ['无可点评班级 · 职务管辖 0 个班置灰与拦截', "cardRegTogglePermDemo('no-class')"],
           ['恢复正常登记/回收/删除权限', "cardRegTogglePermDemo('restore')"],
           ['模拟兼任「2年级组长」职务范围并集（6 个班）', 'cardRegDutyScopeDemo(true)'],
           ['恢复默认职务范围（3 个班）', 'cardRegDutyScopeDemo(false)'],
+          ['预挂载删除拦截 · 已归档清零周期（点「删除」拦截提示不支持撤销）', 'cardRegArchivedCycleDemo()'],
           ['预挂载删除拦截 · 点评与积分记录不一致（点「删除→确认」拦截）', 'cardRegScoreMismatchDemo()'],
           ['预挂载删除拦截 · 删除确认瞬间权限收回（点「删除→确认」置灰）', 'cardRegDeletePermRevokeDemo()'],
           ['撤回点评卡记录（软撤回扣分，实体卡状态不变，家长端消息变已撤回）', 'cardRegRevokeLatestDemo()'],
@@ -4356,6 +4523,8 @@
         ]
       : [
           ['预填 3 张多卡待提交清单（不自动提交）', "cardRegBatchScenarioDemo('load3')"],
+          ['连扫超 20 张上限拦截（已扫 20 张再扫第 21 张提示先提交）', 'cardRegMax20Demo()'],
+          ['预挂载冲突 · 家长端提交前解绑（点「提交登记」拦截提示绑定关系已失效）', 'cardRegParentUnbindOnSubmitDemo()'],
           ['预挂载冲突 · 他人抢先登记其中 1 张（点「提交登记」核验部分成功）', "cardRegBatchScenarioDemo('partial-conflict')"],
           ['预挂载冲突 · 发卡老师提交瞬间离职（点「提交登记」核验单卡暂停）', "cardRegBatchScenarioDemo('teacher-resigned')"],
           ['毕业/离校第 30 天（23:59:59 内补登期有效，林晓晴归档原班不入在读排行）', "cardRegMakeupPeriodDemo('day30')"],
@@ -4368,15 +4537,13 @@
 
     demoInfo['sc-cardreg'] = {
       t: '德育点评卡登记（v0.5 定稿）',
-      d: '【双入口、首次引导与相机授权】\n01 首页「扫一扫」直达相机，不弹首次引导且不改写引导知悉记录；02 素质评价「点评卡登记」按「登录账号 + 当前身份」独立记录首次半屏引导（点取消不记已知悉，点开始扫码写入已知悉）。相机未授权时弹窗提示「请允许使用相机后扫码」，提供「去设置」（复查通过自动进扫码）与「返回」（退回原入口页）。\n【双身份严格隔离与 8 类核验顺序】\n彻底取消跨端自动切换身份！教师端仅核验本校在职教师及登记权限，家长端仅核验本校已正式绑定孩子，无权统一提示「无权登记本校点评卡」；换号或切换身份清空未提交清单。扫码严格按 ①非点评卡码 → ②防伪签名校验 → ③暂不可用 → ④学校与单一身份权限 → ⑤已登记使用（家长端仅本人仍绑定且未撤回才展示详情，他人孩子/已解绑/已撤回严格隐私脱敏）→ ⑥已作废 → ⑦关联评价内容已删 → ⑧待使用（含回收未重置待使用卡正常放行）顺序执行。\n【30 天补登宽限期与统计隔离】\n毕业或离校 30 个自然日内标注「已毕业（补登期）/ 已离校（补登期）」允许补登，积分锁定归入原学年班级快照与个人报告，严禁计入新学年在读班级实时排行；超过 30 天整行置灰不可选。\n【二级维度通用表扬项、选填发卡老师、多卡部分成功与立即回收】\n通用卡自动只读所属二级维度预设通用表扬项（未配置时行内标红「当前维度未配置通用表扬项」不可计分）；发卡老师选填（教师端本人置顶，未选记为 --）。支持多卡连扫批量提交与逐卡原子结算（发卡老师刚离职仅暂停该单卡，其余有效卡照常入账）；教师端结果页专属提供「立即回收」，严格仅将本次成功入账的卡片带入回收确认。',
+      d: '【双入口与相机授权】\n01 首页「扫一扫」直达相机，02 素质评价「点评卡登记」直达统一登记框架页（支持先选学生再扫码或先扫码后选学生，有未提交卡片时改选其他学生弹清空确认）。相机未授权时弹窗提示「请允许使用相机后扫码」，提供「去设置」（复查通过自动进扫码）与「返回」（退回原入口页）。\n【双身份严格隔离与 8 类核验顺序】\n彻底取消跨端自动切换身份！教师端仅核验本校在职教师及登记权限，家长端仅核验本校已正式绑定孩子，无权统一提示「无权登记本校点评卡」；直达无登记权限页拦截提示「暂无访问权限」。扫码严格按 ①非点评卡码 → ②防伪签名校验 → ③暂不可用 → ④学校与单一身份权限 → ⑤已登记使用（家长端仅本人仍绑定且未撤回才展示详情，他人孩子/已解绑/已撤回严格隐私脱敏）→ ⑥已作废 → ⑦关联的指标维度/点评项已删除 → ⑧待使用（含回收未重置待使用卡正常放行）顺序执行。\n【30 天补登宽限期与统计隔离】\n毕业或离校 30 个自然日内标注「已毕业（补登期）/ 已离校（补登期）」允许补登，积分锁定归入原学年班级快照与个人报告，严禁计入新学年在读班级实时排行；超过 30 天整行置灰不可选。\n【二级维度通用表扬项、选填发卡老师、多卡部分成功与立即回收】\n通用卡优先采用所属二级维度预设通用表扬项（未配置时展示「--」且照常按卡面分值计分）；发卡老师选填（教师端本人置顶）。支持单次最多 20 张连扫批量提交与逐卡原子结算（发卡老师刚离职仅暂停该单卡，其余有效卡照常入账）；教师端结果页专属提供「立即回收」，严格仅将本次成功入账的卡片带入回收确认。',
       a: cardRegActions.concat(roleBatchExtras, [
         ['相机未授权 · 点「去设置」复查通过自动进入扫码页', "cardRegCameraDeniedDemo(true,'sc-eval')"],
         ['相机未授权 · 复查仍未开启或点「返回」退回原入口页', "cardRegCameraDeniedDemo(false,'sc-eval')"],
         ['换号隔离 · 切换登录账号清空未提交清单与暂存卡', 'cardRegSwitchAccountDemo()'],
         ['更名兼容 · 维度或表扬项改名（ID不变，按最新名称展示）', "cardRegMetaSimDemo('renamed')"],
         ['恢复正常评价配置与在职老师状态', "cardRegMetaSimDemo('')"],
-        ['重置「首次使用引导」知悉状态', 'resetCardRegScanGuideDemo()'],
-        ['标记「已看过首次引导」', 'markCardRegScanGuideSeenDemo()'],
         ['重置全部德育点评卡 v0.5 演示数据', 'cardRegResetCardsDemo()'],
         ['前往素质评价查看点评明细', "go('sc-eval')"]
       ])
@@ -4385,15 +4552,15 @@
     if (ROLE === 'teacher') {
       demoInfo['sc-cardrecycle'] = {
         t: '点评卡回收（v0.5 三态可回收）',
-        d: '【三态全兼容回收与禁止篡改原卡状态】\n本校已交付的「待使用」「已使用」「已作废」三态实体卡（含关联评价内容已删除的卡）全部允许扫码加入回收清单！仅拦截：非点评卡码、防伪失败、暂不可用（未制作完成）、外校卡、本批重复扫入、以及已处于待清点队列尚未被学校端重置的重复回收。\n【待学校清点重置机制】\n点击确认回收仅标记该卡进入「待学校清点重置」队列并写入回收记录，严禁篡改原卡状态、严禁清空学生已得积分或历史使用记录、严禁在小程序端自增轮次！处于「已回收待清点但学校尚未重置」的待使用卡，仍允许完成本轮最后一次扫码登记；待学校管理后台执行清点重置（cycle+1）后方可恢复待使用开启下一轮。',
+        d: '【三态全兼容回收与禁止篡改原卡状态】\n本校已交付的「待使用」「已使用」「已作废」三态实体卡（含关联的指标维度/点评项已删除的卡）全部允许扫码加入回收清单！仅拦截：非点评卡码、防伪失败、暂不可用（未制作完成）、外校卡（「非本校点评卡，无法回收」）、本批重复扫入、以及已处于待清点队列尚未被学校端重置的重复回收（「该卡已在回收清点池中，无需重复回收」）。\n【待学校清点重置机制】\n点击确认回收仅标记该卡进入「待学校清点重置」队列并写入回收记录，严禁篡改原卡状态、严禁清空学生已得积分或历史使用记录、严禁在小程序端自增轮次！处于「已回收待清点但学校尚未重置」的待使用卡，仍允许完成本轮最后一次扫码登记；待学校管理后台执行清点重置（cycle+1）后方可恢复待使用开启下一轮。',
         a: [
           ['正常扫入 · 已使用点评卡回收（DP2612051001100351，保持已使用状态不变）', "scanCardForRecycle('DP2612051001100351')"],
           ['正常扫入 · 待使用点评卡回收（DP2612101001100029，保持待使用本轮仍可登记）', "scanCardForRecycle('DP2612101001100029')"],
           ['正常扫入 · 已作废点评卡回收（三态可回收 DP2612051001100307，保持已作废状态）', "scanCardForRecycle('DP2612051001100307')"],
           ['多张批量回收 · 一键连扫已使用+待使用+已作废 3 张卡', 'scanMultiCardsIntoRecycleDemo()'],
-          ['回收拦截 · 重复回收待清点未重置卡（「该卡已回收，待学校清点」DP2612101001100035）', "scanCardForRecycle('DP2612101001100035')"],
+          ['回收拦截 · 重复回收待清点未重置卡（「该卡已在回收清点池中，无需重复回收」DP2612101001100035）', "scanCardForRecycle('DP2612101001100035')"],
           ['回收拦截 · 尚未制作完成卡（「该点评卡暂不可用」DP2612141001100399）', "scanCardForRecycle('DP2612141001100399')"],
-          ['回收拦截 · 非本校点评卡（「请扫描本校点评卡」DP2612109009100088）', "scanCardForRecycle('DP2612109009100088')"],
+          ['回收拦截 · 非本校点评卡（「非本校点评卡，无法回收」DP2612109009100088）', "scanCardForRecycle('DP2612109009100088')"],
           ['模拟学校管理后台 · 完成清点重置（cycle+1，恢复待使用开启新一轮）', 'simulateSchoolResetRecycledCardsDemo()'],
           ['切换预览 · 回收记录空态 / 恢复列表', 'cardRecycleEmptyToggle()'],
           ['重置全部德育点评卡 v0.5 演示数据', 'cardRegResetCardsDemo()']
@@ -4417,18 +4584,19 @@
     /* 素质评价 02 演示说明增补 v0.5 全链路快捷入口 */
     if (demoInfo['sc-eval'] && Array.isArray(demoInfo['sc-eval'].a)) {
       const evalAct = [
-        ['【点评卡 v0.5】点击「点评卡登记」（首次弹半屏引导，按账号+身份独立记录）', "startCardRegScan('sc-eval')"],
-        ['【点评卡 v0.5】重置首次扫码引导知悉状态', 'resetCardRegScanGuideDemo()'],
-        ['【点评卡 v0.5】相机未授权引导弹窗（去设置复查/返回素质评价）', "cardRegCameraDeniedDemo(true,'sc-eval')"],
+        ['【点评卡 v0.5】打开「点评卡登记」（统一登记框架页，支持连扫录入）', "startCardRegScan('sc-eval')"],
+        ['【点评卡 v0.5】相机未授权引导弹窗（去设置复查/返回登记页）', "cardRegCameraDeniedDemo(true,'sc-eval')"],
+        ['【点评卡 v0.5】连扫超 20 张上限拦截', 'cardRegMax20Demo()'],
         ['【点评卡 v0.5】多卡批量清单 + 并发冲突部分成功' + (ROLE === 'teacher' ? ' + 立即回收仅带成功卡' : ''), "cardRegBatchScenarioDemo('partial-conflict')"],
         ['【点评卡 v0.5】毕业/离校 ≤30天补登期可登记（不计入在读排行）', "cardRegMakeupPeriodDemo('within30')"],
         ['【点评卡 v0.5】毕业/离校 >30天置灰不可选拦截', "cardRegMakeupPeriodDemo('over30')"]
       ];
       if (ROLE === 'teacher') {
         evalAct.push(
-          ['【点评卡 v0.5】无点评卡登记权限（入口置灰 + 直达拦截「无权登记本校点评卡」）', "cardRegTogglePermDemo('no-perm')"],
+          ['【点评卡 v0.5】无点评卡登记权限（入口置灰 + 直达拦截「暂无访问权限」）', "cardRegTogglePermDemo('no-perm')"],
           ['【点评卡 v0.5】恢复正常登记权限', "cardRegTogglePermDemo('restore')"],
           ['【点评卡 v0.5】打开「点评卡回收」（三态可回收 + 双向同步清点状态）', 'openCardRecycle()'],
+          ['【点评卡 v0.5】模拟已归档清零周期（删除点评拦截）', 'cardRegArchivedCycleDemo()'],
           ['【点评卡 v0.5】预挂载「点评与积分记录不一致」（点删除触发拦截）', 'cardRegScoreMismatchDemo()'],
           ['【点评卡 v0.5】预挂载「删除权限收回」（点删除确认置灰）', 'cardRegDeletePermRevokeDemo()'],
           ['【点评卡 v0.5】撤回点评卡记录（软撤回扣分，实体卡状态不变）', 'cardRegRevokeLatestDemo()'],
@@ -4436,6 +4604,7 @@
         );
       } else {
         evalAct.push(
+          ['【点评卡 v0.5】家长端提交前解绑拦截（提示绑定关系已失效）', 'cardRegParentUnbindOnSubmitDemo()'],
           ['【点评卡 v0.5】消息中的点评已撤回（保持绑定有效，展示「该点评已被老师撤回」）', 'cardRegRevokeLatestDemo()'],
           ['【点评卡 v0.5】查看前解绑（消息/推送拦截显示「暂无访问权限」）', 'parentUnbindKidBeforeMsgDemo(false)'],
           ['【点评卡 v0.5】恢复孩子正常绑定状态', 'parentUnbindKidBeforeMsgDemo(true)']
@@ -4488,7 +4657,7 @@
     window.addEventListener('storage', e => {
       if (!e || !e.key || [RECYCLE_LOGS_KEY, CARDS_KEY, CARDS_KEY_COMPAT, EVALS_KEY].includes(e.key)) {
         try {
-          if (ROLE === 'teacher' && document.getElementById('sc-cardrecycle')?.classList.contains('active')) {
+          if (ROLE === 'teacher' && document.getElementById('sc-cardrecycle')?.classList.contains('show')) {
             renderCardRecycle();
           }
         } catch {}

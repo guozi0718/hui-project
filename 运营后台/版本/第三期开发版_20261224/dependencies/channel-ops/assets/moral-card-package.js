@@ -347,13 +347,16 @@ function renderMoralPkgPage() {
     const st = pkgModelState(p);
     const cat = dispMoralCat(st.model?.category || p.category);
     const modelLabel = E(st.model?.modelName || '未知款式') + st.badgeHtml;
-    const rawPrice = Number(p.price);
-    let displayPrice = Number.isFinite(rawPrice) ? rawPrice : 0;
-    if (usesChannelPricing && (!Number.isFinite(rawPrice) || p.price === undefined || p.price === '')) {
-      const range = agentChannelRange(st.model);
-      displayPrice = Number.isFinite(range.min) ? range.min : 0;
+    let priceCell = '--';
+    if (isAgent) {
+      const rawPrice = Number(p.price);
+      let displayPrice = Number.isFinite(rawPrice) ? rawPrice : 0;
+      if (!Number.isFinite(rawPrice) || p.price === undefined || p.price === '') {
+        const range = agentChannelRange(st.model);
+        displayPrice = Number.isFinite(range.min) ? range.min : 0;
+      }
+      priceCell = `¥${displayPrice.toFixed(2)}`;
     }
-    const priceCell = `¥${displayPrice.toFixed(2)}`;
     const ops = `<button type="button" class="lk" data-mc-act="pkgEdit:${idx}">编辑</button>` +
       `<button type="button" class="lk red" data-mc-act="pkgDelete:${idx}">删除</button>`;
     return [E(p.name), E(cat), modelLabel, priceCell, ops];
@@ -526,8 +529,9 @@ function renderPkgModal() {
     rfidModel ? { model: rfidModel, label: 'RFID点评卡' } : null,
     qrModel ? { model: qrModel, label: '二维码点评卡' } : null,
   ].filter(Boolean);
+  const isAgent = MC.ownerType === 'AGENT';
   const pickerHtml = `<div class="package-style-options"><span class="req">点评卡款式：</span>` +
-    `<select class="sel" data-no-combo="1" data-mc-product style="min-width:260px">` +
+    `<select class="sel" data-no-combo="1" data-mc-product ${MC.pkgIndex !== null ? 'disabled' : ''} style="min-width:260px">` +
       `<option value="" disabled hidden ${!p.productId ? 'selected' : ''}>请选择点评卡款式</option>` +
       flatOptions.map(({ model, label }) => `<option value="${E(model.id)}" ${p.productId === model.id ? 'selected' : ''}>${E(label)}${model.status !== '启用' ? '（已停用）' : ''}</option>`).join('') +
     `</select></div>`;
@@ -538,10 +542,13 @@ function renderPkgModal() {
     : '';
 
   const selectedCols = ['点评卡款式', '套餐名称', '销售单价（元/张）'];
+  const priceEditorHtml = isAgent
+    ? `<div><input class="ipt" data-mc-pkg="price" inputmode="decimal" value="${E(p.price ?? '')}" placeholder="请输入销售单价">${priceHintHtml(p)}</div>`
+    : `<span style="color:var(--t3)">--</span>`;
   const selectedRow = [
     `${E(p.productId && st.model ? dispMoralCat(st.model.category) : '未选择')}${p.productId ? st.badgeHtml : ''}`,
-    `<input class="ipt" data-mc-pkg="name" maxlength="30" value="${E(p.name || '')}" placeholder="请输入套餐名称（1-30字）">`,
-    `<div><input class="ipt" data-mc-pkg="price" inputmode="decimal" value="${E(p.price ?? '')}" placeholder="请输入销售单价">${priceHintHtml(p)}</div>`,
+    `<input class="ipt" data-mc-pkg="name" value="${E(p.name || '')}" placeholder="请输入套餐名称（1-30字）">`,
+    priceEditorHtml,
   ];
 
   const previewImg = p.preview?.url
@@ -619,25 +626,27 @@ function validateSinglePackage(p, ignoreIndex = null) {
   const dup = (MC.configDraft?.packages || []).some((item, idx) => idx !== ignoreIndex && String(item.name || '').trim() === name);
   if (dup) return `套餐名称「${name}」已存在，请勿重复`;
 
-  const rawPrice = String(p.price ?? '').trim();
-  if (rawPrice === '' || !/^\d+(\.\d{1,2})?$/.test(rawPrice)) {
-    return '请输入有效的销售单价（非负数字，最多保留 2 位小数）';
-  }
-  const sale = Number(rawPrice);
-  if (agent) {
-    const range = agentChannelRange(model);
-    if (!Number.isFinite(range.min)) return '当前代理等级价格折扣异常，无法校验渠道价';
-    if (range.min < 0.01) return '当前折后渠道价不足 ¥0.01，请先调整产品基准价或代理等级折扣';
-    if (range.min > range.max) return '当前渠道价高于最高销售价，请先在产品型号或代理等级策略中调整价格';
-    if (sale < range.min) return `销售单价（¥${sale.toFixed(2)}）不能低于渠道价（¥${range.min.toFixed(2)}）`;
-    if (Number.isFinite(range.max) && sale > range.max) {
-      return `销售单价（¥${sale.toFixed(2)}）不能高于最高销售价（¥${range.max.toFixed(2)}）`;
+  if (MC.ownerType === 'AGENT') {
+    const rawPrice = String(p.price ?? '').trim();
+    if (rawPrice === '' || !/^\d+(\.\d{1,2})?$/.test(rawPrice)) {
+      return '请输入有效的销售单价（非负数字，最多保留 2 位小数）';
     }
-  } else {
-    const maxPrice = Number(model.maxPrice);
-    if (sale < 0) return '销售单价不能小于 0';
-    if (Number.isFinite(maxPrice) && sale > maxPrice) {
-      return `销售单价（¥${sale.toFixed(2)}）不能高于最高销售价（¥${maxPrice.toFixed(2)}）`;
+    const sale = Number(rawPrice);
+    if (agent) {
+      const range = agentChannelRange(model);
+      if (!Number.isFinite(range.min)) return '当前代理等级价格折扣异常，无法校验渠道价';
+      if (range.min < 0.01) return '当前折后渠道价不足 ¥0.01，请先调整产品基准价或代理等级折扣';
+      if (range.min > range.max) return '当前渠道价高于最高销售价，请先在产品型号或代理等级策略中调整价格';
+      if (sale < range.min) return `销售单价（¥${sale.toFixed(2)}）不能低于渠道价（¥${range.min.toFixed(2)}）`;
+      if (Number.isFinite(range.max) && sale > range.max) {
+        return `销售单价（¥${sale.toFixed(2)}）不能高于最高销售价（¥${range.max.toFixed(2)}）`;
+      }
+    } else {
+      const maxPrice = Number(model.maxPrice);
+      if (sale < 0) return '销售单价不能小于 0';
+      if (Number.isFinite(maxPrice) && sale > maxPrice) {
+        return `销售单价（¥${sale.toFixed(2)}）不能高于最高销售价（¥${maxPrice.toFixed(2)}）`;
+      }
     }
   }
   if (!p.preview?.url) return '请上传产品样式图';
@@ -651,7 +660,7 @@ function commitPkgModal() {
   const problem = validateSinglePackage(p, MC.pkgIndex);
   if (problem) return error(problem);
   p.name = String(p.name).trim();
-  p.price = Number(p.price || 0).toFixed(2);
+  p.price = MC.ownerType === 'AGENT' ? Number(p.price || 0).toFixed(2) : '0.00';
   if (MC.pkgIndex === null) MC.configDraft.packages.push(structuredClone(p));
   else MC.configDraft.packages[MC.pkgIndex] = structuredClone(p);
   delete MC.fieldErrors.packages;

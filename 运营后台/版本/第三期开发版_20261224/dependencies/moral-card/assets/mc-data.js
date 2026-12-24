@@ -1491,18 +1491,22 @@
     return null;
   }
 
-  function getSchoolFreeQuotaInfo(state, school, academicYear = DEFAULT_ACADEMIC_YEAR) {
+  function getSchoolFreeQuotaInfo(state, school) {
     const cfg = resolveSchoolPkgConfig(school);
-    const rfidLimit = Number.isInteger(Number(cfg?.rfidFreeLimit)) && Number(cfg?.rfidFreeLimit) >= 0 ? Number(cfg.rfidFreeLimit) : 100;
-    const qrLimit = Number.isInteger(Number(cfg?.qrFreeLimit)) && Number(cfg?.qrFreeLimit) >= 0 ? Number(cfg.qrFreeLimit) : 100;
+    const rfidLimit = Number.isInteger(Number(cfg?.rfidFreeLimit)) && Number(cfg?.rfidFreeLimit) >= 0 ? Number(cfg.rfidFreeLimit) : 0;
+    const qrLimit = Number.isInteger(Number(cfg?.qrFreeLimit)) && Number(cfg?.qrFreeLimit) >= 0 ? Number(cfg.qrFreeLimit) : 0;
     let rfidUsed = 0;
     let qrUsed = 0;
     (state?.orders || []).forEach(o => {
       if (o.excludedFromStats || o.status === '已取消' || o.schoolId !== school?.id) return;
-      if (academicYear && (o.academicYear || DEFAULT_ACADEMIC_YEAR) !== academicYear) return;
       (o.items || []).forEach(it => {
-        if (/RFID/i.test(String(it.category || ''))) rfidUsed += Number(it.freeQty || 0);
-        else qrUsed += Number(it.freeQty || 0);
+        const freeQty = Number(it.freeQty || 0);
+        const paidQty = Number(it.paidQty || 0);
+        const refundQty = Number(it.refundQty || 0);
+        const refundedFree = Math.max(0, refundQty - paidQty);
+        const effectiveFree = Math.max(0, freeQty - refundedFree);
+        if (/RFID/i.test(String(it.category || ''))) rfidUsed += effectiveFree;
+        else qrUsed += effectiveFree;
       });
     });
     return {
@@ -1610,29 +1614,26 @@
   const DEFAULT_ROLE_PERMS = {
     '全部权限': ['*'],
     '运营主管': [
-      '德育点评卡', '德育点评卡/办理统计', '德育点评卡/办理统计/确认生产', '德育点评卡/办理统计/提交生产', '德育点评卡/办理统计/明细导出', '德育点评卡/办理统计/发货', '德育点评卡/办理统计/代确认收货',
+      '德育点评卡', '德育点评卡/办理统计', '德育点评卡/办理统计/确认生产', '德育点评卡/办理统计/提交生产', '德育点评卡/办理统计/明细导出', '德育点评卡/办理统计/发货',
       '德育点评卡/办理明细', '德育点评卡/办理明细/导出', '德育点评卡/办理明细/退款', '德育点评卡/办理明细/取消办理',
-      '德育点评卡/退款单', '德育点评卡/退款单/导出',
       '德育点评卡/退款审核', '德育点评卡/退款审核/审核', '德育点评卡/退款审核/导出',
-      '财务结算', '财务结算/代理商账户', '财务结算/代理商账户/充值录入', '财务结算/代理商账户/充值审核', '财务结算/代理商账户/导出',
-      '财务结算/对账管理', '财务结算/对账管理/导出', '财务结算/对账管理/按原单补记',
+      '财务结算', '财务结算/代理商结算明细', '财务结算/代理商结算明细/导出', '财务结算/代理商结算明细/结清', '财务结算/代理商结算明细/充值审核',
+      '财务结算/对账管理', '财务结算/对账管理/导出',
     ],
     '运营专员': [
-      '德育点评卡', '德育点评卡/办理统计', '德育点评卡/办理统计/确认生产', '德育点评卡/办理统计/提交生产', '德育点评卡/办理统计/明细导出', '德育点评卡/办理统计/发货', '德育点评卡/办理统计/代确认收货',
+      '德育点评卡', '德育点评卡/办理统计', '德育点评卡/办理统计/确认生产', '德育点评卡/办理统计/提交生产', '德育点评卡/办理统计/明细导出', '德育点评卡/办理统计/发货',
       '德育点评卡/办理明细', '德育点评卡/办理明细/导出', '德育点评卡/办理明细/退款', '德育点评卡/办理明细/取消办理',
-      '德育点评卡/退款单', '德育点评卡/退款单/导出',
       '德育点评卡/退款审核', '德育点评卡/退款审核/审核', '德育点评卡/退款审核/导出',
     ],
     '财务': [
       '德育点评卡/办理统计', '德育点评卡/办理统计/明细导出',
       '德育点评卡/办理明细', '德育点评卡/办理明细/导出',
-      '德育点评卡/退款单', '德育点评卡/退款单/导出',
       '德育点评卡/退款审核', '德育点评卡/退款审核/审核', '德育点评卡/退款审核/导出',
-      '财务结算', '财务结算/代理商账户', '财务结算/代理商账户/充值录入', '财务结算/代理商账户/充值审核', '财务结算/代理商账户/导出',
-      '财务结算/对账管理', '财务结算/对账管理/导出', '财务结算/对账管理/按原单补记',
+      '财务结算', '财务结算/代理商结算明细', '财务结算/代理商结算明细/导出', '财务结算/代理商结算明细/结清', '财务结算/代理商结算明细/充值审核',
+      '财务结算/对账管理', '财务结算/对账管理/导出',
     ],
     '出纳': [],
-    '客服': ['德育点评卡/办理明细', '德育点评卡/退款单', '德育点评卡/退款审核', '德育点评卡/退款审核/审核'],
+    '客服': ['德育点评卡/办理明细', '德育点评卡/退款审核', '德育点评卡/退款审核/审核'],
     '数据分析': ['德育点评卡/办理统计', '德育点评卡/办理统计/明细导出', '德育点评卡/办理明细', '德育点评卡/办理明细/导出'],
   };
 
@@ -1682,6 +1683,7 @@
             handledBy: u.id,
             handledByName: u.name,
             targetPage: payload.opsTargetPage || 'moralCard.statistics',
+            ...(payload.opsTargetParams ? { targetParams: payload.opsTargetParams } : {}),
           });
           (raw.notifications || []).forEach(n => {
             if (n.timeoutBizNo === payload.bizNo) {

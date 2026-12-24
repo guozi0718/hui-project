@@ -908,7 +908,7 @@ window.UB_PROFILE_KEY='zxh_agent_profile_v3';   // v3：角色显示为「基础
       <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-border-light);background:#fafbfe"><span id="sl-exp"></span></div>
       <span class="fb-active-tip" id="sl-tip" style="display:none"><span id="sl-tip-txt"></span><i onclick="slReset()" title="清除全部筛选">×</i></span>
       <table>
-        <thead><tr><th>流水时间</th><th>变动类型</th><th>关联单据</th><th>学校 / 学生</th><th>关联产品</th><th>变动金额</th><th>结算余额<span class="qm" data-tip="该笔变动后的结算余额；按时间逐行加减，最新一行即当前结算余额，不随筛选变化" aria-label="说明：该笔变动后的结算余额；按时间逐行加减，最新一行即当前结算余额，不随筛选变化">?</span></th><th>说明</th><th>操作</th></tr></thead>
+        <thead><tr><th>流水时间</th><th>变动类型</th><th>关联单据</th><th>学校 / 学生</th><th>关联产品</th><th>变动金额</th><th>变动后余额<span class="qm" data-tip="该笔变动后的对应资金池余额：智能校徽为结算余额，德育点评卡为预充值钱包余额" aria-label="说明：该笔变动后的对应资金池余额：智能校徽为结算余额，德育点评卡为预充值钱包余额">?</span></th><th>说明</th><th>操作</th></tr></thead>
         <tbody id="sl-tb"></tbody>
       </table>
       <div class="pager" id="sl-pager"><div id="sl-pginfo">共 0 笔</div><div class="pg-right"><div class="pgs" id="sl-pglist"></div><select class="size-sel" id="sl-pgsize" onchange="pgSize('sl',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="sl-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('sl');this.blur()}" onblur="pgJump('sl')"> 页</span></div></div>
@@ -3857,23 +3857,24 @@ function slReset(){SL={q:'',prod:'',tp:'',sc:'',dt:'m'};setVal('sl-q','');setVal
 const slAmt=v=>v===0?'<span style="color:var(--color-text-secondary)">'+fmtK(0)+'</span>':'<span style="color:'+(v>0?'#389e0d':'var(--color-text-primary)')+'">'+(v>0?'+':'−')+fmtK(Math.abs(v))+'</span>';
 const slWdSt=r=>tag(r.st,T_WD)+(r.st==='已打款'&&r.payAt?'<span class="sub2" style="display:inline;margin-left:6px">'+r.payAt.slice(0,16)+' 打款</span>':'');
 function renderSettle(){
-  const all=slAll(),sum=f=>all.filter(f).reduce((s,x)=>s+x.amt,0);
-  const inc=all.filter(x=>x.type==='办理入账'||x.type==='点评卡退款退回');
-  const mcPay=all.filter(x=>x.type==='点评卡付款');
-  const ded=all.filter(x=>x.type==='退款扣减');
+  const badgeAll=settleLedger(ME.agent,WDS);
+  const rows=slRows();
+  const sumR=f=>rows.filter(f).reduce((s,x)=>s+x.amt,0);
+  const inc=rows.filter(x=>x.type==='办理入账'||x.type==='点评卡退款退回');
+  const mcPay=rows.filter(x=>x.type==='点评卡付款');
+  const ded=rows.filter(x=>x.type==='退款扣减');
   const cuts=WDS.filter(r=>(r.agent||'AG01')===ME.agent&&['待审核','待打款','已打款'].includes(r.st));
   const ing=cuts.filter(r=>r.st!=='已打款').reduce((s,r)=>s+wdCut(r),0),paid=cuts.filter(r=>r.st==='已打款').reduce((s,r)=>s+wdCut(r),0);
-  const pend=lgPending(ME.agent),bal=all.length?all[all.length-1].bal:0,done=agNoSchool(ME.agent)&&agSettles(ME.agent).length;
+  const pend=lgPending(ME.agent),bal=badgeAll.length?badgeAll[badgeAll.length-1].bal:0,done=agNoSchool(ME.agent)&&agSettles(ME.agent).length;
   agTermBar('sl-term');
   const card=(ic,label,v,color,sub)=>'<div class="card kpi"><div class="kpi-label"><span class="kpi-ic '+ic+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg></span>'+label+'</div><div class="kpi-value" style="color:'+color+'">'+v+'</div><div class="kpi-sub">'+sub+'</div></div>';
   document.getElementById('sl-kpis').innerHTML=
     card('c3','结算余额',fmtK(bal),bal<0?'#f5222d':'#fa8c16',done?'已结清':'退款预留金 '+fmtK(agReserve(ME.agent))+' · 可提现 '+fmtK(agAvail(bal,ME.agent)))+
     card('c1','待入账',fmtK(pend.reduce((s,x)=>s+x.amt,0)),'var(--color-primary)','今日支付 '+pend.length+' 单，次日计入')+
-    card('c2','累计入账',fmtK(sum(x=>x.type==='办理入账'||x.type==='点评卡退款退回')),'#52c41a','共 '+inc.length+' 笔')+
-    card('c6','累计付款',fmtK(-sum(x=>x.type==='点评卡付款')),'#13c2c2','共 '+mcPay.length+' 笔')+
-    card('c4','退款扣减',fmtK(-sum(x=>x.type==='退款扣减')),'#f5222d','共 '+ded.length+' 笔')+
+    card('c2','累计入账',fmtK(sumR(x=>x.type==='办理入账'||x.type==='点评卡退款退回')),'#52c41a','共 '+inc.length+' 笔')+
+    card('c6','累计付款',fmtK(-sumR(x=>x.type==='点评卡付款')),'#13c2c2','共 '+mcPay.length+' 笔')+
+    card('c4','累计扣减',fmtK(-sumR(x=>x.type==='退款扣减')),'#f5222d','共 '+ded.length+' 笔')+
     card('c5','提现实扣',fmtK(ing+paid),'#722ed1','处理中 '+fmtK(ing)+' · 已打款 '+fmtK(paid));
-  const rows=slRows();
   setTip('sl-tip',slFilterParts());
   const page=pgSlice('sl',rows,'笔');
   document.getElementById('sl-tb').innerHTML=rows.length?page.map(x=>{
@@ -3889,11 +3890,11 @@ function renderSettle(){
       '<td style="white-space:nowrap">'+prodHtml+'</td>'+
       '<td class="amt" style="white-space:nowrap">'+slAmt(x.amt)+'</td><td class="amt" style="white-space:nowrap'+(x.bal<0?';color:#f5222d':'')+'">'+fmtK(x.bal)+'</td>'+
       '<td style="max-width:260px;color:var(--color-text-secondary)">'+note+'</td><td>'+op+'</td></tr>';
-  }).join(''):'<tr><td colspan="9" class="empty">暂无符合条件的结算流水</td></tr>';
+  }).join(''):'<tr><td colspan="9" class="empty">暂无对应数据</td></tr>';
 }
 EXPORT_CFG.sl={name:'结算明细',unit:'笔',rows:slRows,parts:slFilterParts,st:()=>SL,
   cols:[['流水时间',x=>x.t],['变动类型',x=>x.type],['办理记录编号',x=>x.orderNo||'—'],['退款单编号',x=>x.rfNo||'—'],['退款申请编号',x=>x.raNo||'—'],['提现单号',x=>x.wdNo||'—'],['学校',x=>x.sc||'—'],['学生',x=>x.stu||'—'],['关联产品',x=>x.prod||'智能校徽'],
-    ['变动金额(元)',x=>csvAmt(x.amt)],['结算余额(元)',x=>csvAmt(x.bal)],['说明',x=>x.note],['提现状态',x=>x.wd?x.wd.st:'—'],['打款时间',x=>x.wd&&x.wd.payAt||'—']]};
+    ['变动金额(元)',x=>csvAmt(x.amt)],['变动后余额(元)',x=>csvAmt(x.bal)],['说明',x=>x.note],['提现状态',x=>x.wd?x.wd.st:'—'],['打款时间',x=>x.wd&&x.wd.payAt||'—']]};
 
 /* =================================================================
    代理商端待办（口径见 docs/design.md 16.8）：代理学校的确认下单（按学校，最早一单待生产满 7 天才列入，等待时间仍从该单进入待生产时算起；办理周期内陆续有单进来属正常攒批，不提醒）。发货不列入：生产完成由生产商线下通知，确认下单后就列发货会把生产时间算成等待时间

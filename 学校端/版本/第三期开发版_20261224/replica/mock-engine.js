@@ -2136,24 +2136,28 @@
 
     if (pendingDks.length > 0) {
       var pMps = Object.keys(pendingMpSet);
+      var pDks = pendingDks.map(function (d) { return d.dkNo; }).filter(Boolean);
       return {
         status: 'BLOCK_PENDING',
         canDelete: false,
         dkCount: pendingDks.length,
+        dkNos: pDks,
         mpNos: pMps,
         firstMpNo: pMps[0] || '',
-        message: '有 ' + pendingDks.length + ' 条关联办理记录尚未生产（涉及批次：' + pMps.join('、') + '）'
+        message: '有 ' + pendingDks.length + ' 条关联生卡订单尚未生产（涉及订单：' + pDks.join('、') + '）'
       };
     }
     if (transitDks.length > 0) {
       var tMps = Object.keys(transitMpSet);
+      var tDks = transitDks.map(function (d) { return d.dkNo; }).filter(Boolean);
       return {
         status: 'BLOCK_IN_TRANSIT',
         canDelete: false,
         dkCount: transitDks.length,
+        dkNos: tDks,
         mpNos: tMps,
         firstMpNo: tMps[0] || '',
-        message: '关联批次正在制作或配送中，暂不能删除（涉及批次：' + tMps.join('、') + '）'
+        message: '关联订单正在制作或配送中，暂不能删除（涉及订单：' + tDks.join('、') + '）'
       };
     }
 
@@ -2369,7 +2373,7 @@
       var c307 = createPhysicalCardsForDk(stCiv, 'MP202612020100', 'MC20261203091100', 'DK202612020109', 1, '2026-12-03 14:00:00', ['DP2612051001100307']);
       c307[0].cardUid = 'UID-9F2A81C0E4138307'; c307[0].secToken = 'SEC-V1-C1-38307V';
       c307[0].prevStatusBeforeVoid = 'UNUSED'; c307[0].status = 'VOID'; c307[0].statusName = '已作废';
-      c307[0].voidReason = '学校后台加作废冻结锁'; c307[0].activeVoidRecordId = 'VOID-SY1X-001';
+      c307[0].voidReason = '学校后台作废登记'; c307[0].activeVoidRecordId = 'VOID-SY1X-001';
 
       var c399 = createPhysicalCardsForDk(stMod, 'MP202612020100', 'MC20261203091100', 'DK202612020110', 1, '2026-12-03 14:00:00', ['DP2612141001100399']);
       c399[0].cardUid = 'UID-9F2A81C0E4138399'; c399[0].secToken = 'SEC-V1-C1-38399P';
@@ -2513,11 +2517,11 @@
           scoreValue: 5,
           prevStatus: 'UNUSED',
           prevStatusName: '待使用',
-          voidReason: '学校后台加作废冻结锁',
+          voidReason: '学校后台作废登记',
           operatorName: '刘婧',
           voidTime: '2026-12-13 10:00:00',
           lockStatus: 'LOCKED',
-          lockStatusName: '作废锁定中',
+          lockStatusName: '已作废',
           restoreWay: '--',
           restoreOperator: '--',
           restoreTime: '--'
@@ -3210,7 +3214,7 @@
     voidCardUsed.prevStatusBeforeVoid = 'USED';
     voidCardUsed.status = 'VOID';
     voidCardUsed.statusName = '已作废';
-    voidCardUsed.voidReason = '核销后学生暂未交回实卡，先加作废冻结锁';
+    voidCardUsed.voidReason = '核销后学生暂未交回实卡，先登记作废';
     voidCardUsed.activeVoidRecordId = 'VOID-SEED-002';
 
     var voidCardPendingReset = mp2CardsA[8]; // 已作废且已进入回收清点池（验证清点重置直接自动解锁并轮次+1变待使用）
@@ -3238,7 +3242,7 @@
         operatorName: '刘婧',
         voidTime: '2026-12-13 15:20:00',
         lockStatus: 'LOCKED',
-        lockStatusName: '作废锁定中',
+        lockStatusName: '已作废',
         restoreWay: '--',
         restoreOperator: '--',
         restoreTime: '--'
@@ -3258,7 +3262,7 @@
         operatorName: '赵老师',
         voidTime: '2026-12-13 11:05:00',
         lockStatus: 'LOCKED',
-        lockStatusName: '作废锁定中',
+        lockStatusName: '已作废',
         restoreWay: '--',
         restoreOperator: '--',
         restoreTime: '--'
@@ -3278,7 +3282,7 @@
         operatorName: '刘婧',
         voidTime: '2026-12-12 16:40:00',
         lockStatus: 'LOCKED',
-        lockStatusName: '作废锁定中',
+        lockStatusName: '已作废',
         restoreWay: '--',
         restoreOperator: '--',
         restoreTime: '--'
@@ -5811,7 +5815,7 @@
         // 并发冲突：打开编辑框时未提报，保存瞬间同事已提报生卡
         if (existTpl.everSubmitted) {
           if (b.wasLockedWhenOpened === false) {
-            return fail('该点评卡已提报，仅可修改备注');
+            return fail('该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可编辑。');
           }
           existTpl.remark = cleanRemark;
           existTpl.updatedVersion = (Number(existTpl.updatedVersion) || 1) + 1;
@@ -5935,7 +5939,7 @@
       var delTid = String(tailId || b.id || '');
       var delTarget = (DB.moralCardTemplates || []).find(function (t) { return String(t.id) === delTid; });
       if (!delTarget) return fail('未找到该点评卡');
-      if (delTarget.everSubmitted) return fail('该点评卡已提报，仅可修改备注');
+      if (delTarget.everSubmitted) return fail('该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可删除。');
       DB.moralCardTemplates = DB.moralCardTemplates.filter(function (t) { return String(t.id) !== delTid; });
       persistDB();
       appendOpLog('删除点评卡', delTarget.cardTemplateName, '删除未提报的点评卡模板「' + delTarget.cardTemplateName + '」');
@@ -6132,6 +6136,13 @@
             }
           }
           if (params.cardTemplateName && String(dk.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return;
+          if (params.dkNo && String(dk.dkNo || '').toLowerCase().indexOf(String(params.dkNo).trim().toLowerCase()) < 0) return;
+          var dimTxtFilter = dk.dimensionText || ((dk.firstDimensionName || '') + '-' + (dk.secondDimensionName || ''));
+          if (params.dimensionId) {
+            var wantDim = String(params.dimensionId);
+            if (String(dk.firstDimensionId || '') !== wantDim && String(dk.secondDimensionId || '') !== wantDim && String(dk.dimensionId || '') !== wantDim) return;
+          }
+          if (params.dimensionText && dimTxtFilter.toLowerCase().indexOf(String(params.dimensionText).trim().toLowerCase()) < 0) return;
           if (params.cardMedium && String(dk.cardMedium) !== String(params.cardMedium)) return;
           if (params.startDate && String(mp.submitTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return;
           if (params.endDate && String(mp.submitTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return;
@@ -6395,6 +6406,7 @@
       if (consumeSimPermRevoked()) return fail('权限已变更，请重新查看', 'PERM_REVOKED');
       var rcyNos = Array.isArray(b.cardNos) ? b.cardNos.map(String) : [];
       if (!rcyNos.length) return fail('请先选择需要回收的点评卡');
+      if (rcyNos.length > 500) return fail('单次批量操作最多支持 500 张点评卡');
       var atomicRcy = verifyBatchAtomicSnapshots(rcyNos, b.snapshots);
       if (!atomicRcy.ok) {
         return {
@@ -6788,6 +6800,7 @@
       if (consumeSimPermRevoked()) return fail('权限已变更，请重新查看', 'PERM_REVOKED');
       var rawNos = Array.isArray(b.cardNos) ? b.cardNos.map(String) : [];
       if (!rawNos.length) return fail('请选择需要作废的点评卡');
+      if (rawNos.length > 500) return fail('单次批量操作最多支持 500 张点评卡');
       var vReason = String(b.voidReason || b.remark || '').trim();
       if (!vReason) return fail('请填写作废原因');
 
@@ -6807,7 +6820,7 @@
       for (var vi = 0; vi < rawNos.length; vi++) {
         var vc = (DB.moralCardInstances || []).find(function (c) { return String(c.cardNo) === rawNos[vi]; });
         if (!vc) return fail('未找到点评卡号 ' + rawNos[vi]);
-        if (vc.status === 'VOID') return fail('卡号 ' + vc.cardNo + ' 当前已处于作废锁定状态，无需重复作废');
+        if (vc.status === 'VOID') return fail('卡号 ' + vc.cardNo + ' 当前已处于已作废状态，无需重复作废');
         targetCards.push(vc);
       }
 
@@ -6837,7 +6850,7 @@
           operatorName: vActor,
           voidTime: vTime,
           lockStatus: 'LOCKED',
-          lockStatusName: '作废锁定中',
+          lockStatusName: '已作废',
           restoreWay: '--',
           restoreOperator: '--',
           restoreTime: '--'
@@ -6846,7 +6859,7 @@
       recalcMoralCardStats();
       pushCardStateToMiniapp(targetCards);
       persistDB();
-      appendOpLog('作废点评卡', targetCards.map(function (c) { return c.cardNo; }).slice(0, 3).join('、'), '对 ' + targetCards.length + ' 张点评卡添加作废冻结锁（原因：' + vReason + '；已保存各卡作废前状态）');
+      appendOpLog('作废点评卡', targetCards.map(function (c) { return c.cardNo; }).slice(0, 3).join('、'), '作废 ' + targetCards.length + ' 张点评卡（原因：' + vReason + '；已保存各卡作废前状态）');
       return ok({ voidCount: targetCards.length });
     }
 
@@ -6854,6 +6867,7 @@
       if (consumeSimPermRevoked()) return fail('权限已变更，请重新查看', 'PERM_REVOKED');
       var reNos = Array.isArray(b.cardNos) ? b.cardNos.map(String) : (b.cardNo ? [String(b.cardNo)] : []);
       if (!reNos.length) return fail('请选择需要重新启用的作废点评卡');
+      if (reNos.length > 500) return fail('单次批量操作最多支持 500 张点评卡');
 
       var atomicRe = verifyBatchAtomicSnapshots(reNos, b.snapshots);
       if (!atomicRe.ok) {
@@ -6886,7 +6900,7 @@
             return String(vr.cardNo) === reNos[ui] && vr.lockStatus === 'RESET_UNLOCKED';
           });
           if (wasResetUnlock) return fail('该卡已通过清点重置恢复使用');
-          return fail('卡号 ' + reNos[ui] + ' 当前不处于作废锁定状态，无需重复启用');
+          return fail('卡号 ' + reNos[ui] + ' 当前不处于已作废状态，无需重复启用');
         }
         pairsToUnlock.push({ card: uCard, voidRec: activeVr });
       }
@@ -6919,7 +6933,7 @@
       recalcMoralCardStats();
       pushCardStateToMiniapp(pairsToUnlock.map(function (x) { return x.card; }));
       persistDB();
-      appendOpLog('重新启用点评卡', pairsToUnlock.map(function (x) { return x.card.cardNo; }).slice(0, 3).join('、'), '重新启用 ' + pairsToUnlock.length + ' 张点评卡解除作废锁（恢复为待使用 ' + restoredUnusedCnt + ' 张、恢复为已使用 ' + restoredUsedCnt + ' 张；轮次不变）');
+      appendOpLog('重新启用点评卡', pairsToUnlock.map(function (x) { return x.card.cardNo; }).slice(0, 3).join('、'), '重新启用 ' + pairsToUnlock.length + ' 张点评卡（恢复为待使用 ' + restoredUnusedCnt + ' 张、恢复为已使用 ' + restoredUsedCnt + ' 张；轮次不变）');
       return ok({
         restoredCount: pairsToUnlock.length,
         restoredUnusedCount: restoredUnusedCnt,
@@ -8355,7 +8369,7 @@
       if (scenario === 'reset_demo') {
         buildDefaultPhase2MoralCardSeed();
         persistDB();
-        msg = '已恢复德育点评卡 v0.5 全链路默认演示数据（含套餐款式、MP/DK 多态批次、回收清点池、作废冻结锁及补登归档样本）';
+        msg = '已恢复德育点评卡默认演示数据（含套餐款式、生卡订单、回收清点池、作废记录及补登归档样本）';
       } else if (scenario === 'toggle_out_of_window') {
         DB._moralSimFlags.outOfWindow = !DB._moralSimFlags.outOfWindow;
         persistDB({ skipOrgPush: true, skipStuEvent: true });
@@ -8420,7 +8434,7 @@
       } else if (scenario === 'batch_concurrent_diff') {
         DB._moralSimFlags.forceNextBatchDiff = true;
         persistDB({ skipOrgPush: true, skipStuEvent: true });
-        msg = '已预置并发状态变化：下一次在「回收清点」或「卡号明细」提交批量重置/回收/作废确认时，系统将模拟其中 1 张待使用卡刚被家长扫码核销变为已使用，触发【整批暂停核对】而不静默跳过！';
+        msg = '已预置并发状态变化：下一次在「回收清点」或「卡片明细」提交批量重置/回收/作废确认时，系统将模拟其中 1 张待使用卡刚被家长扫码核销变为已使用，触发【整批暂停核对】而不静默跳过！';
       } else if (scenario === 'miniapp_scan_and_recycle') {
         var unusedC = (DB.moralCardInstances || []).find(function (c) { return c.status === 'UNUSED'; });
         if (unusedC) {

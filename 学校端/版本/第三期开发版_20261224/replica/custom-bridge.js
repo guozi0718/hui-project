@@ -533,7 +533,7 @@
     if (/(^|\/)dossierMgmt$/.test(h)) {
       return {
         key: 'dossierMgmt',
-        t: '学校档案 · 收货信息（v0.5）',
+        t: '学校档案 · 收货信息',
         d: '【主体信息只读】当前学校名称、所在区域、运营模式（代理 / 直营）只读展示。\n【收货地址维护规则】\n1. 默认地址始终置顶排首行；首条新增自动设为默认，删除默认地址后顺位下一条补位，全部删空后无默认地址。\n2. 严格校验：收货人去首尾空格 1～20 字、手机号 11 位 1[3-9]\\d{9}、详细地址去首尾空格 1～50 字。\n3. 学校提报生卡时不校验收货地址；提交瞬间若失去维护权留在当前弹窗并提示「权限已变更，请重新查看」。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button>'
       };
@@ -541,8 +541,8 @@
     if (/(^|\/)commentManagement$/.test(h)) {
       return {
         key: 'commentManagement',
-        t: '评价项管理（v0.5）',
-        d: '【通用表扬项与不可变 itemId 匹配】每个二级维度预设通用表扬项带「通用」标签；卡片与在途办理记录严格按不可变评价项 id 匹配（如不同维度下同名「拾金不昧」互不串连）。\n【删除三级前置复核】\n1. 存在待下单/待生产未取消办理记录（DK）：弹出「无法删除点评项」阻断并列出涉及 MP 批次号，支持一键前往《生卡记录 › 批次详情》。\n2. 存在生产中/已发货未取消办理记录（DK）：弹出「无法删除点评项」阻断。\n3. 仅存量实体卡或无关联：展示「确认删除点评项」二次确认（删除后存量实卡可登记积分置 0，历史评价与已得积分不变）。',
+        t: '评价项管理',
+        d: '【通用表扬项与不可变 itemId 匹配】每个二级维度预设通用表扬项带「通用」标签；卡片与在途生卡订单严格按不可变评价项 id 匹配（如不同维度下同名「拾金不昧」互不串连）。\n【删除三级前置复核】\n1. 存在待确认/待生产未取消订单（DK）：弹出「无法删除点评项」阻断并列出涉及订单编号，支持一键前往「生卡记录」。\n2. 存在生产中/已发货未取消订单（DK）：弹出「无法删除点评项」阻断。\n3. 仅存量实体卡或无关联：展示「确认删除点评项」二次确认（删除后关联点评卡无法正常使用，历史评价与已得积分不变）。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'remove_general_praise\')">模拟：切换二级维度通用表扬项缺失/恢复</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
@@ -557,31 +557,31 @@
     if (/(^|\/)moralCardManage$/.test(h)) {
       return {
         key: 'moralCardManage',
-        t: '德育点评卡 › 卡片管理（v0.5）',
-        d: '【建卡与原始数值校验】积分面值与生卡张数均原样保留用户输入并实时行内校验正整数范围（严禁静默剥离小数点篡改数值）；一旦提报过核心字段永久锁定只读。\n【生卡与批量生卡】学校端不选收货地址、不展示单价/金额/赠送额度/钱包；多款批量生卡任一行非法即阻断整批提交且不占用额度，提交成功同步写入跨端 MP/DK 同源底座。',
+        t: '德育点评卡 › 卡片管理',
+        d: '【建卡与原始数值校验】积分面值与生卡张数均原样保留用户输入并实时行内校验正整数范围；存在有效生卡订单或已制卡时核心信息锁定不可编辑。\n【生卡与批量生卡】学校端不选收货地址、不展示单价/金额/赠送额度/钱包；多款批量生卡任一行非法即阻断整批提交，提交成功生成生卡订单（状态：待确认）并可在「生卡记录」查看进度。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'remove_general_praise\')">模拟：当前维度未配置通用表扬项</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'toggle_out_of_window\')">模拟：切换不在每月允许办理日期内</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'colleague_modified_tpl\')">模拟：同事抢先提报未锁定模板</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'ops_lower_min_qty\')">模拟：运营调低单款起订张数至100张</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
     if (/(^|\/)moralCardDetail$/.test(h)) {
       return {
         key: 'moralCardDetail',
-        t: '德育点评卡 › 卡号明细（v0.5）',
-        d: '【制作完成即待使用 & 作废冻结锁】\n1. 批次投产生成生产批次号 MC 后实体卡即入库为「待使用」。\n2. 作废精确保存「作废前状态（待使用/已使用）」；直接点击「重新启用」严格还原作废前状态（原已使用恢复后仍为已使用，轮次不变）。\n3. 批量回收/作废/重新启用执行整批原子状态核验，任一卡状态变化即整批暂停提示核对。',
+        t: '德育点评卡 › 卡片明细',
+        d: '【制作完成即待使用 & 作废状态保留】\n1. 订单生产制卡完成后实体卡即入库为「待使用」。\n2. 作废精确保存「作废前状态（待使用/已使用）」；点击「重新启用」严格还原作废前状态（原已使用恢复后仍为已使用，轮次不变）。\n3. 批量回收/作废/重新启用单次最多 500 张，并执行整批原子状态核验，任一卡状态变化即整批暂停提示核对。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'batch_concurrent_diff\')">模拟：批量提交瞬间有1张卡刚被扫码（整批暂停）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_scan_and_recycle\')">模拟：小程序本校扫码核销+教师回收</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
     if (/(^|\/)moralCardGenerate$/.test(h)) {
       return {
         key: 'moralCardGenerate',
-        t: '德育点评卡 › 生卡记录（v0.5）',
-        d: '【外层批次 MP + 详情单条办理记录 DK 取消】\n1. 进入《批次详情》对「待下单 / 待生产」的单条 DK 执行「取消办理」（必填取消说明 1～200 字），实时联动跨端同源底座。\n2. 实时检查跨端财务底座待审核售后申请 MCA，存在待审核 MCA 时拦截取消。\n3. 寄往代理商地址批次隐藏代理商私人电话与详细地址（仅显示「代理商代收 / 代理商已代收」），学校直收已发货批次支持确认收货及签收满 7 天自动收货。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'toggle_mca_block\')">模拟：切换待生产 DK 存在待审核售后申请 MCA</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'auto_receive_7d\')">模拟：学校直收批次物流签收满 7 天自动收货</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
+        t: '德育点评卡 › 生卡记录',
+        d: '【生卡订单查询与取消】\n1. 支持按点评卡名称、订单编号（DK）、指标维度、订单状态及生成时间筛选。\n2. 仅「待确认 / 待生产」状态支持点击「取消」填写取消说明（1～200 字）取消订单。\n3. 实时检查跨端待审核售后申请，存在待审核取消申请时拦截重复取消。',
+        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'toggle_mca_block\')">模拟：切换待生产订单存在待审核取消申请</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
     if (/(^|\/)moralCardUsage$/.test(h)) {
       return {
         key: 'moralCardUsage',
-        t: '德育点评卡 › 使用记录（v0.5）',
+        t: '德育点评卡 › 使用记录',
         d: '【只读全量扫码审计流水 & schoolId 硬隔离】仅汇聚本校实体点评卡的扫码登记流水（外校记录 100% 隔离）；教师在小程序撤销单条点评后本表保留原记录并标为「点评已撤销」。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_scan_and_recycle\')">模拟：小程序本校家长扫码登记</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_teacher_revoke\')">模拟：小程序教师撤销一条点评</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
@@ -589,16 +589,16 @@
     if (/(^|\/)moralCardReset$/.test(h)) {
       return {
         key: 'moralCardReset',
-        t: '德育点评卡 › 重置记录（v0.5）',
-        d: '【回收清点双向闭环 & RESET_DONE 永久持久化】\n1. 仅拉取本校未清点（非 RESET_DONE）的回收记录（已重置如 DP2612051001100196 绝不重回待清点）。\n2. 确认重置瞬间将共享回收记录永久标为 RESET_DONE（教师小程序实时回显「学校已清点重置」），同时卡片轮次 +1 并回到「待使用」（刷新绝不重回待清点）。',
+        t: '德育点评卡 › 重置记录',
+        d: '【回收清点双向闭环 & RESET_DONE 永久持久化】\n1. 仅拉取本校未清点（非 RESET_DONE）的回收记录，单次批量重置最多支持 500 张。\n2. 确认重置瞬间将共享回收记录永久标为 RESET_DONE（教师小程序实时回显「学校已清点重置」），同时卡片轮次 +1 并回到「待使用」（刷新绝不重回待清点）。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'batch_concurrent_diff\')">模拟：清点重置提交瞬间1张卡刚被扫码（整批暂停）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_scan_and_recycle\')">模拟：小程序教师扫码回收本校卡入池</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
     if (/(^|\/)moralCardVoid$/.test(h)) {
       return {
         key: 'moralCardVoid',
-        t: '德育点评卡 › 作废记录（v0.5）',
-        d: '【临时执行冻结锁模型】\n1. 新增作废登记精确保存每张卡的「作废前状态（待使用 / 已使用）」，不清除已有待清点回收记录。\n2. 重新启用严格恢复为各卡保存的作废前状态（原已使用卡恢复后仍为已使用，轮次不变）。',
+        t: '德育点评卡 › 作废记录',
+        d: '【作废与重新启用】\n1. 新增作废登记精确保存每张卡的「作废前状态（待使用 / 已使用）」，不清除已有待清点回收记录；单次批量操作最多支持 500 张。\n2. 重新启用严格恢复为各卡保存的作废前状态（原已使用卡恢复后仍为已使用，轮次不变）。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'batch_concurrent_diff\')">模拟：批量操作瞬间卡片状态并发变化</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }

@@ -1830,10 +1830,6 @@
       } else {
         st.agentAddresses.forEach((a, i) => { a.isDefault = (i === defIdx); });
       }
-      st.agentAddresses.sort((a, b) => {
-        if (Boolean(a.isDefault) !== Boolean(b.isDefault)) return a.isDefault ? -1 : 1;
-        return 0;
-      });
     }
     const def = st.agentAddresses.find(x => x.isDefault) || st.agentAddresses[0] || null;
     st.agentDefaultAddress = def

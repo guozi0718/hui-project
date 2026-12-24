@@ -99,7 +99,7 @@
   function seedCards() {
     return [
       {
-        cardNo: '100100000029',
+        cardNo: 'DP2612101001100029',
         cardUid: 'UID-9F2A81C0E4110029',
         secToken: 'SEC-V1-C1-29A8F1',
         cardType: '二维码点评卡',
@@ -115,7 +115,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100000030',
+        cardNo: 'DP2612101001200030',
         cardUid: 'UID-9F2A81C0E4110030',
         secToken: 'SEC-V1-C1-30B7C2',
         cardType: 'RFID 点评卡',
@@ -131,7 +131,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100000031',
+        cardNo: 'DP2612101001200031',
         cardUid: 'UID-9F2A81C0E4110031',
         secToken: 'SEC-V1-C1-31D4E9',
         cardType: '二维码点评卡',
@@ -147,7 +147,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100000032',
+        cardNo: 'DP2612101001100032',
         cardUid: 'UID-9F2A81C0E4110032',
         secToken: 'SEC-V1-C1-32E5A3',
         cardType: 'RFID 点评卡',
@@ -163,7 +163,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100000033',
+        cardNo: 'DP2612101001200033',
         cardUid: 'UID-9F2A81C0E4110033',
         secToken: 'SEC-V1-C1-33F1B8',
         cardType: '二维码点评卡',
@@ -179,7 +179,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100000034',
+        cardNo: 'DP2612101001200034',
         cardUid: 'UID-9F2A81C0E4110034',
         secToken: 'SEC-V1-C1-34C9D4',
         cardType: '二维码点评卡',
@@ -196,7 +196,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100000035',
+        cardNo: 'DP2612101001100035',
         cardUid: 'UID-9F2A81C0E4110035',
         secToken: 'SEC-V1-C1-35E2A7',
         cardType: '二维码点评卡',
@@ -214,7 +214,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100000036',
+        cardNo: 'DP2612101001100036',
         cardUid: 'UID-9F2A81C0E4110036',
         secToken: 'SEC-V1-C1-36A4B2',
         cardType: '二维码点评卡',
@@ -231,7 +231,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100038351',
+        cardNo: 'DP2612051001100351',
         cardUid: 'UID-9F2A81C0E4138351',
         secToken: 'SEC-V1-C1-38351A',
         cardType: '二维码点评卡',
@@ -259,7 +259,7 @@
         }
       },
       {
-        cardNo: '100100038352',
+        cardNo: 'DP2612051001200352',
         cardUid: 'UID-9F2A81C0E4138352',
         secToken: 'SEC-V1-C1-38352B',
         cardType: '二维码点评卡',
@@ -287,7 +287,7 @@
         }
       },
       {
-        cardNo: '100100038307',
+        cardNo: 'DP2612051001100307',
         cardUid: 'UID-9F2A81C0E4138307',
         secToken: 'SEC-V1-C1-38307V',
         cardType: '二维码点评卡',
@@ -304,7 +304,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '100100038399',
+        cardNo: 'DP2612141001100399',
         cardUid: 'UID-9F2A81C0E4138399',
         secToken: 'SEC-V1-C1-38399P',
         cardType: 'RFID 点评卡',
@@ -320,7 +320,7 @@
         cycleCount: 0
       },
       {
-        cardNo: '200200000018',
+        cardNo: 'DP2612101007100018',
         cardUid: 'UID-8B1C220000000018',
         secToken: 'SEC-V1-C1-200218',
         cardType: '二维码点评卡',
@@ -336,7 +336,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '300300000012',
+        cardNo: 'DP2612101008100012',
         cardUid: 'UID-7C3D330000000012',
         secToken: 'SEC-V1-C1-300312',
         cardType: '二维码点评卡',
@@ -352,7 +352,7 @@
         cycleCount: 1
       },
       {
-        cardNo: '900900000088',
+        cardNo: 'DP2612109009100088',
         cardUid: 'UID-6E9F990000000088',
         secToken: 'SEC-V1-C1-900988',
         cardType: '二维码点评卡',
@@ -735,6 +735,14 @@
     st.id = 'zxh-cardreg-style';
     st.textContent = `
       .cr-entry-disabled{opacity:.42!important;filter:grayscale(.85)}
+      #sc-cardreg.show{display:flex!important;flex-direction:column!important;height:100%!important;overflow:hidden!important}
+      #sc-cardreg .body,#sc-cardreg .scr{flex:1!important;min-height:0!important;overflow:hidden!important;padding:0!important;display:flex!important;flex-direction:column!important}
+      #sc-cardreg #cardreg-root{flex:1!important;min-height:0!important;padding:0!important;margin:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+      #sc-cardreg .cr-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:12px 14px 16px}
+      #sc-cardreg .cr-scroll::-webkit-scrollbar{display:none}
+      #sc-cardreg .cr-foot{flex:none;background:#fff;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 #EAEDF2}
+      #sc-cardreg .cr-foot-meta{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ink-2);margin-bottom:8px}
+      #sc-cardreg .cr-foot-btn{width:100%;height:42px;border-radius:21px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}
       #sc-cardreg .cr-card{padding:2px 15px;margin-bottom:11px}
       #sc-cardreg .cr-row{display:flex;align-items:center;min-height:45px;padding:9px 0;border-bottom:1px solid #F0F3F7;font-size:13.5px;line-height:1.45}
       #sc-cardreg .cr-row.multiline{align-items:flex-start}
@@ -1085,7 +1093,7 @@
         id: 'rcy-seed-0',
         schoolId: 'sc-sy1x',
         school: '市实验一小',
-        cardNo: '100100000035',
+        cardNo: 'DP2612101001100035',
         cardName: '互助友爱点评卡',
         cardType: '二维码点评卡',
         dimFullText: '德育-团结友爱与互助品行',
@@ -1103,7 +1111,7 @@
         id: 'rcy-seed-1',
         schoolId: 'sc-sy1x',
         school: '市实验一小',
-        cardNo: '100100038210',
+        cardNo: 'DP2612051001100210',
         cardName: '志愿服务表扬卡',
         cardType: '二维码点评卡',
         dimFullText: '德育-公民道德与志愿服务实践素养',
@@ -1121,7 +1129,7 @@
         id: 'rcy-seed-2',
         schoolId: 'sc-sy1x',
         school: '市实验一小',
-        cardNo: '100100038196',
+        cardNo: 'DP2612051001100196',
         cardName: '德育通用表扬卡',
         cardType: 'RFID 点评卡',
         dimFullText: '德育-日常品行与纪律规范',
@@ -1152,7 +1160,7 @@
           it.school = it.school || DEFAULT_SCHOOL;
           changed = true;
         }
-        if (it.cardNo === '100100038196' && it.id === 'rcy-seed-2' && !it.resetDone) {
+        if (it.cardNo === 'DP2612051001100196' && it.id === 'rcy-seed-2' && !it.resetDone) {
           it.resetDone = true;
           it.resetStatus = 'RESET_DONE';
           it.statusText = '学校已清点重置';
@@ -1350,9 +1358,9 @@
     if (opts.forged || !card || !card.secToken) return '二维码防伪校验未通过';
     if (card.status === 'inactive') return '该点评卡暂不可用';
     const curSchool = activeSchoolName() || DEFAULT_SCHOOL;
-    if ((card.school || DEFAULT_SCHOOL) !== curSchool) return '请扫描本校点评卡';
+    if ((card.school || DEFAULT_SCHOOL) !== curSchool) return '非本校点评卡，无法回收';
     if (recycleQueue.some(x => x.cardNo === card.cardNo)) return '该卡已在清单中';
-    if (card.recycledPendingReset) return '该卡已回收，待学校清点';
+    if (card.recycledPendingReset) return '该卡已在回收清点池中，无需重复回收';
     return '';
   }
 
@@ -1702,7 +1710,7 @@
     if (opts.unlogged) {
       cardScanMode = false;
       regState.pendingColdStart = {
-        cardNo: cardNo || '100100000029',
+        cardNo: cardNo || 'DP2612101001100029',
         opts: { ...opts, unlogged: false, from: backTo },
         accountId: getAccountId()
       };
@@ -1778,6 +1786,13 @@
         renderCardReg();
         window.go('sc-cardreg');
         showToast('该卡已在清单中');
+        return;
+      }
+      if (regState.cardList.length >= 20) {
+        regState.appendNotice = '';
+        renderCardReg();
+        window.go('sc-cardreg');
+        showToast('单次最多登记 20 张点评卡，请先提交当前清单');
         return;
       }
       regState.appendNotice = '';
@@ -1915,21 +1930,19 @@
       : '';
 
     return `
-      <div style="min-height:696px;display:flex;flex-direction:column">
-        <div style="flex:1;padding-bottom:18px">
-          <div class="card" style="padding:15px 16px;margin-bottom:12px;background:${headBg};border:1px solid rgba(0,0,0,.04)">
-            <div style="font-size:15px;font-weight:700;color:${headColor}">${esc(headTitle)}</div>
-            <div style="font-size:12.5px;color:var(--ink-2);margin-top:5px;line-height:1.5">${esc(headSub)}</div>
-          </div>
-          ${succHtml}
-          ${failHtml}
-          ${teacherRecycleBtn}
-          ${fixBtn}
-          <button type="button" class="btn ${ROLE === 'teacher' && succCnt > 0 ? 'ghost' : 'pri'} blk" style="margin-top:9px;border-radius:22px;padding:11.5px;font-size:14.5px" onclick="cardRegRescan()">继续扫码登记</button>
+      <div class="cr-scroll">
+        <div class="card" style="padding:15px 16px;margin-bottom:12px;background:${headBg};border:1px solid rgba(0,0,0,.04)">
+          <div style="font-size:15px;font-weight:700;color:${headColor}">${esc(headTitle)}</div>
+          <div style="font-size:12.5px;color:var(--ink-2);margin-top:5px;line-height:1.5">${esc(headSub)}</div>
         </div>
-        <div style="position:sticky;bottom:0;left:0;right:0;background:#fff;padding:10px 14px 14px;margin:0 -14px -14px;border-top:1px solid #EEF2F6;box-shadow:0 -2px 10px rgba(15,23,42,.05);z-index:10">
-          <button type="button" class="btn pri blk" style="border-radius:22px;padding:11px;font-size:14.5px" onclick="cardRegFinishResult()">${succCnt > 0 ? '完成（查看点评记录）' : '返回'}</button>
-        </div>
+        ${succHtml}
+        ${failHtml}
+        ${teacherRecycleBtn}
+        ${fixBtn}
+        <button type="button" class="btn ${ROLE === 'teacher' && succCnt > 0 ? 'ghost' : 'pri'} blk" style="margin-top:9px;border-radius:22px;padding:11.5px;font-size:14.5px" onclick="cardRegRescan()">继续扫码登记</button>
+      </div>
+      <div class="cr-foot">
+        <button type="button" class="btn pri cr-foot-btn" onclick="cardRegFinishResult()">${succCnt > 0 ? '完成（查看点评记录）' : '返回'}</button>
       </div>
     `;
   }
@@ -2029,60 +2042,58 @@
     const canSubmit = hasStu && validCount > 0 && hasCardRegFeaturePerm() && !regState.submitting;
 
     root.innerHTML = `
-      <div style="min-height:696px;display:flex;flex-direction:column">
-        <div style="flex:1;padding-bottom:18px">
-          ${regState.appendNotice ? `
-            <div class="cr-warn-banner">
-              <span class="cr-warn-ic">!</span>
-              <span style="flex:1">${esc(regState.appendNotice)}</span>
-              <button type="button" style="border:none;background:none;color:#D94826;font-size:14px;cursor:pointer;padding:0 2px" onclick="cardRegDismissBanner()">✕</button>
-            </div>
-          ` : ''}
-
-          <div class="card cr-card">
-            <div class="cr-row">
-              <span class="cr-lb">您的身份：</span>
-              <span class="cr-val">${esc(roleText)}</span>
-            </div>
-            <div class="cr-row">
-              <span class="cr-lb">发卡学校：</span>
-              <span class="cr-val">${esc(schoolName)}</span>
-            </div>
-            <div class="cr-row tap" onclick="${isParentRole ? 'cardRegKidSheet()' : 'cardRegTeacherStuSheet()'}">
-              <span class="cr-lb">点评学生：</span>
-              <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? `${esc(regState.studentName)} ${stuChipHtml}` : '请选择'}<i class="cr-arr">›</i></span>
-            </div>
-            <div class="cr-row">
-              <span class="cr-lb">就读班级：</span>
-              <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? esc(regState.clsName) : '--'}</span>
-            </div>
-            ${regState.studentWarning ? `<div class="cr-inline-err" style="margin:4px 0 10px">${esc(regState.studentWarning)}</div>` : ''}
+      <div class="cr-scroll">
+        ${regState.appendNotice ? `
+          <div class="cr-warn-banner">
+            <span class="cr-warn-ic">!</span>
+            <span style="flex:1">${esc(regState.appendNotice)}</span>
+            <button type="button" style="border:none;background:none;color:#D94826;font-size:14px;cursor:pointer;padding:0 2px" onclick="cardRegDismissBanner()">✕</button>
           </div>
+        ` : ''}
 
-          <div class="cr-sec-bar">
-            <span>待登记清单（共 ${regState.cardList.length} 张）</span>
-            ${regState.cardList.length ? `<button type="button" class="cr-add-btn" onclick="cardRegAppendScan()">+ 继续扫码</button>` : ''}
+        <div class="card cr-card">
+          <div class="cr-row">
+            <span class="cr-lb">您的身份：</span>
+            <span class="cr-val">${esc(roleText)}</span>
           </div>
-
-          ${regState.cardList.length ? cardsHtml : `
-            <div class="card cr-item-card" style="padding:26px 16px;text-align:center">
-              <div class="cr-empty-ic" style="width:48px;height:48px;border-radius:14px;margin-bottom:10px">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M6 12h12"/></svg>
-              </div>
-              <div style="font-size:14px;font-weight:600;color:var(--ink)">待登记清单为空</div>
-              <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">请点击扫码添加德育点评卡，支持连扫多张一并登记</div>
-              <button type="button" class="btn pri" style="margin-top:14px;padding:9px 26px;border-radius:20px;font-size:13.5px" onclick="cardRegAppendScan()">扫码添加点评卡</button>
-            </div>
-          `}
+          <div class="cr-row">
+            <span class="cr-lb">发卡学校：</span>
+            <span class="cr-val">${esc(schoolName)}</span>
+          </div>
+          <div class="cr-row tap" onclick="${isParentRole ? 'cardRegKidSheet()' : 'cardRegTeacherStuSheet()'}">
+            <span class="cr-lb">点评学生：</span>
+            <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? `${esc(regState.studentName)} ${stuChipHtml}` : '请选择'}<i class="cr-arr">›</i></span>
+          </div>
+          <div class="cr-row">
+            <span class="cr-lb">就读班级：</span>
+            <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? esc(regState.clsName) : '--'}</span>
+          </div>
+          ${regState.studentWarning ? `<div class="cr-inline-err" style="margin:4px 0 10px">${esc(regState.studentWarning)}</div>` : ''}
         </div>
 
-        <div class="cr-sum-box" style="position:sticky;bottom:0;left:0;right:0;margin:0 -14px -14px;border-radius:0;border-top:1px solid #EEF2F6;box-shadow:0 -2px 10px rgba(15,23,42,.05);z-index:10">
-          <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ink-2);margin-bottom:10px">
-            <span>可登记 <b style="color:var(--navy)">${validCount}</b> 张${invalidCount > 0 ? ` · 无效 <b style="color:var(--cinnabar)">${invalidCount}</b> 张` : ''}</span>
-            <span>预计积分 <b style="color:#F79A2E;font-size:15px">+${expectedScore} ★</b></span>
-          </div>
-          <button type="button" class="btn pri blk${canSubmit ? '' : ' cr-entry-disabled'}" style="border-radius:22px;padding:12px;font-size:15px" onclick="cardRegSubmit()">提交登记${validCount > 1 ? `（${validCount}张）` : ''}</button>
+        <div class="cr-sec-bar">
+          <span>待登记清单（共 ${regState.cardList.length} 张）</span>
+          ${regState.cardList.length ? `<button type="button" class="cr-add-btn" onclick="cardRegAppendScan()">+ 继续扫码</button>` : ''}
         </div>
+
+        ${regState.cardList.length ? cardsHtml : `
+          <div class="card cr-item-card" style="padding:26px 16px;text-align:center">
+            <div class="cr-empty-ic" style="width:48px;height:48px;border-radius:14px;margin-bottom:10px">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M6 12h12"/></svg>
+            </div>
+            <div style="font-size:14px;font-weight:600;color:var(--ink)">待登记清单为空</div>
+            <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">请点击扫码添加德育点评卡，支持连扫多张一并登记</div>
+            <button type="button" class="btn pri" style="margin-top:14px;padding:9px 26px;border-radius:20px;font-size:13.5px" onclick="cardRegAppendScan()">扫码添加点评卡</button>
+          </div>
+        `}
+      </div>
+
+      <div class="cr-foot">
+        <div class="cr-foot-meta">
+          <span>可登记 <b style="color:var(--navy)">${validCount}</b> 张${invalidCount > 0 ? ` · 无效 <b style="color:var(--cinnabar)">${invalidCount}</b> 张` : ''}</span>
+          <span>预计积分 <b style="color:#F79A2E;font-size:15px">+${expectedScore} ★</b></span>
+        </div>
+        <button type="button" class="btn pri cr-foot-btn${canSubmit ? '' : ' cr-entry-disabled'}" onclick="cardRegSubmit()">提交登记${validCount > 1 ? `（${validCount}张）` : ''}</button>
       </div>
     `;
   }
@@ -2772,9 +2783,13 @@
           usedAt: timeText
         };
 
+        const registrantName = ROLE === 'teacher' ? (typeof curUserName === 'function' ? curUserName() : '王瑶') : (regState.parentName || '家长');
         const rec = {
           id: 'cev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
           cardNo: liveCard.cardNo,
+          relatedCardNo: liveCard.cardNo,
+          evalSource: 'CARD_REG',
+          evalSourceText: `点评卡登记（${registrantName}）`,
           cardName: liveCard.cardName || '德育点评卡',
           cardCycle: curCycle,
           schoolId: resolveCanonicalSchoolId(liveCard.schoolId || liveCard.school || listSchool),
@@ -2908,7 +2923,7 @@
       + `<div style="background:#F7F9FB;border-radius:10px;padding:8px 12px;margin-top:10px">`
       + `<div class="kv"><span class="k">点评维度</span><span class="v">${esc(dimLabel)}</span></div>`
       + `<div class="kv"><span class="k">点评项目</span><span class="v">${esc(rec.itemName)}</span></div>`
-      + `<div class="kv"><span class="k">点评来源</span><span class="v">点评卡 ${esc(rec.cardNo)} · 发卡老师：${esc(tchDisplay)}</span></div>`
+      + `<div class="kv"><span class="k">点评老师</span><span class="v">${esc(tchDisplay)}</span></div>`
       + `</div>`
       + `<div class="muted" style="margin-top:8px">${esc(rec.timeText)}</div>`;
 
@@ -3009,10 +3024,9 @@
             showToast('该点评已撤销');
             return;
           }
-          const score = rec ? rec.score : 5;
           openHalfSheet(
-            '<h3>删除确认</h3>'
-            + `<div style="font-size:13px;color:var(--ink-2);line-height:1.8;margin:6px 0 16px">确认删除该条点评记录吗？确认后将无法恢复，并扣回本条点评奖励的 ${esc(score)} 分。实体卡当前状态不变；家长端消息列表将保留该条消息并标记为「该点评已被老师撤回」。</div>`
+            '<h3>删除点评</h3>'
+            + '<div style="font-size:13px;color:var(--ink-2);line-height:1.8;margin:6px 0 16px">删除后该条点评从两端列表移除，对应星星与统计同步扣回，且不可恢复；家长侧已推送的消息会保留并标为「该点评已被老师撤回」。</div>'
             + '<button class="btn red blk" onclick="tevDelDo()">确认</button>'
             + '<button class="btn ghost blk" style="margin-top:9px" onclick="closeSheet()">取消</button>'
           );
@@ -3286,7 +3300,7 @@
       + `<div style="background:#F7F9FB;border-radius:10px;padding:8px 12px;margin-top:10px">`
       + `<div class="kv"><span class="k">点评维度</span><span class="v">${esc(dimLabel)}</span></div>`
       + `<div class="kv"><span class="k">点评项目</span><span class="v">${esc(rec.itemName)}</span></div>`
-      + `<div class="kv"><span class="k">点评来源</span><span class="v">点评卡 ${esc(rec.cardNo)} · 发卡老师：${esc(tchDisplay)}</span></div>`
+      + `<div class="kv"><span class="k">点评老师</span><span class="v">${esc(tchDisplay)}</span></div>`
       + `</div>`
       + `<div class="muted" style="margin-top:8px">${esc(rec.timeText)}</div>`;
 
@@ -3546,7 +3560,7 @@
           ev.stopPropagation();
           ev.preventDefault();
           const nextCard = firstUnusedCard(cardScanAppend ? regState.listSchool : undefined);
-          window.scanMoralCard(nextCard ? nextCard.cardNo : '100100000029', {
+          window.scanMoralCard(nextCard ? nextCard.cardNo : 'DP2612101001100029', {
             from: cardScanReturn || 'sc-eval',
             append: cardScanAppend
           });
@@ -3744,10 +3758,10 @@
       const c = firstUnusedCard(DEFAULT_SCHOOL);
       if (c && c.status !== 'unused') {
         const cards = loadCards();
-        const hit = cards.find(x => x.cardNo === '100100000029');
+        const hit = cards.find(x => x.cardNo === 'DP2612101001100029');
         if (hit) { hit.status = 'unused'; delete hit.usedInfo; saveCards(cards); }
       }
-      window.scanMoralCard('100100000029', { from: 'sc-eval' });
+      window.scanMoralCard('DP2612101001100029', { from: 'sc-eval' });
     } else {
       window.go('sc-cardreg');
     }
@@ -3817,7 +3831,7 @@
 
     /* 确保 029、030、031 三张种子卡恢复为待使用状态，保证一键演示每次100%可复现 */
     const cards = loadCards();
-    ['100100000029', '100100000030', '100100000031'].forEach(no => {
+    ['DP2612101001100029', 'DP2612101001200030', 'DP2612101001200031'].forEach(no => {
       const c = cards.find(x => x.cardNo === no);
       if (c) {
         c.status = 'unused';
@@ -3838,9 +3852,9 @@
     regState.studentStatusLabel = '';
 
     regState.cardList = [
-      { cardNo: '100100000029', scannedCycle: (getCard('100100000029')?.cycleCount || 1), teacherName: ROLE === 'teacher' ? '王瑶' : '', inlineError: '' },
-      { cardNo: '100100000030', scannedCycle: (getCard('100100000030')?.cycleCount || 1), teacherName: '冯磊', inlineError: '' },
-      { cardNo: '100100000031', scannedCycle: (getCard('100100000031')?.cycleCount || 1), teacherName: '', inlineError: '' }
+      { cardNo: 'DP2612101001100029', scannedCycle: (getCard('DP2612101001100029')?.cycleCount || 1), teacherName: ROLE === 'teacher' ? '王瑶' : '', inlineError: '' },
+      { cardNo: 'DP2612101001200030', scannedCycle: (getCard('DP2612101001200030')?.cycleCount || 1), teacherName: '冯磊', inlineError: '' },
+      { cardNo: 'DP2612101001200031', scannedCycle: (getCard('DP2612101001200031')?.cycleCount || 1), teacherName: '', inlineError: '' }
     ];
     regState.dirty = true;
 
@@ -3850,14 +3864,14 @@
       if (typeof closeDemo === 'function') closeDemo();
       renderCardReg();
       window.go('sc-cardreg');
-      showToast('已载入 3 张卡并模拟「冯磊」刚离职：点击「提交登记」将成功入账 2 张、仅暂停 100100000030');
+      showToast('已载入 3 张卡并模拟「冯磊」刚离职：点击「提交登记」将成功入账 2 张、仅暂停 DP2612101001200030');
       return;
     }
 
     if (scenario === 'partial-conflict') {
-      /* 仅预挂载并发冲突（100100000030 在扫码后提交前刚被家长抢先登记），严禁自动调用提交，等待用户亲自点击「提交登记」！ */
+      /* 仅预挂载并发冲突（DP2612101001200030 在扫码后提交前刚被家长抢先登记），严禁自动调用提交，等待用户亲自点击「提交登记」！ */
       const latest = loadCards();
-      const c30 = latest.find(x => x.cardNo === '100100000030');
+      const c30 = latest.find(x => x.cardNo === 'DP2612101001200030');
       if (c30) {
         c30.status = 'used';
         c30.usedInfo = {
@@ -3877,7 +3891,7 @@
       if (typeof closeDemo === 'function') closeDemo();
       renderCardReg();
       window.go('sc-cardreg');
-      showToast('已预挂载并发冲突（100100000030 已被抢先登记）：请点击页面底部「提交登记」核验部分成功结果');
+      showToast('已预挂载并发冲突（DP2612101001200030 已被抢先登记）：请点击页面底部「提交登记」核验部分成功结果');
       return;
     }
 
@@ -3896,9 +3910,9 @@
     if (mode === 'no-generic-item') {
       regState.metaSim = '';
       const cards = loadCards();
-      const c34 = cards.find(x => x.cardNo === '100100000034');
+      const c34 = cards.find(x => x.cardNo === 'DP2612101001200034');
       if (c34) { c34.status = 'unused'; delete c34.usedInfo; saveCards(cards); }
-      window.scanMoralCard('100100000034', { from: 'sc-eval' });
+      window.scanMoralCard('DP2612101001200034', { from: 'sc-eval' });
       if (typeof closeDemo === 'function') closeDemo();
       showToast('已添加 1 张点评卡');
       return;
@@ -3906,7 +3920,7 @@
 
     if (mode === 'content-deleted') {
       regState.metaSim = '';
-      window.scanMoralCard('100100000036', { from: 'sc-eval' });
+      window.scanMoralCard('DP2612101001100036', { from: 'sc-eval' });
       if (typeof closeDemo === 'function') closeDemo();
       showToast('关联的指标维度/点评项已删除');
       return;
@@ -3915,7 +3929,7 @@
     if (mode === 'renamed') {
       regState.metaSim = 'renamed';
       if (!regState.cardList.length) {
-        window.scanMoralCard('100100000029', { from: 'sc-eval' });
+        window.scanMoralCard('DP2612101001100029', { from: 'sc-eval' });
       } else {
         renderCardReg();
       }
@@ -3934,7 +3948,7 @@
   /* 8. 回收未重置待使用卡正常登记演示 */
   window.cardRegRecycledUnusedAllowDemo = function () {
     const cards = loadCards();
-    const c35 = cards.find(x => x.cardNo === '100100000035');
+    const c35 = cards.find(x => x.cardNo === 'DP2612101001100035');
     if (c35) {
       c35.status = 'unused';
       c35.recycledPendingReset = true;
@@ -3942,7 +3956,7 @@
       saveCards(cards);
     }
     if (typeof closeDemo === 'function') closeDemo();
-    window.scanMoralCard('100100000035', { from: 'sc-eval' });
+    window.scanMoralCard('DP2612101001100035', { from: 'sc-eval' });
     showToast('已添加 1 张点评卡');
   };
 
@@ -3974,7 +3988,7 @@
     /* 若当前尚未生成点评卡记录，先自动为林晓乐生成 1 条真实点评卡记录再执行软撤回，确保一键可验证 */
     if (!target) {
       const cards = loadCards();
-      const c = cards.find(x => x.cardNo === '100100000032') || cards[0];
+      const c = cards.find(x => x.cardNo === 'DP2612101001100032') || cards[0];
       const timeText = nextEvalTimeText();
       c.status = 'used';
       c.usedInfo = {
@@ -4044,7 +4058,7 @@
   window.cardRegCrossCycleRevokeIsolationDemo = function () {
     const cards = loadCards();
     const evals = loadCardEvals();
-    const c = cards.find(x => x.cardNo === '100100000031');
+    const c = cards.find(x => x.cardNo === 'DP2612101001200031');
     if (!c) return;
 
     /* 第 1 轮：林晓乐登记 +2★ → 随后学校清点重置至第 2 轮 → 王一彤在第 2 轮登记 +2★ */
@@ -4231,47 +4245,47 @@
   function getCardRegScanActions() {
     const usedActions = ROLE === 'parent'
       ? [
-          ['扫码核验 ⑤A · 已使用卡（本人绑定孩子且未撤回 → 展示详情 100100038352）', "scanMoralCard('100100038352',{from:'sc-eval'})"],
-          ['扫码核验 ⑤B · 已使用卡（他人孩子/已解绑/已撤回 → 隐私脱敏仅提示「该点评卡已登记使用」100100038351）', "scanMoralCard('100100038351',{from:'sc-eval'})"]
+          ['扫码核验 ⑤A · 已使用卡（本人绑定孩子且未撤回 → 展示详情 DP2612051001200352）', "scanMoralCard('DP2612051001200352',{from:'sc-eval'})"],
+          ['扫码核验 ⑤B · 已使用卡（他人孩子/已解绑/已撤回 → 隐私脱敏仅提示「该点评卡已登记使用」DP2612051001100351）', "scanMoralCard('DP2612051001100351',{from:'sc-eval'})"]
         ]
       : [
-          ['扫码核验 ⑤ · 已登记使用卡（「该点评卡已登记使用」100100038351）', "scanMoralCard('100100038351',{from:'sc-eval'})"]
+          ['扫码核验 ⑤ · 已登记使用卡（「该点评卡已登记使用」DP2612051001100351）', "scanMoralCard('DP2612051001100351',{from:'sc-eval'})"]
         ];
 
-    /* 双身份严格隔离验证：教师端扫仅持家长身份的二小卡 200200000018，家长端扫仅持教师身份的红旗小学卡 300300000012，均不自动切身份、直接拦截提示「无权登记本校点评卡」 */
-    const dualRoleIsoCard = ROLE === 'teacher' ? '200200000018' : '300300000012';
+    /* 双身份严格隔离验证：教师端扫仅持家长身份的二小卡 DP2612101007100018，家长端扫仅持教师身份的红旗小学卡 DP2612101008100012，均不自动切身份、直接拦截提示「无权登记本校点评卡」 */
+    const dualRoleIsoCard = ROLE === 'teacher' ? 'DP2612101007100018' : 'DP2612101008100012';
     const dualRoleIsoLabel = ROLE === 'teacher'
       ? '扫码核验 ④ · 双身份严格隔离（扫仅持家长身份的二小卡 → 不切家长端，提示「无权登记本校点评卡」）'
       : '扫码核验 ④ · 双身份严格隔离（扫仅持教师身份的红旗小学卡 → 不切教师端，提示「无权登记本校点评卡」）';
 
     return [
-      ['扫码正常 · 指定表扬项点评卡（100100000029 +5★）', "demoScanFreshCard('100100000029','sc-eval')"],
-      ['扫码正常 · 二级维度预设通用表扬项点评卡（100100000030 +3★）', "demoScanFreshCard('100100000030','sc-eval')"],
-      ['扫码正常 ⑧ · 教师已回收待清点未重置的待使用卡（照常完成本轮登记 100100000035）', 'cardRegRecycledUnusedAllowDemo()'],
+      ['扫码正常 · 指定表扬项点评卡（DP2612101001100029 +5★）', "demoScanFreshCard('DP2612101001100029','sc-eval')"],
+      ['扫码正常 · 二级维度预设通用表扬项点评卡（DP2612101001200030 +3★）', "demoScanFreshCard('DP2612101001200030','sc-eval')"],
+      ['扫码正常 ⑧ · 教师已回收待清点未重置的待使用卡（照常完成本轮登记 DP2612101001100035）', 'cardRegRecycledUnusedAllowDemo()'],
       ['扫码核验 ① · 非点评卡二维码（相机内短提示「请扫描点评卡二维码」）', "scanMoralCard('OTHER_QR',{otherQr:true,from:'sc-eval'})"],
-      ['扫码核验 ② · 二维码防伪校验未通过（仅含卡号/防伪签名失效，优先于业务状态核验）', "scanMoralCard('900900000088',{forged:true,from:'sc-eval'})"],
-      ['扫码核验 ③ · 卡片尚未制作完成（「该点评卡暂不可用」100100038399）', "scanMoralCard('100100038399',{from:'sc-eval'})"],
+      ['扫码核验 ② · 二维码防伪校验未通过（仅含卡号/防伪签名失效，优先于业务状态核验）', "scanMoralCard('DP2612109009100088',{forged:true,from:'sc-eval'})"],
+      ['扫码核验 ③ · 卡片尚未制作完成（「该点评卡暂不可用」DP2612141001100399）', "scanMoralCard('DP2612141001100399',{from:'sc-eval'})"],
       [dualRoleIsoLabel, `scanMoralCard('${dualRoleIsoCard}',{from:'sc-eval'})`],
       ...usedActions,
-      ['扫码核验 ⑥ · 卡片已作废冻结（「该点评卡已作废」100100038307）', "scanMoralCard('100100038307',{from:'sc-eval'})"],
-      ['扫码核验 ⑦ · 关联维度或指定表扬项已删（「关联的指标维度/点评项已删除」100100000036）', "cardRegMetaSimDemo('content-deleted')"],
-      ['演示 · 二级维度未配置通用表扬项（100100000034 照常录入计分）', "cardRegMetaSimDemo('no-generic-item')"],
-      ['演示 · 未登录扫码 → 同账号登录返回续接核验', "scanMoralCard('100100000029',{unlogged:true,from:'sc-home'})"]
+      ['扫码核验 ⑥ · 卡片已作废冻结（「该点评卡已作废」DP2612051001100307）', "scanMoralCard('DP2612051001100307',{from:'sc-eval'})"],
+      ['扫码核验 ⑦ · 关联维度或指定表扬项已删（「关联的指标维度/点评项已删除」DP2612101001100036）', "cardRegMetaSimDemo('content-deleted')"],
+      ['演示 · 二级维度未配置通用表扬项（DP2612101001200034 照常录入计分）', "cardRegMetaSimDemo('no-generic-item')"],
+      ['演示 · 未登录扫码 → 同账号登录返回续接核验', "scanMoralCard('DP2612101001100029',{unlogged:true,from:'sc-home'})"]
     ];
   }
 
   function getCardRecycleScanActions() {
     return [
-      ['正常扫入 · 已使用点评卡回收（100100038351，回收后保持已使用）', "scanCardIntoRecycleQueue('100100038351')"],
-      ['正常扫入 · 待使用点评卡回收（100100000029，回收后保持待使用仍可登记本轮）', "scanCardIntoRecycleQueue('100100000029')"],
-      ['正常扫入 · 已作废点评卡回收（三态可回收 100100038307，回收后保持已作废）', "scanCardIntoRecycleQueue('100100038307')"],
-      ['正常扫入 · 关联表扬项已删卡回收（100100000036，照常可回收清点）', "scanCardIntoRecycleQueue('100100000036')"],
+      ['正常扫入 · 已使用点评卡回收（DP2612051001100351，回收后保持已使用）', "scanCardIntoRecycleQueue('DP2612051001100351')"],
+      ['正常扫入 · 待使用点评卡回收（DP2612101001100029，回收后保持待使用仍可登记本轮）', "scanCardIntoRecycleQueue('DP2612101001100029')"],
+      ['正常扫入 · 已作废点评卡回收（三态可回收 DP2612051001100307，回收后保持已作废）', "scanCardIntoRecycleQueue('DP2612051001100307')"],
+      ['正常扫入 · 关联表扬项已删卡回收（DP2612101001100036，照常可回收清点）', "scanCardIntoRecycleQueue('DP2612101001100036')"],
       ['一键连扫三态 · 批量扫入已使用+待使用+已作废 3 张卡一起回收', 'scanMultiCardsIntoRecycleDemo()'],
-      ['回收拦截 · 重复回收待清点未重置卡（「该卡已回收，待学校清点」100100000035）', "scanCardIntoRecycleQueue('100100000035')"],
+      ['回收拦截 · 重复回收待清点未重置卡（「该卡已回收，待学校清点」DP2612101001100035）', "scanCardIntoRecycleQueue('DP2612101001100035')"],
       ['回收拦截 · 非点评卡二维码（「请扫描点评卡二维码」）', "scanCardIntoRecycleQueue('',{otherQr:true})"],
-      ['回收拦截 · 二维码防伪校验未通过', "scanCardIntoRecycleQueue('100100000029',{forged:true})"],
-      ['回收拦截 · 尚未制作完成卡（「该点评卡暂不可用」100100038399）', "scanCardIntoRecycleQueue('100100038399')"],
-      ['回收拦截 · 非本校点评卡（「请扫描本校点评卡」900900000088）', "scanCardIntoRecycleQueue('900900000088')"]
+      ['回收拦截 · 二维码防伪校验未通过', "scanCardIntoRecycleQueue('DP2612101001100029',{forged:true})"],
+      ['回收拦截 · 尚未制作完成卡（「该点评卡暂不可用」DP2612141001100399）', "scanCardIntoRecycleQueue('DP2612141001100399')"],
+      ['回收拦截 · 非本校点评卡（「请扫描本校点评卡」DP2612109009100088）', "scanCardIntoRecycleQueue('DP2612109009100088')"]
     ];
   }
 
@@ -4297,13 +4311,13 @@
         a: getCardRecycleScanActions()
       };
     } else {
-      const dualCard = ROLE === 'teacher' ? '200200000018' : '300300000012';
+      const dualCard = ROLE === 'teacher' ? 'DP2612101007100018' : 'DP2612101008100012';
       const homeCardEntry = [
-        ['【点评卡 v0.5】扫到本校待登记德育点评卡（100100000029，直达登记不改写引导知悉记录）', "scanMoralCard('100100000029',{from:'sc-home'})"],
+        ['【点评卡 v0.5】扫到本校待登记德育点评卡（DP2612101001100029，直达登记不改写引导知悉记录）', "scanMoralCard('DP2612101001100029',{from:'sc-home'})"],
         ['【点评卡 v0.5】双身份严格隔离（扫另一身份学校卡 → 不自动切身份，提示「无权登记本校点评卡」）', `scanMoralCard('${dualCard}',{from:'sc-home'})`],
         ['【点评卡 v0.5】相机未授权（点「去设置」复查通过自动进扫码）', "cardRegCameraDeniedDemo(true,'sc-home')"],
         ['【点评卡 v0.5】相机未授权（复查仍未开启/点「返回」回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],
-        ['【点评卡 v0.5】未登录扫码 → 登录后返回续接核验', "scanMoralCard('100100000029',{unlogged:true,from:'sc-home'})"]
+        ['【点评卡 v0.5】未登录扫码 → 登录后返回续接核验', "scanMoralCard('DP2612101001100029',{unlogged:true,from:'sc-home'})"]
       ];
       demoInfo['sc-scan'] = {
         t: baseHomeScanDemo.t,
@@ -4373,13 +4387,13 @@
         t: '点评卡回收（v0.5 三态可回收）',
         d: '【三态全兼容回收与禁止篡改原卡状态】\n本校已交付的「待使用」「已使用」「已作废」三态实体卡（含关联评价内容已删除的卡）全部允许扫码加入回收清单！仅拦截：非点评卡码、防伪失败、暂不可用（未制作完成）、外校卡、本批重复扫入、以及已处于待清点队列尚未被学校端重置的重复回收。\n【待学校清点重置机制】\n点击确认回收仅标记该卡进入「待学校清点重置」队列并写入回收记录，严禁篡改原卡状态、严禁清空学生已得积分或历史使用记录、严禁在小程序端自增轮次！处于「已回收待清点但学校尚未重置」的待使用卡，仍允许完成本轮最后一次扫码登记；待学校管理后台执行清点重置（cycle+1）后方可恢复待使用开启下一轮。',
         a: [
-          ['正常扫入 · 已使用点评卡回收（100100038351，保持已使用状态不变）', "scanCardForRecycle('100100038351')"],
-          ['正常扫入 · 待使用点评卡回收（100100000029，保持待使用本轮仍可登记）', "scanCardForRecycle('100100000029')"],
-          ['正常扫入 · 已作废点评卡回收（三态可回收 100100038307，保持已作废状态）', "scanCardForRecycle('100100038307')"],
+          ['正常扫入 · 已使用点评卡回收（DP2612051001100351，保持已使用状态不变）', "scanCardForRecycle('DP2612051001100351')"],
+          ['正常扫入 · 待使用点评卡回收（DP2612101001100029，保持待使用本轮仍可登记）', "scanCardForRecycle('DP2612101001100029')"],
+          ['正常扫入 · 已作废点评卡回收（三态可回收 DP2612051001100307，保持已作废状态）', "scanCardForRecycle('DP2612051001100307')"],
           ['多张批量回收 · 一键连扫已使用+待使用+已作废 3 张卡', 'scanMultiCardsIntoRecycleDemo()'],
-          ['回收拦截 · 重复回收待清点未重置卡（「该卡已回收，待学校清点」100100000035）', "scanCardForRecycle('100100000035')"],
-          ['回收拦截 · 尚未制作完成卡（「该点评卡暂不可用」100100038399）', "scanCardForRecycle('100100038399')"],
-          ['回收拦截 · 非本校点评卡（「请扫描本校点评卡」900900000088）', "scanCardForRecycle('900900000088')"],
+          ['回收拦截 · 重复回收待清点未重置卡（「该卡已回收，待学校清点」DP2612101001100035）', "scanCardForRecycle('DP2612101001100035')"],
+          ['回收拦截 · 尚未制作完成卡（「该点评卡暂不可用」DP2612141001100399）', "scanCardForRecycle('DP2612141001100399')"],
+          ['回收拦截 · 非本校点评卡（「请扫描本校点评卡」DP2612109009100088）', "scanCardForRecycle('DP2612109009100088')"],
           ['模拟学校管理后台 · 完成清点重置（cycle+1，恢复待使用开启新一轮）', 'simulateSchoolResetRecycledCardsDemo()'],
           ['切换预览 · 回收记录空态 / 恢复列表', 'cardRecycleEmptyToggle()'],
           ['重置全部德育点评卡 v0.5 演示数据', 'cardRegResetCardsDemo()']
@@ -4391,7 +4405,7 @@
 
     /* 首页 01 扫一扫演示说明增补 v0.5 相机授权与双身份隔离入口 */
     if (demoInfo['sc-home'] && Array.isArray(demoInfo['sc-home'].a)) {
-      const dualCard = ROLE === 'teacher' ? '200200000018' : '300300000012';
+      const dualCard = ROLE === 'teacher' ? 'DP2612101007100018' : 'DP2612101008100012';
       const homeAdd = [
         ['【点评卡 v0.5】首页扫一扫 · 相机未授权（去设置复查通过自动进扫码）', "cardRegCameraDeniedDemo(true,'sc-home')"],
         ['【点评卡 v0.5】首页扫一扫 · 相机未授权（点返回退回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],

@@ -83430,7 +83430,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "订单状态", colKey: "dkStatus", align: "center", width: 115, cell: "dkStatus" },
             { title: "生成时间", colKey: "submitTime", align: "center", width: 168 },
             { title: "订单编号", colKey: "dkNo", align: "center", width: 185, ellipsis: true },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 195, cell: "approval" }
+            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 100, cell: "approval" }
           ];
 
           const handleRefreshEvent = () => {
@@ -83540,33 +83540,16 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       ])
                     ],
                     approval: ({ row }) => {
-                      const btns = [];
-                      if (row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE") {
-                        btns.push(h(Vg2, { variant: "text", theme: "primary", onClick: () => openCancelDkModal(row) }, { default: () => "取消订单" }));
-                      } else if (row.dkStatus === "CANCELED") {
-                        btns.push(h(Vg2, { variant: "text", theme: "primary", onClick: () => openDeleteDkModal(row) }, { default: () => "删除" }));
-                      } else if (row.dkStatus === "SHIPPED") {
-                        btns.push(h(Vg2, { variant: "text", theme: "primary", onClick: () => openLogisticsModal(row) }, { default: () => "物流跟踪" }));
-                        btns.push(h(Vg2, {
+                      const canCancel = row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE";
+                      return [h("div", { class: "mc-act-row" }, [
+                        h(Vg2, {
                           variant: "text",
                           theme: "primary",
-                          disabled: row.shipTargetType === "AGENT",
-                          title: row.shipTargetType === "AGENT" ? "代理商代收批次不支持学校点击确认收货" : "",
-                          onClick: () => openConfirmReceive(row)
-                        }, { default: () => "确认收货" }));
-                      } else if (row.dkStatus === "RECEIVED") {
-                        btns.push(h(Vg2, { variant: "text", theme: "primary", onClick: () => openLogisticsModal(row) }, { default: () => "物流跟踪" }));
-                        if (row.hasMadeCards) {
-                          btns.push(h(Vg2, {
-                            variant: "text",
-                            theme: "primary",
-                            onClick: () => router.push({ path: "/moralCardDetail", query: { cardTemplateName: row.cardTemplateName } })
-                          }, { default: () => "卡号明细" }));
-                        }
-                      } else {
-                        btns.push(h("span", { style: { color: "#9CA3AF" } }, "--"));
-                      }
-                      return [h("div", { class: "mc-act-row" }, btns)];
+                          disabled: !canCancel,
+                          title: canCancel ? "" : "仅待支付、待生产状态支持取消订单",
+                          onClick: () => { if (canCancel) openCancelDkModal(row); }
+                        }, { default: () => "取消" })
+                      ])];
                     }
                   })
                 ]
@@ -83884,8 +83867,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               body: JSON.stringify(query.value.condition)
             });
             const blob = await resp.blob();
-            triggerBlobDownload(blob, "德育点评卡使用记录_" + new Date().toISOString().slice(0, 10) + ".csv");
-            $message.success("已导出当前筛选结果（含关联点评状态列）");
+            triggerBlobDownload(blob, "德育点评卡使用记录_" + new Date().toISOString().slice(0, 10) + ".xls");
+            $message.success("已导出当前筛选结果（自适应列宽 Excel）");
           };
 
           const columns = [
@@ -83894,7 +83877,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "班级", colKey: "className", align: "center", width: 120, ellipsis: true, cell: "className" },
             { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 115, cell: "cardMedium" },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 135 },
+            { title: "卡号", colKey: "cardNo", align: "center", width: 175 },
             { title: "一级维度", colKey: "firstDimensionName", align: "center", width: 95 },
             { title: "二级维度", colKey: "secondDimensionName", align: "center", width: 105 },
             { title: "点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true },
@@ -84752,7 +84735,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               width: 48,
               disabled: ({ row }) => !row.canReenable
             },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 135 },
+            { title: "卡号", colKey: "cardNo", align: "center", width: 175 },
             { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 115, cell: "cardMedium" },
             { title: "作废前状态", colKey: "prevStatus", align: "center", width: 110, cell: "prevStatus" },

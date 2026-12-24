@@ -590,7 +590,7 @@
       return {
         key: 'moralCardReset',
         t: '德育点评卡 › 重置记录（v0.5）',
-        d: '【回收清点双向闭环 & RESET_DONE 永久持久化】\n1. 仅拉取本校未清点（非 RESET_DONE）的回收记录（已重置如 100100038196 绝不重回待清点）。\n2. 确认重置瞬间将共享回收记录永久标为 RESET_DONE（教师小程序实时回显「学校已清点重置」），同时卡片轮次 +1 并回到「待使用」（刷新绝不重回待清点）。',
+        d: '【回收清点双向闭环 & RESET_DONE 永久持久化】\n1. 仅拉取本校未清点（非 RESET_DONE）的回收记录（已重置如 DP2612051001100196 绝不重回待清点）。\n2. 确认重置瞬间将共享回收记录永久标为 RESET_DONE（教师小程序实时回显「学校已清点重置」），同时卡片轮次 +1 并回到「待使用」（刷新绝不重回待清点）。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'batch_concurrent_diff\')">模拟：清点重置提交瞬间1张卡刚被扫码（整批暂停）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_scan_and_recycle\')">模拟：小程序教师扫码回收本校卡入池</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }

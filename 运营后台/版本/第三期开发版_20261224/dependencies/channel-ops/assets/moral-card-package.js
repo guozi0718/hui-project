@@ -441,11 +441,12 @@ function renderMoralPkgPage() {
 }
 
 function applyChosenModelToDraft(draft, model) {
+  const catLabel = model ? dispMoralCat(model.category) : '';
   draft.productId = model ? model.id : '';
-  draft.category = model ? dispMoralCat(model.category) : '';
+  draft.category = catLabel;
   draft.modelName = model ? model.modelName : '';
-  draft.name = model ? `【${model.modelName}】德育点评卡` : '';
-  draft.defaultAutoName = draft.name;
+  draft.name = catLabel;
+  draft.defaultAutoName = catLabel;
   draft.price = MC.ownerType === 'SCHOOL' ? '0.00' : '';
   draft.preview = null;
   draft.files = { vector: null };
@@ -507,7 +508,7 @@ function openPkgModal(editIndex = null) {
     MC.pkgDraft = structuredClone(MC.configDraft.packages[editIndex]);
     const owner = currentOwner();
     const m = productById(MC.pkgDraft.productId);
-    MC.pkgDraft.defaultAutoName = m ? `【${m.modelName}】德育点评卡` : '';
+    MC.pkgDraft.defaultAutoName = m ? dispMoralCat(m.category) : '';
     delete MC.pkgDraft.gradeMode;
     delete MC.pkgDraft.grades;
     normalizePkgFiles(MC.pkgDraft, MC.ownerType === 'AGENT' ? owner?.agentName : owner?.name, m?.modelName);

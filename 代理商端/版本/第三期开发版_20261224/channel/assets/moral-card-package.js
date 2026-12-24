@@ -446,12 +446,12 @@ function renderMoralPkgPage() {
 
 function applyChosenModelToDraft(draft, model) {
   const mName = model ? normCardText(model.modelName) : '';
-  const autoName = model ? `【${mName}】德育点评卡` : '';
+  const catLabel = model ? normCat(model.category) : '';
   draft.productId = model ? model.id : '';
-  draft.category = model ? normCat(model.category) : '';
+  draft.category = catLabel;
   draft.modelName = mName;
-  draft.name = autoName;
-  draft._autoName = autoName;
+  draft.name = catLabel;
+  draft._autoName = catLabel;
   draft.preview = null;
   draft.files = { vector: null };
 }
@@ -883,7 +883,7 @@ function fillDemoAsset(kind) {
       MC.pkgDraft.category = normCat(firstEnabled.category);
       MC.pkgDraft.modelName = normCardText(firstEnabled.modelName);
       if (!prevName) {
-        MC.pkgDraft.name = `【${MC.pkgDraft.modelName}】德育点评卡`;
+        MC.pkgDraft.name = MC.pkgDraft.category;
         MC.pkgDraft._autoName = MC.pkgDraft.name;
       }
     }

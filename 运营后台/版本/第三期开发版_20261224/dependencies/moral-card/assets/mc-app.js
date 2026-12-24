@@ -234,10 +234,37 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges"><rect width="${N}" height="${N}" fill="#ffffff"/><g fill="#111827">${rects}</g></svg>`;
   }
 
+  function resolveUnifiedSchoolCode(schoolName) {
+    const s = String(schoolName || '').trim();
+    const map = {
+      '市实验一小': '1001',
+      '曲水一中': '1002',
+      '杭州市采荷第二小学': '1003',
+      '城南外国语': '1004',
+      '运河实验学校': '1005',
+      '启明中学': '1006',
+      '市实验二小': '1007',
+      '滨江实验中学': '1008',
+    };
+    if (map[s]) return map[s];
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 7000;
+    return String(2000 + h);
+  }
+
+  function formatUnifiedCardNo(o, it, seq) {
+    const dtMatch = /^\D*(\d{8})/.exec(o.orderNo || '') || /^(\d{4})-(\d{2})-(\d{2})/.exec(o.submitTime || '');
+    const yyyymmdd = dtMatch ? (dtMatch.length >= 4 ? (dtMatch[1] + dtMatch[2] + dtMatch[3]) : dtMatch[1]) : '20261214';
+    const yymmdd = yyyymmdd.slice(2, 8);
+    const schoolCode = resolveUnifiedSchoolCode(o.schoolName);
+    const typeCode = /RFID/i.test(String(it.category || it.modelName || '')) ? '1' : '2';
+    const orderOffset = (Number(String(o.orderNo || '').replace(/\D/g, '').slice(-2)) || 0) % 90;
+    const seq5 = String((orderOffset * 1000 + seq) % 100000).padStart(5, '0');
+    return `DP${yymmdd}${schoolCode}${typeCode}${seq5}`;
+  }
+
   function buildOrderCards(o) {
     if (!o) return [];
-    const datePart = /^\D*(\d{8})/.exec(o.orderNo)?.[1] || '20261214';
-    const tailPart = String(o.orderNo || '').slice(-4) || '0001';
     const cards = [];
     let seq = 1;
     (o.items || []).forEach(it => {
@@ -249,7 +276,7 @@
       for (let i = 0; i < tot; i++) {
         const isFree = i < freeN;
         const paidIdx = i - freeN;
-        const cardNo = `MCK${datePart}${tailPart}${String(seq).padStart(4, '0')}`;
+        const cardNo = formatUnifiedCardNo(o, it, seq);
         const qrUrl = `https://mc.zhixiaohui.com/q/${cardNo}`;
         let st = '随主单推进';
         if (o.status === '已取消') st = '已作废';
@@ -939,7 +966,7 @@
     const cardsListHtml = `
       <div class="card">
         <div class="sec-t">
-          <span>点评卡卡号与二维码明细 <span class="tag tag-orange" style="margin-left:6px;font-weight:500">仅平台运营可见</span></span>
+          <span>点评卡卡号与二维码明细</span>
           <span class="sub">共 ${fmtNum(allCards.length)} 张 · 号段 <span class="mono">${esc(firstCardNo)}</span> ～ <span class="mono">${esc(lastCardNo)}</span></span>
         </div>
         <div class="at-filter-bar" style="padding:8px 0 10px">
@@ -950,30 +977,23 @@
           </select>
           ${(cf.kw || cf.cat || cf.st) ? `<button type="button" class="act" data-act="resetOrderCardFilter">清除筛选</button>` : ''}
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;font-size:12px;color:var(--color-text-muted)">
-          <span>防盗刷管控：学校端与代理商端仅展示卡号，防伪二维码仅限运营后台制卡/核验使用。</span>
+        <div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:10px">
           <button type="button" class="btn sm" data-act="exportOrderCardsXlsx:${esc(o.orderNo)}">导出本单卡号与二维码</button>
         </div>
         <div class="at-tbl-scroll">
           <table class="sub-table">
-            <thead><tr><th>序号</th><th>点评卡卡号</th><th>产品类别 / 点评卡</th><th>免费赠送</th><th>单价</th><th>二维码</th><th>状态</th></tr></thead>
+            <thead><tr><th>序号</th><th>点评卡卡号</th><th>产品类别</th><th>点评卡名称</th><th>免费赠送</th><th>单价</th><th>二维码</th><th>状态</th></tr></thead>
             <tbody>
               ${cardSlice.length ? cardSlice.map(c => `<tr>
                 <td class="amt">${c.seq}</td>
                 <td><span class="mono">${esc(c.cardNo)}</span>${copyBtnHtml(c.cardNo)}</td>
-                <td>${esc(c.category)} · ${esc(c.cardName)} <span style="color:var(--color-text-muted)">(+${c.growthScore})</span></td>
+                <td>${esc(c.category)}</td>
+                <td>${esc(c.cardName)} <span style="color:var(--color-text-muted)">(+${c.growthScore})</span></td>
                 <td>${c.isFree ? '<span class="tag tag-green">是</span>' : '否'}</td>
                 <td class="amt">${fmtMoney(c.unitPrice)}</td>
-                <td>
-                  <div class="qr-cell">
-                    <button type="button" class="qr-thumb" data-act="previewCardQr:${esc(o.orderNo)}:${c.seq}" data-tip="点击查看高清二维码" aria-label="查看二维码">${makeQrSvg(c.qrUrl, 22)}</button>
-                    <span class="mono" style="font-size:11.5px">${esc(c.qrUrl)}</span>
-                    ${copyBtnHtml(c.qrUrl)}
-                    <button type="button" class="act" data-act="previewCardQr:${esc(o.orderNo)}:${c.seq}">查看二维码</button>
-                  </div>
-                </td>
+                <td><button type="button" class="act" data-act="previewCardQr:${esc(o.orderNo)}:${c.seq}">查看二维码</button></td>
                 <td>${statusTag(c.status)}</td>
-              </tr>`).join('') : `<tr><td colspan="7" class="empty" style="padding:24px;text-align:center;color:var(--color-text-muted)">暂无对应数据</td></tr>`}
+              </tr>`).join('') : `<tr><td colspan="8" class="empty" style="padding:24px;text-align:center;color:var(--color-text-muted)">暂无对应数据</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1168,7 +1188,7 @@
         </div>
         <div class="at-tbl-scroll">
           <table class="mc-tbl">
-            <thead><tr><th>办理记录编号</th><th>办理学年</th><th>学校名称</th><th>所属代理商</th><th>产品类别</th><th>点评卡名称</th><th>点评维度</th><th>点评面值</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>退款张数</th><th>实付金额</th><th>订单批次号</th><th>记录状态</th><th>提交时间</th><th>操作</th></tr></thead>
+            <thead><tr><th>办理记录编号</th><th>学校名称</th><th>所属代理商</th><th>产品类别</th><th>点评卡名称</th><th>点评维度</th><th>点评面值</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>退款张数</th><th>实付金额</th><th>订单批次号</th><th>记录状态</th><th>提交时间</th><th>操作</th></tr></thead>
             <tbody>
               ${pg.slice.length ? pg.slice.map(o => {
                 const m = calcOrderMetrics(o);
@@ -1180,7 +1200,6 @@
                 const showCancel = canCancelOrder(o);
                 return `<tr${o.status === '已取消' ? ' style="opacity:.7"' : ''}>
                   <td><span class="mono" style="color:var(--color-text-primary)">${esc(o.orderNo)}</span></td>
-                  <td>${esc(orderAcademicYear(o))}</td>
                   <td>${modeSchoolCell(o.mode, o.schoolName, o.agentName)}</td>
                   <td>${esc(o.mode === '直营' ? '--' : (o.agentName || '--'))}</td>
                   <td>${esc(m.categories.join('、'))}</td>
@@ -2543,8 +2562,10 @@
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
         <label style="width:108px;flex:none;text-align:right;font-size:13px;color:var(--color-text-primary)"><i style="font-style:normal;color:#f5222d;margin-right:3px">*</i>收货方</label>
         <div style="flex:1;display:flex;gap:10px;flex-wrap:wrap">
-          <button type="button" class="btn sm ${target === 'SCHOOL' ? 'pri' : ''}" data-act="pickProdShipTarget:SCHOOL">学校默认地址</button>
-          ${b.mode === '代理' ? `<button type="button" class="btn sm ${target === 'AGENT' ? 'pri' : ''}" data-act="pickProdShipTarget:AGENT">代理商默认地址</button>` : ''}
+          ${b.mode === '代理'
+            ? `<button type="button" class="btn sm ${target === 'SCHOOL' ? 'pri' : ''}" data-act="pickProdShipTarget:SCHOOL">学校默认地址</button>
+               <button type="button" class="btn sm ${target === 'AGENT' ? 'pri' : ''}" data-act="pickProdShipTarget:AGENT">代理商默认地址</button>`
+            : `<button type="button" class="btn sm" disabled style="background:#f3f4f6;color:#9ca3af;border-color:#e5e7eb;cursor:not-allowed">学校默认地址</button>`}
         </div>
       </div>
       ${addrComplete ? `
@@ -3019,36 +3040,30 @@
     const res = ensurePkgCache(mpOrMcNo, false);
     if (!res) return;
     const { cache, batch } = res;
-    const headers = ['序号', '生产批次号', '提报批次号', '办理记录编号', '学校名称', '运营模式', '产品类别', '产品款式', '点评卡名称', '指标维度', '指定点评项', '点评面值', '办理张数', '赠送张数', '付费张数', '退款张数', '卡片规格', '记录状态'];
-    const widths = [8, 22, 22, 22, 16, 12, 16, 20, 20, 15, 24, 10, 12, 12, 12, 12, 26, 22];
+    const headers = ['序号', '学校名称', '产品款式', '点评卡名称', '一级维度', '二级维度', '指定点评项', '点评面值', '办理张数', '卡片规格'];
+    const widths = [8, 18, 20, 20, 14, 16, 22, 10, 12, 26];
     const rfidRows = [];
     const qrRows = [];
     let rfidQty = 0, qrQty = 0, rfidSeq = 1, qrSeq = 1;
 
     batch.orders.filter(o => !o.excludedFromStats).forEach(o => {
       (o.items || []).forEach(it => {
-        const isOpsCancel = it.opsCancelled || o.cancelActor === 'OPS';
         const isRfid = isRfidCat(it.category);
         const itemQty = Number(it.freeQty || 0) + Number(it.paidQty || 0);
+        const dimParts = String(it.dimension || '--').split(/[-－/]/);
+        const dim1 = (dimParts[0] || '--').trim();
+        const dim2 = (dimParts.slice(1).join('-') || '--').trim();
         const row = [
           isRfid ? rfidSeq++ : qrSeq++,
-          batch.mcNo,
-          batch.mpNo,
-          o.orderNo,
           batch.schoolName,
-          batch.mode,
-          dispCat(it.category),
           dispCat(it.modelName),
           dispCat(it.cardName),
-          it.dimension,
+          dim1,
+          dim2,
           it.evalItem || '通用',
           `+${it.growthScore}`,
           itemQty,
-          Number(it.freeQty || 0),
-          Number(it.paidQty || 0),
-          Number(it.refundQty || 0),
           '85.5mm×54mm（正反双面）',
-          isOpsCancel ? '运营取消（保留计数）' : '正常制作',
         ];
         if (isRfid) { rfidRows.push(row); rfidQty += itemQty; }
         else { qrRows.push(row); qrQty += itemQty; }
@@ -3356,7 +3371,8 @@
       ${kvRow('提报批次号', `<span class="mono">${esc(o.mpNo || '—')}</span>`)}
       ${kvRow('学校', `${esc(o.schoolName)} ${modeBadgeHtml(o.mode, o.agentName)}`)}
       ${kvRow('记录状态', statusTag(o.status))}
-      ${isPreProd && m.freeQty > 0 ? kvRow('赠送额度释放', `取消后自动释放该校免费赠送额度 <b>${fmtNum(m.freeQty)}</b> 张`) : ''}
+      ${m.freeQty > 0 ? kvRow('赠送额度释放', `取消后自动释放该校免费赠送额度 <b>${fmtNum(m.freeQty)}</b> 张`) : ''}
+      ${!isPreProd ? kvRow('已制实卡处理', `系统将强制批量作废本单对应卡号，且<b>不流入学校端台账</b>`) : ''}
       ${o.mode === '代理' && remainAmt > 0 ? kvRow('退回钱包金额', `<b>${fmtMoney(remainAmt)}</b>（写入「运营取消退款」并退回「${esc(o.agentName)}」钱包）`) : ''}
       <div style="margin-top:12px">
         <label style="display:block;font-size:12.5px;color:var(--color-text-secondary);margin-bottom:6px">取消说明 <span style="color:#f5222d">*</span></label>
@@ -3627,14 +3643,13 @@
       <div class="f-row" style="margin-top:12px;margin-bottom:0">
         <label class="req">退款说明：</label>
         <div class="f-ctl">
-          <input class="ipt" id="ops-refund-reason" style="width:100%" maxlength="200" placeholder="请输入退款说明">
+          <input class="ipt" id="ops-refund-reason" style="width:100%" maxlength="100" placeholder="请输入退款说明">
           <div class="f-err" id="ops-refund-err"></div>
         </div>
       </div>
     `;
-    const { qty, paidQty, freeQty, amount } = calcOpsRefundDraftTotals();
+    const { qty, amount } = calcOpsRefundDraftTotals();
     const foot = `
-      <span id="ops-refund-sum" style="margin-right:auto;font-size:12.5px;color:var(--color-text-secondary)">${qty > 0 ? `已选 <b>${fmtNum(qty)}</b> 张（付费 ${fmtNum(paidQty)} / 赠送 ${fmtNum(freeQty)}）· 退回钱包 <b style="color:var(--color-primary)">${fmtMoney(amount)}</b>` : '请选择退款点评卡'}</span>
       <button type="button" class="btn" data-act="closeModal">取消</button>
       <button type="button" class="btn pri" id="ops-refund-ok" data-act="doOpsRefundOrder:${esc(orderNo)}" ${qty <= 0 ? 'disabled' : ''}>${qty > 0 ? `确认退款 ${fmtMoney(amount)}` : '确认退款'}</button>
     `;
@@ -4502,9 +4517,9 @@
       </div>
       <div class="f-row">
         <label class="req">审核结果：</label>
-        <div class="f-ctl" style="display:flex;gap:20px;align-items:center">
-          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="rcapp-decision" value="1" checked> 审核通过并入账</label>
-          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="rcapp-decision" value="0"> 驳回申请</label>
+        <div class="f-ctl" style="display:flex;flex-direction:row;gap:24px;align-items:center;justify-content:flex-start;min-height:32px">
+          <label style="width:auto;min-width:0;text-align:left;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;font-weight:400"><input type="radio" name="rcapp-decision" value="1" checked> 审核通过并入账</label>
+          <label style="width:auto;min-width:0;text-align:left;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;font-weight:400"><input type="radio" name="rcapp-decision" value="0"> 驳回申请</label>
         </div>
       </div>
       <div class="f-row" style="margin-bottom:0">
@@ -5269,9 +5284,23 @@
         const o = BIZ.orders.find(x => x.orderNo === p1);
         if (o) {
           const cards = buildOrderCards(o);
-          const headers = ['序号', '办理记录编号', '学校名称', '产品类别', '产品款式', '点评卡名称', '点评面值', '点评卡卡号', '免费赠送', '单价', '二维码地址', '卡片状态'];
-          const rows = cards.map(c => [c.seq, o.orderNo, o.schoolName, c.category, c.modelName, c.cardName, `+${c.growthScore}`, c.cardNo, c.isFree ? '是' : '否', c.unitPrice.toFixed(2), c.qrUrl, c.status]);
-          downloadBlob(buildSimpleXlsxBytes('点评卡卡号与二维码', headers, rows), `${o.orderNo}_${o.schoolName}_德育点评卡卡号与二维码明细.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          const rowsHtml = cards.map(c => {
+            const svgStr = makeQrSvg(c.qrUrl, 68);
+            const dataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+            return `<tr style="height:78px">
+              <td style="text-align:center;vertical-align:middle">${c.seq}</td>
+              <td style="text-align:center;vertical-align:middle;mso-number-format:'\\@'">${esc(o.orderNo)}</td>
+              <td style="text-align:center;vertical-align:middle">${esc(c.modelName)}</td>
+              <td style="text-align:center;vertical-align:middle">${esc(c.cardName)}</td>
+              <td style="text-align:center;vertical-align:middle">+${c.growthScore}</td>
+              <td style="text-align:center;vertical-align:middle;mso-number-format:'\\@'">${esc(c.cardNo)}</td>
+              <td style="text-align:left;vertical-align:middle;mso-number-format:'\\@'">${esc(c.qrUrl)}</td>
+              <td style="text-align:center;vertical-align:middle"><img src="${dataUri}" width="68" height="68" alt="${esc(c.cardNo)}"></td>
+              <td style="text-align:center;vertical-align:middle">${esc(c.status)}</td>
+            </tr>`;
+          }).join('');
+          const htmlBook = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:"Microsoft YaHei",sans-serif;font-size:12px}th,td{border:1px solid #d9d9d9;padding:6px 10px;text-align:center;vertical-align:middle}th{background:#f5f7fa;font-weight:700}</style></head><body><table><thead><tr><th>序号</th><th>办理记录编号</th><th>产品款式</th><th>点评卡名称</th><th>点评面值</th><th>点评卡卡号</th><th>二维码内容</th><th>二维码图片</th><th>卡片状态</th></tr></thead><tbody>${rowsHtml}</tbody></table></body></html>`;
+          downloadBlob(new Blob(['\ufeff' + htmlBook], { type: 'application/vnd.ms-excel;charset=utf-8' }), `${o.orderNo}_德育点评卡卡号与二维码明细.xls`, 'application/vnd.ms-excel;charset=utf-8');
           toast(`已导出本单 ${cards.length} 张德育点评卡卡号与二维码明细`, 'ok');
         }
         break;

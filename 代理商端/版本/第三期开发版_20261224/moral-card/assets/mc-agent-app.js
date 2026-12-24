@@ -304,10 +304,37 @@
     return Math.max(0, paid - refunded - pending);
   }
 
-  // 构建订单下全量点评卡卡号（MCK...）与专属二维码明细
+  function resolveUnifiedSchoolCode(schoolName) {
+    const s = String(schoolName || '').trim();
+    const map = {
+      '市实验一小': '1001',
+      '曲水一中': '1002',
+      '杭州市采荷第二小学': '1003',
+      '城南外国语': '1004',
+      '运河实验学校': '1005',
+      '启明中学': '1006',
+      '市实验二小': '1007',
+      '滨江实验中学': '1008',
+    };
+    if (map[s]) return map[s];
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 7000;
+    return String(2000 + h);
+  }
+
+  function formatUnifiedCardNo(o, it, seq) {
+    const dtMatch = /^\D*(\d{8})/.exec(o.orderNo || '') || /^(\d{4})-(\d{2})-(\d{2})/.exec(o.submitTime || '');
+    const yyyymmdd = dtMatch ? (dtMatch.length >= 4 ? (dtMatch[1] + dtMatch[2] + dtMatch[3]) : dtMatch[1]) : '20261214';
+    const yymmdd = yyyymmdd.slice(2, 8);
+    const schoolCode = resolveUnifiedSchoolCode(o.schoolName);
+    const typeCode = /RFID/i.test(String(it.category || it.modelName || '')) ? '1' : '2';
+    const orderOffset = (Number(String(o.orderNo || '').replace(/\D/g, '').slice(-2)) || 0) % 90;
+    const seq5 = String((orderOffset * 1000 + seq) % 100000).padStart(5, '0');
+    return `DP${yymmdd}${schoolCode}${typeCode}${seq5}`;
+  }
+
+  // 构建订单下全量点评卡卡号（统一 18 位 DP 规则）与明细
   function buildOrderCards(o) {
-    const datePart = String(o.submitTime || '2026-12-15').slice(0, 10).replace(/-/g, '');
-    const tail4 = String(o.orderNo || '0001').replace(/\D/g, '').slice(-4).padStart(4, '0');
     const out = [];
     let seq = 1;
     (o.items || []).forEach(it => {
@@ -331,7 +358,7 @@
         } else if (o.status === '已收货') {
           cardSt = '已交付';
         }
-        const cardNo = `MCK${datePart}${tail4}${String(seq).padStart(4, '0')}`;
+        const cardNo = formatUnifiedCardNo(o, it, seq);
         out.push({
           seq,
           cardNo,
@@ -932,8 +959,8 @@
     const phone = prof?.phone || '--';
     const region = prof?.regionText || '--';
 
-    // 解析当前代理商已授权产品（校徽类 + 点评卡类）
-    let authProductText = '校徽类（K3 智能校徽、S2 基础校徽）+ 点评卡类（RFID标准点评卡、二维码标准点评卡）';
+    // 解析当前代理商已授权产品（校徽类 / 点评卡类，分行展示）
+    let authProductLines = ['校徽类（K3 智能校徽、S2 基础校徽）', '点评卡类（RFID标准点评卡、二维码标准点评卡）'];
     try {
       const chRaw = JSON.parse(localStorage.getItem(D.CHANNEL_STATE_KEY) || 'null');
       const allProds = chRaw?.S?.products || chRaw?.state?.products || [];
@@ -951,7 +978,7 @@
       const parts = [];
       if (badgeNames.length) parts.push(`校徽类（${badgeNames.join('、')}）`);
       if (moralNames.length) parts.push(`点评卡类（${moralNames.join('、')}）`);
-      if (parts.length) authProductText = parts.join(' + ');
+      if (parts.length) authProductLines = parts;
     } catch {}
 
     return `
@@ -967,7 +994,7 @@
           <div class="profile-item"><span class="pk">联系人</span><span class="pv">${esc(contactName)}</span></div>
           <div class="profile-item"><span class="pk">联系电话</span><span class="pv mono">${esc(phone)}</span></div>
           <div class="profile-item"><span class="pk">所在区域</span><span class="pv">${esc(region)}</span></div>
-          <div class="profile-item" style="grid-column:1/-1"><span class="pk">已授权产品</span><span class="pv">${esc(authProductText)}</span></div>
+          <div class="profile-item" style="grid-column:1/-1"><span class="pk">已授权产品</span><span class="pv" style="display:flex;flex-direction:column;gap:4px">${authProductLines.map(x => `<div>${esc(x)}</div>`).join('')}</span></div>
         </div>
       </div>
 
@@ -2240,16 +2267,17 @@
         ${hasPerm('MC_ORDER_EXPORT') ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button type="button" class="btn sm" data-act="exportOrderCardsXlsx:${esc(o.orderNo)}">导出本单卡号明细</button></div>` : ''}
         <div class="at-tbl-scroll">
           <table class="sub-table">
-            <thead><tr><th>序号</th><th>卡号</th><th>产品类别 / 点评卡</th><th>免费赠送</th><th>单价</th><th>状态</th></tr></thead>
+            <thead><tr><th>序号</th><th>卡号</th><th>产品类别</th><th>点评卡名称</th><th>免费赠送</th><th>单价</th><th>状态</th></tr></thead>
             <tbody>
               ${cardSlice.length ? cardSlice.map(c => `<tr>
                 <td class="amt">${c.seq}</td>
                 <td><span class="mono">${esc(c.cardNo)}</span>${copyBtnHtml(c.cardNo)}</td>
-                <td>${esc(D.normalizeCategory(c.category))} · ${esc(c.cardName)} <span style="color:var(--color-text-muted)">(+${c.growthScore})</span></td>
+                <td>${esc(D.normalizeCategory(c.category))}</td>
+                <td>${esc(c.cardName)} <span style="color:var(--color-text-muted)">(+${c.growthScore})</span></td>
                 <td>${c.isFree ? '<span class="tag tag-green">是</span>' : '否'}</td>
                 <td class="amt">${fmtMoney(c.unitPrice)}</td>
                 <td>${statusTag(c.status)}</td>
-              </tr>`).join('') : `<tr><td colspan="6" class="empty" style="padding:24px;text-align:center;color:var(--color-text-muted)">暂无对应数据</td></tr>`}
+              </tr>`).join('') : `<tr><td colspan="7" class="empty" style="padding:24px;text-align:center;color:var(--color-text-muted)">暂无对应数据</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -2451,7 +2479,7 @@
       <div class="card flush">
         <div class="at-tbl-scroll">
           <table class="mc-tbl">
-            <thead><tr><th>办理编号 DK</th><th>办理学年</th><th>学校名称</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>两级维度</th><th>面值</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>退款张数</th><th>实付</th><th>已退金额</th><th>订单批次号</th><th>状态</th><th>提报时间</th><th>操作</th></tr></thead>
+            <thead><tr><th>办理编号 DK</th><th>学校名称</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>两级维度</th><th>面值</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>退款张数</th><th>实付</th><th>已退金额</th><th>订单批次号</th><th>状态</th><th>提报时间</th><th>操作</th></tr></thead>
             <tbody>
               ${pg.slice.length ? pg.slice.map(o => {
                 const m = calcOrderMetrics(o);
@@ -2466,7 +2494,6 @@
                 const isPartialRefund = m.refundQty > 0 && m.refundQty < m.totalQty && stNorm !== '已取消';
                 return `<tr${stNorm === '已取消' ? ' style="opacity:.72"' : ''}>
                   <td><button type="button" class="act" data-act="openOrderDetail:${esc(o.orderNo)}"><span class="mono">${esc(o.orderNo)}</span></button></td>
-                  <td>${esc(orderAcademicYear(o))}</td>
                   <td><b>${esc(o.schoolName)}</b></td>
                   <td>${esc(m.categories.join('、'))}</td>
                   <td>${esc((firstIt.modelName || '--') + moreSuffix)}</td>
@@ -2837,11 +2864,12 @@
       `;
     } else {
       const scope = 'wl_rc', f = getF(scope), a = getA(scope);
-      const sourceRows = UI.forceEmpty ? [] : [...(ST.rechargeOrders || [])].sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+      const sourceRows = UI.forceEmpty ? [] : [...(ST.rechargeOrders || [])]
+        .filter(r => r.channelType === 'OFFLINE_AUDIT')
+        .sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
       const filtered = sourceRows.filter(r => {
         const kw = (a.kw || '').trim().toLowerCase();
-        return (!a.channelType || r.channelType === a.channelType) &&
-          (!a.status || r.status === a.status) &&
+        return (!a.status || r.status === a.status) &&
           (!kw || r.payOrderNo.toLowerCase().includes(kw) || (r.bankSerial || '').toLowerCase().includes(kw) || (r.walletTxNo || '').toLowerCase().includes(kw) || (r.payerBank || '').toLowerCase().includes(kw)) &&
           matchDateRange(r.createdAt, a.d1, a.d2);
       });
@@ -2849,20 +2877,13 @@
 
       tabBody = `
         <div class="filter-bar">
-          <div class="f-item"><label>充值通道</label>
-            <select class="sel" data-f-scope="${scope}" data-f-key="channelType">
-              <option value="">全部通道</option>
-              <option value="ONLINE_CORP" ${f.channelType === 'ONLINE_CORP' ? 'selected' : ''}>线上对公直接支付</option>
-              <option value="OFFLINE_AUDIT" ${f.channelType === 'OFFLINE_AUDIT' ? 'selected' : ''}>线下打款后台审核</option>
-            </select>
-          </div>
           <div class="f-item"><label>单据状态</label>
             <select class="sel" data-f-scope="${scope}" data-f-key="status">
               <option value="">全部状态</option>
-              ${['待支付', '待审核', '已入账', '已驳回', '已撤回', '已关闭'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              ${['待审核', '已入账', '已驳回', '已撤回'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </div>
-          <div class="f-item"><label>关键词</label><input class="ipt" style="width:240px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="支付单/申请单号 / 银行流水号 / 钱包流水号"></div>
+          <div class="f-item"><label>关键词</label><input class="ipt" style="width:240px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="申请单号 / 银行流水号 / 钱包流水号"></div>
           ${dateRangeHtml(scope, f, '发起时间')}
           <div class="f-actions">
             <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
@@ -2878,26 +2899,24 @@
         <div class="card flush">
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
-              <thead><tr><th>支付单 / 申请单号</th><th>充值通道</th><th>支付方式明细</th><th>充值金额</th><th>付款账户</th><th>渠道 / 银行交易流水号</th><th>单据状态</th><th>关联钱包流水号</th><th>发起时间</th><th>到账 / 审核时间</th><th>操作</th></tr></thead>
+              <thead><tr><th>申请单号</th><th>打款方式</th><th>充值金额</th><th>付款账户</th><th>银行交易流水号</th><th>单据状态</th><th>关联钱包流水号</th><th>发起时间</th><th>审核时间</th><th>操作</th></tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(r => `<tr>
                   <td><span class="mono"><b>${esc(r.payOrderNo)}</b></span></td>
-                  <td><span class="tag ${r.channelType === 'ONLINE_CORP' ? 'tag-blue' : 'tag-purple'}">${esc(r.channelLabel)}</span></td>
                   <td>${esc(r.subMethod)}</td>
                   <td><b style="color:var(--color-success)">+${fmtMoney(r.amount)}</b></td>
                   <td>${esc(r.payerName)}<div class="sub-muted">${esc(r.payerBank)}</div></td>
-                  <td><span class="mono">${esc(r.bankSerial || '--（待支付回写）')}</span></td>
+                  <td><span class="mono">${esc(r.bankSerial || '--')}</span></td>
                   <td>${statusTag(r.status)}</td>
                   <td><span class="mono">${esc(r.walletTxNo || '--')}</span></td>
                   <td>${esc(r.createdAt)}</td>
                   <td>${esc(r.finishedAt || '--')}</td>
                   <td>
-                    ${r.status === '待支付' ? `<button type="button" class="lk ${canPayOp ? '' : 'is-perm-disabled'}" ${canPayOp ? '' : 'disabled'} data-act="openOnlineCashier:${esc(r.payOrderNo)}">继续支付</button><button type="button" class="lk danger ${canPayOp ? '' : 'is-perm-disabled'}" ${canPayOp ? '' : 'disabled'} data-act="closeOnlinePayOrder:${esc(r.payOrderNo)}">关闭支付单</button>` : ''}
-                    <button type="button" class="lk" data-act="openRechargeDetail:${esc(r.payOrderNo)}">${r.channelType === 'ONLINE_CORP' ? '支付单详情' : '申请详情'}</button>
+                    <button type="button" class="lk" data-act="openRechargeDetail:${esc(r.payOrderNo)}">申请详情</button>
                     ${r.status === '待审核' ? `<button type="button" class="lk danger ${canOfflineOp ? '' : 'is-perm-disabled'}" ${canOfflineOp ? '' : 'disabled'} data-act="withdrawOfflineRecharge:${esc(r.payOrderNo)}">撤回</button>` : ''}
-                    ${r.status === '已驳回' && r.channelType === 'OFFLINE_AUDIT' ? `<button type="button" class="lk ${canOfflineOp ? '' : 'is-perm-disabled'}" ${canOfflineOp ? '' : 'disabled'} data-act="reapplyOfflineRecharge:${esc(r.payOrderNo)}">重新申请</button>` : ''}
+                    ${r.status === '已驳回' ? `<button type="button" class="lk ${canOfflineOp ? '' : 'is-perm-disabled'}" ${canOfflineOp ? '' : 'disabled'} data-act="reapplyOfflineRecharge:${esc(r.payOrderNo)}">重新申请</button>` : ''}
                   </td>
-                </tr>`).join('') : `<tr><td colspan="11" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="10" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -2916,8 +2935,6 @@
       <div class="msg-bar">
         <div class="msg-bar-items">
           <span><b>充值与审核动态：</b></span>
-          <span>待支付线上充值 <button type="button" class="lk" style="padding:0;font-weight:700" data-act="filterRcPending:ONLINE_CORP:待支付">${wl.pendingOnlineCnt}</button> 笔</span>
-          <span>｜</span>
           <span>待审核线下申请 <button type="button" class="lk" style="padding:0;font-weight:700" data-act="filterRcPending:OFFLINE_AUDIT:待审核">${wl.pendingOfflineCnt}</button> 笔</span>
           <span>｜</span>
           <span>待审核点评卡退款申请 <b style="color:${wl.pendingRefundCnt ? '#2f6bff' : 'inherit'}">${wl.pendingRefundCnt}</b> 笔</span>
@@ -2941,7 +2958,7 @@
         <div class="kpi-card">
           <div class="kpi-label"><span>累计已入账充值</span></div>
           <div class="kpi-val" style="color:var(--color-success)">+${fmtMoney(wl.rechargeTotal)}</div>
-          <div class="kpi-sub">线上对公直连 + 线下回单审核已入账</div>
+          <div class="kpi-sub">线下打款回单审核已入账</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label"><span>累计点评卡消费</span></div>
@@ -3113,15 +3130,21 @@
     `, 'sm');
   }
 
+  let waitProdCancelSnap = null;
   function showCancelWaitProdBatchModal(batchKey) {
     const pool = buildStatBatches().find(b => b.status === '待生产' && (b.key === batchKey || b.schoolId === batchKey));
     if (!pool) return toast('未找到待生产批次', 'err');
+    waitProdCancelSnap = {
+      key: pool.key,
+      orderSig: (pool.orders || []).map(x => `${x.orderNo}:${x.status}`).sort().join('|'),
+      paidAmount: Number(pool.paidAmount || 0).toFixed(2),
+    };
     const isPaid = pool.paidAmount > 0;
     const actText = isPaid ? '退款' : '取消';
     const body = `
       <div style="font-size:13.5px;color:#374151;line-height:1.7">
         <div>确认对 <b>${esc(pool.schoolName)}</b> 本批次（共 <b>${pool.orderCount}</b> 条记录 / <b>${fmtNum(pool.totalQty)}</b> 张）执行整批<b>${actText}</b>吗？</div>
-        ${isPaid ? `<div style="margin-top:8px;padding:8px 12px;background:#fff7e6;border:1px solid #ffd591;border-radius:6px;font-size:12.5px;color:#ad6800">实付金额 <b>${fmtMoney(pool.paidAmount)}</b> 将全额退回代理商预充值钱包，办理统计不再展示该批次，办理明细中各记录保留并转为「已取消」。</div>` : `<div style="margin-top:8px;font-size:12.5px;color:#6b7280">取消后办理统计不再展示该批次，办理明细中各记录保留并转为「已取消」。</div>`}
+        ${isPaid ? `<div style="margin-top:8px;padding:8px 12px;background:#fff7e6;border:1px solid #ffd591;border-radius:6px;font-size:12.5px;color:#ad6800">实付金额 <b>${fmtMoney(pool.paidAmount)}</b> 将全额退回代理商预充值钱包，并释放全部免费赠送额度；办理统计不再展示该批次，办理明细中各记录保留并转为「已取消」。</div>` : `<div style="margin-top:8px;font-size:12.5px;color:#6b7280">取消后释放全部免费赠送额度，办理统计不再展示该批次，办理明细中各记录保留并转为「已取消」。</div>`}
       </div>
     `;
     openModal(`确认整批${actText}`, body, `
@@ -3133,7 +3156,16 @@
   function doCancelWaitProdBatch(batchKey) {
     ST = D.loadState();
     const pool = buildStatBatches().find(b => b.status === '待生产' && (b.key === batchKey || b.schoolId === batchKey));
-    if (!pool) { closeModal(); return toast('该批次状态已变更', 'err'); }
+    if (!pool) { waitProdCancelSnap = null; closeModal(); render(); return toast('批次订单有变化，请刷新后重试', 'err'); }
+    const liveSig = (pool.orders || []).map(x => `${x.orderNo}:${x.status}`).sort().join('|');
+    const livePaid = Number(pool.paidAmount || 0).toFixed(2);
+    if (waitProdCancelSnap && (waitProdCancelSnap.orderSig !== liveSig || waitProdCancelSnap.paidAmount !== livePaid)) {
+      waitProdCancelSnap = null;
+      closeModal();
+      render();
+      return toast('批次订单有变化，请刷新后重试', 'err');
+    }
+    waitProdCancelSnap = null;
     const now = nowStr();
     let refundedAmt = 0;
     let refundedCnt = 0;
@@ -3919,14 +3951,13 @@
       <div class="f-row" style="margin-top:12px;margin-bottom:0">
         <label class="req">退款说明：</label>
         <div class="f-ctl">
-          <textarea class="ipt" id="ag-rf-reason" rows="2" style="width:100%" maxlength="200" placeholder="请填写退款说明（1～200 字，必填）">${esc(refundDraft.reason || '')}</textarea>
+          <textarea class="ipt" id="ag-rf-reason" rows="2" style="width:100%" maxlength="100" placeholder="请输入退款说明">${esc(refundDraft.reason || '')}</textarea>
           <div class="f-err" id="ag-rf-err"></div>
         </div>
       </div>
     `;
-    const { qty, paidQty, freeQty, amount } = calcRefundDraftTotals();
+    const { qty } = calcRefundDraftTotals();
     const foot = `
-      <span id="ag-rf-sum" style="margin-right:auto;font-size:12.5px;color:var(--color-text-secondary)">${qty > 0 ? `已选 <b>${fmtNum(qty)}</b> 张（付费 ${fmtNum(paidQty)} / 赠送 ${fmtNum(freeQty)}）· 申请退回钱包 <b style="color:var(--color-primary)">${fmtMoney(amount)}</b>` : '请勾选需申请退款的点评卡定制项'}</span>
       <button type="button" class="btn" data-act="closeModal">取消</button>
       <button type="button" class="btn pri" id="ag-rf-ok" data-act="submitApplyRefund" ${qty <= 0 ? 'disabled' : ''}>确认</button>
     `;
@@ -4377,33 +4408,30 @@
     const res = ensurePkgCache(batchNo, false);
     if (!res) return;
     const { cache, batch } = res;
-    const headers = ['序号', '订单批次号', '办理记录编号', '学校名称', '产品款式', '点评卡名称', '指标维度', '指定点评项', '积分值', '办理张数', '赠送张数', '付费张数', '退款张数', '卡片规格', '制作备注'];
-    const widths = [8, 22, 22, 22, 18, 18, 18, 22, 10, 12, 12, 12, 12, 24, 24];
+    const headers = ['序号', '学校名称', '产品款式', '点评卡名称', '一级维度', '二级维度', '指定点评项', '点评面值', '办理张数', '卡片规格'];
+    const widths = [8, 18, 20, 20, 14, 16, 22, 10, 12, 26];
     const rfidRows = [], qrRows = [];
     const rfidOrders = new Set(), qrOrders = new Set();
     let rfidSeq = 1, qrSeq = 1, rfidQty = 0, qrQty = 0;
 
     batch.orders.forEach(o => {
       (o.items || []).forEach(it => {
-        const isOpsCancel = it.opsCancelled || o.cancelActor === 'OPS';
         const isRfid = isRfidCat(it.category);
         const itemQty = Number(it.freeQty || 0) + Number(it.paidQty || 0);
+        const dimParts = String(it.dimension || '--').split(/[-－/]/);
+        const dim1 = (dimParts[0] || '--').trim();
+        const dim2 = (dimParts.slice(1).join('-') || '--').trim();
         const row = [
           isRfid ? rfidSeq++ : qrSeq++,
-          batch.batchNo,
-          o.orderNo,
           batch.schoolName,
           it.modelName,
           it.cardName,
-          it.dimension,
+          dim1,
+          dim2,
           it.evalItem || '--',
           `+${it.growthScore}`,
           itemQty,
-          Number(it.freeQty || 0),
-          Number(it.paidQty || 0),
-          Number(it.refundQty || 0),
-          '85.5mm×54mm（正面+反面）',
-          isOpsCancel ? '后台已取消（保留制作计数）' : '正常制作',
+          '85.5mm×54mm（正反双面）',
         ];
         if (isRfid) {
           rfidRows.push(row);
@@ -4755,10 +4783,31 @@
   }
 
   /* =========================================================================
-   * 钱包管理：双通道充值（100.00～5,000,000.00 元强校验 + 订单差额自动带入）与企业网银收银台
+   * 钱包管理：线下打款审核充值（100.00～5,000,000.00 元强校验 + 订单差额自动带入）
    * ========================================================================= */
+  function getAgentCorpBankAccounts() {
+    const seed = [
+      { id: 'A1', agent: 'AG01', name: '瀚海智校科技有限公司', bank: '招商银行股份有限公司杭州高新支行', no: '571908452710201' },
+      { id: 'A2', agent: 'AG01', name: '瀚海智校科技有限公司', bank: '中国工商银行股份有限公司杭州西湖支行', no: '1202026209900187364' },
+      { id: 'A3', agent: 'AG02', name: '远航智教科技有限公司', bank: '中国建设银行股份有限公司杭州拱墅支行', no: '33050161722700005821' },
+    ];
+    let st = { accts: [], acctDel: [] };
+    try {
+      const raw = JSON.parse(localStorage.getItem(D.WD_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        st = {
+          accts: Array.isArray(raw.accts) ? raw.accts : [],
+          acctDel: Array.isArray(raw.acctDel) ? raw.acctDel : [],
+        };
+      }
+    } catch {}
+    const ctx = getIdentityContext();
+    const agCode = ctx.agentId === 'agent-suzhou-demo' ? 'AG02' : 'AG01';
+    return seed.concat(st.accts).filter(a => (a.agent || 'AG01') === agCode && !st.acctDel.includes(a.id));
+  }
+
   let rcDraft = null;
-  function openRechargeModal(initChannel = 'ONLINE_CORP', lackYuan = 0, reapplySource = null) {
+  function openRechargeModal(initChannel = 'OFFLINE_AUDIT', lackYuan = 0, reapplySource = null) {
     const reqPerm = reapplySource ? 'WALLET_OFFLINE_APP_OP' : 'WALLET_RECHARGE';
     if (!hasPerm(reqPerm)) return toast('权限已变更，请重新查看', 'err');
     ST = D.loadState();
@@ -4770,20 +4819,33 @@
     const initAmt = reapplySource
       ? Number(reapplySource.amount || 0).toFixed(2)
       : (lackNum > 0 ? Math.max(lackNum, 100).toFixed(2) : '');
+    const corpAccts = getAgentCorpBankAccounts();
+    const tMode = reapplySource?.payTransferMode || 'CORP_TO_CORP';
+    const defAcct = corpAccts[0] || null;
+    const initPayerName = reapplySource
+      ? (reapplySource.payerName || '')
+      : (tMode === 'CORP_TO_CORP' ? (defAcct?.name || companyName) : '');
+    const initBankName = reapplySource
+      ? (reapplySource.payerBankName || '')
+      : (tMode === 'CORP_TO_CORP' ? (defAcct?.bank || '') : '');
+    const initBankAcc = reapplySource
+      ? (reapplySource.payerBankAcc || '')
+      : (tMode === 'CORP_TO_CORP' ? (defAcct?.no || '') : '');
 
     rcDraft = {
-      channelType: reapplySource ? 'OFFLINE_AUDIT' : initChannel,
+      channelType: 'OFFLINE_AUDIT',
       onlineMode: 'B2B_GATEWAY',
-      payTransferMode: reapplySource?.payTransferMode || 'CORP_TO_CORP',
+      payTransferMode: tMode,
+      corpAcctId: (tMode === 'CORP_TO_CORP' && !reapplySource && defAcct) ? defAcct.id : (corpAccts.find(a => a.no === initBankAcc)?.id || ''),
       b2bBank: D.B2B_BANKS[0],
       amount: initAmt,
       lackHintYuan: (lackNum > 0 && lackNum < 100) ? lackNum : 0,
       reapplyFromNo: reapplySource?.payOrderNo || '',
       companyName,
-      payerName: reapplySource ? (reapplySource.payerName || companyName) : companyName,
-      payerBankName: reapplySource?.payerBankName || '招商银行杭州高新支行',
-      payerBankAcc: reapplySource?.payerBankAcc || '571908452710201',
-      payerBank: reapplySource?.payerBank || '招商银行杭州高新支行 · 571908452710201',
+      payerName: initPayerName,
+      payerBankName: initBankName,
+      payerBankAcc: initBankAcc,
+      payerBank: (initBankName && initBankAcc) ? `${initBankName} · ${initBankAcc}` : '',
       bankSerial: reapplySource?.bankSerial || '',
       arrivalDate: reapplySource?.arrivalDate || D.todayStr(),
       voucherUrl: reapplySource?.voucherUrl || '',
@@ -4837,35 +4899,23 @@
   function renderRechargeModal() {
     const d = rcDraft;
     if (!d) return;
-    const isOnline = d.channelType === 'ONLINE_CORP';
-    const numAmt = Number(d.amount) > 0 ? Number(d.amount) : 0;
-    const afterBal = Number((d.curAvail + numAmt).toFixed(2));
+    d.channelType = 'OFFLINE_AUDIT';
     const R = D.PLATFORM_RECEIVER;
+    const corpAccts = getAgentCorpBankAccounts();
 
-    const channelSection = isOnline ? `
+    const corpAcctPickerRow = (d.payTransferMode === 'CORP_TO_CORP' && corpAccts.length) ? `
       <div class="f-row">
-        <label class="req">线上渠道：</label>
+        <label>付款账户：</label>
         <div class="f-ctl">
-          <select class="sel" id="rc-b2b-bank" style="max-width:360px;width:100%">
-            ${D.B2B_BANKS.map(b => `<option value="${esc(b)}" ${d.b2bBank === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+          <select class="sel" id="rc-corp-acct" style="max-width:460px;width:100%">
+            <option value="" disabled hidden ${!d.corpAcctId ? 'selected' : ''}>选择收款账户中的对公账号</option>
+            ${corpAccts.map(a => `<option value="${esc(a.id)}" ${d.corpAcctId === a.id ? 'selected' : ''}>${esc(a.name)} · ${esc(a.bank)}（${esc(a.no)}）</option>`).join('')}
           </select>
-          <span class="f-tip">渠道固定企业网银，提交后生成唯一线上充值支付单（WP编号）</span>
         </div>
       </div>
-      <div class="f-row">
-        <label class="req">付款企业：</label>
-        <div class="f-ctl">
-          <input class="ipt" id="rc-payer" value="${esc(d.companyName)}" readonly style="max-width:360px;width:100%;background:#f5f7fa">
-          <span class="f-tip">须使用本企业已认证的对公账户支付（私人打款请切换至「线下打款审核」）</span>
-        </div>
-      </div>
-      <div class="f-row">
-        <label class="req">开户行 / 对公账号：</label>
-        <div class="f-ctl">
-          <input class="ipt" id="rc-pbank" value="${esc(d.payerBank || '招商银行杭州高新支行 · 571908452710201')}" readonly style="max-width:360px;width:100%;background:#f5f7fa">
-        </div>
-      </div>
-    ` : `
+    ` : '';
+
+    const channelSection = `
       <div class="bank-acct-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
           <b style="color:var(--color-text-primary)">平台对公收款专户（打款后请填写完整账号、银行流水号并上传回单）</b>
@@ -4880,39 +4930,40 @@
         <div class="f-ctl" style="flex-direction:row;gap:16px;align-items:center;min-height:32px">
           <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
             <input type="radio" name="rc-transfer-mode" value="CORP_TO_CORP" data-rc-tmode="CORP_TO_CORP" ${d.payTransferMode === 'CORP_TO_CORP' ? 'checked' : ''}>
-            <span>公对公（默认带入本企业户名）</span>
+            <span>公对公打款</span>
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
             <input type="radio" name="rc-transfer-mode" value="PRIV_TO_CORP" data-rc-tmode="PRIV_TO_CORP" ${d.payTransferMode === 'PRIV_TO_CORP' ? 'checked' : ''}>
-            <span>私人对公（手填实际付款人户名）</span>
+            <span>私人对公打款</span>
           </label>
         </div>
       </div>
+      ${corpAcctPickerRow}
       <div class="f-row">
         <label class="req">付款户名：</label>
         <div class="f-ctl">
-          <input class="ipt ${d.errors.payerName ? 'err' : ''}" id="rc-payer" maxlength="60" value="${esc(d.payerName)}" style="max-width:360px;width:100%" placeholder="请输入实际汇款方户名">
+          <input class="ipt ${d.errors.payerName ? 'err' : ''}" id="rc-payer" maxlength="60" value="${esc(d.payerName)}" style="max-width:360px;width:100%" placeholder="请输入付款户名">
           <div class="f-err">${esc(d.errors.payerName || '')}</div>
         </div>
       </div>
       <div class="f-row">
         <label class="req">付款开户行：</label>
         <div class="f-ctl">
-          <input class="ipt ${d.errors.payerBankName ? 'err' : ''}" id="rc-pbank-name" maxlength="60" value="${esc(d.payerBankName)}" style="max-width:360px;width:100%" placeholder="请输入付款开户银行支行名称">
+          <input class="ipt ${d.errors.payerBankName ? 'err' : ''}" id="rc-pbank-name" maxlength="60" value="${esc(d.payerBankName)}" style="max-width:360px;width:100%" placeholder="请输入付款开户行">
           <div class="f-err">${esc(d.errors.payerBankName || '')}</div>
         </div>
       </div>
       <div class="f-row">
         <label class="req">付款账号：</label>
         <div class="f-ctl">
-          <input class="ipt ${d.errors.payerBankAcc ? 'err' : ''}" id="rc-pbank-acc" maxlength="40" value="${esc(d.payerBankAcc)}" style="max-width:360px;width:100%" placeholder="请输入完整付款银行账号（保留前导零，禁用掩码）">
+          <input class="ipt ${d.errors.payerBankAcc ? 'err' : ''}" id="rc-pbank-acc" maxlength="40" value="${esc(d.payerBankAcc)}" style="max-width:360px;width:100%" placeholder="请输入付款账号">
           <div class="f-err">${esc(d.errors.payerBankAcc || '')}</div>
         </div>
       </div>
       <div class="f-row">
         <label class="req">银行流水号：</label>
         <div class="f-ctl">
-          <input class="ipt ${d.errors.bankSerial ? 'err' : ''}" id="rc-serial" maxlength="40" value="${esc(d.bankSerial)}" style="max-width:360px;width:100%" placeholder="请输入 6～40 位字母数字银行流水号">
+          <input class="ipt ${d.errors.bankSerial ? 'err' : ''}" id="rc-serial" maxlength="40" value="${esc(d.bankSerial)}" style="max-width:360px;width:100%" placeholder="请输入银行流水号">
           <div class="f-err">${esc(d.errors.bankSerial || '')}</div>
         </div>
       </div>
@@ -4928,7 +4979,7 @@
         <div class="f-ctl">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <label class="btn">${d.voucherUrl ? '更换银行回单' : '上传银行回单'}<input type="file" id="rc-file" accept="image/jpeg,image/png,application/pdf" hidden></label>
-            <span class="f-tip">${esc(d.voucherName || '支持 JPG/JPEG/PNG ≤10MB 或 PDF ≤20MB（也可在右上角演示说明中一键填入示例回单）')}</span>
+            <span class="f-tip">${esc(d.voucherName || '支持 JPG/JPEG/PNG ≤10MB 或 PDF ≤20MB')}</span>
           </div>
           ${d.voucherUrl ? `<img src="${esc(d.voucherUrl)}" alt="银行回单预览" style="max-width:300px;border-radius:6px;border:1px solid var(--color-border);margin-top:6px">` : ''}
           <div class="f-err">${esc(d.errors.voucher || '')}</div>
@@ -4938,26 +4989,15 @@
 
     const body = `
       ${d.reapplyFromNo ? `<div class="msg-bar" style="margin-bottom:12px"><span>正在基于已驳回申请 <b class="mono">${esc(d.reapplyFromNo)}</b> 重新提交（提交后生成新申请号 WRA，原驳回记录保留只读）</span></div>` : ''}
-      <div class="rc-channel-grid">
-        <button type="button" class="rc-ch-card ${isOnline ? 'active' : ''}" data-act="switchRcChannel:ONLINE_CORP">
-          <div class="rc-ch-title"><span>线上对公充值</span><span class="tag tag-green">企业网银</span></div>
-          <div class="rc-ch-desc">创建线上对公充值支付单（WP），通过本企业认证对公网银支付，回调核销实时入账</div>
-        </button>
-        <button type="button" class="rc-ch-card ${!isOnline ? 'active' : ''}" data-act="switchRcChannel:OFFLINE_AUDIT">
-          <div class="rc-ch-title"><span>线下打款审核</span><span class="tag tag-purple">回单审核</span></div>
-          <div class="rc-ch-desc">线下汇款至平台对公专户后登记银行流水号并上传银行回单（WRA），经运营财务审核入账</div>
-        </button>
-      </div>
 
       <div class="sum-strip">
         <span>当前钱包可用余额：<b>${fmtMoney(d.curAvail)}</b></span>
-        <span>充值入账后预计可用余额：<b class="hl">${fmtMoney(afterBal)}</b></span>
       </div>
 
       <div class="f-row">
-        <label class="req">${isOnline ? '充值金额' : '打款金额'}（元）：</label>
+        <label class="req">打款金额（元）：</label>
         <div class="f-ctl">
-          <input class="ipt ${d.errors.amount ? 'err' : ''}" id="rc-amount" inputmode="decimal" style="width:240px;font-weight:600" value="${esc(d.amount)}" placeholder="100.00 ～ 5,000,000.00">
+          <input class="ipt ${d.errors.amount ? 'err' : ''}" id="rc-amount" inputmode="decimal" style="width:240px;font-weight:600" value="${esc(d.amount)}" placeholder="请输入打款金额">
           ${d.lackHintYuan > 0 ? `<span class="f-tip" style="color:var(--color-primary);font-weight:500">当前订单还差 ${fmtMoney(d.lackHintYuan)}，单次最低充值 ¥100.00</span>` : `<span class="f-tip">单次充值范围 100.00～5,000,000.00 元，最多两位小数</span>`}
           <div class="amt-presets">
             ${['100.00', '2000.00', '5000.00', '10000.00'].map(v => `<button type="button" class="amt-chip ${d.amount !== '' && Number(d.amount) === Number(v) ? 'active' : ''}" data-act="pickRcAmt:${v}">¥${Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}</button>`).join('')}
@@ -4971,7 +5011,7 @@
       <div class="f-row" style="margin-bottom:0">
         <label>备注：</label>
         <div class="f-ctl">
-          <input class="ipt" id="rc-remark" maxlength="200" value="${esc(d.remark)}" style="max-width:460px;width:100%" placeholder="选填（≤200 字），如：德育点评卡采购备货款">
+          <input class="ipt" id="rc-remark" maxlength="200" value="${esc(d.remark)}" style="max-width:460px;width:100%" placeholder="请输入备注">
         </div>
       </div>
     `;
@@ -4996,6 +5036,10 @@
     }
 
     if (d.channelType === 'OFFLINE_AUDIT') {
+      const pendingOfflineCount = (ST.rechargeOrders || []).filter(r => r.channelType === 'OFFLINE_AUDIT' && r.status === '待审核').length;
+      if (pendingOfflineCount >= 5) {
+        return toast('当前待审核充值申请已达上限（最多 5 笔），请等待审核或撤回后再提交', 'err');
+      }
       if (!d.payerName) d.errors.payerName = '请输入付款户名';
       if (!d.payerBankName) d.errors.payerBankName = '请输入付款开户行';
       if (!d.payerBankAcc || /\*/.test(d.payerBankAcc) || !/^[0-9]{6,36}$/.test(d.payerBankAcc)) {
@@ -5007,8 +5051,14 @@
         const dupMsg = checkBankSerialStatus(d.bankSerial);
         if (dupMsg) d.errors.bankSerial = dupMsg;
       }
-      if (!d.arrivalDate || d.arrivalDate > D.todayStr()) {
+      const todayIso = D.todayStr();
+      const minDateObj = new Date(todayIso + 'T00:00:00');
+      minDateObj.setDate(minDateObj.getDate() - 90);
+      const minDateIso = `${minDateObj.getFullYear()}-${String(minDateObj.getMonth() + 1).padStart(2, '0')}-${String(minDateObj.getDate()).padStart(2, '0')}`;
+      if (!d.arrivalDate || d.arrivalDate > todayIso) {
         d.errors.arrivalDate = '实际打款日期不得晚于今天';
+      } else if (d.arrivalDate < minDateIso) {
+        d.errors.arrivalDate = '实际打款日期不得早于 90 天前';
       }
       if (!d.voucherUrl) d.errors.voucher = '请上传银行回单凭证';
     }
@@ -5233,32 +5283,53 @@
     if (!guardPermOrDisable(triggerBtn, 'WALLET_OFFLINE_APP_OP')) return;
     ST = D.loadState();
     const r = ST.rechargeOrders.find(x => x.payOrderNo === payOrderNo);
-    if (!r || r.status !== '待审核') return toast('申请已处理，无法撤回', 'err');
+    if (!r || r.status !== '待审核') { render(); return toast('该申请已被处理，无法撤回', 'err'); }
+    openModal('撤回充值申请', `
+      <div style="font-size:13.5px;color:#374151;line-height:1.7">
+        <div>确认撤回线下充值申请 <b class="mono">${esc(payOrderNo)}</b>（金额 <b>${fmtMoney(r.amount)}</b>）吗？</div>
+        <div style="margin-top:6px;font-size:12.5px;color:#6b7280">撤回后该笔申请将关闭，如需入账需重新提交审核。</div>
+      </div>
+    `, `
+      <button type="button" class="btn" data-act="closeModal">取消</button>
+      <button type="button" class="btn danger" data-act="doWithdrawOfflineRecharge:${esc(payOrderNo)}">确认撤回</button>
+    `, 'sm');
+  }
+
+  function doWithdrawOfflineRecharge(payOrderNo, triggerBtn = null) {
+    if (!guardPermOrDisable(triggerBtn, 'WALLET_OFFLINE_APP_OP')) return;
+    ST = D.loadState();
+    const r = ST.rechargeOrders.find(x => x.payOrderNo === payOrderNo);
+    if (!r || r.status !== '待审核') {
+      closeModal();
+      render();
+      return toast('该申请已被处理，无法撤回', 'err');
+    }
     r.status = '已撤回';
     r.finishedAt = D.nowStr();
     r.auditRemark = '代理商主动撤回线下充值审核申请';
     D.saveState(ST);
     D.pushAgentOpLog('撤回充值申请', payOrderNo, `撤回线下对公充值申请：原申报金额=${fmtMoney(r.amount)}；银行流水号=${r.bankSerial}`);
+    closeModal();
     render();
     toast(`已撤回线下充值申请 ${payOrderNo}`, 'ok');
   }
 
   function showRechargeDetailModal(payOrderNo) {
     const r = ST.rechargeOrders.find(x => x.payOrderNo === payOrderNo);
-    if (!r) return toast('未找到该充值支付单', 'err');
+    if (!r) return toast('未找到该充值申请', 'err');
     const body = `
       <div class="kv-grid">
-        <div class="kv-item"><span>单据编号</span><span><b class="mono">${esc(r.payOrderNo)}</b></span></div>
+        <div class="kv-item"><span>申请单号</span><span><b class="mono">${esc(r.payOrderNo)}</b></span></div>
         <div class="kv-item"><span>单据状态</span><span>${statusTag(r.status)}</span></div>
-        <div class="kv-item"><span>充值通道</span><span>${esc(r.channelLabel)}（${esc(r.subMethod)}）</span></div>
+        <div class="kv-item"><span>打款方式</span><span>${esc(r.subMethod)}</span></div>
         <div class="kv-item"><span>充值金额</span><span><b style="color:var(--color-success)">+${fmtMoney(r.amount)}</b></span></div>
-        <div class="kv-item"><span>付款企业户名</span><span>${esc(r.payerName)}</span></div>
-        <div class="kv-item"><span>付款对公账号</span><span>${esc(r.payerBank)}</span></div>
+        <div class="kv-item"><span>付款户名</span><span>${esc(r.payerName)}</span></div>
+        <div class="kv-item"><span>付款账户</span><span>${esc(r.payerBank)}</span></div>
         <div class="kv-item" style="grid-column:span 2"><span>收款对公账户</span><span>${esc(r.receiverAccount)}</span></div>
-        <div class="kv-item"><span>渠道/银行流水号</span><span><span class="mono">${esc(r.bankSerial || '--')}</span></span></div>
+        <div class="kv-item"><span>银行流水号</span><span><span class="mono">${esc(r.bankSerial || '--')}</span></span></div>
         <div class="kv-item"><span>关联钱包流水号</span><span><span class="mono">${esc(r.walletTxNo || '--')}</span></span></div>
         <div class="kv-item"><span>发起时间</span><span>${esc(r.createdAt)}</span></div>
-        <div class="kv-item"><span>完成/审核时间</span><span>${esc(r.finishedAt || '--')}</span></div>
+        <div class="kv-item"><span>审核时间</span><span>${esc(r.finishedAt || '--')}</span></div>
         ${r.auditRemark ? `<div class="kv-item" style="grid-column:span 2"><span>审核意见</span><span>${esc(r.auditRemark)}</span></div>` : ''}
       </div>
       ${r.voucherUrl ? `<div style="text-align:center;padding:12px;background:#f8fafc;border:1px solid var(--color-divider);border-radius:8px"><img src="${esc(r.voucherUrl)}" alt="电子回单凭证" style="max-width:100%;border-radius:6px"></div>` : ''}
@@ -5872,8 +5943,40 @@
     if (el.dataset?.rcTmode && rcDraft) {
       pullRechargeDraft();
       rcDraft.payTransferMode = el.dataset.rcTmode;
-      rcDraft.payerName = rcDraft.payTransferMode === 'CORP_TO_CORP' ? rcDraft.companyName : '';
+      if (rcDraft.payTransferMode === 'CORP_TO_CORP') {
+        const corpAccts = getAgentCorpBankAccounts();
+        const acct = corpAccts.find(a => a.id === rcDraft.corpAcctId) || corpAccts[0] || null;
+        rcDraft.corpAcctId = acct ? acct.id : '';
+        rcDraft.payerName = acct ? acct.name : rcDraft.companyName;
+        rcDraft.payerBankName = acct ? acct.bank : '';
+        rcDraft.payerBankAcc = acct ? acct.no : '';
+        rcDraft.payerBank = (rcDraft.payerBankName && rcDraft.payerBankAcc) ? `${rcDraft.payerBankName} · ${rcDraft.payerBankAcc}` : '';
+      } else {
+        rcDraft.corpAcctId = '';
+        rcDraft.payerName = '';
+        rcDraft.payerBankName = '';
+        rcDraft.payerBankAcc = '';
+        rcDraft.payerBank = '';
+      }
       delete rcDraft.errors.payerName;
+      delete rcDraft.errors.payerBankName;
+      delete rcDraft.errors.payerBankAcc;
+      renderRechargeModal();
+      return;
+    }
+    if (el.id === 'rc-corp-acct' && rcDraft) {
+      pullRechargeDraft();
+      const acct = getAgentCorpBankAccounts().find(a => a.id === el.value);
+      rcDraft.corpAcctId = el.value;
+      if (acct) {
+        rcDraft.payerName = acct.name;
+        rcDraft.payerBankName = acct.bank;
+        rcDraft.payerBankAcc = acct.no;
+        rcDraft.payerBank = `${acct.bank} · ${acct.no}`;
+        delete rcDraft.errors.payerName;
+        delete rcDraft.errors.payerBankName;
+        delete rcDraft.errors.payerBankAcc;
+      }
       renderRechargeModal();
       return;
     }
@@ -6447,6 +6550,9 @@
       case 'withdrawOfflineRecharge':
         withdrawOfflineRecharge(p1, btn);
         break;
+      case 'doWithdrawOfflineRecharge':
+        doWithdrawOfflineRecharge(p1, btn);
+        break;
       case 'openRechargeDetail':
         showRechargeDetailModal(p1);
         break;
@@ -6529,10 +6635,10 @@
         break;
       }
       case 'exportRechargeOrdersXlsx': {
-        const headers = ['支付单或申请单号', '充值通道', '支付方式', '充值金额', '付款户名', '付款账户', '银行或渠道流水号', '状态', '关联钱包流水号', '发起时间', '完成时间'];
-        const rows = (ST.rechargeOrders || []).map(r => [r.payOrderNo, r.channelLabel, r.subMethod, Number(r.amount).toFixed(2), r.payerName, r.payerBank, r.bankSerial || '--', r.status, r.walletTxNo || '--', r.createdAt, r.finishedAt || '--']);
-        downloadBlob(buildSimpleXlsxBytes('钱包充值记录与支付单', headers, rows), '代理商钱包充值对账单.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        D.pushAgentOpLog('导出数据', '钱包充值对账单', `导出钱包充值与支付单 Excel（共 ${rows.length} 条）`);
+        const headers = ['申请单号', '打款方式', '充值金额', '付款户名', '付款账户', '银行流水号', '单据状态', '关联钱包流水号', '发起时间', '审核时间'];
+        const rows = (ST.rechargeOrders || []).filter(r => r.channelType === 'OFFLINE_AUDIT').map(r => [r.payOrderNo, r.subMethod, Number(r.amount).toFixed(2), r.payerName, r.payerBank, r.bankSerial || '--', r.status, r.walletTxNo || '--', r.createdAt, r.finishedAt || '--']);
+        downloadBlob(buildSimpleXlsxBytes('钱包充值申请对账单', headers, rows), '代理商钱包充值对账单.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        D.pushAgentOpLog('导出数据', '钱包充值对账单', `导出钱包充值对账单 Excel（共 ${rows.length} 条）`);
         toast('已导出 代理商钱包充值对账单.xlsx', 'ok');
         break;
       }
@@ -6608,7 +6714,7 @@
     render();
     if (params.openRecharge === '1') {
       const lack = Number(params.lackYuan || 0);
-      setTimeout(() => openRechargeModal('ONLINE_CORP', lack), 40);
+      setTimeout(() => openRechargeModal('OFFLINE_AUDIT', lack), 40);
     } else if (params.openRechargeDetailNo) {
       UI.walletTab = 'recharges';
       render();

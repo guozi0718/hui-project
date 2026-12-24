@@ -1118,7 +1118,14 @@
       });
 
     const activeSt = UI.orderKpi || a.status || '';
-    const list = baseWithoutStatus.filter(o => !activeSt || o.status === activeSt);
+    const list = baseWithoutStatus.filter(o => {
+      if (!activeSt) return true;
+      const m = calcOrderMetrics(o);
+      const hasPendingRf = (BIZ.refundAudits || []).some(au => au.orderNo === o.orderNo && au.status === '待审核');
+      if (activeSt === '退款审核中') return hasPendingRf;
+      if (activeSt === '部分退款') return !hasPendingRf && m.refundQty > 0 && m.refundQty < m.totalQty && o.status !== '已取消';
+      return o.status === activeSt;
+    });
 
     const kpiDefs = [
       { f: '待生产', label: '待生产', ic: 'c3', color: '#fa8c16', sub: '待按批确认生产' },
@@ -1145,13 +1152,11 @@
       <div class="kpi-bar cols-5">${kpiBarHtml}</div>
       <div class="card flush">
         <div class="filter-bar">
-          ${academicYearSelectHtml(scope, f, true)}
-          <div class="f-item"><label>学校名称</label><input class="ipt" style="width:140px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="请输入学校名称"></div>
-          <div class="f-item"><label>产品类别</label><select class="sel" data-f-scope="${scope}" data-f-key="category"><option value="">全部类别</option><option value="RFID点评卡" ${dispCat(f.category) === 'RFID点评卡' ? 'selected' : ''}>RFID点评卡</option><option value="二维码点评卡" ${dispCat(f.category) === '二维码点评卡' ? 'selected' : ''}>二维码点评卡</option></select></div>
-          <div class="f-item"><label>记录状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待生产', '生产中', '已发货', '已收货', '已取消'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-          <div class="f-item"><label>运营模式</label><select class="sel" data-f-scope="${scope}" data-f-key="mode"><option value="">全部</option><option value="直营" ${f.mode === '直营' ? 'selected' : ''}>直营</option><option value="代理" ${f.mode === '代理' ? 'selected' : ''}>代理</option></select></div>
-          <div class="f-item"><label>代理商</label><select class="sel" style="width:172px" data-f-scope="${scope}" data-f-key="agentId" ${f.mode === '直营' ? 'disabled' : ''}>${agentOptionsHtml(f.agentId)}</select></div>
-          <div class="f-item"><label>关键词</label><input class="ipt" style="width:205px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="DK记录号 / 订单批次号 / 卡名"></div>
+          <div class="f-item"><input class="ipt" style="width:225px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="办理记录编号 / 订单批次号 / 点评卡名称"></div>
+          <div class="f-item"><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待生产', '生产中', '已发货', '已收货', '退款审核中', '部分退款', '已取消'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <div class="f-item"><input class="ipt" style="width:150px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="全部学校"></div>
+          <div class="f-item"><select class="sel" data-f-scope="${scope}" data-f-key="mode"><option value="">全部运营模式</option><option value="直营" ${f.mode === '直营' ? 'selected' : ''}>直营</option><option value="代理" ${f.mode === '代理' ? 'selected' : ''}>代理</option></select></div>
+          <div class="f-item"><select class="sel" style="width:172px" data-f-scope="${scope}" data-f-key="agentId" ${f.mode === '直营' ? 'disabled' : ''}>${agentOptionsHtml(f.agentId)}</select></div>
           ${dateRangeHtml(scope, f, '提交时间')}
           <div class="f-actions">
             <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
@@ -2077,7 +2082,7 @@
       <div class="mc-dlg ${sizeClass}">
         <div class="mc-dh">${titleHtml || `<span>${esc(title)}</span>`}<button type="button" class="mc-dx" data-act="closeModal" aria-label="关闭">×</button></div>
         <div class="mc-db">${bodyHtml}</div>
-        <div class="mc-df">${footHtml}</div>
+        ${footHtml ? `<div class="mc-df">${footHtml}</div>` : ''}
       </div>
     </div>`;
   }
@@ -2216,31 +2221,15 @@
     const titlePlain = `订单批次详情-${b.schoolName}`;
     const titleHtml = `<span class="mc-dh-title"><span>订单批次详情-${esc(b.schoolName)}</span>${modeBadgeHtml(b.mode, b.agentName)}${statusTag(b.status)}</span>`;
     const shipStripHtml = renderBatchLogisticsStripHtml(b);
-    const addrInfo = b.shipAddress
-      ? `<div class="kv-grid" style="margin-bottom:12px">
-          <div class="kv-item"><span>提报批次号</span><span class="mono">${esc(b.mpNo)}</span></div>
-          <div class="kv-item"><span>生产批次号</span><span class="mono">${esc(b.mcNo || '--')}</span></div>
-          <div class="kv-item"><span>收货对象</span><span>${b.shipTarget === 'AGENT' ? '代理商地址' : '学校地址'} · ${esc(b.shipReceiver)} ${esc(b.shipPhone)}</span></div>
-          <div class="kv-item"><span>收货地址</span><span>${esc(b.shipAddress)}</span></div>
-        </div>`
-      : `<div class="kv-grid" style="margin-bottom:12px">
-          <div class="kv-item"><span>提报批次号</span><span class="mono">${esc(b.mpNo)}</span></div>
-          <div class="kv-item"><span>生产批次号</span><span class="mono">${esc(b.mcNo || '--')}</span></div>
-          <div class="kv-item"><span>所属代理商</span><span>${esc(b.mode === '直营' ? '--' : (b.agentName || '--'))}</span></div>
-          <div class="kv-item"><span>提报时间</span><span>${esc(b.submitTime || '--')}</span></div>
-        </div>`;
 
     const body = `
       ${shipStripHtml}
-      ${addrInfo}
-      <div class="sec-hd" style="margin-top:0"><span>德育点评卡定制明细（共 ${allItems.length} 款）</span><span style="font-size:12px;color:var(--color-text-muted);font-weight:400">规格：85.5mm × 54mm</span></div>
       <div class="at-tbl-scroll" style="border:1px solid var(--color-divider);border-radius:8px">
-        <table class="mc-tbl" style="min-width:940px">
-          <thead><tr><th>办理记录编号</th><th>产品类别</th><th>产品款式</th><th>点评卡名称</th><th>指标维度</th><th>指定点评项</th><th>点评面值</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>退款张数</th><th>状态</th><th>操作</th></tr></thead>
+        <table class="mc-tbl" style="min-width:920px">
+          <thead><tr><th>办理记录编号</th><th>产品类别</th><th>产品款式</th><th>点评卡名称</th><th>指标维度</th><th>指定点评项</th><th>点评面值</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>退款张数</th><th>状态</th></tr></thead>
           <tbody>
             ${allItems.map(it => {
               const tot = Number(it.freeQty || 0) + Number(it.paidQty || 0);
-              const canQr = ['生产中', '已发货', '已收货'].includes(it.orderStatus);
               return `<tr>
                 <td><button type="button" class="act" data-act="jumpOrderDetail:${esc(it.orderNo)}"><span class="mono">${esc(it.orderNo)}</span></button></td>
                 <td>${esc(dispCat(it.category))}</td>
@@ -2254,17 +2243,13 @@
                 <td>${fmtNum(it.paidQty)}</td>
                 <td>${fmtNum(it.refundQty || 0)}</td>
                 <td>${statusTag(it.orderStatus)}</td>
-                <td style="white-space:nowrap">
-                  <button type="button" class="act" data-act="jumpOrderDetail:${esc(it.orderNo)}">卡号与二维码</button>
-                  ${canQr ? `<button type="button" class="act" style="margin-left:8px" data-act="exportOrderCardsXlsx:${esc(it.orderNo)}">导出二维码</button>` : ''}
-                </td>
               </tr>`;
             }).join('')}
           </tbody>
         </table>
       </div>
     `;
-    openModal(titlePlain, body, `<button type="button" class="btn pri" data-act="closeModal">关闭</button>`, 'wide batch-detail-dlg', titleHtml);
+    openModal(titlePlain, body, '', 'wide batch-detail-dlg', titleHtml);
   }
 
   // 解析学校/代理商默认收货地址
@@ -5297,33 +5282,54 @@
       case 'jumpSchoolOrders': {
         const sumApplied = getA('stat_sum');
         const targetSchoolName = raw.slice('jumpSchoolOrders:'.length);
-        const carry = {
-          academicYear: sumApplied.academicYear || D.DEFAULT_ACADEMIC_YEAR,
-          prov: sumApplied.prov || '',
-          city: sumApplied.city || '',
-          dist: sumApplied.dist || '',
-          school: targetSchoolName,
-          mode: sumApplied.mode || '',
-          agentId: sumApplied.agentId || '',
-          category: '',
-          status: '',
-          kw: '',
-          d1: '',
-          d2: '',
-        };
-        UI.orderDetailNo = '';
-        UI.orderKpi = '';
-        UI.filters.mc_order = { ...carry };
-        UI.applied.mc_order = { ...carry };
-        setP('mc_order', 1);
-        try { sessionStorage.setItem(JUMP_ORDER_STORAGE_KEY, JSON.stringify(carry)); } catch {}
-        if (window.parent && window.parent !== window && window.parent.UnifiedShell?.navigate) {
-          window.parent.UnifiedShell.navigate('moralCard.orders');
-        } else {
-          try { sessionStorage.removeItem(JUMP_ORDER_STORAGE_KEY); } catch {}
-          UI.page = 'mcOrder';
-          render();
-        }
+        const yr = sumApplied.academicYear || '';
+        const schOrders = (BIZ.orders || [])
+          .filter(o => o && o.status !== '待下单' && o.status !== '待支付' && o.schoolName === targetSchoolName && (!yr || orderAcademicYear(o) === yr))
+          .sort((x, y) => String(y.submitTime || '').localeCompare(String(x.submitTime || '')));
+        let totQty = 0, freeQty = 0, paidQty = 0, rfQty = 0, paidAmt = 0, rfAmt = 0;
+        const rowsHtml = schOrders.map(o => {
+          const m = calcOrderMetrics(o);
+          const isDirect = o.mode === '直营';
+          totQty += m.totalQty;
+          freeQty += m.freeQty;
+          paidQty += m.paidQty;
+          rfQty += m.refundQty;
+          paidAmt += isDirect ? 0 : m.actualPaid;
+          rfAmt += isDirect ? 0 : m.refundAmount;
+          const firstIt = o.items?.[0] || {};
+          return `<tr>
+            <td class="mono">${esc(o.orderNo)}</td>
+            <td>${esc(m.categories.join('、') || '--')}</td>
+            <td>${esc(firstIt.cardName || '--')}</td>
+            <td>${fmtNum(m.totalQty)}</td>
+            <td>${fmtNum(m.freeQty)}</td>
+            <td>${fmtNum(m.paidQty)}</td>
+            <td>${fmtNum(m.refundQty)}</td>
+            <td>${isDirect ? '¥0.00' : fmtMoney(m.actualPaid)}</td>
+            <td class="mono">${esc(o.batchNo || '--')}</td>
+            <td>${statusTag(o.status)}</td>
+            <td>${esc(o.submitTime || '--')}</td>
+          </tr>`;
+        }).join('');
+        const headO = schOrders[0] || {};
+        const bodyHtml = `
+          <div class="sum-strip" style="margin-bottom:12px">
+            <span>学校名称：<b>${esc(targetSchoolName)}</b></span>
+            <span>运营模式：<b>${esc(headO.mode || '--')}</b></span>
+            <span>所属代理商：<b>${esc(headO.agentName || '--')}</b></span>
+            <span>办理学年：<b>${esc(yr || '全部学年')}</b></span>
+            <span>总办理：<b>${fmtNum(totQty)} 张</b>（赠 ${fmtNum(freeQty)} / 付 ${fmtNum(paidQty)} / 退 ${fmtNum(rfQty)}）</span>
+            <span>实付总额：<b>${fmtMoney(paidAmt)}</b></span>
+            <span>已退总额：<b>${fmtMoney(rfAmt)}</b></span>
+          </div>
+          <div style="max-height:420px;overflow:auto;border:1px solid var(--color-border-light);border-radius:6px">
+            <table class="mc-tbl">
+              <thead><tr><th>办理记录编号</th><th>产品类别</th><th>点评卡名称</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>退款张数</th><th>实付金额</th><th>订单批次号</th><th>记录状态</th><th>提交时间</th></tr></thead>
+              <tbody>${rowsHtml || '<tr><td colspan="11" style="text-align:center;color:var(--color-text-muted);padding:28px 0">暂无办理明细记录</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+        openModal(`${targetSchoolName} · 办理详情`, bodyHtml, `<button type="button" class="btn pri" data-act="closeModal">关闭</button>`, 'xl');
         break;
       }
       case 'viewBatch': showBatchDetailModal(raw.slice('viewBatch:'.length), false); break;

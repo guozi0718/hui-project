@@ -116,10 +116,6 @@ window.UnifiedPages={
           "t": "办理明细"
         },
         {
-          "id": "moralCard.refunds",
-          "t": "退款单"
-        },
-        {
           "id": "moralCard.refundAudit",
           "t": "退款审核"
         }
@@ -172,10 +168,6 @@ window.UnifiedPages={
         {
           "id": "opsExtra.shareReconciliation",
           "t": "分润对账"
-        },
-        {
-          "id": "finance.rechargePayOrder",
-          "t": "充值支付单"
         },
         {
           "id": "adminTrade.agentSettle",

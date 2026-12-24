@@ -2397,8 +2397,13 @@
 
     const activeSt = UI.orderKpi || a.status || '';
     const list = baseWithoutStatus.filter(o => {
+      if (!activeSt) return true;
+      const m = calcOrderMetrics(o);
+      const hasPendingRf = (ST.refundApplies || []).some(ap => ap.orderNo === o.orderNo && ap.status === '待审核');
+      if (activeSt === '退款审核中') return hasPendingRf;
+      if (activeSt === '部分退款') return !hasPendingRf && m.refundQty > 0 && m.refundQty < m.totalQty && o.status !== '已取消';
       const stNorm = o.status === '待支付' ? '待下单' : o.status;
-      return !activeSt || stNorm === activeSt;
+      return stNorm === activeSt;
     });
 
     const kpiDefs = [
@@ -2431,11 +2436,9 @@
       <div class="kpi-bar-hd"><span>全部办理记录 <b style="font-variant-numeric:tabular-nums">${sourceOrders.length}</b> 单</span><span class="hint">点击卡片筛选，再点取消</span></div>
       <div class="kpi-bar cols-6">${kpiBarHtml}</div>
       <div class="filter-bar">
-        ${academicYearSelectHtml(scope, f, true)}
-        <div class="f-item"><label>学校名称</label><input class="ipt" style="width:150px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="请输入学校名称"></div>
-        <div class="f-item"><label>产品类别</label><select class="sel" data-f-scope="${scope}" data-f-key="category"><option value="">全部类别</option><option value="RFID点评卡" ${f.category === 'RFID点评卡' ? 'selected' : ''}>RFID点评卡</option><option value="二维码点评卡" ${f.category === '二维码点评卡' ? 'selected' : ''}>二维码点评卡</option></select></div>
-        <div class="f-item"><label>记录状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${[['待下单', '待支付'], ['待生产', '待生产'], ['生产中', '生产中'], ['已发货', '已发货'], ['已收货', '已收货'], ['已取消', '已取消']].map(([s, lbl]) => `<option value="${s}" ${(UI.orderKpi || f.status) === s ? 'selected' : ''}>${lbl}</option>`).join('')}</select></div>
-        <div class="f-item"><label>关键词</label><input class="ipt" style="width:215px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="DK / 订单批次号 / 点评卡名称"></div>
+        <div class="f-item"><input class="ipt" style="width:225px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="办理记录编号 / 订单批次号 / 点评卡名称"></div>
+        <div class="f-item"><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${[['待下单', '待支付'], ['待生产', '待生产'], ['生产中', '生产中'], ['已发货', '已发货'], ['已收货', '已收货'], ['退款审核中', '退款审核中'], ['部分退款', '部分退款'], ['已取消', '已取消']].map(([s, lbl]) => `<option value="${s}" ${(UI.orderKpi || f.status) === s ? 'selected' : ''}>${lbl}</option>`).join('')}</select></div>
+        <div class="f-item"><input class="ipt" style="width:155px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="全部学校"></div>
         ${dateRangeHtml(scope, f, '提报时间')}
         <div class="f-actions">
           <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
@@ -2965,7 +2968,7 @@
       <div class="mc-dlg ${size}" role="dialog" aria-modal="true">
         <div class="mc-dh"><span>${rawTitle ? titleHtml : esc(titleHtml)}</span><button type="button" class="mc-dx" data-act="closeModal" aria-label="关闭">×</button></div>
         <div class="mc-db">${bodyHtml}</div>
-        <div class="mc-df">${footHtml}</div>
+        ${footHtml ? `<div class="mc-df">${footHtml}</div>` : ''}
       </div>
     </div>`;
   }
@@ -3068,17 +3071,7 @@
         </table>
       </div>
     `;
-    const canOrder = hasPerm('MC_STAT_ORDER');
-    const canExport = hasPerm('MC_STAT_EXPORT');
-    const canReceive = hasPerm('MC_STAT_RECEIVE');
-    const foot = `
-      ${b.status === '待下单' && canOrder ? `<button type="button" class="btn pri" data-act="openPayBatch:${esc(b.key)}">去下单</button>` : ''}
-      ${b.status === '待生产' && canOrder ? `<button type="button" class="btn pri" data-act="confirmBatch:${esc(b.key)}">提交生产</button>` : ''}
-      ${b.status === '已发货' && b.shipAddrType === 'AGENT' && canReceive ? `<button type="button" class="btn pri" data-act="receiveBatchModal:${esc(b.batchNo)}">确认收货</button>` : ''}
-      ${b.batchNo && canExport ? `<button type="button" class="btn" data-act="exportPkg:${esc(b.batchNo)}">明细导出</button>` : ''}
-      <button type="button" class="btn" data-act="closeModal">关闭</button>
-    `;
-    openModal(`订单批次详情 - ${b.schoolName}`, body, foot, 'wide');
+    openModal(`订单批次详情 - ${b.schoolName}`, body, '', 'wide');
   }
 
   /* =========================================================================
@@ -6193,19 +6186,51 @@
       case 'jumpSchoolOrders': {
         const schoolName = raw.slice('jumpSchoolOrders:'.length);
         const sumA = getA('stat_sum');
-        const nextF = {
-          academicYear: sumA.academicYear || D.DEFAULT_ACADEMIC_YEAR,
-          prov: sumA.prov || '',
-          city: sumA.city || '',
-          dist: sumA.dist || '',
-          school: schoolName,
-        };
-        UI.filters.mc_order = { ...nextF };
-        UI.applied.mc_order = { ...nextF };
-        UI.orderKpi = '';
-        UI.orderDetailNo = '';
-        closeModal();
-        navigateShell('mcTransactionDetails', { jumpFilter: JSON.stringify(nextF) });
+        const yr = sumA.academicYear || '';
+        const schOrders = (ST.orders || [])
+          .filter(o => o && o.schoolName === schoolName && (!yr || orderAcademicYear(o) === yr))
+          .sort((x, y) => String(y.submitTime || '').localeCompare(String(x.submitTime || '')));
+        let totQty = 0, freeQty = 0, paidQty = 0, rfQty = 0, paidAmt = 0, rfAmt = 0;
+        const rowsHtml = schOrders.map(o => {
+          const m = calcOrderMetrics(o);
+          totQty += m.totalQty;
+          freeQty += m.freeQty;
+          paidQty += m.paidQty;
+          rfQty += m.refundQty;
+          paidAmt += m.actualPaid;
+          rfAmt += m.refundAmount;
+          const firstIt = o.items?.[0] || {};
+          const stDisp = o.status === '待下单' ? '待支付' : o.status;
+          return `<tr>
+            <td class="mono">${esc(o.orderNo)}</td>
+            <td>${esc(m.categories.join('、') || '--')}</td>
+            <td>${esc(firstIt.cardName || '--')}</td>
+            <td>${fmtNum(m.totalQty)}</td>
+            <td>${fmtNum(m.freeQty)}</td>
+            <td>${fmtNum(m.paidQty)}</td>
+            <td>${fmtNum(m.refundQty)}</td>
+            <td>${fmtMoney(m.actualPaid)}</td>
+            <td class="mono">${esc(o.batchNo || '--')}</td>
+            <td>${statusTag(stDisp)}</td>
+            <td>${esc(o.submitTime || '--')}</td>
+          </tr>`;
+        }).join('');
+        const bodyHtml = `
+          <div class="sum-strip" style="margin-bottom:12px">
+            <span>学校名称：<b>${esc(schoolName)}</b></span>
+            <span>办理学年：<b>${esc(yr || '全部学年')}</b></span>
+            <span>总办理：<b>${fmtNum(totQty)} 张</b>（赠 ${fmtNum(freeQty)} / 付 ${fmtNum(paidQty)} / 退 ${fmtNum(rfQty)}）</span>
+            <span>实付总额：<b>${fmtMoney(paidAmt)}</b></span>
+            <span>已退总额：<b>${fmtMoney(rfAmt)}</b></span>
+          </div>
+          <div style="max-height:420px;overflow:auto;border:1px solid var(--color-border-light);border-radius:6px">
+            <table class="mc-tbl">
+              <thead><tr><th>办理编号 DK</th><th>产品类别</th><th>点评卡名称</th><th>办理张数</th><th>赠送张数</th><th>付费张数</th><th>退款张数</th><th>实付金额</th><th>订单批次号</th><th>状态</th><th>提报时间</th></tr></thead>
+              <tbody>${rowsHtml || '<tr><td colspan="11" style="text-align:center;color:var(--color-text-muted);padding:28px 0">暂无办理明细记录</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+        openModal(`${schoolName} · 办理详情`, bodyHtml, `<button type="button" class="btn pri" data-act="closeModal">关闭</button>`, 'xl');
         break;
       }
       case 'viewBatch':

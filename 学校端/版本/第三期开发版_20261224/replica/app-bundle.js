@@ -82180,7 +82180,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 
           const columns = [
             { colKey: "row-select", type: "multiple", width: 48 },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "left", width: 150, ellipsis: true },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 150, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 120, cell: "cardMedium" },
             { title: "一级维度", colKey: "firstDimensionName", align: "center", width: 95, ellipsis: true },
             { title: "二级维度", colKey: "secondDimensionName", align: "center", width: 110, ellipsis: true },
@@ -82191,7 +82191,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "已使用张数", colKey: "usedCount", align: "center", width: 105, cell: "usedCount" },
             { title: "已作废张数", colKey: "voidCount", align: "center", width: 105, cell: "voidCount" },
             { title: "创建时间", colKey: "createdTime", align: "center", width: 160 },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 210, cell: "approval" }
+            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 240, cell: "approval" }
           ];
 
           const handleRefreshEvent = () => fetchTable();
@@ -82283,6 +82283,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               ],
               default: () => [
                 h(Ms2, {
+                  class: "mc-table",
                   stripe: false,
                   rowKey: "id",
                   data: tableState.tableData,
@@ -82338,22 +82339,24 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     }, String(row.voidCount || 0))
                   ],
                   approval: ({ row }) => [
-                    h(Vg2, { variant: "text", theme: "primary", onClick: () => goCardDetail(row, "") }, { default: () => "卡号明细" }),
-                    h(Vg2, { variant: "text", theme: "primary", onClick: () => openGenerateModal(row) }, { default: () => "生卡" }),
-                    h(Vg2, {
-                      variant: "text",
-                      theme: "primary",
-                      disabled: Boolean(row.everSubmitted),
-                      title: row.everSubmitted ? "该点评卡已提报过，核心信息已锁定不可编辑" : "",
-                      onClick: () => openEditModal(row)
-                    }, { default: () => "编辑" }),
-                    h(Vg2, {
-                      variant: "text",
-                      theme: "danger",
-                      disabled: Boolean(row.everSubmitted),
-                      title: row.everSubmitted ? "该点评卡已提报过，核心信息永久锁定不可删除" : "",
-                      onClick: () => openDeleteModal(row)
-                    }, { default: () => "删除" })
+                    h("div", { class: "mc-act-row" }, [
+                      h(Vg2, { variant: "text", theme: "primary", onClick: () => goCardDetail(row, "") }, { default: () => "卡号明细" }),
+                      h(Vg2, { variant: "text", theme: "primary", onClick: () => openGenerateModal(row) }, { default: () => "生卡" }),
+                      h(Vg2, {
+                        variant: "text",
+                        theme: "primary",
+                        disabled: Boolean(row.everSubmitted),
+                        title: row.everSubmitted ? "该点评卡已提报过，核心信息已锁定不可编辑" : "",
+                        onClick: () => openEditModal(row)
+                      }, { default: () => "编辑" }),
+                      h(Vg2, {
+                        variant: "text",
+                        theme: "danger",
+                        disabled: Boolean(row.everSubmitted),
+                        title: row.everSubmitted ? "该点评卡已提报过，核心信息永久锁定不可删除" : "",
+                        onClick: () => openDeleteModal(row)
+                      }, { default: () => "删除" })
+                    ])
                   ]
                 })
               ]
@@ -83086,6 +83089,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 ],
                 default: () => [
                   h(Ms2, {
+                    class: "mc-table",
                     stripe: false,
                     rowKey: "id",
                     data: tableState.tableData,
@@ -83118,16 +83122,18 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       row.recycledPendingReset ? renderBadge("待清点", "orange") : h("span", { style: { color: "#9CA3AF" } }, "--")
                     ],
                     approval: ({ row }) => [
-                      h(Vg2, {
-                        variant: "text",
-                        theme: "primary",
-                        disabled: Boolean(row.recycledPendingReset),
-                        title: row.recycledPendingReset ? "已有待清点回收记录" : "登记实物回收并进入回收清点待重置池",
-                        onClick: () => openRecycleModal([row])
-                      }, { default: () => "回收" }),
-                      row.status === "VOID"
-                        ? h(Vg2, { variant: "text", theme: "primary", onClick: () => openReenableModal([row]) }, { default: () => "重新启用" })
-                        : h(Vg2, { variant: "text", theme: "danger", onClick: () => openVoidModal([row]) }, { default: () => "作废" })
+                      h("div", { class: "mc-act-row" }, [
+                        h(Vg2, {
+                          variant: "text",
+                          theme: "primary",
+                          disabled: Boolean(row.recycledPendingReset),
+                          title: row.recycledPendingReset ? "已有待清点回收记录" : "登记实物回收并进入回收清点待重置池",
+                          onClick: () => openRecycleModal([row])
+                        }, { default: () => "回收" }),
+                        row.status === "VOID"
+                          ? h(Vg2, { variant: "text", theme: "primary", onClick: () => openReenableModal([row]) }, { default: () => "重新启用" })
+                          : h(Vg2, { variant: "text", theme: "danger", onClick: () => openVoidModal([row]) }, { default: () => "作废" })
+                      ])
                     ]
                   })
                 ]
@@ -83416,14 +83422,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 
           const columns = [
             { title: "序号", colKey: "serial", align: "center", width: 64, cell: (_h, { rowIndex }) => ((tableState.paginationConfig.current - 1) * tableState.paginationConfig.pageSize + rowIndex + 1) },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "left", width: 145, ellipsis: true },
-            { title: "指标维度", colKey: "dimensionText", align: "left", width: 165, ellipsis: true },
-            { title: "指定点评项", colKey: "itemName", align: "left", width: 140, ellipsis: true },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
+            { title: "指标维度", colKey: "dimensionText", align: "center", width: 165, ellipsis: true },
+            { title: "指定点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true },
             { title: "面值", colKey: "scoreValue", align: "center", width: 85, cell: (_h, { row }) => "+ " + (row.scoreValue || 0) },
             { title: "生成张数", colKey: "count", align: "center", width: 95 },
-            { title: "订单状态", colKey: "dkStatus", align: "center", width: 105, cell: "dkStatus" },
+            { title: "订单状态", colKey: "dkStatus", align: "center", width: 115, cell: "dkStatus" },
             { title: "生成时间", colKey: "submitTime", align: "center", width: 168 },
-            { title: "订单编号", colKey: "dkNo", align: "left", width: 185, ellipsis: true },
+            { title: "订单编号", colKey: "dkNo", align: "center", width: 185, ellipsis: true },
             { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 195, cell: "approval" }
           ];
 
@@ -83511,6 +83517,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 ],
                 default: () => [
                   h(Ms2, {
+                    class: "mc-table",
                     stripe: false,
                     rowKey: "id",
                     data: tableState.tableData,
@@ -83559,7 +83566,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       } else {
                         btns.push(h("span", { style: { color: "#9CA3AF" } }, "--"));
                       }
-                      return [h("div", { style: { display: "inline-flex", alignItems: "center", justifyContent: "center", flexWrap: "nowrap", whiteSpace: "nowrap", gap: "4px" } }, btns)];
+                      return [h("div", { class: "mc-act-row" }, btns)];
                     }
                   })
                 ]
@@ -83885,7 +83892,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "学生姓名", colKey: "studentName", align: "center", width: 110, ellipsis: true },
             { title: "年级", colKey: "gradeName", align: "center", width: 95, ellipsis: true },
             { title: "班级", colKey: "className", align: "center", width: 120, ellipsis: true, cell: "className" },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "left", width: 145, ellipsis: true },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 115, cell: "cardMedium" },
             { title: "卡号", colKey: "cardNo", align: "center", width: 135 },
             { title: "一级维度", colKey: "firstDimensionName", align: "center", width: 95 },
@@ -84037,6 +84044,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               ],
               default: () => [
                 h(Ms2, {
+                  class: "mc-table",
                   stripe: false,
                   rowKey: "id",
                   data: tableState.tableData,
@@ -84256,10 +84264,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const pendingColumns = [
             { colKey: "row-select", type: "multiple", width: 48 },
             { title: "卡号", colKey: "cardNo", align: "center", width: 140 },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "left", width: 150, ellipsis: true },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 150, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 118, cell: "cardMedium" },
-            { title: "指标维度", colKey: "dimensionText", align: "left", width: 165, ellipsis: true },
-            { title: "点评项", colKey: "itemName", align: "left", width: 140, ellipsis: true },
+            { title: "指标维度", colKey: "dimensionText", align: "center", width: 165, ellipsis: true },
+            { title: "点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true },
             { title: "面值", colKey: "scoreValue", align: "center", width: 80, cell: (_h, { row }) => "+" + row.scoreValue },
             { title: "回收时状态", colKey: "recycleSnapshotStatus", align: "center", width: 110, cell: "recycleSnapshotStatus" },
             { title: "当前状态", colKey: "currentStatus", align: "center", width: 110, cell: "currentStatus" },
@@ -84424,6 +84432,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   ? [
                       h(Ms2, {
                         key: "tbl-pending",
+                        class: "mc-table",
                         stripe: false,
                         rowKey: "id",
                         data: pendingState.tableData,
@@ -84446,6 +84455,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   : [
                       h(Ms2, {
                         key: "tbl-done",
+                        class: "mc-table",
                         stripe: false,
                         rowKey: "id",
                         data: doneState.tableData,
@@ -84743,11 +84753,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               disabled: ({ row }) => !row.canReenable
             },
             { title: "卡号", colKey: "cardNo", align: "center", width: 135 },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "left", width: 145, ellipsis: true },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
             { title: "卡片类型", colKey: "cardMedium", align: "center", width: 115, cell: "cardMedium" },
             { title: "作废前状态", colKey: "prevStatus", align: "center", width: 110, cell: "prevStatus" },
             { title: "当前状态", colKey: "currentCardStatus", align: "center", width: 110, cell: "currentCardStatus" },
-            { title: "作废原因", colKey: "voidReason", align: "left", width: 185, ellipsis: true },
+            { title: "作废原因", colKey: "voidReason", align: "center", width: 185, ellipsis: true },
             { title: "作废人", colKey: "operatorName", align: "center", width: 95 },
             { title: "作废时间", colKey: "voidTime", align: "center", width: 162 },
             { title: "恢复方式", colKey: "restoreWay", align: "center", width: 110, cell: "restoreWay" },
@@ -84853,6 +84863,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 ],
                 default: () => [
                   h(Ms2, {
+                    class: "mc-table",
                     stripe: false,
                     rowKey: "id",
                     data: tableState.tableData,
@@ -84876,13 +84887,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         : h("span", { style: { color: "#9CA3AF" } }, "--")
                     ],
                     approval: ({ row }) => [
-                      h(Vg2, {
-                        variant: "text",
-                        theme: "primary",
-                        disabled: !row.canReenable,
-                        title: row.canReenable ? "" : "该作废记录已恢复，不可重复启用",
-                        onClick: () => openReenableFromVoidRows([row])
-                      }, { default: () => "重新启用" })
+                      h("div", { class: "mc-act-row" }, [
+                        h(Vg2, {
+                          variant: "text",
+                          theme: "primary",
+                          disabled: !row.canReenable,
+                          title: row.canReenable ? "" : "该作废记录已恢复，不可重复启用",
+                          onClick: () => openReenableFromVoidRows([row])
+                        }, { default: () => "重新启用" })
+                      ])
                     ]
                   })
                 ]

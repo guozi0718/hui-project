@@ -1034,15 +1034,15 @@
     let list = [];
     if (schoolName === '市实验二小') {
       list = [
-        { id: 'ex1', name: '赵慧敏', gender: '女', isMe: false, tag: '2年级-3班班主任' },
-        { id: 'ex2', name: '周建华', gender: '男', isMe: false, tag: '2年级-3班任课' },
-        { id: 'ex3', name: '孙晓雯', gender: '女', isMe: false, tag: '德育处教师' }
+        { id: 'ex1', name: '赵慧敏', gender: '女', isMe: false, tag: '班主任' },
+        { id: 'ex2', name: '周建华', gender: '男', isMe: false, tag: '任课教师' },
+        { id: 'ex3', name: '孙晓雯', gender: '女', isMe: false, tag: '德育主任' }
       ];
     } else if (schoolName === '红旗小学') {
       list = [
-        { id: 'hq1', name: '王瑶', gender: '女', isMe: true, tag: '红旗小学教师' },
-        { id: 'hq2', name: '陈明远', gender: '男', isMe: false, tag: '1年级-1班任课' },
-        { id: 'hq3', name: '林芳', gender: '女', isMe: false, tag: '2年级-1班班主任' }
+        { id: 'hq1', name: '王瑶', gender: '女', isMe: true, tag: '班主任' },
+        { id: 'hq2', name: '陈明远', gender: '男', isMe: false, tag: '任课教师' },
+        { id: 'hq3', name: '林芳', gender: '女', isMe: false, tag: '班主任' }
       ];
     } else {
       try {
@@ -1050,19 +1050,19 @@
           list = DS.teachers.filter(t => t.st === 'on').map(t => {
             const hrCls = (DS.classes || []).filter(c => c.head === t.id || (c.dep || []).includes(t.id)).map(c => c.c);
             const subCls = (DS.classes || []).filter(c => (c.sub || []).includes(t.id) && !hrCls.includes(c.c)).map(c => c.c);
-            const tag = hrCls.length ? `${hrCls[0]}班主任` : (subCls.length ? `${subCls[0]}任课` : '本校教师');
+            const tag = t.mainPosition || t.pos || (hrCls.length ? '班主任' : (subCls.length ? '任课教师' : '本校教师'));
             return { id: t.id, name: t.n, gender: t.g, isMe: t.n === '王瑶', tag };
           });
         }
       } catch {}
       if (!list.length) {
         list = [
-          { id: 't26', name: '王瑶', gender: '女', isMe: true, tag: '3年级-2班班主任' },
-          { id: 't10', name: '冯磊', gender: '男', isMe: false, tag: '3年级-2班任课' },
-          { id: 't6', name: '王丽', gender: '女', isMe: false, tag: '3年级-2班任课' },
-          { id: 't18', name: '李航', gender: '男', isMe: false, tag: '1年级-1班班主任' },
-          { id: 't8', name: '郑凯', gender: '男', isMe: false, tag: '3年级-1班班主任' },
-          { id: 't5', name: '孙海', gender: '男', isMe: false, tag: '3年级-3班班主任' }
+          { id: 't26', name: '王瑶', gender: '女', isMe: true, tag: '班主任' },
+          { id: 't10', name: '冯磊', gender: '男', isMe: false, tag: '任课教师' },
+          { id: 't6', name: '王丽', gender: '女', isMe: false, tag: '任课教师' },
+          { id: 't18', name: '李航', gender: '男', isMe: false, tag: '班主任' },
+          { id: 't8', name: '郑凯', gender: '男', isMe: false, tag: '班主任' },
+          { id: 't5', name: '孙海', gender: '男', isMe: false, tag: '班主任' }
         ];
       }
     }
@@ -1676,7 +1676,7 @@
 
     /* ⑦ 卡片关联的一级维度、二级维度或指定表扬项在学校后台已被删除 */
     if (isCardEvalContentDeleted(card, opts)) {
-      return { ok: false, code: 'content-deleted', msg: '关联评价内容已删除', card };
+      return { ok: false, code: 'content-deleted', msg: '关联的指标维度/点评项已删除', card };
     }
 
     /* ⑧ 回收未重置卡（recycledPendingReset: true 且 status === 'unused'）与正常待使用卡一并放行！ */
@@ -1977,7 +1977,7 @@
       if (!card) return '';
       const fullDim = formatFullDimension(card);
       const praiseItem = resolveCardPraiseItem(card);
-      const itemValid = !!praiseItem && !isCardEvalContentDeleted(card) && card.status === 'unused';
+      const itemValid = !isCardEvalContentDeleted(card) && card.status === 'unused';
       if (itemValid) {
         validCount++;
         expectedScore += Number(card.score) || 0;
@@ -1987,13 +1987,13 @@
 
       const itemDisplayHtml = praiseItem
         ? `<span>${esc(praiseItem)}</span>${card.fixedItem ? '<span class="chip gray plain" style="margin-left:5px;font-size:10.5px;padding:1px 6px">指定项</span>' : '<span class="chip teal plain" style="margin-left:5px;font-size:10.5px;padding:1px 6px">维度通用项</span>'}`
-        : `<span style="color:var(--cinnabar);font-weight:700">当前维度未配置通用表扬项</span>`;
+        : `<span>通用表扬</span><span class="chip teal plain" style="margin-left:5px;font-size:10.5px;padding:1px 6px">维度通用项</span>`;
 
       const hasTch = !!entry.teacherName;
       const tchHtml = hasTch
         ? `<span style="color:var(--ink);font-weight:600">${esc(entry.teacherName)}</span>`
           + `<button type="button" style="margin-left:6px;border:none;background:#EEF2F7;color:var(--ink-2);border-radius:9px;padding:1px 7px;font-size:11px;cursor:pointer" onclick="event.stopPropagation();cardRegClearCardTch('${esc(card.cardNo)}')">清空</button>`
-        : `<span style="color:var(--ink-3);font-weight:400">选填（未选记为 --）</span>`;
+        : `<span style="color:var(--ink-3);font-weight:400">请选择发卡老师</span>`;
 
       return `
         <div class="card cr-item-card${(!itemValid || entry.inlineError) ? ' has-err' : ''}" data-reg-cardno="${esc(card.cardNo)}">
@@ -2465,17 +2465,6 @@
     const q = regState.pickerTchQ;
     const teachers = getActiveTeachers(school).filter(t => !q || t.name.includes(q) || t.tag.includes(q));
 
-    const clearRow = !q
-      ? `<div class="cr-pick-row" onclick="cardRegPickTch('')">
-          <div class="cr-pick-av" style="background:#F2F4F8;color:var(--ink-3)">--</div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:13.5px;font-weight:600;color:var(--ink-2)">不选择发卡老师（清空）</div>
-            <div class="muted">提交后发卡老师记录为 --</div>
-          </div>
-          ${!curSelected ? '<span class="cr-pick-chk">✓</span>' : ''}
-        </div>`
-      : '';
-
     const tchRows = teachers.length
       ? teachers.map(t => `
           <div class="cr-pick-row" onclick="cardRegPickTch('${esc(t.name)}')">
@@ -2489,7 +2478,7 @@
         `).join('')
       : '<div style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:28px 0">未找到教师</div>';
 
-    listEl.innerHTML = clearRow + tchRows;
+    listEl.innerHTML = tchRows;
   }
 
   window.cardRegPickTch = function (name) {
@@ -2657,18 +2646,17 @@
       return;
     }
 
-    /* 检查是否至少有 1 张表面可提交的卡片；若全部为未配置通用表扬项则轻提示拦截 */
     let validCnt = 0;
     let validScore = 0;
     regState.cardList.forEach(entry => {
       const c = getCard(entry.cardNo);
-      if (c && !!resolveCardPraiseItem(c)) {
+      if (c && !isCardEvalContentDeleted(c)) {
         validCnt++;
         validScore += Number(c.score) || 0;
       }
     });
     if (!validCnt) {
-      showToast('当前维度未配置通用表扬项，无法提交');
+      showToast('关联的指标维度/点评项已删除');
       return;
     }
 
@@ -2741,23 +2729,13 @@
             cardNo: liveCard.cardNo,
             cardName: liveCard.cardName,
             score: liveCard.score,
-            reason: '关联评价内容已删除',
+            reason: '关联的指标维度/点评项已删除',
             fixable: false
           });
           return;
         }
-        /* 二级维度预设通用表扬项缺失 */
-        const finalItem = resolveCardPraiseItem(liveCard);
-        if (!finalItem) {
-          failed.push({
-            cardNo: liveCard.cardNo,
-            cardName: liveCard.cardName,
-            score: liveCard.score,
-            reason: '当前维度未配置通用表扬项',
-            fixable: false
-          });
-          return;
-        }
+        /* 二级维度未配置通用表扬项时仍允许按通用表扬正常录入计分 */
+        const finalItem = resolveCardPraiseItem(liveCard) || '通用表扬';
         /* 提交瞬间所选发卡老师刚离职：仅暂停该单张卡，其余未选或选了在职老师的有效卡照常入账！ */
         if (entry.teacherName && !isTeacherCurrentlyActive(entry.teacherName, listSchool)) {
           failed.push({
@@ -3922,7 +3900,7 @@
       if (c34) { c34.status = 'unused'; delete c34.usedInfo; saveCards(cards); }
       window.scanMoralCard('100100000034', { from: 'sc-eval' });
       if (typeof closeDemo === 'function') closeDemo();
-      showToast('已扫入通用卡 100100000034：所属二级维度未配置通用表扬项，行内标红且不可计分提交');
+      showToast('已添加 1 张点评卡');
       return;
     }
 
@@ -3930,7 +3908,7 @@
       regState.metaSim = '';
       window.scanMoralCard('100100000036', { from: 'sc-eval' });
       if (typeof closeDemo === 'function') closeDemo();
-      showToast('已触发核验 ⑦：卡片关联维度或指定表扬项已被删除 → 拦截提示「关联评价内容已删除」');
+      showToast('关联的指标维度/点评项已删除');
       return;
     }
 
@@ -3965,7 +3943,7 @@
     }
     if (typeof closeDemo === 'function') closeDemo();
     window.scanMoralCard('100100000035', { from: 'sc-eval' });
-    showToast('已扫入「教师已回收待清点、但学校后台尚未重置」的待使用卡 100100000035：照常放行完成本轮最后一次登记');
+    showToast('已添加 1 张点评卡');
   };
 
   window.cardRegScoreMismatchDemo = function () {
@@ -4276,8 +4254,8 @@
       [dualRoleIsoLabel, `scanMoralCard('${dualRoleIsoCard}',{from:'sc-eval'})`],
       ...usedActions,
       ['扫码核验 ⑥ · 卡片已作废冻结（「该点评卡已作废」100100038307）', "scanMoralCard('100100038307',{from:'sc-eval'})"],
-      ['扫码核验 ⑦ · 关联维度或指定表扬项已删（「关联评价内容已删除」100100000036）', "cardRegMetaSimDemo('content-deleted')"],
-      ['演示 · 二级维度未配置通用表扬项（100100000034 行内标红「当前维度未配置通用表扬项」）', "cardRegMetaSimDemo('no-generic-item')"],
+      ['扫码核验 ⑦ · 关联维度或指定表扬项已删（「关联的指标维度/点评项已删除」100100000036）', "cardRegMetaSimDemo('content-deleted')"],
+      ['演示 · 二级维度未配置通用表扬项（100100000034 照常录入计分）', "cardRegMetaSimDemo('no-generic-item')"],
       ['演示 · 未登录扫码 → 同账号登录返回续接核验', "scanMoralCard('100100000029',{unlogged:true,from:'sc-home'})"]
     ];
   }

@@ -236,27 +236,36 @@
 .dialog-body[data-v-7f95793f]{padding-bottom:8px}.crumb[data-v-7f95793f]{font-size:12px;color:var(--td-brand-color);margin-bottom:8px}.school-box[data-v-7f95793f]{display:flex;align-items:center;gap:16px;background:#f5f7fa;border-radius:6px;padding:12px 16px;margin-bottom:16px}.school-box .school-label[data-v-7f95793f]{font-size:13px;color:var(--td-text-color-secondary);flex-shrink:0}.school-box .school-name[data-v-7f95793f]{font-weight:600;font-size:14px}.school-box .school-code[data-v-7f95793f]{margin-top:2px;font-size:12px;color:var(--td-text-color-placeholder)}.form-grid[data-v-7f95793f]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}.form-label[data-v-7f95793f]{display:flex;align-items:center;gap:4px;margin-bottom:8px;font-size:13px}.form-label .required[data-v-7f95793f]{color:var(--td-error-color)}.form-label .lock-tip[data-v-7f95793f]{font-size:12px;color:var(--td-text-color-placeholder)}.next-year-box[data-v-7f95793f]{display:flex;justify-content:space-between;align-items:center;background:#f5f7fa;border-radius:6px;padding:12px 16px;margin-bottom:16px}.next-year-box .next-label[data-v-7f95793f]{font-size:13px;color:var(--td-text-color-secondary)}.next-year-box .next-desc[data-v-7f95793f]{margin-top:4px;font-size:12px;color:var(--td-text-color-placeholder)}.next-year-box .next-date[data-v-7f95793f]{font-weight:700;font-size:18px;color:#000000e6}.preview-box[data-v-7f95793f]{display:flex;align-items:center;gap:12px;background:var(--td-brand-color-light);border-radius:6px;padding:12px 16px;margin-bottom:16px}.preview-box .preview-icon[data-v-7f95793f]{color:var(--td-brand-color);font-size:20px}.preview-box .preview-title[data-v-7f95793f]{font-size:13px;color:var(--td-text-color-secondary)}.preview-box .preview-range[data-v-7f95793f]{margin-top:4px;font-weight:700;font-size:15px;color:var(--td-brand-color)}.warn-box[data-v-7f95793f]{display:flex;align-items:flex-start;gap:8px;background:var(--td-warning-color-1, #fff1e9);border-radius:6px;padding:12px 16px;font-size:12px;color:var(--td-text-color-secondary);line-height:18px}.warn-box .warn-icon[data-v-7f95793f]{color:var(--td-warning-color, #e37318);font-size:16px;margin-top:1px}.usage-banner[data-v-d9418175]{background:#f7faff;border:1px solid #d6e5f8}.year-icon[data-v-d9418175]{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:8px;background:var(--td-brand-color-light);color:var(--td-brand-color);flex-shrink:0}.card-label[data-v-d9418175]{font-size:12px;color:var(--td-text-color-placeholder)}.year-name[data-v-d9418175]{margin:4px 0;font-weight:700;font-size:18px;color:#000000e6}.card-sub[data-v-d9418175]{font-size:12px;color:var(--td-text-color-placeholder)}.next-year-date[data-v-d9418175]{margin:4px 0;font-weight:700;font-size:18px;color:#000000e6}.border-label[data-v-d9418175]{font-size:13px;color:var(--td-text-color-secondary)}.border-value[data-v-d9418175]{margin-top:6px;font-size:15px;color:#000000e6}.year-cell[data-v-d9418175]{font-weight:600;color:#000000e6}
 
 
-/* ===== 德育点评卡弹窗与子页面对齐学校端原生（考勤管理）TDesign 视觉规范 ===== */
+/* ===== 德育点评卡弹窗与页面对齐运营后台精细视觉规范 ===== */
 .t-dialog {
+  padding: 0 !important;
   border-radius: 8px !important;
-  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.14) !important;
+  overflow: hidden !important;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.16) !important;
   font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif !important;
 }
 .t-dialog__header {
-  padding: 16px 24px 14px !important;
-  border-bottom: 1px solid #E7E9EE !important;
-  font-size: 16px !important;
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #EAEDF2 !important;
+  font-size: 15px !important;
   font-weight: 600 !important;
   color: #1F2329 !important;
+  background: #FFFFFF !important;
 }
 .t-dialog__body {
-  padding: 20px 24px !important;
+  padding: 16px 20px !important;
   color: #1F2329 !important;
-  font-size: 14px !important;
+  font-size: 13.5px !important;
 }
 .t-dialog__footer {
-  padding: 12px 24px 16px !important;
-  border-top: 1px solid #E7E9EE !important;
+  padding: 10px 20px !important;
+  margin-top: 0 !important;
+  border-top: 1px solid #EAEDF2 !important;
+  background: #FAFBFD !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+  align-items: center !important;
+  gap: 8px !important;
 }
 .t-dialog textarea {
   border: 1px solid #DCDFE6 !important;
@@ -273,19 +282,24 @@
   box-shadow: 0 0 0 2px rgba(1, 162, 57, 0.14) !important;
 }
 .t-dialog table thead tr {
-  background: #F2F5FA !important;
-  color: #4E5969 !important;
+  background: #F5F7FA !important;
+  color: #374151 !important;
   font-weight: 600 !important;
 }
 .t-dialog table td, .t-dialog table th {
-  border-color: #E7E9EE !important;
+  border-color: #EAEDF2 !important;
 }
 .mc-inline-search-form.t-form-inline {
   display: flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
-  gap: 12px 16px !important;
+  gap: 10px 16px !important;
   width: 100% !important;
+  padding: 12px 16px !important;
+  background: #FAFBFD !important;
+  border: 1px solid #EAEDF2 !important;
+  border-radius: 6px !important;
+  box-sizing: border-box !important;
 }
 .mc-inline-search-form.t-form-inline .t-form__item {
   margin: 0 !important;
@@ -294,6 +308,46 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+.mc-table .t-table__content table {
+  width: 100% !important;
+}
+.mc-table .t-table__header th {
+  background: #F5F7FA !important;
+  color: #374151 !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  padding: 10px 10px !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  border-color: #EAEDF2 !important;
+}
+.mc-table .t-table__body td {
+  padding: 9px 10px !important;
+  font-size: 13px !important;
+  color: #1F2329 !important;
+  vertical-align: middle !important;
+  text-align: center !important;
+  border-color: #EAEDF2 !important;
+}
+.mc-table .t-table__body tr:hover > td {
+  background: #F7FAFF !important;
+}
+.mc-act-row {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+  gap: 2px !important;
+}
+.mc-act-row .t-button {
+  padding: 0 6px !important;
+  height: 26px !important;
+  line-height: 26px !important;
+  font-size: 13px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
 }
 .mc-back-icon-btn {
   display: inline-flex;

@@ -35,7 +35,6 @@ window.UnifiedPages={
         { "id": "mcProducts", "t": "产品与价格", "route": "mcProducts" },
         { "id": "mcStatisticsHandle", "t": "办理统计", "route": "mcStatisticsHandle" },
         { "id": "mcTransactionDetails", "t": "办理明细", "route": "mcTransactionDetails" },
-        { "id": "mcRefundOrder", "t": "退款单", "route": "mcRefundOrder" },
         { "id": "mcRefundApply", "t": "退款申请", "route": "mcRefundApply" }
       ]
     },

@@ -735,6 +735,7 @@
       <div class="pad" style="padding-top:12px">
         <div class="eval-menu">
           <button onclick="go('sc-evalrep')"><span class="gi" style="background:linear-gradient(150deg,#6AAEFF,#2E7CF0)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4" width="15" height="16" rx="2"/><path d="M8.5 9l1.5 1.5 3-3"/><path d="M8.5 15l1.5 1.5 3-3"/><path d="M15.5 9.5h.01M15.5 15.5h.01"/></svg></span>评价报告</button>
+          <button id="eval-cardreg-btn" onclick="startCardRegScan('sc-eval')"><span class="gi" style="background:linear-gradient(150deg,#4CD6C4,#12B3A0)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M7.5 9h4M7.5 13h2.5"/><path d="M15.5 8.5l.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.8-1.6.8.3-1.8-1.3-1.2 1.8-.3z"/></svg></span>点评卡登记</button>
         </div>
         <div class="section-t" style="font-size:14px">点评记录 <span class="more" id="ev-fbtn" onclick="evFilterSheet()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.2L10.2 20v-7.6z"/></svg>筛选<span class="fdot"></span></span></div>
         <input type="text" placeholder="点评搜索" style="border-radius:20px;margin-bottom:12px" oninput="evFilter(this.value)">
@@ -1128,7 +1129,14 @@
   </div>
 
   <!-- ================= 子页：扫一扫 ================= -->
-  <div class="screen" id="sc-scan">
+  
+  <!-- ================= 二期新增：点评卡登记（积分登记） ================= -->
+  <div class="screen" id="sc-cardreg">
+    <div class="statusbar"><span>17:05</span><span class="right"><svg width="67" height="13" viewBox="0 0 67 13" fill="currentColor" aria-hidden="true"><rect x="0" y="8.6" width="2.8" height="4.4" rx="1"/><rect x="4.6" y="6.2" width="2.8" height="6.8" rx="1"/><rect x="9.2" y="3.8" width="2.8" height="9.2" rx="1"/><rect x="13.8" y="1.4" width="2.8" height="11.6" rx="1"/><path d="M26.8 4.9a9.4 9.4 0 0 1 12.4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M29.4 7.9a5.6 5.6 0 0 1 7.2 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="33" cy="11" r="1.8"/><rect x="46.5" y="1" width="16.5" height="11" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".55"/><rect x="48.4" y="2.9" width="12.7" height="7.2" rx="1.8"/><path d="M64.6 4.4v4.2a2.2 2.2 0 0 0 0-4.2z" opacity=".55"/></svg></span></div>
+    <div class="sub-hd"><button class="back" onclick="cardRegBack()">‹</button><b>点评卡登记</b><span class="capsule" style="margin-left:auto"><i>⋯</i><i>◎</i></span></div>
+    <div class="body"><div class="pad" id="cardreg-root" style="padding-top:12px"></div></div>
+  </div>
+<div class="screen" id="sc-scan">
     <div class="statusbar" style="color:#fff;position:relative;z-index:5"><span>17:05</span><span class="right"><svg width="67" height="13" viewBox="0 0 67 13" fill="currentColor" aria-hidden="true"><rect x="0" y="8.6" width="2.8" height="4.4" rx="1"/><rect x="4.6" y="6.2" width="2.8" height="6.8" rx="1"/><rect x="9.2" y="3.8" width="2.8" height="9.2" rx="1"/><rect x="13.8" y="1.4" width="2.8" height="11.6" rx="1"/><path d="M26.8 4.9a9.4 9.4 0 0 1 12.4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M29.4 7.9a5.6 5.6 0 0 1 7.2 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="33" cy="11" r="1.8"/><rect x="46.5" y="1" width="16.5" height="11" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".55"/><rect x="48.4" y="2.9" width="12.7" height="7.2" rx="1.8"/><path d="M64.6 4.4v4.2a2.2 2.2 0 0 0 0-4.2z" opacity=".55"/></svg></span></div>
     <!-- 演示快捷路径：点取景空白处即模拟扫码识别成功——识别成功先关相机回来源页（scanBack）再弹结果半屏（scanBlank）：
          由行尾「扫码核验」进入时模拟扫到该枚待核验徽弹其核验半屏，其他来源模拟扫到当前孩子已启用校徽弹核对半屏（homeScanActive）；返回钮点击不触发 -->
@@ -2296,7 +2304,7 @@
            并同步移除下方记录编号卡内的「电话客服」行，避免双入口重复） -->
       <div class="card" style="padding:4px 14px;display:none">
         <div class="row" style="align-items:stretch">
-          <button style="flex:1;background:none;border:none;padding:11px 0;font-size:13.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer" onclick="demoToast('演示：真实产品拨打客服电话')"><svg width="15" height="15" viewBox="0 0 24 24" fill="var(--teal)" aria-hidden="true"><path d="M6.6 10.8c1.5 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.8 21 3 13.2 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>电话客服</button>
+          <button style="flex:1;background:none;border:none;padding:11px 0;font-size:13.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer" onclick="hfContact()"><svg width="15" height="15" viewBox="0 0 24 24" fill="var(--teal)" aria-hidden="true"><path d="M6.6 10.8c1.5 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.8 21 3 13.2 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>电话客服</button>
           <div style="width:1px;background:#ECEFF3;margin:9px 0"></div>
           <button style="flex:1;background:none;border:none;padding:11px 0;font-size:13.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer" onclick="demoToast('演示：真实产品拉起微信客服会话')"><svg width="16" height="16" viewBox="0 0 24 24" fill="#2BAE67" aria-hidden="true"><path d="M12 3C7 3 3 6.4 3 10.6c0 2.3 1.2 4.4 3.2 5.8l-.8 2.7c-.1.3.3.6.6.4l3.1-1.7c.9.2 1.9.4 2.9.4 5 0 9-3.4 9-7.6S17 3 12 3zM8.8 9.7c-.6 0-1-.4-1-1s.4-1 1-1 1 .4 1 1-.4 1-1 1zm6.4 0c-.6 0-1-.4-1-1s.4-1 1-1 1 .4 1 1-.4 1-1 1z"/></svg>微信客服</button>
         </div>
@@ -2307,7 +2315,7 @@
         <div class="kv" id="od-paid-row"><span class="k">支付时间</span><span class="v" id="od-paid">2026-06-15 10:33:02</span></div>
         <div class="kv" id="od-phone-row"><span class="k">支付手机</span><span class="v">185****0804</span></div>
         <div class="hr" style="margin:4px 0 0"></div>
-        <div class="cell" style="padding:12px 0 4px;cursor:pointer" onclick="demoToast('演示：真实产品拨打客服电话')"><svg width="15" height="15" viewBox="0 0 24 24" fill="var(--teal)" aria-hidden="true"><path d="M6.6 10.8c1.5 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.8 21 3 13.2 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg><span style="font-size:13.5px;font-weight:600">电话客服</span><span class="arr">›</span></div>
+        <div class="cell" style="padding:12px 0 4px;cursor:pointer" onclick="hfContact()"><svg width="15" height="15" viewBox="0 0 24 24" fill="var(--teal)" aria-hidden="true"><path d="M6.6 10.8c1.5 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.8 21 3 13.2 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg><span style="font-size:13.5px;font-weight:600">电话客服</span><span class="arr">›</span></div>
       </div>
       <div class="card" id="new-order" style="display:none">
         <div class="row" style="justify-content:space-between">
@@ -3272,8 +3280,8 @@
 <script src="assets/leave-store.js?v=25e966a32f0b"></script>
 <script src="assets/parent.js?v=40be9602386b"></script>
 <script src="assets/update-check.js?v=3f137570be5d"></script>
-<div id="hf-overlay" hidden><section id="hf-dialog" role="dialog" aria-modal="true" tabindex="-1"></section></div><div id="hf-notice" role="status" hidden></div><script>window.ZXH_HELP_ROLE="parent";</script><script src="assets/help-config.js?v=9FEAC900AC8D"></script><script src="assets/help-v1.js?v=4758efc23382"></script>
-<script src="assets/notice-entry.js?v=79b01fb89f7c"></script><script src="assets/notice-host-bridge.js?v=e1b19ddaadde"></script><script src="assets/demo-feature-bridge.js?v=fbqa020"></script><script src="assets/notification-page.js?v=d4e2d685e2b8"></script><script src="assets/moral-card-cross-hub.js?v=20261222v05"></script><script src="assets/notification-messages.js?v=467bd683f9cd"></script><script src="assets/moral-card-reg.js?v=20261222v05"></script><script src="assets/page-routes.js?v=1.5"></script><script src="assets/page-router.js?v=1.5"></script></body>
+<div id="hf-overlay" hidden><section id="hf-dialog" role="dialog" aria-modal="true" tabindex="-1"></section></div><div id="hf-notice" role="status" hidden></div><script>window.ZXH_HELP_ROLE="parent";</script><script src="assets/help-config.js?v=9FEAC900AC8D"></script><script src="assets/help-v1.js?v=dae0b6bf542a"></script>
+<script src="assets/notice-entry.js?v=79b01fb89f7c"></script><script src="assets/notice-host-bridge.js?v=e1b19ddaadde"></script><script src="assets/demo-feature-bridge.js?v=fbqa020"></script><script src="assets/notification-page.js?v=20261210c"></script><script src="assets/moral-card-cross-hub.js?v=20261222v05"></script><script src="assets/notification-messages.js?v=30f111297a72"></script><script src="assets/moral-card-reg.js?v=20261222v05"></script><script src="assets/page-routes.js?v=1.5"></script><script src="assets/page-router.js?v=1.5"></script><script src="assets/miniapp-state-hub.js?v=86edbb6efcd6"></script></body>
 </html>
 
 

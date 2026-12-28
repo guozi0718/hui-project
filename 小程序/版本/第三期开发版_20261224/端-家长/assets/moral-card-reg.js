@@ -911,9 +911,11 @@
     regState.submitResult = null;
     regState.studentId = '';
     regState.studentName = '';
+    regState.studentSchool = '';
     regState.studentGirl = false;
     regState.clsKey = '';
     regState.clsName = '';
+    if (ROLE === 'parent') regState.listSchool = '';
     regState.editingTchCardNo = '';
     regState.dirty = false;
     resetState.pendingList = [];
@@ -1050,7 +1052,7 @@
     return { allowed: kids.length > 0, kids };
   }
 
-  /* 家长端可选孩子：仅限本校已正式绑定且当前「在读」(statusFlag === 0) 的孩子 */
+  /* 家长端可选孩子：传 schoolName 时仅限该校已正式绑定且当前「在读」学生；不传时返回家长名下全部已正式绑定且当前「在读」学生 */
   function getParentBoundKidsAtSchool(schoolName) {
     if (regState.simNoEnrolledKids) return [];
     const rawList = [];
@@ -1058,7 +1060,7 @@
       Object.entries(kidInfo).forEach(([name, info]) => {
         if (!isKidCurrentlyBound(name)) return;
         const sch = info[4] || DEFAULT_SCHOOL;
-        if (sch !== schoolName) return;
+        if (schoolName && sch !== schoolName) return;
         const statusFlag = Number(info[2]) || 0;
         /* 严格仅允许在读学生（statusFlag === 0），毕业/离校等非在读学生一律过滤不展示 */
         if (statusFlag !== 0) return;
@@ -1066,23 +1068,23 @@
         rawList.push({
           studentId: `stu-${sch}-${name}`,
           name,
+          school: sch,
           rawCls: String(info[1] || '3年级-2班'),
           girl: String(info[3] || '').includes('girl')
         });
       });
-    } else if (schoolName === '市实验一小') {
-      [
-        { name: '林晓乐', rawCls: '3年级-2班', girl: false },
-        { name: '林晓阳', rawCls: '1年级-1班', girl: false }
-      ].forEach(k => {
+    } else {
+      const fallbackKids = [
+        { name: '林晓乐', school: '市实验一小', rawCls: '3年级-2班', girl: false },
+        { name: '林晓阳', school: '市实验一小', rawCls: '1年级-1班', girl: false },
+        { name: '林晓宁', school: '市实验二小', rawCls: '2年级-3班', girl: true }
+      ];
+      fallbackKids.forEach(k => {
+        if (schoolName && k.school !== schoolName) return;
         if (isKidCurrentlyBound(k.name) && !regState.nonEnrolledStudents.includes(k.name)) {
-          rawList.push({ studentId: `stu-${schoolName}-${k.name}`, ...k });
+          rawList.push({ studentId: `stu-${k.school}-${k.name}`, ...k });
         }
       });
-    } else if (schoolName === '市实验二小') {
-      if (isKidCurrentlyBound('林晓宁') && !regState.nonEnrolledStudents.includes('林晓宁')) {
-        rawList.push({ studentId: `stu-${schoolName}-林晓宁`, name: '林晓宁', rawCls: '2年级-3班', girl: true });
-      }
     }
 
     return rawList.map(k => {
@@ -1090,6 +1092,7 @@
       return {
         studentId: k.studentId,
         name: k.name,
+        school: k.school || schoolName || DEFAULT_SCHOOL,
         clsName: baseCls,
         clsKey: clsKeyOfName(baseCls),
         girl: k.girl
@@ -1119,10 +1122,11 @@
       #sc-cardreg .cr-row.tap,#sc-cardreset .cr-row.tap{cursor:pointer}
       #sc-cardreg .cr-row.tap:active,#sc-cardreset .cr-row.tap:active{opacity:.72}
       #sc-cardreg .cr-lb,#sc-cardreset .cr-lb{width:80px;color:var(--ink-2);flex-shrink:0;font-weight:500}
-      #sc-cardreg .cr-val,#sc-cardreset .cr-val{flex:1;min-width:0;color:var(--ink);font-weight:500;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-      #sc-cardreg .cr-val.wrap,#sc-cardreset .cr-val.wrap{display:block;white-space:normal;word-break:break-word;line-height:1.5}
+      #sc-cardreg .cr-val,#sc-cardreset .cr-val{flex:1;min-width:0;color:var(--ink);font-weight:500;display:flex;align-items:center;justify-content:flex-end;text-align:right;gap:6px;flex-wrap:wrap}
+      #sc-cardreg .cr-val.wrap,#sc-cardreset .cr-val.wrap{display:block;white-space:normal;word-break:break-word;line-height:1.5;text-align:right}
       #sc-cardreg .cr-val.ph,#sc-cardreset .cr-val.ph{color:var(--ink-3);font-weight:400}
-      #sc-cardreg .cr-arr,#sc-cardreset .cr-arr{margin-left:auto;color:#B6C0CE;font-size:17px;line-height:1;padding-left:4px;flex-shrink:0}
+      #sc-cardreg .cr-arr,#sc-cardreset .cr-arr{color:#B6C0CE;font-size:17px;line-height:1;padding-left:2px;flex-shrink:0}
+      #sc-cardreg .cr-item-kv .cr-arr,#sc-cardreset .cr-item-kv .cr-arr{margin-left:auto;padding-left:4px}
       #sc-cardreg .cr-warn-banner,#sc-cardreset .cr-warn-banner{display:flex;align-items:center;gap:8px;padding:10px 13px;margin-bottom:10px;border-radius:12px;background:#FFF4F0;border:1px solid #FFD8CC;color:#D94826;font-size:12.5px;font-weight:600;line-height:1.45}
       #sc-cardreg .cr-warn-ic,#sc-cardreset .cr-warn-ic{width:18px;height:18px;border-radius:50%;background:#E85A34;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;flex-shrink:0}
       #sc-cardreg .cr-sec-bar,#sc-cardreset .cr-sec-bar{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 8px;font-size:13px;color:var(--ink-2);font-weight:600}
@@ -1495,6 +1499,14 @@
         hideCardNo: true
       };
     }
+    if (ROLE === 'parent' && regState.studentName && regState.studentSchool && cardSchool !== regState.studentSchool) {
+      return {
+        ok: false,
+        code: 'cross-school',
+        msg: '请扫描所选学生所在学校的点评卡',
+        hideCardNo: true
+      };
+    }
     const access = checkSingleRoleSchoolAccess(cardSchool, opts);
     if (!access.allowed) {
       return { ok: false, code: 'no-perm', msg: '无权登记本校点评卡', hideCardNo: true };
@@ -1742,7 +1754,9 @@
     const isParentRole = ROLE === 'parent';
     const roleText = isParentRole ? '家长' : '教师';
     const hasStu = !!regState.studentName;
-    const schoolName = regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL;
+    const schoolName = isParentRole
+      ? (regState.cardList.length ? (regState.listSchool || '--') : (regState.studentSchool || regState.listSchool || '--'))
+      : (regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL);
 
     let validCount = 0;
     let totalScore = 0;
@@ -1813,19 +1827,19 @@
 
         <div class="card cr-card">
           <div class="cr-row">
-            <span class="cr-lb">您的身份：</span>
+            <span class="cr-lb">您的身份</span>
             <span class="cr-val">${esc(roleText)}</span>
           </div>
           <div class="cr-row">
-            <span class="cr-lb">发卡学校：</span>
-            <span class="cr-val">${esc(schoolName)}</span>
+            <span class="cr-lb">发卡学校</span>
+            <span class="cr-val${schoolName === '--' ? ' ph' : ''}">${esc(schoolName)}</span>
           </div>
           <div class="cr-row tap" onclick="${isParentRole ? 'cardRegKidSheet()' : 'cardRegTeacherStuSheet()'}">
-            <span class="cr-lb">点评学生：</span>
+            <span class="cr-lb">点评学生</span>
             <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? `${esc(regState.studentName)} ${stuChipHtml}` : '请选择'}<i class="cr-arr">›</i></span>
           </div>
           <div class="cr-row">
-            <span class="cr-lb">就读班级：</span>
+            <span class="cr-lb">就读班级</span>
             <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? esc(regState.clsName) : '--'}</span>
           </div>
           ${regState.studentWarning ? `<div class="cr-inline-err" style="margin:4px 0 10px">${esc(regState.studentWarning)}</div>` : ''}
@@ -1842,7 +1856,7 @@
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M6 12h12"/></svg>
             </div>
             <div style="font-size:14px;font-weight:600;color:var(--ink)">待登记清单为空</div>
-            <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">请点击扫码添加德育点评卡，支持单次最多连扫 20 张一并登记</div>
+            <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">请点击扫码添加德育点评卡，单次最多连扫 20 张一并登记</div>
             <button type="button" class="btn pri" style="margin-top:14px;padding:9px 26px;border-radius:20px;font-size:13.5px" onclick="cardRegAppendScan()">扫码添加点评卡</button>
           </div>
         `}
@@ -1865,6 +1879,9 @@
 
   window.cardRegRemoveItem = function (cardNo) {
     regState.cardList = regState.cardList.filter(x => x.cardNo !== cardNo);
+    if (ROLE === 'parent' && regState.cardList.length === 0) {
+      regState.listSchool = regState.studentSchool || '';
+    }
     regState.appendNotice = '';
     renderCardReg();
   };
@@ -1936,7 +1953,7 @@
     if (origin === 'sc-eval') {
       clearUncommittedDraft(false);
       regState.from = origin;
-      regState.listSchool = activeSchoolName() || DEFAULT_SCHOOL;
+      regState.listSchool = ROLE === 'parent' ? '' : (activeSchoolName() || DEFAULT_SCHOOL);
       renderCardReg();
       window.go('sc-cardreg');
       return;
@@ -1984,24 +2001,24 @@
     window.go(target);
   };
 
-  /* ---------- 选择点评学生（严格仅展示本校当前「在读」学生） ---------- */
+  /* ---------- 选择点评学生（家长端：先扫码时仅限卡所属学校在读学生；未扫码先选学生时展示名下全部在读学生并反锁本校校验） ---------- */
   window.cardRegKidSheet = function () {
-    const school = regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL;
-    const kids = getParentBoundKidsAtSchool(school);
+    const lockedSchool = regState.cardList.length > 0 ? (regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL) : '';
+    const kids = getParentBoundKidsAtSchool(lockedSchool);
     if (!kids.length) {
       openHalfSheet('<h3>选择点评学生</h3><div style="text-align:center;color:var(--ink-3);font-size:13px;padding:30px 12px">暂无可登记的在读学生</div><button class="btn ghost blk" style="margin-top:10px" onclick="closeSheet()">取消</button>');
       return;
     }
     const rows = kids.map(k => `
-      <div class="cr-pick-row" onclick="cardRegPickStu('${esc(k.name)}','${esc(k.clsKey)}','${esc(k.clsName)}',${k.girl ? 1 : 0},'${esc(k.studentId || '')}')">
+      <div class="cr-pick-row" onclick="cardRegPickStu('${esc(k.name)}','${esc(k.clsKey)}','${esc(k.clsName)}',${k.girl ? 1 : 0},'${esc(k.studentId || '')}',false,'${esc(k.school || '')}')">
         <div class="cr-pick-av${k.girl ? ' girl' : ''}">${esc(k.name.slice(-1))}</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:14px;font-weight:600;color:var(--ink)">${esc(k.name)}<span class="chip teal plain" style="margin-left:6px;font-size:11px">在读</span></div>
-          <div class="muted">${esc(k.clsName)} · ${esc(school)}</div>
+          <div class="muted">${esc(k.clsName)} · ${esc(k.school)}</div>
         </div>
         ${regState.studentName === k.name ? '<span class="cr-pick-chk">✓</span>' : ''}
       </div>`).join('');
-    openHalfSheet(`<h3>选择点评学生</h3><div class="muted" style="margin:-2px 0 8px">仅展示本校已正式绑定且当前在读的学生</div><div class="cr-pick-list">${rows}</div><button class="btn ghost blk" style="margin-top:12px" onclick="closeSheet()">取消</button>`);
+    openHalfSheet(`<h3>选择点评学生</h3><div class="cr-pick-list" style="margin-top:6px">${rows}</div><button class="btn ghost blk" style="margin-top:12px" onclick="closeSheet()">取消</button>`);
   };
 
   /* 教师端：三级树结构（年级 → 班级 → 在读学生），默认展开「年级 → 班级」两层且收起班级下学生；支持顶部姓名实时过滤 */
@@ -2018,8 +2035,7 @@
     openHalfSheet(`
       <div id="cr-sm-picker">
         <h3>选择点评学生</h3>
-        <div class="muted" style="margin:-2px 0 8px">${esc(describeTeacherDutyScope())}</div>
-        <input type="text" id="cr-sm-search" class="cr-sheet-search" placeholder="输入学生姓名搜索"
+        <input type="text" id="cr-sm-search" class="cr-sheet-search" style="margin-top:6px" placeholder="输入学生姓名搜索"
           oninput="if(!this.dataset.ime)cardRegTreeSearch(this.value)"
           oncompositionstart="this.dataset.ime=1"
           oncompositionend="delete this.dataset.ime;cardRegTreeSearch(this.value)">
@@ -2111,7 +2127,6 @@
             <div class="cr-tree-cls-hd" onclick="cardRegToggleFold('${esc(cKey)}')">
               <span class="cr-tree-caret">${cFolded ? '▸' : '▾'}</span>
               <span>${esc(cls.full)}</span>
-              ${cls.head ? '<span class="chip blue plain" style="font-size:10px;padding:1px 5px">班主任</span>' : ''}
               <span class="muted" style="margin-left:auto;font-size:11.5px;font-weight:400">${students.length} 人</span>
             </div>
             ${stusHtml}
@@ -2130,7 +2145,7 @@
     }).join('');
   }
 
-  window.cardRegPickStu = function (name, clsKey, clsName, girl, studentId, skipConfirm) {
+  window.cardRegPickStu = function (name, clsKey, clsName, girl, studentId, skipConfirm, stuSchool) {
     const isSwitchingStu = !!regState.studentName && (regState.studentName !== name || regState.clsKey !== clsKey);
     const applyPick = clearCards => {
       regState.studentId = studentId || `${clsKey}:${name}`;
@@ -2138,6 +2153,10 @@
       regState.clsKey = clsKey;
       regState.clsName = clsName;
       regState.studentGirl = !!girl;
+      regState.studentSchool = stuSchool || regState.studentSchool || '';
+      if (ROLE === 'parent' && regState.cardList.length === 0 && stuSchool) {
+        regState.listSchool = stuSchool;
+      }
       regState.studentWarning = '';
       if (clearCards) {
         regState.cardList = [];

@@ -290,11 +290,14 @@ body .ch-dialog .ipt:disabled {
 [data-channel-page="agentProducts"] .ch-table table td:nth-child(5),
 [data-channel-page="agentProducts"] .ch-table table th:nth-child(6),
 [data-channel-page="agentProducts"] .ch-table table td:nth-child(6),
-.mc-pkg-table-wrap table th:nth-child(4),
 .mc-pkg-table-wrap table td:nth-child(4),
-.mc-pkg-dialog .package-original-body table th:nth-child(3),
 .mc-pkg-dialog .package-original-body table td:nth-child(3) {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mc-pkg-table-wrap table th:nth-child(4),
+.mc-pkg-dialog .package-original-body table th:nth-child(3) {
+  text-align: center !important;
   white-space: nowrap;
 }

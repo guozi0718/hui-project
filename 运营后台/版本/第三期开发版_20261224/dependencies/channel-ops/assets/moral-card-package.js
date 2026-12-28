@@ -282,6 +282,18 @@ function agentChannelRange(model) {
   return C.priceRange(model, agent);
 }
 
+function formatPackageRefPrice(pkg) {
+  const model = productById(pkg.productId);
+  if (!model) return '--';
+  const agent = effectiveAgentForContext();
+  if (agent) {
+    const range = agentChannelRange(model);
+    return Number.isFinite(range.min) ? `¥${range.min.toFixed(2)}` : '--';
+  }
+  const base = Number(model.supplyPrice);
+  return Number.isFinite(base) ? `¥${base.toFixed(2)}` : '--';
+}
+
 function formatChannelPrice(pkg) {
   const agent = effectiveAgentForContext();
   if (!agent) return '--';
@@ -351,14 +363,15 @@ function renderMoralPkgPage() {
   const dayOptions = selected => Array.from({ length: 31 }, (_, i) => i + 1)
     .map(n => `<option value="${n}" ${Number(selected) === n ? 'selected' : ''}>${n}日</option>`).join('');
 
-  const cols = ['套餐名称', '产品类别', '点评卡款式', '销售单价', '操作'];
+  const priceColTitle = schoolAgent ? '代理商渠道价（元/张）' : '产品基准价（元/张）';
+  const cols = ['套餐名称', '产品类别', '点评卡款式', priceColTitle, '操作'];
 
   const list = MC.forceEmpty ? [] : (d.packages || []);
   const rows = list.map((p, idx) => {
     const st = pkgModelState(p);
     const cat = dispMoralCat(st.model?.category || p.category);
     const modelLabel = E(st.model ? formatModelDisplay(st.model) : (p.modelName || '未知款式')) + st.badgeHtml;
-    const priceCell = '--';
+    const priceCell = `<div style="text-align:right;font-variant-numeric:tabular-nums;font-weight:500">${E(formatPackageRefPrice(p))}</div>`;
     const ops = `<button type="button" class="lk" data-mc-act="pkgEdit:${idx}">编辑</button>` +
       `<button type="button" class="lk red" data-mc-act="pkgDelete:${idx}">删除</button>`;
     return [E(p.name), E(cat), modelLabel, priceCell, ops];
@@ -535,11 +548,13 @@ function renderPkgModal() {
     ? `<p class="mc-ctl-err" style="margin:6px 0">当前套餐绑定历史款式「${E(formatModelDisplay(st.model))}」（${st.issues.join('、') || '未授权'}），提交保存将被拦截，请重新选择有效款式。</p>`
     : '';
 
-  const selectedCols = ['点评卡款式', '套餐名称', '销售单价（元/张）'];
+  const isAgentSchool = Boolean(effectiveAgentForContext());
+  const selectedCols = ['点评卡款式', '套餐名称', isAgentSchool ? '代理商渠道价（元/张）' : '产品基准价（元/张）'];
+  const refPriceTxt = p.productId ? formatPackageRefPrice(p) : '--';
   const selectedRow = [
     `${E(p.productId && st.model ? formatModelDisplay(st.model) : (p.modelName || '未选择'))}${p.productId ? st.badgeHtml : ''}`,
     `<input class="ipt" data-mc-pkg="name" value="${E(p.name || '')}" placeholder="请输入套餐名称（1-30字）">`,
-    `<span style="color:var(--t3)">--</span>`,
+    `<div style="text-align:right;font-variant-numeric:tabular-nums;font-weight:500;color:${refPriceTxt === '--' ? 'var(--t3)' : 'var(--t1)'}">${E(refPriceTxt)}</div>`,
   ];
 
   const previewImg = p.preview?.url

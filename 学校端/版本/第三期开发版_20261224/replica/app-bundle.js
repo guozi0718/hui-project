@@ -81166,10 +81166,18 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                             h("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } }, [
                               h("span", { style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontWeight: "600", color: "#1D2129" } }, r10.cardNo || "--"),
                               r10.cardNo
-                                ? h("a", {
-                                    style: { fontSize: "12px", color: "#0052D9", cursor: "pointer", whiteSpace: "nowrap" },
+                                ? h("button", {
+                                    type: "button",
+                                    title: "复制",
+                                    "aria-label": "复制",
+                                    style: { border: "none", background: "transparent", padding: "2px", color: "#8B95A5", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" },
                                     onClick: () => copyNoText(r10.cardNo)
-                                  }, "复制")
+                                  }, [
+                                    h("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }, [
+                                      h("rect", { x: "9", y: "9", width: "12", height: "12", rx: "2" }),
+                                      h("path", { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" })
+                                    ])
+                                  ])
                                 : null
                             ])
                           ]
@@ -81538,13 +81546,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         { label: "已使用", value: "USED" },
         { label: "已停用", value: "VOID" }
       ];
-      // 制卡订单固定 6 种状态枚举
+      // 生卡记录状态映射（对应运营/代理办理明细：待支付/待生产/生产中 -> 制作中；已发货/已收货 -> 物流中；已取消 -> 已取消）
       const DK_ORDER_STATUS_OPTIONS = [
-        { label: "待确认", value: "WAIT_ORDER" },
-        { label: "待生产", value: "WAIT_PRODUCE" },
-        { label: "生产中", value: "PRODUCING" },
-        { label: "已发货", value: "SHIPPED" },
-        { label: "已收货", value: "RECEIVED" },
+        { label: "制作中", value: "MAKING" },
+        { label: "物流中", value: "LOGISTICS" },
         { label: "已取消", value: "CANCELED" }
       ];
 
@@ -81559,8 +81564,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           ".mc-act-row { display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap !important; flex-wrap: nowrap !important; }",
           ".mc-act-row .t-button { padding-left: 6px !important; padding-right: 6px !important; }",
           ".mc-cardno-cell { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap !important; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 600; color: #1F2937; }",
-          ".mc-copy-btn { border: 1px solid #D1D5DB; background: #F9FAFB; color: #4B5563; border-radius: 3px; padding: 0 5px; height: 20px; line-height: 18px; font-size: 11px; cursor: pointer; flex-shrink: 0; font-family: inherit; font-weight: 400; }",
-          ".mc-copy-btn:hover { border-color: #0052D9; color: #0052D9; background: #ECF2FE; }",
+          ".mc-copy-btn { border: none; background: transparent; color: #8B95A5; border-radius: 3px; padding: 0; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: color .15s ease, background .15s ease; }",
+          ".mc-copy-btn:hover { color: #0052D9; background: #ECF2FE; }",
+          ".mc-score-input input { text-align: right !important; }",
           ".mc-form-row { display: flex; align-items: flex-start; width: 100%; }",
           ".mc-form-row.is-center { align-items: center; }",
           ".mc-form-label { width: 104px; flex-shrink: 0; text-align: right; padding-right: 12px; font-size: 13.5px; color: #374151; line-height: 32px; box-sizing: border-box; white-space: nowrap; }",
@@ -81608,8 +81614,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             type: "button",
             class: "mc-copy-btn",
             title: "复制",
+            "aria-label": "复制",
             onClick: (ev) => { ev.stopPropagation(); copyPlainText(val, "已复制"); }
-          }, "复制")
+          }, [
+            h("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }, [
+              h("rect", { x: "9", y: "9", width: "12", height: "12", rx: "2" }),
+              h("path", { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" })
+            ])
+          ])
         ]);
       }
 
@@ -81650,33 +81662,21 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         return renderBadge(label, tone);
       }
 
-      function renderDkStatusTag(st, stName) {
-        const mapTone = {
-          WAIT_ORDER: "orange",
-          WAIT_PRODUCE: "blue",
-          PRODUCING: "blue",
-          SHIPPED: "green",
-          RECEIVED: "green",
-          CANCELED: "gray"
-        };
-        const mapLabel = {
-          WAIT_ORDER: "待确认",
-          WAIT_PRODUCE: "待生产",
-          PRODUCING: "生产中",
-          SHIPPED: "已发货",
-          RECEIVED: "已收货",
-          CANCELED: "已取消"
-        };
-        return renderBadge(stName || mapLabel[st] || st || "--", mapTone[st] || "gray");
+      function renderDkStatusTag(st) {
+        const isMaking = st === "WAIT_ORDER" || st === "WAIT_PRODUCE" || st === "PRODUCING" || st === "MAKING";
+        const isLogistics = st === "SHIPPED" || st === "RECEIVED" || st === "LOGISTICS";
+        if (isMaking) return renderBadge("制作中", "blue");
+        if (isLogistics) return renderBadge("物流中", "green");
+        return renderBadge("已取消", "gray");
       }
 
       function formatDimSlash(row) {
         if (!row) return "--";
         if (row.firstDimensionName && row.secondDimensionName) {
-          return row.firstDimensionName + " / " + row.secondDimensionName;
+          return row.firstDimensionName + "-" + row.secondDimensionName;
         }
         if (row.dimensionText) {
-          return String(row.dimensionText).replace(/-/g, " / ");
+          return String(row.dimensionText).replace(/\s*\/\s*/g, "-");
         }
         return row.firstDimensionName || row.secondDimensionName || "--";
       }
@@ -81931,7 +81931,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const editPermDisabled = te(false);
           const editForm = on2({
             id: "",
-            cardMedium: "PAPER_QR",
+            cardMedium: "",
             packageId: "",
             styleName: "",
             stylePreviewUrl: "",
@@ -81943,10 +81943,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           });
 
           const availablePackagesForEdit = M(() => {
-            if (!editForm.cardMedium) return [];
-            return ((packageConfig.value && packageConfig.value.packages) || []).filter(
-              (pk) => pk.cardMedium === editForm.cardMedium && pk.status === "ENABLED"
-            );
+            return ((packageConfig.value && packageConfig.value.packages) || [])
+              .filter((pk) => pk.status === "ENABLED" && pk.authorized !== false)
+              .slice()
+              .sort((a, b) => (a.cardMedium === "PAPER_QR" ? 0 : 1) - (b.cardMedium === "PAPER_QR" ? 0 : 1));
           });
 
           const editSecondDims = M(() => {
@@ -81966,7 +81966,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 
           const openCreateModal = () => {
             editForm.id = "";
-            editForm.cardMedium = "PAPER_QR"; // 默认选中首项「二维码点评卡」
+            editForm.cardMedium = "";
             editForm.packageId = "";
             editForm.styleName = "";
             editForm.stylePreviewUrl = "";
@@ -81985,7 +81985,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               return;
             }
             editForm.id = String(row.id);
-            editForm.cardMedium = row.cardMedium || "PAPER_QR";
+            editForm.cardMedium = row.cardMedium || "";
             editForm.packageId = row.packageId || "";
             editForm.styleName = row.styleName || "";
             editForm.stylePreviewUrl = row.stylePreviewUrl || "";
@@ -81998,16 +81998,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             editVisible.value = true;
           };
 
-          const onEditMediumChange = (val) => {
-            editForm.cardMedium = val || "PAPER_QR";
-            editForm.packageId = "";
-            editForm.styleName = "";
-            editForm.stylePreviewUrl = "";
-          };
-
           const onEditPackageChange = (pkgId) => {
-            editForm.packageId = pkgId || "";
-            const hit = availablePackagesForEdit.value.find((p) => String(p.packageId) === String(pkgId));
+            editForm.packageId = pkgId ? String(pkgId) : "";
+            const hit = availablePackagesForEdit.value.find((p) => String(p.packageId) === String(editForm.packageId));
+            editForm.cardMedium = hit ? hit.cardMedium : "";
             editForm.styleName = hit ? (hit.packageName || hit.styleName) : "";
             editForm.stylePreviewUrl = hit ? hit.previewUrl : "";
           };
@@ -82015,14 +82009,20 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const onEditFirstDimChange = (val) => {
             editForm.firstDimensionId = val ? String(val) : "";
             editForm.secondDimensionId = "";
-            editForm.itemId = "";
+            if (editForm.itemId) {
+              editForm.itemId = "";
+              editForm.scoreValue = "5";
+            }
           };
 
           const onEditSecondDimChange = (val) => {
             editForm.secondDimensionId = val ? String(val) : "";
             if (editForm.itemId) {
               const ok = editPraiseItemOptions.value.some((it) => String(it.id) === String(editForm.itemId));
-              if (!ok) editForm.itemId = "";
+              if (!ok) {
+                editForm.itemId = "";
+                editForm.scoreValue = "5";
+              }
             }
           };
 
@@ -82030,20 +82030,28 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             editForm.itemId = val ? String(val) : "";
             if (editForm.itemId) {
               const hit = editPraiseItemOptions.value.find((it) => String(it.id) === String(editForm.itemId));
-              if (hit && hit.starDelta) {
+              if (hit && hit.starDelta != null) {
                 const dScore = Math.min(999, Math.max(1, Number(hit.starDelta) || 5));
                 editForm.scoreValue = String(dScore);
               }
+            } else {
+              editForm.scoreValue = "5";
             }
           };
 
           const submitTemplate = async () => {
             if (editPermDisabled.value) return;
-            if (!editForm.cardMedium) { $message.error("请选择卡片类型"); return; }
-            if (!editForm.packageId) { $message.error("请选择套餐款式"); return; }
+            if (!editForm.packageId) { $message.error("请选择卡片款式"); return; }
+            const pkgLive = ((packageConfig.value && packageConfig.value.packages) || []).find(
+              (pk) => String(pk.packageId) === String(editForm.packageId)
+            );
+            if (!pkgLive || pkgLive.status !== "ENABLED" || pkgLive.authorized === false) {
+              $message.error("所选卡片款式已停用或已取消授权，请重新选择");
+              return;
+            }
             const cleanName = String(editForm.cardTemplateName || "").trim();
-            if (cleanName.length < 1 || cleanName.length > 12) {
-              $message.error("请输入 1～12 字的点评卡名称");
+            if (cleanName.length < 1 || cleanName.length > 20) {
+              $message.error("请输入 1～20 字的点评卡名称");
               return;
             }
             if (!editForm.firstDimensionId || !editForm.secondDimensionId) {
@@ -82281,11 +82289,20 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const cancelPermDisabled = te(false);
 
           const openCancelOrderModal = (row) => {
-            if (row.dkStatus !== "WAIT_ORDER" && row.dkStatus !== "WAIT_PRODUCE") return;
+            if (row.dkStatus !== "WAIT_ORDER" && row.dkStatus !== "WAIT_PRODUCE" && row.dkStatus !== "PRODUCING") return;
             cancelOrderTarget.value = row;
             cancelOrderReason.value = "";
             cancelPermDisabled.value = false;
             cancelOrderVisible.value = true;
+          };
+
+          // ---------- 弹窗 5：物流跟踪（仅物流中状态可点，展示收货信息 + 逆序物流时间线） ----------
+          const logisticsVisible = te(false);
+          const logisticsTarget = te(null);
+          const openLogisticsModal = (row) => {
+            if (row.dkStatus !== "SHIPPED" && row.dkStatus !== "RECEIVED") return;
+            logisticsTarget.value = row;
+            logisticsVisible.value = true;
           };
 
           const submitCancelOrder = async () => {
@@ -82354,8 +82371,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "生成张数", colKey: "count", align: "center", width: 140, cell: "count" },
             { title: "订单状态", colKey: "dkStatus", align: "center", width: 108, cell: "dkStatus" },
             { title: "生成时间", colKey: "submitTime", align: "center", width: 168 },
-            { title: "订单编号", colKey: "dkNo", align: "center", width: 205, cell: "dkNo" },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 92, cell: "approval" }
+            { title: "订单编号", colKey: "dkNo", align: "center", width: 185, cell: "dkNo" },
+            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 140, cell: "approval" }
           ];
 
           const syncTabFromRoute = (r) => {
@@ -82405,7 +82422,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     }, {
                       default: () => [
                         h(hy2, { value: "TYPES", label: "卡片类型" }),
-                        h(hy2, { value: "ORDERS", label: "制卡订单" })
+                        h(hy2, { value: "ORDERS", label: "生卡记录" })
                       ]
                     }),
 
@@ -82626,18 +82643,27 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                             : h("span", { style: { fontWeight: "600" } }, String(row.count || 0))
                         ],
                         dkStatus: ({ row }) => [renderDkStatusTag(row.dkStatus, row.dkStatusName)],
-                        dkNo: ({ row }) => [renderCardNoCell(row.dkNo)],
+                        dkNo: ({ row }) => [h("span", { style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "12.5px", fontWeight: "600", color: "#1F2937" } }, row.dkNo || "--")],
                         approval: ({ row }) => {
-                          const canCancelRow = canCancelOrder && (row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE");
+                          const isMaking = row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE" || row.dkStatus === "PRODUCING";
+                          const isLogistics = row.dkStatus === "SHIPPED" || row.dkStatus === "RECEIVED";
+                          const canCancelRow = canCancelOrder && isMaking;
                           return [
                             h("div", { class: "mc-act-row" }, [
                               h(Vg2, {
                                 variant: "text",
                                 theme: canCancelRow ? "danger" : "default",
                                 disabled: !canCancelRow,
-                                title: canCancelRow ? "取消该条制卡订单" : "仅待确认、待生产状态的订单支持取消",
+                                title: canCancelRow ? "取消该条生卡记录" : "仅制作中状态的记录支持取消",
                                 onClick: () => openCancelOrderModal(row)
-                              }, { default: () => "取消" })
+                              }, { default: () => "取消" }),
+                              h(Vg2, {
+                                variant: "text",
+                                theme: isLogistics ? "primary" : "default",
+                                disabled: !isLogistics,
+                                title: isLogistics ? "查看物流跟踪信息" : "仅物流中状态的记录支持查看物流跟踪",
+                                onClick: () => openLogisticsModal(row)
+                              }, { default: () => "物流跟踪" })
                             ])
                           ];
                         }
@@ -82657,12 +82683,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               }, {
                 default: () => [
                   h("div", { style: { display: "flex", flexDirection: "column", gap: "14px", padding: "4px 4px" } }, [
-                    renderFormRow("卡片类型", true, h(Ye8, {
-                      modelValue: editForm.cardMedium,
-                      "onUpdate:modelValue": onEditMediumChange,
-                      options: CARD_MEDIUM_OPTIONS
-                    }), true),
-                    renderFormRow("套餐款式", true, h(xt2, {
+                    renderFormRow("卡片款式", true, h(xt2, {
                       style: { width: "100%" },
                       modelValue: editForm.packageId,
                       "onUpdate:modelValue": onEditPackageChange,
@@ -82670,8 +82691,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         label: pk.packageName || pk.styleName,
                         value: String(pk.packageId)
                       })),
-                      placeholder: availablePackagesForEdit.value.length ? "请选择套餐款式" : "暂无可用款式",
-                      clearable: false
+                      placeholder: availablePackagesForEdit.value.length ? "请选择卡片款式" : "暂无可用卡片款式",
+                      clearable: true
                     }), true),
                     editForm.stylePreviewUrl
                       ? renderFormRow("产品样式图", false, h("div", { style: { display: "flex", alignItems: "center", gap: "10px" } }, [
@@ -82687,9 +82708,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     renderFormRow("点评卡名称", true, h(ut3, {
                       style: { width: "100%" },
                       modelValue: editForm.cardTemplateName,
-                      "onUpdate:modelValue": (v) => { editForm.cardTemplateName = v; },
-                      maxlength: 12,
-                      placeholder: "请输入点评卡名称（1～12字）",
+                      "onUpdate:modelValue": (v) => { editForm.cardTemplateName = String(v == null ? "" : v).slice(0, 20); },
+                      maxlength: 20,
+                      inputProps: { maxlength: 20 },
+                      placeholder: "请输入点评卡名称",
                       clearable: true
                     }), true),
                     renderFormRow("一级维度", true, h(xt2, {
@@ -82714,13 +82736,18 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       modelValue: editForm.itemId,
                       "onUpdate:modelValue": onEditItemChange,
                       disabled: !editForm.secondDimensionId,
-                      options: editPraiseItemOptions.value.map((it) => ({ label: it.itemName, value: String(it.id) })),
-                      placeholder: "请选择指定点评项（选填，不选显示 --）",
+                      options: editPraiseItemOptions.value.map((it) => ({
+                        label: it.itemName + "（+" + (Number(it.starDelta) || 5) + "）",
+                        value: String(it.id)
+                      })),
+                      placeholder: "请选择指定点评项",
                       clearable: true
                     }), true),
                     renderFormRow("面值", true, [
                       h("div", { style: { display: "flex", alignItems: "center", gap: "8px" } }, [
                         h(ut3, {
+                          class: "mc-score-input",
+                          align: "right",
                           style: { width: "180px" },
                           modelValue: editForm.scoreValue,
                           "onUpdate:modelValue": (v) => { editForm.scoreValue = String(v == null ? "" : v); },
@@ -82730,16 +82757,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       ]),
                       !scoreCheck.value.valid
                         ? h("div", { style: { color: "#D54941", fontSize: "12px", marginTop: "4px" } }, scoreCheck.value.msg)
-                        : null,
-                      h("div", { style: { display: "flex", alignItems: "center", gap: "6px", marginTop: "8px", flexWrap: "wrap" } },
-                        [1, 2, 3, 5, 10, 20].map((num) => h(Vg2, {
-                          key: num,
-                          size: "small",
-                          variant: String(editForm.scoreValue) === String(num) ? "base" : "outline",
-                          theme: String(editForm.scoreValue) === String(num) ? "primary" : "default",
-                          onClick: () => { editForm.scoreValue = String(num); }
-                        }, { default: () => "+" + num }))
-                      )
+                        : null
                     ], false)
                   ])
                 ]
@@ -82782,29 +82800,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         style: { padding: "10px 14px", borderRadius: "6px", background: "#F3FBF7", border: "1px solid #B7E8CE", display: "flex", justifyContent: "space-between", alignItems: "center" }
                       }, [
                         renderBadge("二维码点评卡", "green"),
-                        h("span", { style: { fontSize: "12.5px", color: "#065F46", fontWeight: "600" } }, "本次提报 " + makeSummary.value.qrKinds + " 款 · 共 " + makeSummary.value.qrQty + " 张")
+                        h("span", { style: { fontSize: "12.5px", color: "#065F46", fontWeight: "600" } }, "本次生成 " + makeSummary.value.qrKinds + " 款 · 共 " + makeSummary.value.qrQty + " 张")
                       ]),
                       h("div", {
                         style: { padding: "10px 14px", borderRadius: "6px", background: "#F5F8FF", border: "1px solid #BFD3FE", display: "flex", justifyContent: "space-between", alignItems: "center" }
                       }, [
                         renderBadge("RFID点评卡", "blue"),
-                        h("span", { style: { fontSize: "12.5px", color: "#1E40AF", fontWeight: "600" } }, "本次提报 " + makeSummary.value.rfidKinds + " 款 · 共 " + makeSummary.value.rfidQty + " 张")
+                        h("span", { style: { fontSize: "12.5px", color: "#1E40AF", fontWeight: "600" } }, "本次生成 " + makeSummary.value.rfidKinds + " 款 · 共 " + makeSummary.value.rfidQty + " 张")
                       ])
                     ]),
-
-                    addableTemplatesForMake.value.length > 0
-                      ? h("div", { style: { display: "flex", alignItems: "center", gap: "10px" } }, [
-                          h("span", { style: { fontSize: "13px", color: "#374151", flexShrink: "0" } }, "添加卡片类型："),
-                          h(xt2, {
-                            style: { width: "320px" },
-                            modelValue: addTplPickerVal.value,
-                            "onUpdate:modelValue": onAddMakeTemplate,
-                            options: addableTemplatesForMake.value,
-                            placeholder: "请选择需一并生成的卡片类型",
-                            clearable: true
-                          })
-                        ])
-                      : null,
 
                     h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", overflow: "hidden" } }, [
                       h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "13px" } }, [
@@ -82815,7 +82819,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                             h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "指标维度"),
                             h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "指定点评项"),
                             h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "74px" } }, "面值"),
-                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "200px" } }, "生成张数"),
+                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "140px" } }, "生成张数"),
                             h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "68px" } }, "操作")
                           ])
                         ]),
@@ -82833,13 +82837,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                               h("td", { style: { padding: "10px", textAlign: "center", color: "#009848", fontWeight: "600" } }, "+" + r.scoreValue),
                               h("td", { style: { padding: "10px", textAlign: "center" } }, [
                                 h(ut3, {
-                                  style: { width: "165px" },
+                                  class: "mc-score-input",
+                                  align: "right",
+                                  style: { width: "108px", margin: "0 auto" },
                                   modelValue: r.rawCount,
                                   "onUpdate:modelValue": (v) => { r.rawCount = String(v == null ? "" : v); },
                                   placeholder: "请输入张数"
                                 }),
                                 !chk.valid
-                                  ? h("div", { style: { color: "#D54941", fontSize: "11.5px", marginTop: "3px", textAlign: "left", paddingLeft: "8px" } }, chk.msg)
+                                  ? h("div", { style: { color: "#D54941", fontSize: "11.5px", marginTop: "3px", textAlign: "center" } }, chk.msg)
                                   : null
                               ]),
                               h("td", { style: { padding: "10px", textAlign: "center" } }, [
@@ -82857,6 +82863,52 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     ])
                   ])
                 ]
+              }),
+
+              // 弹窗 5：物流跟踪（收货信息 + 逆序物流时间线，对齐运营后台）
+              h(E9, {
+                width: "600px",
+                visible: logisticsVisible.value,
+                "onUpdate:visible": (v) => { logisticsVisible.value = v; },
+                header: "物流跟踪",
+                footer: false
+              }, {
+                default: () => {
+                  const ord = logisticsTarget.value || {};
+                  const rawTraces = Array.isArray(ord.logisticsTraces) && ord.logisticsTraces.length
+                    ? ord.logisticsTraces
+                    : [
+                        ...(ord.signedTime ? [{ time: ord.signedTime, text: "已签收，收件人（" + (ord.receiverName || "学校德育处") + "）已签收快递" }] : []),
+                        ...(ord.shipTime ? [{ time: ord.shipTime, text: (ord.carrier || "顺丰速运") + "已揽收并安排干线发出，单号：" + (ord.trackingNo || "SF1688100991102") }] : []),
+                        { time: ord.submitTime || "2026-12-03 09:11:00", text: "制卡中心已完成写码封装并交接快递出库" }
+                      ];
+                  const traces = rawTraces.slice().sort((a, b) => String(b.time || "").localeCompare(String(a.time || "")));
+                  return [
+                    h("div", { style: { display: "flex", flexDirection: "column", gap: "14px", padding: "2px 0 6px" } }, [
+                      h("div", { style: { background: "#F8FAFC", border: "1px solid #E5E7EB", borderRadius: "6px", padding: "12px 14px" } }, [
+                        h("div", { style: { fontSize: "13.5px", fontWeight: "600", color: "#111827", marginBottom: "8px" } }, "收货信息"),
+                        h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 16px", fontSize: "13px", color: "#374151" } }, [
+                          h("div", null, [h("span", { style: { color: "#6B7280" } }, "收货人："), h("span", { style: { fontWeight: "500" } }, ord.receiverName || "--")]),
+                          h("div", null, [h("span", { style: { color: "#6B7280" } }, "联系电话："), h("span", { style: { fontWeight: "500" } }, ord.receiverPhone || "--")]),
+                          h("div", { style: { gridColumn: "1 / -1" } }, [h("span", { style: { color: "#6B7280" } }, "收货地址："), h("span", { style: { fontWeight: "500" } }, ord.receiverAddr || "--")])
+                        ])
+                      ]),
+                      h("div", { style: { background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: "6px", padding: "12px 14px" } }, [
+                        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" } }, [
+                          h("span", { style: { fontSize: "13.5px", fontWeight: "600", color: "#111827" } }, "物流信息"),
+                          h("span", { style: { fontSize: "12.5px", color: "#4B5563" } }, (ord.carrier || "顺丰速运") + " · " + (ord.trackingNo || "--"))
+                        ]),
+                        h("div", { style: { display: "flex", flexDirection: "column", gap: "10px", borderLeft: "2px solid #E5E7EB", marginLeft: "6px", paddingLeft: "14px" } },
+                          traces.map((tr, i) => h("div", { key: i, style: { position: "relative" } }, [
+                            h("span", { style: { position: "absolute", left: "-20px", top: "4px", width: "10px", height: "10px", borderRadius: "50%", background: i === 0 ? "#009848" : "#CBD5E1", border: "2px solid #fff" } }),
+                            h("div", { style: { fontSize: "13px", color: i === 0 ? "#111827" : "#4B5563", fontWeight: i === 0 ? "600" : "400", lineHeight: "1.5" } }, tr.text || tr.title || "--"),
+                            h("div", { style: { fontSize: "12px", color: "#9CA3AF", marginTop: "2px" } }, tr.time || "--")
+                          ]))
+                        )
+                      ])
+                    ])
+                  ];
+                }
               }),
 
               // 弹窗 4：取消制卡订单（原生右对齐标题 + 左对齐控件）
@@ -83248,9 +83300,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "卡片轮次", colKey: "cycleText", align: "center", width: 96 },
             { title: "当前状态", colKey: "status", align: "center", width: 100, cell: "status" },
             { title: "使用学生", colKey: "useStudentText", align: "center", width: 105 },
-            { title: "就读班级", colKey: "useClassText", align: "center", width: 125 },
-            { title: "制作时间", colKey: "madeTime", align: "center", width: 168 },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 168, cell: "approval" }
+            { title: "就读年级", colKey: "useGradeText", align: "center", width: 96 },
+            { title: "就读班级", colKey: "useClassText", align: "center", width: 105 },
+            { title: "生成时间", colKey: "madeTime", align: "center", width: 168 },
+            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 132, cell: "approval" }
           ];
 
           const applyQueryFromRoute = (r) => {
@@ -83409,7 +83462,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                             clearable: true
                           })]
                         }),
-                        h(dr4, { label: "制作时间" }, {
+                        h(dr4, { label: "生成时间" }, {
                           default: () => [h(Zn3, {
                             class: "!w-235px",
                             value: dateRange.value,
@@ -83470,25 +83523,18 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
                     status: ({ row }) => [renderCardStatusTag(row.status, row.statusName)],
                     approval: ({ row }) => {
-                      const allowDis = canDisable && (row.status === "UNUSED" || row.status === "USED");
-                      const allowEn = canEnable && row.status === "VOID";
+                      const isVoid = row.status === "VOID";
+                      const allowToggle = isVoid ? canEnable : (canDisable && (row.status === "UNUSED" || row.status === "USED"));
                       const allowRst = canReset && (row.status === "USED" || row.status === "VOID");
                       return [
                         h("div", { class: "mc-act-row" }, [
                           h(Vg2, {
                             variant: "text",
-                            theme: allowDis ? "danger" : "default",
-                            disabled: !allowDis,
-                            title: allowDis ? "停用该点评卡" : "当前状态不可停用",
-                            onClick: () => openDisableModal(row)
-                          }, { default: () => "停用" }),
-                          h(Vg2, {
-                            variant: "text",
-                            theme: allowEn ? "primary" : "default",
-                            disabled: !allowEn,
-                            title: allowEn ? "启用该点评卡并恢复停用前状态" : "仅已停用状态的点评卡支持启用",
-                            onClick: () => openEnableModal(row)
-                          }, { default: () => "启用" }),
+                            theme: allowToggle ? (isVoid ? "primary" : "danger") : "default",
+                            disabled: !allowToggle,
+                            title: isVoid ? "启用该点评卡并恢复停用前状态" : "停用该点评卡",
+                            onClick: () => (isVoid ? openEnableModal(row) : openDisableModal(row))
+                          }, { default: () => (isVoid ? "启用" : "停用") }),
                           h(Vg2, {
                             variant: "text",
                             theme: allowRst ? "primary" : "default",
@@ -83530,7 +83576,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           onInput: (ev) => { disableReason.value = ev.target.value; },
                           maxLength: 100,
                           rows: 3,
-                          placeholder: "请输入停用原因，如卡片遗失、破损等（1～100字）",
+                          placeholder: "请输入停用原因",
                           style: { width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid #DCDCDC", borderRadius: "4px", fontSize: "13px", fontFamily: "inherit", resize: "vertical" }
                         }),
                         h("div", { style: { textAlign: "right", fontSize: "12px", color: "#9CA3AF", marginTop: "2px" } }, String((disableReason.value || "").trim().length) + " / 100")

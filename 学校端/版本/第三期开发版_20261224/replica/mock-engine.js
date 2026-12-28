@@ -2122,7 +2122,7 @@
         if (!rec) return;
         var rid = String(rec.id || rec.resetId || rec.resetBatchNo || ((rec.cardNo || '') + '@' + (rec.resetTime || '')));
         if (!rid || DB._syncedMiniResetMap[rid]) return;
-        var recSchoolId = rec.schoolId ? normalizeSchoolIdKey(rec.schoolId) : '';
+        var recSchoolId = resolveAnyRecordSchoolId(rec);
         var recSchoolName = String(rec.schoolName || rec.school || '').trim();
         if (recSchoolId && recSchoolId !== curSid) return;
         if (!recSchoolId && recSchoolName && recSchoolName !== curSchoolName) return;
@@ -6053,16 +6053,19 @@
         }
       }
 
-      var medium = String(b.cardMedium || '').trim();
-      if (medium !== 'PAPER_QR' && medium !== 'RFID_QR') return fail('请选择卡片类型');
       var pkgCfgSave = getEffectiveSchoolPackageConfig();
+      var wantPkgId = String(b.packageId || '').trim();
+      if (!wantPkgId) return fail('请选择卡片款式');
       var selPkg = pkgCfgSave.packages.find(function (pk) {
-        return String(pk.packageId) === String(b.packageId) && pk.cardMedium === medium && pk.status === 'ENABLED';
+        return String(pk.packageId) === wantPkgId;
       });
-      if (!selPkg) return fail('请选择有效的套餐款式');
+      if (!selPkg || selPkg.status !== 'ENABLED' || selPkg.authorized === false) {
+        return fail('所选卡片款式已停用或已取消授权，请重新选择');
+      }
+      var medium = selPkg.cardMedium === 'RFID_QR' ? 'RFID_QR' : 'PAPER_QR';
 
       var tplName = String(b.cardTemplateName || '').trim();
-      if (tplName.length < 1 || tplName.length > 12) return fail('请输入 1～12 字的点评卡名称');
+      if (tplName.length < 1 || tplName.length > 20) return fail('请输入 1～20 字的点评卡名称');
       var dupTpl = (DB.moralCardTemplates || []).find(function (t) {
         return String(t.id) !== tplId && String(t.cardMedium) === medium && String(t.cardTemplateName).trim() === tplName;
       });
@@ -6334,7 +6337,16 @@
         (mp.dkList || []).forEach(function (dk) {
           if (dk.deletedBySchool) return;
           var normDkSt = normMpDkStatusCode(dk.dkStatus);
-          if (params.mpStatus && normDkSt !== String(params.mpStatus)) return;
+          if (params.mpStatus) {
+            var wantSt = String(params.mpStatus);
+            if (wantSt === 'MAKING') {
+              if (normDkSt !== 'WAIT_ORDER' && normDkSt !== 'WAIT_PRODUCE' && normDkSt !== 'PRODUCING') return;
+            } else if (wantSt === 'LOGISTICS') {
+              if (normDkSt !== 'SHIPPED' && normDkSt !== 'RECEIVED') return;
+            } else if (normDkSt !== wantSt) {
+              return;
+            }
+          }
           if (params.cardTemplateName) {
             var mpKw = String(params.cardTemplateName).trim().toLowerCase();
             if (String(dk.cardTemplateName || '').toLowerCase().indexOf(mpKw) < 0 && String(dk.dkNo || '').toLowerCase().indexOf(mpKw) < 0) return false;
@@ -6375,7 +6387,15 @@
             hasMadeCards: mp.hasMadeCards,
             paidSubmitted: dk.paidSubmitted,
             hasPendingMcaLive: Boolean(dk.hasPendingMcaLive),
-            cancelReason: dk.cancelReason || ''
+            cancelReason: dk.cancelReason || '',
+            receiverName: mp.receiverName || '王瑶',
+            receiverPhone: mp.receiverPhone || '13858016688',
+            receiverAddr: mp.receiverAddr || '浙江省杭州市西湖区文三路128号德育处',
+            carrier: mp.carrier || '顺丰速运',
+            trackingNo: mp.trackingNo || 'SF1688100991102',
+            shipTime: mp.shipTime || '',
+            signedTime: mp.signedTime || mp.receiveTime || '',
+            logisticsTraces: Array.isArray(mp.logisticsTraces) && mp.logisticsTraces.length ? mp.logisticsTraces : (Array.isArray(mp.timeline) ? mp.timeline.map(function (t) { return { time: t.time, text: t.title || t.text }; }) : [])
           });
         });
       });
@@ -6403,9 +6423,9 @@
       if (!dkObj) return fail('未找到该条制卡订单');
 
       var curDkSt = normMpDkStatusCode(dkObj.dkStatus);
-      if (curDkSt === 'CANCELED') return fail('该制卡订单已取消，请勿重复操作');
-      if (curDkSt === 'PRODUCING' || curDkSt === 'SHIPPED' || curDkSt === 'RECEIVED') {
-        return { status: 200, body: JSON.stringify({ code: 'ALREADY_PRODUCING', message: '订单状态已更新，当前不可取消', data: sanitizeMpForSchoolView(mpObj) }) };
+      if (curDkSt === 'CANCELED') return fail('该生卡记录已取消，请勿重复操作');
+      if (curDkSt === 'SHIPPED' || curDkSt === 'RECEIVED') {
+        return { status: 200, body: JSON.stringify({ code: 'ALREADY_PRODUCING', message: '订单已进入物流状态，当前不可取消', data: sanitizeMpForSchoolView(mpObj) }) };
       }
       if (hasPendingMcaForDk(dkObj)) {
         return fail('该订单存在处理中的取消审核单，请勿重复取消');
@@ -6455,7 +6475,8 @@
         displayItemName: isGen ? '--' : (ev.latestItemName || rawIt),
         cycleText: '第' + (Number(c.cycleCount) || 1) + '轮',
         useStudentText: showStu ? c.lastStudentName : '--',
-        useClassText: showStu ? (((c.lastGradeName || '') + (c.lastClassName || '')) || '--') : '--'
+        useGradeText: showStu ? (c.lastGradeName || '--') : '--',
+        useClassText: showStu ? (c.lastClassName || '--') : '--'
       });
     }
 

@@ -125,9 +125,11 @@ body .dlg .frm.mc-pkg-form > .fr > .ctl,
   background: var(--th, #f2f5fa);
 }
 .mc-pkg-table-wrap .tw th:nth-child(4),
+.mc-pkg-dialog .package-original-body .tw th:nth-child(3) {
+  text-align: center !important;
+}
 .mc-pkg-table-wrap .tw td:nth-child(4),
-.mc-pkg-dialog .package-original-body .tw th:nth-child(3),
-.mc-pkg-dialog[data-mc-owner="SCHOOL"] .package-original-body .tw td:nth-child(3) {
+.mc-pkg-dialog .package-original-body .tw td:nth-child(3) {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
 }

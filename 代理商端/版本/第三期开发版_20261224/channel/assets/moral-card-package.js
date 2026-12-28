@@ -305,6 +305,17 @@ function pkgModelState(pkg) {
   };
 }
 
+function formatAgentChannelPrice(pkg) {
+  const model = productById(pkg.productId);
+  const agent = currentAgent();
+  if (!model || !agent) return '--';
+  const range = C.priceRange ? C.priceRange(model, agent) : null;
+  if (range && Number.isFinite(Number(range.min))) return `¥${Number(range.min).toFixed(2)}`;
+  const base = Number(model.supplyPrice);
+  const coeff = Number(agent.cardCoeff || agent.coeff || 1);
+  return Number.isFinite(base) ? `¥${(base * coeff).toFixed(2)}` : '--';
+}
+
 function isAgentIdentityReady() {
   const prof = window.ZXHMoralCrossHub?.resolveAgentProfile?.(MC.agentId);
   return Boolean(prof && prof.id && prof.agentName && prof.agentName !== '--');
@@ -355,7 +366,7 @@ function renderMoralPkgPage() {
   const dayOptions = selected => Array.from({ length: 31 }, (_, i) => i + 1)
     .map(n => `<option value="${n}" ${Number(selected) === n ? 'selected' : ''}>${n}日</option>`).join('');
 
-  const cols = ['套餐名称', '产品类别', '点评卡款式', '销售单价', '操作'];
+  const cols = ['套餐名称', '产品类别', '点评卡款式', '代理商渠道价（元/张）', '操作'];
   const rawList = MC.forceEmpty ? [] : (d.packages || []);
   const indexedList = rawList
     .map((p, idx) => ({ p, idx, cat: normCat(productById(p.productId)?.category || p.category || '德育点评卡') }))
@@ -364,7 +375,7 @@ function renderMoralPkgPage() {
     const st = pkgModelState(p);
     const cat = normCat(st.model?.category || p.category || '德育点评卡');
     const modelLabel = E(st.model ? formatModelDisplay(st.model) : normCardText(p.modelName || '未知款式')) + st.badgeHtml;
-    const priceCell = '--';
+    const priceCell = `<div style="text-align:right;font-variant-numeric:tabular-nums;font-weight:500">${E(formatAgentChannelPrice(p))}</div>`;
     const ops = editable
       ? `${st.disabled ? `<button type="button" class="lk gray is-perm-disabled" disabled title="失效款式不可编辑">编辑</button>` : `<button type="button" class="lk" data-mc-act="pkgEdit:${idx}">编辑</button>`}<button type="button" class="lk red" data-mc-act="pkgDelete:${idx}">删除</button>`
       : `<span class="tip">只读</span>`;
@@ -523,14 +534,15 @@ function renderPkgModal() {
     ? `<p class="mc-ctl-err" style="margin:6px 0">当前套餐绑定款式「${E(formatModelDisplay(st.model))}」（${st.issues.join('、') || '未授权'}），不可保存。</p>`
     : '';
 
-  const selectedCols = ['点评卡款式', '套餐名称', '销售单价（元/张）'];
+  const selectedCols = ['点评卡款式', '套餐名称', '代理商渠道价（元/张）'];
   const selectedLabel = p.productId
     ? `${E(st.model ? formatModelDisplay(st.model) : normCardText(p.modelName || '未知款式'))}${st.badgeHtml}`
     : '<span class="tip">未选择</span>';
+  const refPriceTxt = p.productId ? formatAgentChannelPrice(p) : '--';
   const selectedRow = [
     selectedLabel,
     `<input class="ipt" data-mc-pkg="name" maxlength="30" value="${E(p.name || '')}" placeholder="请输入套餐名称（1～30字）">`,
-    `<span class="tip">--</span>`,
+    `<div style="text-align:right;font-variant-numeric:tabular-nums;font-weight:500;color:${refPriceTxt === '--' ? 'var(--t3)' : 'var(--t1)'}">${E(refPriceTxt)}</div>`,
   ];
 
   const previewImg = p.preview?.url

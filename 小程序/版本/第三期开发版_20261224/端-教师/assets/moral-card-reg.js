@@ -1127,13 +1127,14 @@
       #sc-cardreg .cr-warn-ic,#sc-cardreset .cr-warn-ic{width:18px;height:18px;border-radius:50%;background:#E85A34;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;flex-shrink:0}
       #sc-cardreg .cr-sec-bar,#sc-cardreset .cr-sec-bar{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 8px;font-size:13px;color:var(--ink-2);font-weight:600}
       #sc-cardreg .cr-add-btn,#sc-cardreset .cr-add-btn{border:1px solid var(--navy);background:#EFF5FF;color:var(--navy);border-radius:14px;padding:4px 11px;font-size:12px;font-weight:600;cursor:pointer}
-      #sc-cardreg .cr-item-card,#sc-cardreset .cr-item-card{padding:12px 14px;margin-bottom:10px;border:1.5px solid transparent;transition:border-color .18s ease,box-shadow .18s ease}
+      #sc-cardreg .cr-item-card,#sc-cardreset .cr-item-card{padding:12px 13.5px;margin-bottom:10px;border:1.5px solid transparent;transition:border-color .18s ease,box-shadow .18s ease}
       #sc-cardreg .cr-item-card.has-err,#sc-cardreset .cr-item-card.has-err{border-color:#F05542;background:#FFFCFB;box-shadow:0 0 0 3px rgba(240,85,66,.12)}
       #sc-cardreg .cr-item-hd,#sc-cardreset .cr-item-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:4px;border-bottom:1px dashed #EBF0F6}
       #sc-cardreg .cr-item-nm,#sc-cardreset .cr-item-nm{font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
       #sc-cardreg .cr-item-rm,#sc-cardreset .cr-item-rm{border:none;background:#F4F6FA;color:var(--ink-2);border-radius:10px;padding:3px 9px;font-size:11.5px;cursor:pointer;flex-shrink:0}
       #sc-cardreg .cr-item-kv,#sc-cardreset .cr-item-kv{display:flex;align-items:flex-start;padding:4.5px 0;font-size:12.5px;line-height:1.45}
-      #sc-cardreg .cr-item-kv .k,#sc-cardreset .cr-item-kv .k{width:76px;text-align:right;margin-right:10px;color:var(--ink-3);flex-shrink:0}
+      #sc-cardreg .cr-item-kv .k,#sc-cardreset .cr-item-kv .k{width:64px;text-align:left;margin-right:10px;color:var(--ink-3);flex-shrink:0;position:relative}
+      #sc-cardreg .cr-req-star,#sc-cardreset .cr-req-star{position:absolute;left:-9px;top:0;color:var(--cinnabar);font-weight:700}
       #sc-cardreg .cr-item-kv .v,#sc-cardreset .cr-item-kv .v{flex:1;min-width:0;text-align:left;color:var(--ink);font-weight:500;word-break:break-word}
       #sc-cardreg .cr-res-card{padding:11px 16px;margin-bottom:8px;border:1px solid rgba(0,0,0,.04)}
       #sc-cardreg .cr-res-card.has-err{border:1px solid #F05542;background:#FFFCFB;box-shadow:0 0 0 3px rgba(240,85,66,.12)}
@@ -1787,7 +1788,7 @@
             <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(fullDim)}</span></div>
             <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(praiseItem)}</span></div>
             <div class="cr-item-kv" style="align-items:center;cursor:pointer;padding-top:6px" onclick="cardRegTchSheet('${esc(card.cardNo)}')">
-              <span class="k"><span style="color:var(--cinnabar);font-weight:700">*</span> 发卡老师</span>
+              <span class="k"><span class="cr-req-star">*</span>发卡老师</span>
               <span class="v" style="display:flex;align-items:center">${tchHtml}<i class="cr-arr" style="font-size:15px">›</i></span>
             </div>
           </div>

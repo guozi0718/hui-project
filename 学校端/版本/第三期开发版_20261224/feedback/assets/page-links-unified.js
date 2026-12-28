@@ -96,16 +96,22 @@ window.UnifiedPages={
           ]
         },
         {
-          "id": "pickup",
-          "t": "接送设置"
-        },
-        {
-          "id": "dismissal-records",
-          "t": "放学记录"
-        },
-        {
-          "id": "dismissal-code",
-          "t": "放学二维码"
+          "id": "menu.2.3",
+          "t": "放学管理",
+          "c": [
+            {
+              "id": "pickup",
+              "t": "放学设置"
+            },
+            {
+              "id": "dismissal-records",
+              "t": "放学记录"
+            },
+            {
+              "id": "dismissal-code",
+              "t": "放学二维码"
+            }
+          ]
         }
       ]
     },
@@ -141,7 +147,25 @@ window.UnifiedPages={
         },
         {
           "id": "morality-items",
-          "t": "评价项目管理"
+          "t": "评价项管理"
+        },
+        {
+          "id": "menu.4.3",
+          "t": "德育点评卡",
+          "c": [
+            {
+              "id": "moral-card-manage",
+              "t": "卡片类型"
+            },
+            {
+              "id": "moral-card-detail",
+              "t": "卡片统计"
+            },
+            {
+              "id": "moral-card-usage",
+              "t": "卡片记录"
+            }
+          ]
         }
       ]
     },
@@ -168,14 +192,6 @@ window.UnifiedPages={
       ]
     },
     {
-      "id": "devices",
-      "t": "设备管理"
-    },
-    {
-      "id": "school-feedback",
-      "t": "学校反馈"
-    },
-    {
       "id": "menu.8",
       "t": "校务管理",
       "c": [
@@ -184,6 +200,14 @@ window.UnifiedPages={
           "t": "家校通知"
         }
       ]
+    },
+    {
+      "id": "school-feedback",
+      "t": "学校反馈"
+    },
+    {
+      "id": "devices",
+      "t": "设备管理"
     },
     {
       "id": "menu.9",
@@ -208,6 +232,10 @@ window.UnifiedPages={
         {
           "id": "wechat",
           "t": "公众号消息推送设置"
+        },
+        {
+          "id": "school-year",
+          "t": "学年管理"
         },
         {
           "id": "op-log",
@@ -262,7 +290,7 @@ window.UnifiedPages={
     "students": {
       "title": "学生管理",
       "owner": "既有功能",
-      "url": null,
+      "url": "students/index.html",
       "parameters": {},
       "readiness": "zxh-content-v1"
     },
@@ -330,7 +358,7 @@ window.UnifiedPages={
       "readiness": "zxh-content-v1"
     },
     "pickup": {
-      "title": "接送设置",
+      "title": "放学设置",
       "owner": "既有功能",
       "url": null,
       "parameters": {},
@@ -386,8 +414,29 @@ window.UnifiedPages={
       "readiness": "zxh-content-v1"
     },
     "morality-items": {
-      "title": "评价项目管理",
+      "title": "评价项管理",
       "owner": "既有功能",
+      "url": null,
+      "parameters": {},
+      "readiness": "zxh-content-v1"
+    },
+    "moral-card-manage": {
+      "title": "卡片类型",
+      "owner": "学校端（第二期）",
+      "url": null,
+      "parameters": {},
+      "readiness": "zxh-content-v1"
+    },
+    "moral-card-detail": {
+      "title": "卡片统计",
+      "owner": "学校端（第二期）",
+      "url": null,
+      "parameters": {},
+      "readiness": "zxh-content-v1"
+    },
+    "moral-card-usage": {
+      "title": "卡片记录",
+      "owner": "学校端（第二期）",
       "url": null,
       "parameters": {},
       "readiness": "zxh-content-v1"
@@ -430,10 +479,15 @@ window.UnifiedPages={
     "school-feedback": {
       "title": "学校反馈",
       "owner": "学校端",
-      "url": "index.html",
-      "self": true,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
+      "url": "feedback/index.html",
+      "self": false,
+      "parameters": {
+        "page": "school-feedback",
+        "content": "1"
+      },
+      "readiness": "zxh-content-v1",
+      "kind": "link",
+      "dependency": "学校端版本 v0.68 内置页面"
     },
     "family-notice": {
       "title": "家校通知",
@@ -446,7 +500,7 @@ window.UnifiedPages={
         "embedded": "1"
       },
       "readiness": "zxh-content-v1",
-      "dependency": "V25 pinned in this release"
+      "dependency": "学校端版本 v0.68 内置页面"
     },
     "personal": {
       "title": "个人中心",
@@ -483,6 +537,14 @@ window.UnifiedPages={
       "parameters": {},
       "readiness": "zxh-content-v1"
     },
+    "school-year": {
+      "title": "学年管理",
+      "owner": "学校端",
+      "url": "org-pages/index.html",
+      "self": false,
+      "parameters": { "page": "academic-years", "embedded": "1" },
+      "readiness": "zxh-content-v1"
+    },
     "op-log": {
       "title": "操作日志",
       "owner": "endpoint.school",
@@ -494,3 +556,5 @@ window.UnifiedPages={
   },
   "firstSecondary": "attendance-board"
 };
+
+

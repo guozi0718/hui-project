@@ -32,9 +32,15 @@
     .content { padding: 0 !important; }
     .card { border-radius: 0 !important; min-height: 100vh !important; padding: 20px 24px !important; box-shadow: none !important; }
     #demo-reset-layer, .demo-reset-mask { z-index: 9999 !important; }
+    .mask { z-index: 3000 !important; }
     #demo-fab { position: fixed !important; top: auto !important; right: 20px !important; bottom: 24px !important; z-index: 2350 !important; }
     #demo-pop, .demo-pop, .demo-pop.web { top: auto !important; bottom: 68px !important; right: 16px !important; max-height: calc(100vh - 96px) !important; z-index: 2350 !important; }
-    .toast { z-index: 2500 !important; }
+    .toast { z-index: 3200 !important; }
+    th.op, td.op { border-left: 1px solid #e7e9ee !important; }
+    @media (max-width: 1120px) {
+      .card { padding: 18px 20px !important; }
+      th, td { padding: 10px 10px !important; }
+    }
   `;
   (document.head || document.documentElement).appendChild(style);
 

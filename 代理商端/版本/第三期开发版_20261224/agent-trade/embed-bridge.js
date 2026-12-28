@@ -13,14 +13,17 @@
   if (isEmbed) {
     const style = document.createElement('style');
     style.textContent = [
+      'html, body.zxh-embed { min-width:0 !important; max-width:100% !important; overflow-x:hidden !important; }',
       'body.zxh-embed .sider, body.zxh-embed .topbar, body.zxh-embed .fab { display:none !important; }',
-      'body.zxh-embed .layout { display:block !important; min-height:100vh !important; }',
-      'body.zxh-embed .main { margin-left:0 !important; width:100% !important; min-height:100vh !important; }',
-      'body.zxh-embed .content, body.zxh-embed .pages { padding:16px 20px 28px !important; }',
-      'body.zxh-embed .page-head { padding-right:108px !important; }',
-      'body.zxh-embed .drawer-hd { padding-right:116px !important; }',
+      'body.zxh-embed .layout { display:block !important; min-height:100vh !important; min-width:0 !important; max-width:100% !important; }',
+      'body.zxh-embed .main { margin-left:0 !important; width:100% !important; min-width:0 !important; max-width:100% !important; min-height:100vh !important; }',
+      'body.zxh-embed .content, body.zxh-embed .pages, body.zxh-embed .container { padding:16px 20px 28px !important; max-width:100% !important; box-sizing:border-box !important; }',
+      'body.zxh-embed .page-head { padding-right:128px !important; }',
       'body.zxh-embed > #demo-fab { position:fixed !important; top:14px !important; right:20px !important; z-index:900 !important; display:inline-flex !important; align-items:center; }',
-      'body.zxh-embed > #demo-fab .demo-pop { position:fixed !important; top:48px !important; right:20px !important; z-index:910 !important; }'
+      'body.zxh-embed > #demo-fab .demo-pop { position:fixed !important; top:48px !important; right:20px !important; z-index:910 !important; }',
+      'body.zxh-embed .overlay { z-index:1100 !important; }',
+      'body.zxh-embed .drawer { z-index:1110 !important; right:0 !important; max-width:96vw !important; box-sizing:border-box !important; }',
+      'body.zxh-embed .modal { z-index:1120 !important; }'
     ].join('\n');
     document.head.appendChild(style);
     document.body.classList.add('zxh-embed');
@@ -39,8 +42,71 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
   }
 
-  // 本端其余模块（家校通知 / 客服管理 / 用户反馈）演示日志：操作对象与操作详情 100% 对齐 PRD-OL-OP-20261207 V1.2 第 5.3 节规范
+  // 本端其余模块（德育点评卡与钱包 / 家校通知 / 客服管理 / 用户反馈）演示日志：严格对齐 OL-01 / OL-02 规范
   const EXTRA_SEED_LOGS = [
+    {
+      t: recentTs(0, 17, 12, 36),
+      actor: 'ag_lin',
+      nm: '林佳怡',
+      ip: '115.236.18.57',
+      type: '直接退款',
+      target: '退款单：MCR2026121210480503',
+      detail: '退回「曲水一中」待生产记录 DK2026121210201903（晨读诵读标兵）：本次退卡 150 张，退回预充值钱包 ¥162.00（退款单：MCR2026121210480503，钱包流水：WL2026121210480503），操作后记录状态：待生产；退款说明：学校年级人数核减，部分退回办理张数'
+    },
+    {
+      t: recentTs(0, 16, 58, 10),
+      actor: 'ag_zhou',
+      nm: '周启航',
+      ip: '115.236.18.42',
+      type: '取消办理',
+      target: '办理记录：DK2026121611053003',
+      detail: '取消「西湖实验小学」点评卡记录 DK2026121611053003（书香阅读之星，原状态：待支付）：本次取消 100 张，退回金额 ¥0.00，取消后状态：待支付；取消说明：学校调整本学期首批定制数量'
+    },
+    {
+      t: recentTs(0, 16, 20, 48),
+      actor: 'ag_zhou',
+      nm: '周启航',
+      ip: '115.236.18.42',
+      type: '明细导出',
+      target: '订单批次：MC2026121109152801',
+      detail: '导出点评卡制卡包「MC2026121109152801_【市实验一小】德育点评卡制作包.zip」（学校：市实验一小，按二维码点评卡在前、RFID点评卡在后逐卡展开，含 18 位 DP 卡号与二维码地址明细表及印刷版式 PDF，共 1,200 张卡；操作动作：下载缓存包）'
+    },
+    {
+      t: recentTs(0, 15, 50, 14),
+      actor: 'ag_lin',
+      nm: '林佳怡',
+      ip: '115.236.18.57',
+      type: '导出数据',
+      target: '德育点评卡退款单',
+      detail: '导出德育点评卡退款单 Excel（共 4 条，时间范围：近 30 天，文件：德育点评卡退款单.xlsx）'
+    },
+    {
+      t: recentTs(0, 14, 30, 22),
+      actor: 'ag_lin',
+      nm: '林佳怡',
+      ip: '115.236.18.57',
+      type: '批次支付',
+      target: '点评卡批次：市实验一小（共 2 款）',
+      detail: '完成「市实验一小」点评卡待支付批次结算：有效记录 2 款（DK2026121509152201、DK2026121509152202），合计 1,000 张，钱包实付 ¥2,115.00（关联流水：WL2026121509152201），批次流转至「待生产」'
+    },
+    {
+      t: recentTs(1, 16, 15, 5),
+      actor: 'ag_zhou',
+      nm: '周启航',
+      ip: '115.236.18.42',
+      type: '保存点评卡套餐',
+      target: '学校套餐：杭州市采荷第二小学',
+      detail: '编辑「杭州市采荷第二小学」德育点评卡套餐：单次默认定制张数 由「100 张」编辑为「200 张」；单次最多定制张数 由「50,000 张」编辑为「100,000 张」；有效套餐：二维码点评卡、RFID点评卡（共 2 款）'
+    },
+    {
+      t: recentTs(1, 8, 50, 30),
+      actor: 'ag_lin',
+      nm: '林佳怡',
+      ip: '115.236.18.57',
+      type: '提交充值申请',
+      target: '充值申请：WRA2026121408503003',
+      detail: '提交线下充值申请 WRA2026121408503003：打款方式 公对公打款，打款金额 ¥6,000.00，付款户名「杭州启航教育科技有限公司」，银行流水号 CMB2026121408459017，实际打款日期 2026-12-14（已上传回单附件）'
+    },
     {
       t: recentTs(0, 16, 45, 1),
       actor: 'ag_lin',
@@ -225,17 +291,22 @@
       }
     } catch {}
 
-    // 4. 统一框架跨模块写操作日志（channel / yunying-agent 设备与系统设置等）
+    // 4. 统一框架跨模块写操作日志（moral-card / channel / yunying-agent 设备与系统设置等）
     try {
+      const curAgentId = (window.MCAgentData && window.MCAgentData.getActiveAgentProfile)
+        ? window.MCAgentData.getActiveAgentProfile().id
+        : (sessionStorage.getItem('zxh-demo-agent') || 'agent-hangzhou-approved-demo');
       const ul = JSON.parse(localStorage.getItem(OPLOG_KEY) || '[]');
       for (const l of ul) {
         if (l.source === 'agent-trade') continue; // 本页自带 agLogAdd，避免重复
+        if (l.agentId && curAgentId && l.agentId !== curAgentId) continue;
         out.push({
           t: String(l.time || '').slice(0, 19),
           actor: mapActor(l.actorUser),
+          nm: l.actorName ? String(l.actorName).replace(/（.*）|\(.*\)/g, '').trim() : '',
           ip: l.ip || '115.236.18.42',
           type: l.type || '账号管理',
-          target: l.object || '系统操作',
+          target: l.object || l.target || '系统操作',
           detail: l.detail || l.type || '操作成功'
         });
       }
@@ -349,12 +420,36 @@
     try { window.openOrder(orderNo); } catch {}
   }
 
-  function goTarget(pg, statTab, openOrderNo) {
+  function handleSettleDeepAction(extra) {
+    if (!extra) return;
+    const openRc = String(extra.openRecharge || '') === '1';
+    const lackYuan = Number(extra.lackYuan || 0);
+    const reapplyNo = String(extra.reapplyWraNo || '');
+    const detailNo = String(extra.openRechargeDetailNo || '');
+    if (openRc || reapplyNo) {
+      setTimeout(() => {
+        if (typeof window.openAgentWalletRechargeModal === 'function') {
+          window.openAgentWalletRechargeModal(lackYuan, reapplyNo);
+        }
+      }, 45);
+    } else if (detailNo) {
+      setTimeout(() => {
+        if (typeof window.openMcWraD === 'function') {
+          window.openMcWraD(detailNo);
+        }
+      }, 45);
+    }
+  }
+
+  function goTarget(pg, statTab, openOrderNo, extra) {
     if (!pg) return;
     let nextTab = statTab || '';
     if (pg === 'batchOrders') {
       pg = 'stat';
       nextTab = nextTab || 'all';
+    }
+    if (pg === 'walletMgmt' || pg === 'mcWallet') {
+      pg = 'settle';
     }
     hookMyLogs();
     if (typeof window.switchPage === 'function') {
@@ -364,6 +459,7 @@
           window.stTab(nextTab);
         }
         if (openOrderNo) setTimeout(() => tryOpenOrderDetail(openOrderNo), 30);
+        if (pg === 'settle') handleSettleDeepAction(extra);
         return;
       } catch {}
     }
@@ -373,14 +469,25 @@
       try { window.stTab(nextTab); } catch {}
     }
     if (openOrderNo) setTimeout(() => tryOpenOrderDetail(openOrderNo), 30);
+    if (pg === 'settle') handleSettleDeepAction(extra);
   }
 
   hookMyLogs();
   const initTarget = params.get('target') || location.hash.replace(/^#/, '').split('/')[0];
   const initStatTab = params.get('statTab') || '';
   const initOpenOrder = params.get('openOrder') || '';
+  const initExtra = {
+    openRecharge: params.get('openRecharge') || '',
+    lackYuan: params.get('lackYuan') || '',
+    reapplyWraNo: params.get('reapplyWraNo') || '',
+    openRechargeDetailNo: params.get('openRechargeDetailNo') || ''
+  };
+  let initDeepHandled = false;
   if (initTarget) {
-    setTimeout(() => goTarget(initTarget, initStatTab, initOpenOrder), 0);
+    setTimeout(() => {
+      goTarget(initTarget, initStatTab, initOpenOrder, initExtra);
+      initDeepHandled = true;
+    }, 0);
   }
 
   window.addEventListener('message', e => {
@@ -396,10 +503,19 @@
       return;
     }
     if (e.data.type === 'navigate' && e.data.target) {
-      const ordNo = e.data.openOrder || e.data.params?.openOrder || e.data.parameters?.openOrder || '';
-      goTarget(e.data.target, e.data.statTab || e.data.params?.statTab || e.data.parameters?.statTab || '', ordNo);
+      const p = Object.assign({}, e.data.parameters || {}, e.data.params || {});
+      const ordNo = e.data.openOrder || p.openOrder || '';
+      goTarget(e.data.target, e.data.statTab || p.statTab || '', ordNo, {
+        openRecharge: e.data.openRecharge || p.openRecharge || '',
+        lackYuan: e.data.lackYuan || p.lackYuan || '',
+        reapplyWraNo: e.data.reapplyWraNo || p.reapplyWraNo || '',
+        openRechargeDetailNo: e.data.openRechargeDetailNo || p.openRechargeDetailNo || ''
+      });
     } else if (e.data.type === 'refresh') {
       replayConfirmedTodosToTrade();
+      if (window.curPage === 'settle' && typeof window.renderSettle === 'function') {
+        window.renderSettle();
+      }
       if (window.curPage === 'log' && typeof window.renderLogs === 'function') {
         window.renderLogs();
       }
@@ -429,7 +545,7 @@
   notifyReady();
   window.addEventListener('load', () => {
     hookMyLogs();
-    if (initTarget) goTarget(initTarget, initStatTab, initOpenOrder);
+    if (initTarget) goTarget(initTarget, initStatTab, initOpenOrder, initDeepHandled ? null : initExtra);
     notifyReady();
   });
 })();

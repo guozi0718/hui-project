@@ -283,7 +283,7 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
 <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="操作日志详情">
   <div class="drawer-hd">
     <h3 id="dd-title">操作日志详情</h3>
-    <button type="button" class="x" id="dd-close" aria-label="关闭">✕</button>
+    <button type="button" class="x" id="dd-close" aria-label="关闭">×</button>
   </div>
   <div class="drawer-bd" id="dd-body"></div>
 </div>
@@ -327,11 +327,35 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
   const IMG_HOLIDAY = svgImg('元旦假期安全提醒', '#dc2626', '#f97316', '启航小学 · 交通 / 居家 / 防溺水');
   const IMG_FIRE = svgImg('冬季消防应急疏散路线图', '#b91c1c', '#ef4444', '阳光实验学校 · 各楼层疏散方向');
 
-  // 合并 学校端 + 代理商端（去取消默认客服）+ 运营后台 + 教师小程序端 后的全平台统一操作类型
+  // 合并全端统一操作类型（包含德育点评卡 v0.5 全模块类型，已清理草稿/模板/旧词）
   const TYPE_GROUPS = [
     {
+      group: '产品与渠道配置',
+      items: ['新增产品型号', '编辑产品型号', '启用产品型号', '停用产品型号', '删除产品型号', '新增代理等级', '编辑代理等级']
+    },
+    {
+      group: '合同与角色权限',
+      items: ['设置代理商合同权限', '设置角色权限', '角色管理']
+    },
+    {
+      group: '套餐与授权维护',
+      items: ['编辑代理商产品授权', '保存代理商点评卡套餐', '保存学校点评卡套餐']
+    },
+    {
+      group: '德育点评卡履约',
+      items: ['确认生产', '导出制卡包', '重新生成制卡包', '订单发货', '物流签收自动收货', '取消办理记录', '导出卡号与二维码']
+    },
+    {
+      group: '售后退款与财务审核',
+      items: ['运营直接退款', '退款申请审核通过', '退款申请审核驳回', '线下充值审核通过', '线下充值审核驳回', '代理商钱包充值']
+    },
+    {
+      group: '数据导出',
+      items: ['导出数据', '导出办理明细', '导出点评卡退款单', '导出点评卡退款审核']
+    },
+    {
       group: '家校通知',
-      items: ['发布通知', '代发通知', '发布定时通知', '代发定时通知', '修改通知', '删除通知', '删除定时通知', '存为草稿', '编辑草稿', '删除草稿', '存为模板', '删除模板']
+      items: ['发布通知', '代发通知', '发布定时通知', '代发定时通知', '修改通知', '删除通知', '删除定时通知']
     },
     {
       group: '客服管理',
@@ -342,22 +366,28 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
       items: ['回复反馈', '提出反馈', '反馈追问']
     },
     {
-      group: '校徽文案配置',
-      items: ['修改监管账号配置', '修改学校账号配置']
-    },
-    {
-      group: '订单与系统配置',
-      items: ['确认下单', '发起退款', '承运商启停', '角色管理']
+      group: '校徽文案与订单配置',
+      items: ['修改监管账号配置', '修改学校账号配置', '确认下单', '发起退款', '承运商启停']
     }
   ];
 
   const TYPE_TAG = {
+    '新增产品型号': 'tag-green', '启用产品型号': 'tag-green', '新增代理等级': 'tag-green',
+    '编辑产品型号': 'tag-blue', '编辑代理等级': 'tag-blue',
+    '停用产品型号': 'tag-warn', '删除产品型号': 'tag-danger',
+    '设置代理商合同权限': 'tag-blue', '设置角色权限': 'tag-blue', '角色管理': 'tag-blue',
+    '编辑代理商产品授权': 'tag-blue', '保存代理商点评卡套餐': 'tag-blue', '保存学校点评卡套餐': 'tag-blue',
+    '确认生产': 'tag-cyan', '订单发货': 'tag-cyan', '物流签收自动收货': 'tag-cyan',
+    '导出制卡包': 'tag-gray', '重新生成制卡包': 'tag-gray', '导出卡号与二维码': 'tag-gray',
+    '导出数据': 'tag-gray', '导出办理明细': 'tag-gray', '导出点评卡退款单': 'tag-gray', '导出点评卡退款审核': 'tag-gray',
+    '取消办理记录': 'tag-warn', '运营直接退款': 'tag-warn',
+    '退款申请审核通过': 'tag-purple', '退款申请审核驳回': 'tag-danger',
+    '线下充值审核通过': 'tag-purple', '线下充值审核驳回': 'tag-danger', '代理商钱包充值': 'tag-green',
     '发布通知': 'tag-green', '代发通知': 'tag-green', '发布定时通知': 'tag-blue', '代发定时通知': 'tag-blue', '修改通知': 'tag-warn', '删除通知': 'tag-danger', '删除定时通知': 'tag-danger',
-    '存为草稿': 'tag-cyan', '编辑草稿': 'tag-cyan', '删除草稿': 'tag-danger', '存为模板': 'tag-purple', '删除模板': 'tag-danger',
     '新增平台客服': 'tag-green', '新增代理商客服': 'tag-green', '编辑客服': 'tag-blue', '删除客服': 'tag-danger', '设置默认客服': 'tag-warn', '修改关联学校': 'tag-cyan', '修改关联代理商': 'tag-purple',
     '回复反馈': 'tag-green', '提出反馈': 'tag-blue', '反馈追问': 'tag-warn',
     '修改监管账号配置': 'tag-purple', '修改学校账号配置': 'tag-cyan',
-    '确认下单': 'tag-blue', '发起退款': 'tag-warn', '承运商启停': 'tag-gray', '角色管理': 'tag-purple'
+    '确认下单': 'tag-cyan', '发起退款': 'tag-warn', '承运商启停': 'tag-gray'
   };
 
   // 全平台各端操作人目录
@@ -453,9 +483,61 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
     return lines.join('\n');
   }
 
-  // 初始全端操作日志样本（全 28 类操作类型全覆盖，家校通知全部采用方案 A 结构化快照）
+  function extractBizNo(r) {
+    if (r.bizNo && r.bizNo !== '--') return String(r.bizNo);
+    const s = `${r.target || ''} ${r.detail || ''}`;
+    const m = s.match(/\b(MCR\d{8,}|MCA\d{8,}|WRA\d{8,}|WP\d{8,}|WL\d{8,}|MC\d{8,}|DK\d{8,}|MP\d{8,}|MC-(?:QR|RFID)-\d+|HT[-A-Z0-9]{4,}|PO\d{8,}|RO\d{8,}|RA\d{8,}|SS\d{8,}|[PTSA][WJ]\d{8})\b/);
+    return m ? m[1] : '';
+  }
+
+  // 初始全端操作日志样本（覆盖德育点评卡 v0.5 全链路 + 既有业务）
   function buildSeedLogs() {
     return [
+      {
+        time: ago(0, 11, 18, 26),
+        actorKey: 'ops_liu', actorName: '于洛', username: 'admin', end: '运营后台', org: '',
+        type: '导出制卡包',
+        target: '订单批次 MC2026120901',
+        bizNo: 'MC2026120901',
+        detail: '导出下载订单批次 MC2026120901（学校：杭州市采荷第二小学）制卡包 ZIP（含二维码点评卡 350 张、RFID点评卡 300 张明细表、18 位卡号、二维码地址及印刷版式 PDF）。',
+        ip: '115.236.92.14'
+      },
+      {
+        time: ago(0, 10, 52, 10),
+        actorKey: 'ops_chen', actorName: '高志远', username: 'ops_lead', end: '运营后台', org: '',
+        type: '编辑代理等级',
+        target: '代理等级：A级代理',
+        bizNo: '',
+        detail: '编辑代理等级「A级代理」：校徽代理系数 0.92 → 0.90，点评卡代理系数 0.95 → 0.90；默认授权德育点评卡型号［二维码标准点评卡（MC-QR-01）、RFID标准点评卡（MC-RFID-01）］，均通过 ¥0.01 ≤ 折后渠道拿货价 ≤ 最高销售价动态校验。',
+        ip: '115.236.92.18'
+      },
+      {
+        time: ago(0, 10, 46, 5),
+        actorKey: 'ops_liu', actorName: '刘慧敏', username: 'ops_liu', end: '运营后台', org: '',
+        type: '退款申请审核通过',
+        target: '退款申请 MCA2026121001',
+        bizNo: 'MCA2026121001',
+        detail: '审核代理商「宁波云启教育」退款申请 MCA2026121001（办理记录 DK2026120804，学校：市实验二小）：审核通过，退卡 200 张，退回 ¥700.00 至代理商预充值钱包，生成退款单 MCR2026121001 与钱包流水 WL202612100001，批量销毁未交付卡号 200 张（标为售前退单销毁）。审核意见：已核实退回张数，同意退回预充值钱包。',
+        ip: '115.236.92.20'
+      },
+      {
+        time: ago(0, 10, 35, 15),
+        actorKey: 'ops_liu', actorName: '刘慧敏', username: 'ops_liu', end: '运营后台', org: '',
+        type: '线下充值审核通过',
+        target: '充值申请 WRA20261208001',
+        bizNo: 'WRA20261208001',
+        detail: '审核代理商「宁波云启教育」线下充值申请 WRA20261208001（打款方式：对公银行转账，银行流水号：CMB2026120809156601，申请金额 ¥15,000.00）：审核通过并入账，生成钱包流水 WL202612080001。审核意见：银行回单核验无误，准予入账。',
+        ip: '115.236.92.20'
+      },
+      {
+        time: ago(0, 10, 12, 32),
+        actorKey: 'ops_chen', actorName: '高志远', username: 'ops_lead', end: '运营后台', org: '',
+        type: '运营直接退款',
+        target: '办理记录 DK2026121102',
+        bizNo: 'MCR2026121102',
+        detail: '对办理记录 DK2026121102（学校：红旗小学，代理商：宁波云启教育）执行直接退款（类型：运营部分退款）：退回 100 张，退回金额 ¥120.00 至代理商预充值钱包（退款单：MCR2026121102，钱包流水：WL202612110002），同步批量销毁未交付卡号 100 张（标为售前退单销毁）。退款说明：部分二维码点评卡定制数量调整，核减 100 张退回钱包。',
+        ip: '115.236.92.18'
+      },
       // === 家校通知（11 类，覆盖 运营后台 / 代理商端 / 学校端 / 教师小程序端）===
       {
         time: ago(0, 10, 42, 18),
@@ -1224,15 +1306,18 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
       const globalIdx = start + idx;
       const firstLine = rowDetailSummary(r);
       const isCode = /^[A-Z]{2,}\d{6,}/.test(r.target);
-      const actorSub = r.org ? `<div class="sub2">${esc(r.end)} · ${esc(r.org)}</div>` : '';
+      const endClean = String(r.end || '运营后台').replace(/小程序端$/, '端');
+      const isOpsEnd = endClean === '运营后台';
+      const actorMain = isOpsEnd ? esc(r.actorName) : `${esc(r.actorName)}（${esc(r.username)}）`;
+      const actorSub = isOpsEnd ? '' : (endClean === '代理商端' ? `<div class="sub2">${esc(r.org)}</div>` : `<div class="sub2">${esc(endClean)} · ${esc(r.org)}</div>`);
       const tagCls = TYPE_TAG[r.type] || 'tag-gray';
       return `<tr class="clickable" data-open-log="${globalIdx}">` +
         `<td class="mono" style="white-space:nowrap">${esc(r.time)}</td>` +
-        `<td style="white-space:nowrap">${esc(r.actorName)}（${esc(r.username)}）${actorSub}</td>` +
+        `<td style="white-space:nowrap">${actorMain}${actorSub}</td>` +
         `<td style="white-space:nowrap"><span class="tag ${tagCls}">${esc(r.type)}</span></td>` +
         `<td style="white-space:nowrap">${isCode ? `<span class="mono">${esc(r.target)}</span>` : esc(r.target)}</td>` +
         `<td class="lg-dc"><div class="lg-dt" title="${esc(firstLine)}">${esc(firstLine)}</div></td>` +
-        `<td><span class="mono" style="color:var(--muted)">${esc(r.ip)}</span></td>` +
+        `<td><span class="mono" style="color:var(--muted)">${esc(r.ip || '系统自动')}</span></td>` +
         `<td style="white-space:nowrap"><button type="button" class="act row-main" data-open-log="${globalIdx}">详情</button></td>` +
       `</tr>`;
     }).join('');
@@ -1494,16 +1579,23 @@ td.lg-dc{max-width:0;width:100%;min-width:220px}
   function openDrawer(idx) {
     const r = state.filtered[idx];
     if (!r) return;
-    const isCode = /^[A-Z]{2,}\d{6,}/.test(r.target);
     const tagCls = TYPE_TAG[r.type] || 'tag-gray';
+    const endClean = String(r.end || '运营后台').replace(/小程序端$/, '端');
+    const orgClean = endClean === '运营后台' ? '平台运营' : (r.org || '平台运营');
+    const bizNo = extractBizNo(r);
+    const bizHtml = bizNo
+      ? `<span class="mono">${esc(bizNo)}</span><button type="button" class="copy-btn" data-copy="${esc(bizNo)}">复制</button>`
+      : '--';
     const baseRows = [
       ['操作时间', `<span class="mono">${esc(r.time)}</span>`],
-      ['操作人', `${esc(r.actorName)}（<span class="mono">${esc(r.username)}</span>）`],
-      ['所属端 / 机构', r.org ? `${esc(r.end)} · ${esc(r.org)}` : `${esc(r.end)}（平台）`],
+      ['操作人', endClean === '运营后台' ? esc(r.actorName) : `${esc(r.actorName)}（<span class="mono">${esc(r.username)}</span>）`],
+      ['操作端', esc(endClean)],
+      ['所属机构', esc(orgClean)],
       ['操作类型', `<span class="tag ${tagCls}">${esc(r.type)}</span>`],
-      ['操作对象', isCode ? `<span class="mono">${esc(r.target)}</span><button type="button" class="copy-btn" data-copy="${esc(r.target)}">复制</button>` : esc(r.target)],
+      ['操作对象', esc(r.target || '--')],
+      ['业务单号', bizHtml],
+      ['来源 IP', `<span class="mono">${esc(r.ip || '系统自动')}</span>`],
       ['操作详情', r.noticeSnapshot ? `<span style="color:var(--muted)">请查看下方内容</span>` : `<span class="lg-full">${esc(r.detail)}</span>`],
-      ['来源 IP', `<span class="mono">${esc(r.ip)}</span>`]
     ];
 
     let bodyHtml = baseRows.map(([k, v]) => `<div class="kv"><span class="k">${k}</span><div class="v">${v}</div></div>`).join('');

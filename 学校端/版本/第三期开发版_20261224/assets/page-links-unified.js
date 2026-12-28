@@ -155,23 +155,15 @@ window.UnifiedPages={
           "c": [
             {
               "id": "moral-card-manage",
-              "t": "卡片管理"
+              "t": "卡片类型"
             },
             {
-              "id": "moral-card-generate",
-              "t": "生卡记录"
+              "id": "moral-card-detail",
+              "t": "卡片统计"
             },
             {
               "id": "moral-card-usage",
-              "t": "使用记录"
-            },
-            {
-              "id": "moral-card-reset",
-              "t": "重置记录"
-            },
-            {
-              "id": "moral-card-void",
-              "t": "作废记录"
+              "t": "卡片记录"
             }
           ]
         }
@@ -429,35 +421,21 @@ window.UnifiedPages={
       "readiness": "zxh-content-v1"
     },
     "moral-card-manage": {
-      "title": "卡片管理",
+      "title": "卡片类型",
       "owner": "学校端（第二期）",
       "url": null,
       "parameters": {},
       "readiness": "zxh-content-v1"
     },
-    "moral-card-generate": {
-      "title": "生卡记录",
+    "moral-card-detail": {
+      "title": "卡片统计",
       "owner": "学校端（第二期）",
       "url": null,
       "parameters": {},
       "readiness": "zxh-content-v1"
     },
     "moral-card-usage": {
-      "title": "使用记录",
-      "owner": "学校端（第二期）",
-      "url": null,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
-    },
-    "moral-card-reset": {
-      "title": "重置记录",
-      "owner": "学校端（第二期）",
-      "url": null,
-      "parameters": {},
-      "readiness": "zxh-content-v1"
-    },
-    "moral-card-void": {
-      "title": "作废记录",
+      "title": "卡片记录",
       "owner": "学校端（第二期）",
       "url": null,
       "parameters": {},

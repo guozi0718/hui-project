@@ -38,8 +38,10 @@ body .cs-mask {
   -webkit-font-smoothing: antialiased;
 }
 
+html:has(> body.unified-outer),
 body.unified-outer {
   background: var(--vp-bg) !important;
+  overflow-x: hidden !important;
 }
 
 /* 2. 顶部栏、左侧导航、多页签（对齐运营后台生产壳层） */
@@ -177,10 +179,15 @@ body.unified-outer {
 
 .unified-workspace {
   margin: 0 18px 18px !important;
+  min-height: calc(100dvh - 132px) !important;
   border-radius: var(--vp-radius-lg) !important;
   background: var(--vp-card) !important;
   box-shadow: var(--vp-shadow-card);
   border: 1px solid rgba(231, 233, 238, 0.7);
+}
+
+.unified-content-frame {
+  height: calc(100dvh - 134px) !important;
 }
 
 /* 3. 内容卡片与页面标题节奏统一 */

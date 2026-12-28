@@ -816,6 +816,12 @@ table.at-table td.empty { padding: 40px; text-align: center; color: var(--color-
 .act.danger { color: #f5222d; }
 .act .mono { color: inherit; }
 .amt { font-variant-numeric: tabular-nums; }
+table.mc-tbl th.amt, table.mc-tbl td.amt,
+table.at-table th.amt, table.at-table td.amt,
+table.sub-table th.amt, table.sub-table td.amt {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
 .sub2 { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
 
 table.sub-table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -874,9 +880,9 @@ table.sub-table tbody tr:last-child td { border-bottom: none; }
 <div id="mc-drawer-root"></div>
 <div id="mc-subdrawer-root"></div>
 
-<script src="../../assets/moral-card-cross-hub.js?v=20261222-v05"></script>
-<script src="../admin-trade/assets/dtp.js"></script>
-<script src="assets/mc-data.js?v=20261222-v05"></script>
-<script src="assets/mc-app.js?v=20261222-v05"></script>
+<script src="../../assets/moral-card-cross-hub.js?v=20261228v06"></script>
+<script src="../admin-trade/assets/dtp.js?v=20261228v06"></script>
+<script src="assets/mc-data.js?v=20261228v06"></script>
+<script src="assets/mc-app.js?v=20261228v06"></script>
 </body>
 </html>

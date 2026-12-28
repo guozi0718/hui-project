@@ -180,7 +180,7 @@ export function syncAgentPermissionMirror(explicitAgentId, explicitMemberId) {
     }
 
     const payload = {
-      version: 3,
+      version: 5,
       updatedAt: stamp(),
       activeAgentId,
       activeMemberId,
@@ -246,7 +246,7 @@ export function completeMoralCardCatalogSamples() {
     }
   } catch {}
 
-  const moralIds = ['product-mc-rfid-1', 'product-mc-qr-1'];
+  const moralIds = ['product-mc-qr-1', 'product-mc-rfid-1'];
   if (!S.portalMigrations.includes('agent-moral-card-auth-20261214')) {
     S.levels.forEach(lv => {
       if (['level-a', 'level-b'].includes(lv.id)) {
@@ -273,6 +273,42 @@ export function completeMoralCardCatalogSamples() {
     S.portalMigrations.push('agent-moral-card-auth-20261214');
     changed = true;
   }
+  const reorderMoralIds = ids => {
+    if (!Array.isArray(ids)) return [];
+    const next = [...ids];
+    const rfidIdx = next.indexOf('product-mc-rfid-1');
+    const qrIdx = next.indexOf('product-mc-qr-1');
+    if (rfidIdx >= 0 && qrIdx >= 0 && rfidIdx < qrIdx) {
+      next[rfidIdx] = 'product-mc-qr-1';
+      next[qrIdx] = 'product-mc-rfid-1';
+      return next;
+    }
+    return next;
+  };
+  S.levels.forEach(lv => {
+    const reordered = reorderMoralIds(lv.authorizedProductIds || []);
+    if (JSON.stringify(reordered) !== JSON.stringify(lv.authorizedProductIds || [])) {
+      lv.authorizedProductIds = reordered;
+      changed = true;
+    }
+  });
+  S.agents.forEach(ag => {
+    const curIds = (ag.authorizedProducts || []).map(x => x.productId);
+    const reordered = reorderMoralIds(curIds);
+    if (JSON.stringify(reordered) !== JSON.stringify(curIds)) {
+      ag.authorizedProducts = reordered.map(productId => (ag.authorizedProducts || []).find(x => x.productId === productId) || { productId });
+      changed = true;
+    }
+  });
+  (M.contract || []).forEach(contract => {
+    const role = contract?.permissions?.AGENT;
+    if (String(contract?.id || '').startsWith('contract-') && role && Array.isArray(role.featureIds) && role.featureIds.includes('SCHOOL_VIEW') && (!role.permissionVersion || role.permissionVersion < 5)) {
+      const merged = Array.from(new Set([...role.featureIds, ...(Contract.V05_DEFAULT_ADDED_PERMISSION_IDS || [])]));
+      role.featureIds = Contract.normalizeAgentPermissions(merged, 5);
+      role.permissionVersion = 5;
+      changed = true;
+    }
+  });
   syncMoralCardCatalog();
   syncAgentPermissionMirror();
   return changed;
@@ -350,13 +386,35 @@ export function productsForSchool(index) {
 export function moralProductsForAgent(agentId) {
   const agent = S.agents.find((item) => item.id === agentId && !item.deleted);
   const authIds = new Set((agent?.authorizedProducts || []).map((auth) => auth.productId));
-  return S.products.filter((item) => !item.deleted
-    && Product.inferProductType(item.category, item.productType) === '德育点评卡类'
-    && (!agent || authIds.has(item.id)));
+  return S.products
+    .filter((item) => !item.deleted
+      && Product.inferProductType(item.category, item.productType) === '德育点评卡类'
+      && (!agent || authIds.has(item.id)))
+    .sort((a, b) => {
+      const ca = Product.normalizeMoralCategory ? Product.normalizeMoralCategory(a.category) : a.category;
+      const cb = Product.normalizeMoralCategory ? Product.normalizeMoralCategory(b.category) : b.category;
+      const oa = ca === '二维码点评卡' ? 0 : (ca === 'RFID点评卡' ? 1 : 2);
+      const ob = cb === '二维码点评卡' ? 0 : (cb === 'RFID点评卡' ? 1 : 2);
+      return (oa - ob) || String(a.modelCode || '').localeCompare(String(b.modelCode || ''));
+    });
 }
 export function priceRange(product, agent) {
-  return agent ? { min: channelPrice(product.supplyPrice, productCoefficient(agent, product.id, S.levels)),
-    max: Number(product.maxPrice) } : { min: 0, max: Infinity };
+  if (!agent) return { min: 0, max: Infinity };
+  if (product && Product.inferProductType(product.category, product.productType) === '德育点评卡类') {
+    const hubProf = window.ZXHMoralCrossHub?.resolveAgentProfile?.(agent.id) || null;
+    const rawCoeff = hubProf && Number.isFinite(Number(hubProf.moralCardCoefficient)) && Number(hubProf.moralCardCoefficient) >= 0.10 && Number(hubProf.moralCardCoefficient) <= 9.99
+      ? Number(hubProf.moralCardCoefficient)
+      : (hubProf && Number.isFinite(Number(hubProf.moralCardDiscountPct)) && Number(hubProf.moralCardDiscountPct) > 0
+          ? Number((Number(hubProf.moralCardDiscountPct) / 100).toFixed(2))
+          : productCoefficient(agent, product.id, S.levels));
+    const coeff = Math.min(9.99, Math.max(0.10, Number(Number(rawCoeff || 1).toFixed(2))));
+    const max = Number(product.maxPrice);
+    const rawMin = channelPrice(product.supplyPrice, coeff);
+    const min = Number.isFinite(rawMin) ? Math.max(0.01, Number.isFinite(max) && max > 0 ? Math.min(max, rawMin) : rawMin) : rawMin;
+    return { min, max };
+  }
+  return { min: channelPrice(product.supplyPrice, productCoefficient(agent, product.id, S.levels)),
+    max: Number(product.maxPrice) };
 }
 export function customerAvailable(customer) {
   return !!customer && !customer.deleted && (customer.type === '学校客户' && !!customer.agentId || customer.status !== 'DISABLED');

@@ -124,6 +124,17 @@ body .dlg .frm.mc-pkg-form > .fr > .ctl,
 .mc-pkg-table-wrap .tw th.op {
   background: var(--th, #f2f5fa);
 }
+.mc-pkg-table-wrap .tw th:nth-child(4),
+.mc-pkg-table-wrap .tw td:nth-child(4),
+.mc-pkg-dialog .package-original-body .tw th:nth-child(3),
+.mc-pkg-dialog[data-mc-owner="SCHOOL"] .package-original-body .tw td:nth-child(3) {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.mc-pkg-dialog .package-original-body .tw td:nth-child(3) > span {
+  display: block;
+  text-align: right;
+}
 .mc-pkg-page button.lk,
 .mc-pkg-page a.lk,
 .mc-pkg-dialog button.lk,

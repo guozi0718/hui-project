@@ -187,7 +187,9 @@ body .ch-agent-more-menu button{display:block;width:100%;border:0;background:#ff
 body .ch-agent-more-menu button:hover,body .ch-agent-more-menu button:focus-visible{background:#f1f7ff;outline:0}
 body .ch-agent-more-menu button.danger{color:var(--danger)}
 body .channel-page [data-channel-page] .tw{max-width:100%}
-body .channel-page[data-channel-page=productModel] .ch-table td:nth-child(6),body .channel-page[data-channel-page=productModel] .ch-table td:nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
+body .channel-page[data-channel-page=productModel] .ch-table th:nth-child(6),body .channel-page[data-channel-page=productModel] .ch-table td:nth-child(6),body .channel-page[data-channel-page=productModel] .ch-table th:nth-child(7),body .channel-page[data-channel-page=productModel] .ch-table td:nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
+body .ch-price-ref-table .ch-table th:nth-child(5),body .ch-price-ref-table .ch-table td:nth-child(5),body .ch-price-ref-table .ch-table th:nth-child(6),body .ch-price-ref-table .ch-table td:nth-child(6),body .ch-price-ref-table.ch-price-ref-7 .ch-table th:nth-child(7),body .ch-price-ref-table.ch-price-ref-7 .ch-table td:nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
+body .ch-level-price-conflicts .tw th:nth-child(3),body .ch-level-price-conflicts .tw td:nth-child(3),body .ch-level-price-conflicts .tw th:nth-child(4),body .ch-level-price-conflicts .tw td:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
 body .channel-page .ch-product-image,body .channel-page .ch-placeholder{height:48px;width:48px;vertical-align:middle;font-size:10px}
 body .channel-page .ch-pager{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:20px}
 body .mask:has(.ch-dialog,.package-original-dialog){padding:24px 0;align-items:center;overflow:hidden}

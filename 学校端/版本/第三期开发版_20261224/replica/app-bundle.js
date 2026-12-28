@@ -80721,7 +80721,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const pc = delPrecheck.value || {};
           if (pc.status === "BLOCK_PENDING") {
             delModalVisible.value = false;
-            router.push({ path: "/moralCardGenerate" });
+            router.push({ path: "/moralCardManage", query: { tab: "orders" } });
             return;
           }
           if (!pc.canDelete || delPermLocked.value) {
@@ -80761,14 +80761,13 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const pc = Xe5(delPrecheck) || {};
           const isBlockedPending = pc.status === "BLOCK_PENDING";
           const isBlockedTransit = pc.status === "BLOCK_IN_TRANSIT";
-          const hasGenMenuPerm = !(window.__OFFLINE_DATA__ && window.__OFFLINE_DATA__.asyncMenu && window.__OFFLINE_DATA__.asyncMenu.MoralCardGenerate === false);
+          const hasGenMenuPerm = !(window.__OFFLINE_DATA__ && window.__OFFLINE_DATA__.asyncMenu && window.__OFFLINE_DATA__.asyncMenu.MoralCardManage === false);
           return nt4(), so2(Re, null, [Je6("div", dt16, [B(ie26, { class: "!mt-16px !mb-16px", align: "center" }, { default: Me6(() => {
             var E21;
             return [Je6("div", null, "共选择 " + va3((E21 = Xe5(h11)) == null ? void 0 : E21.length) + " 条", 1), B(W24, { auth: "CommentManagement-BatchUpdate", size: "small", onClick: A20 }, { default: Me6(() => [vo2(" 批量修改 ")]), _: 1 }), B(W24, { size: "small", auth: "CommentManagement-BatchDelete", onClick: b19 }, { default: Me6(() => [vo2(" 批量删除 ")]), _: 1 }), B(W24, { size: "small", auth: "CommentManagement-Sorter", onClick: R24 }, { default: Me6(() => [vo2(" 调整顺序 ")]), _: 1 })];
           }), _: 1 }), B(K31, { stripe: false, rowKey: "id", data: Xe5(k18).length ? Xe5(k18) : [], columns: X30, loading: Xe5(w17), bordered: true, resizable: true, "max-height": n9.dynamicHeight - 120, "lazy-load": "", "selected-row-keys": Xe5(h11), onSelectChange: r10, "select-on-row-click": false }, {
             itemName: Me6(({ row: E21 }) => [
-              Je6("span", null, va3(E21.itemName), 1),
-              E21.isGeneral ? B(TagComp, { theme: "primary", variant: "light-outline", size: "small", style: { marginLeft: "6px" } }, { default: Me6(() => [vo2("通用")]), _: 1 }) : aa4("", true)
+              Je6("span", null, va3(E21.itemName), 1)
             ]),
             commentType: Me6(({ row: E21 }) => [
               B(TagComp, { theme: E21.commentType === "PRAISE" ? "success" : "warning", variant: "light", size: "small" }, { default: Me6(() => [vo2(E21.commentType === "PRAISE" ? "表扬" : "待改进")]), _: 1 })
@@ -80786,7 +80785,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             confirmBtn: isBlockedTransit
               ? null
               : isBlockedPending
-                ? (hasGenMenuPerm ? { content: "前往生卡记录", theme: "primary", disabled: Xe5(delPermLocked) } : null)
+                ? (hasGenMenuPerm ? { content: "前往制卡订单", theme: "primary", disabled: Xe5(delPermLocked) } : null)
                 : { content: "确认删除", theme: "danger", disabled: Xe5(delPermLocked) },
             cancelBtn: isBlockedPending || isBlockedTransit ? "关闭" : "取消",
             onOnConfirm: confirmPrecheckedDelete
@@ -80801,9 +80800,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   Xe5(delConcurrentTip) ? Je6("div", { style: { padding: "8px 10px", marginBottom: "10px", background: "#FFF3E8", border: "1px solid #FFD5B2", borderRadius: "4px", fontSize: "12.5px", color: "#D35A00", fontWeight: "600" } }, va3(Xe5(delConcurrentTip)), 1) : aa4("", true),
                   blockedPending
                     ? Je6("div", null, [
-                        Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "当前关联 " + va3(livePc.dkCount || 0) + " 条未取消的生卡订单尚未生产，暂无法删除该点评项。", 1),
+                        Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "当前关联 " + va3(livePc.dkCount || 0) + " 条未取消的制卡订单尚未生产，暂无法删除该点评项。", 1),
                         Je6("div", { style: { fontSize: "13px", color: "#111827", marginBottom: "6px" } }, "涉及订单编号：" + va3(dkText), 1),
-                        Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "如需删除，请先前往「生卡记录」取消对应订单。")
+                        Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "如需删除，请先前往「卡片类型 - 制卡订单」取消对应订单。")
                       ])
                     : blockedTransit
                       ? Je6("div", null, [
@@ -80812,11 +80811,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         ])
                       : livePc.hasRelated
                         ? Je6("div", null, [
-                            Je6("div", { style: { fontWeight: "600", color: "#111827", marginBottom: "6px" } }, "确认删除所选点评项吗？删除后不可恢复，同时关联该点评项的点评卡也会无法正常使用（如登记积分、兑换商品）。"),
+                            Je6("div", { style: { fontWeight: "600", color: "#111827", marginBottom: "6px" } }, "确认删除所选点评项吗？删除后不可恢复。"),
                             Je6("div", { style: { color: "#D35A00", fontWeight: "600", marginBottom: "6px" } }, "当前点评项关联 " + va3(livePc.templateCount || 0) + " 种点评卡，共有 " + va3(livePc.cardTotalCount || 0) + " 张实体卡，其中 " + va3(livePc.cardUnusedCount || 0) + " 张待使用。", 1),
-                            Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "历史评价记录及学生已获得积分不受影响。")
+                            Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "删除后关联的点评卡仍可正常登记积分（点评项目将显示为 --），历史评价记录及学生已获得积分不受影响。")
                           ])
-                        : Je6("div", null, "确认删除所选点评项吗？删除后不可恢复，同时关联该点评项的点评卡也会无法正常使用（如登记积分、兑换商品）。")
+                        : Je6("div", null, "确认删除所选点评项吗？删除后不可恢复。")
                 ])
               ];
             }),
@@ -80908,7 +80907,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const pc = dimDelPrecheck.value || {};
           if (pc.status === "BLOCK_PENDING") {
             Q31.value = false;
-            dimRouter.push({ path: "/moralCardGenerate" });
+            dimRouter.push({ path: "/moralCardManage", query: { tab: "orders" } });
             return;
           }
           if (!pc.canDelete || dimDelPermLocked.value) {
@@ -80963,7 +80962,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               var Ve25, ze23;
               return [Je6("div", kt15, [Je6("div", { class: "flex-1 w-full", onClick: (Rt16) => I21(B24, ne17, f14, Z26) }, [Je6("div", Vt12, [Je6("div", Ut14, va3(B24 == null ? void 0 : B24.dimensionName) + "\uFF08" + va3(("format" in e10 ? e10.format : Xe5(d13))(B24.totalCount)) + "\uFF09 ", 1), B24.systemDefault === "1" ? (nt4(), It(tn9, { key: 0, theme: "primary", size: "small" }, { default: Me6(() => [...i13[18] || (i13[18] = [vo2("\u7CFB\u7EDF\u81EA\u589E", -1)])]), _: 1 })) : aa4("", true)]), B(ge17, { align: "center", class: "mt-8px", size: "6px" }, { default: Me6(() => [Je6("div", null, [i13[19] || (i13[19] = Je6("span", null, "\u8868\u626C ", -1)), Je6("span", null, va3(("format" in e10 ? e10.format : Xe5(d13))(B24 == null ? void 0 : B24.praiseCount) || 0), 1)]), i13[21] || (i13[21] = Je6("span", null, "|", -1)), Je6("div", null, [i13[20] || (i13[20] = Je6("span", null, "\u5F85\u6539\u8FDB ", -1)), Je6("span", null, va3(("format" in e10 ? e10.format : Xe5(d13))(B24 == null ? void 0 : B24.improveCount) || 0), 1)])]), _: 2 }, 1024)], 8, $t13), ((Ve25 = f14 == null ? void 0 : f14.children) == null ? void 0 : Ve25.length) > 1 ? (nt4(), It($e30, { key: 0, class: "!w-20px flex-shrink-0 ml-8px", options: [...B24.systemDefault === "1" ? [] : [{ content: "\u4FEE\u6539\u540D\u79F0", flagType: "edit", subItem: B24, index: Z26, subIndex: ne17 }, { content: "\u5220\u9664\u6307\u6807", flagType: "delete", subItem: B24, index: Z26, subIndex: ne17 }], ...ne17 > 0 ? [{ content: "\u4E0A\u79FB", flagType: "up", subItem: B24, index: Z26, subIndex: ne17 }] : [], ...ne17 < ((ze23 = f14 == null ? void 0 : f14.children) == null ? void 0 : ze23.length) - 1 ? [{ content: "\u4E0B\u79FB", flagType: "down", subItem: B24, index: Z26, subIndex: ne17 }] : []], trigger: "click", onClick: z25 }, { default: Me6(() => [B(me15, { auth: "CommentManagement-Operate", shape: "square", variant: "text" }, { icon: Me6(() => [B(Le21, { name: "ellipsis", size: "16" })]), _: 1 })]), _: 1 }, 8, ["options"])) : aa4("", true)])];
             }), _: 2 }, 1032, ["class"]))), 128))])) : aa4("", true)]))], 64))), 128)) : (nt4(), so2(Re, { key: 1 }, [Xe5(g15) ? (nt4(), It(ge17, { key: 0, direction: "vertical", align: "center", class: "mt-40px flex" }, { default: Me6(() => [B(on9)]), _: 1 })) : aa4("", true)], 64))], 4)];
-          }), _: 1 }, 8, ["style"]), B(fe16, { style: co2({ height: T16.value + "px", width: "calc(100% - 328px)" }), class: "flex-shrink-0" }, { default: Me6(() => [B(ln8, { modelValue: Xe5(_21).condition.commentType, "onUpdate:modelValue": i13[2] || (i13[2] = (ce19) => Xe5(_21).condition.commentType = ce19), onChange: V27, lazy: true, destroyOnHide: true, style: { "margin-top": "-16px" } }, { default: Me6(() => [B(Me28, { value: "PRAISE", label: "\u8868\u626C" }, { default: Me6(() => [B(He21, { ref_key: "commentListRef", ref: w17, commentType: "PRAISE", formData: Xe5(_21), dynamicHeight: T16.value, onRefreshTree: ee20 }, null, 8, ["formData", "dynamicHeight"])]), _: 1 }), B(Me28, { value: "IMPROVE", label: "\u5F85\u6539\u8FDB" }, { default: Me6(() => [B(He21, { ref_key: "commentListRef", ref: w17, commentType: "IMPROVE", formData: Xe5(_21), dynamicHeight: T16.value, onRefreshTree: ee20 }, null, 8, ["formData", "dynamicHeight"])]), _: 1 })]), _: 1 }, 8, ["modelValue"])]), _: 1 }, 8, ["style"])])]), _: 1 }, 512), B(an10, { ref_key: "importRef", ref: H22, headerTitle: "\u5BFC\u5165\u70B9\u8BC4\u9879", templetType: false, templetText: "\u70B9\u8BC4\u9879\u6A21\u677F", importUrl: "/scMoralEvalDimension/commentItem/importItem", templetErrorUrl: "/scMoralEvalDimension/commentItem/importExcelError", errorType: false, templetUrl: "/scMoralEvalDimension/commentItem/downloadTemplate", onUpdate: s11 }, null, 512), B(rn8, { key: "del-dim-dlg-" + ((Xe5(dimDelPrecheck) && Xe5(dimDelPrecheck).status) || "init") + "-" + ((Xe5(dimDelPrecheck) && Xe5(dimDelPrecheck).dkCount) || 0), width: "520px", visible: Xe5(Q31), "onUpdate:visible": i13[3] || (i13[3] = (ce19) => Fe3(Q31) ? Q31.value = ce19 : null), header: ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" || (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT") ? "无法删除指标维度" : "确认删除指标维度", confirmBtn: (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT" ? null : ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" ? { content: "前往生卡记录", theme: "primary", disabled: Xe5(dimDelPermLocked) } : { content: "确认删除", theme: "danger", disabled: Xe5(dimDelPermLocked) }), cancelBtn: ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" || (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT") ? "关闭" : "取消", onOnConfirm: G26 }, { default: Me6(() => { const dpc = Xe5(dimDelPrecheck) || {}; const ddk = (dpc.dkNos && dpc.dkNos.length) ? dpc.dkNos.join("、") : "--"; return [Je6("div", { style: { padding: "8px 4px", fontSize: "14px", color: "#374151", lineHeight: "1.75" } }, [Xe5(dimDelTip) ? Je6("div", { style: { padding: "8px 10px", marginBottom: "10px", background: "#FFF3E8", border: "1px solid #FFD5B2", borderRadius: "4px", fontSize: "12.5px", color: "#D35A00", fontWeight: "600" } }, va3(Xe5(dimDelTip)), 1) : aa4("", true), dpc.status === "BLOCK_PENDING" ? Je6("div", null, [Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "该指标维度关联 " + va3(dpc.dkCount || 0) + " 条未取消的生卡订单尚未生产，暂无法删除。", 1), Je6("div", { style: { fontSize: "13px", color: "#111827", marginBottom: "6px" } }, "涉及订单编号：" + va3(ddk), 1), Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "如需删除，请先前往「生卡记录」取消对应订单。")]) : dpc.status === "BLOCK_IN_TRANSIT" ? Je6("div", null, [Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "关联订单正在制作或配送中（共 " + va3(dpc.dkCount || 0) + " 条未取消订单），暂无法删除。", 1), Je6("div", { style: { fontSize: "13px", color: "#111827" } }, "涉及订单编号：" + va3(ddk), 1)]) : dpc.hasRelated ? Je6("div", null, [Je6("div", { style: { fontWeight: "600", color: "#111827", marginBottom: "6px" } }, "确认删除该指标维度吗？"), Je6("div", { style: { color: "#D35A00", fontWeight: "600", marginBottom: "6px" } }, "该指标维度关联 " + va3(dpc.templateCount || 0) + " 种点评卡，共有 " + va3(dpc.cardTotalCount || 0) + " 张实体卡，其中 " + va3(dpc.cardUnusedCount || 0) + " 张待使用。", 1), Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "删除后不可恢复，关联点评卡将无法继续登记积分，历史评价记录及学生已获得积分不受影响。")]) : Je6("div", null, "确认删除该指标维度吗？删除后不可恢复。")])] }), _: 2 }, 1032, ["visible", "header", "confirmBtn", "cancelBtn"]), B(Qe22, { ref_key: "commentUpdateRef", ref: $20, onChange: s11 }, null, 512), B(Zn7, { ref_key: "updateLevelOneRef", ref: n9, onChange: s11 }, null, 512), B(Qn7, { ref_key: "updateLevelTwoRef", ref: k18, onChange: s11 }, null, 512)], 64);
+          }), _: 1 }, 8, ["style"]), B(fe16, { style: co2({ height: T16.value + "px", width: "calc(100% - 328px)" }), class: "flex-shrink-0" }, { default: Me6(() => [B(ln8, { modelValue: Xe5(_21).condition.commentType, "onUpdate:modelValue": i13[2] || (i13[2] = (ce19) => Xe5(_21).condition.commentType = ce19), onChange: V27, lazy: true, destroyOnHide: true, style: { "margin-top": "-16px" } }, { default: Me6(() => [B(Me28, { value: "PRAISE", label: "\u8868\u626C" }, { default: Me6(() => [B(He21, { ref_key: "commentListRef", ref: w17, commentType: "PRAISE", formData: Xe5(_21), dynamicHeight: T16.value, onRefreshTree: ee20 }, null, 8, ["formData", "dynamicHeight"])]), _: 1 }), B(Me28, { value: "IMPROVE", label: "\u5F85\u6539\u8FDB" }, { default: Me6(() => [B(He21, { ref_key: "commentListRef", ref: w17, commentType: "IMPROVE", formData: Xe5(_21), dynamicHeight: T16.value, onRefreshTree: ee20 }, null, 8, ["formData", "dynamicHeight"])]), _: 1 })]), _: 1 }, 8, ["modelValue"])]), _: 1 }, 8, ["style"])])]), _: 1 }, 512), B(an10, { ref_key: "importRef", ref: H22, headerTitle: "\u5BFC\u5165\u70B9\u8BC4\u9879", templetType: false, templetText: "\u70B9\u8BC4\u9879\u6A21\u677F", importUrl: "/scMoralEvalDimension/commentItem/importItem", templetErrorUrl: "/scMoralEvalDimension/commentItem/importExcelError", errorType: false, templetUrl: "/scMoralEvalDimension/commentItem/downloadTemplate", onUpdate: s11 }, null, 512), B(rn8, { key: "del-dim-dlg-" + ((Xe5(dimDelPrecheck) && Xe5(dimDelPrecheck).status) || "init") + "-" + ((Xe5(dimDelPrecheck) && Xe5(dimDelPrecheck).dkCount) || 0), width: "520px", visible: Xe5(Q31), "onUpdate:visible": i13[3] || (i13[3] = (ce19) => Fe3(Q31) ? Q31.value = ce19 : null), header: ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" || (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT") ? "无法删除指标维度" : "确认删除指标维度", confirmBtn: (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT" ? null : ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" ? { content: "前往制卡订单", theme: "primary", disabled: Xe5(dimDelPermLocked) } : { content: "确认删除", theme: "danger", disabled: Xe5(dimDelPermLocked) }), cancelBtn: ((Xe5(dimDelPrecheck) || {}).status === "BLOCK_PENDING" || (Xe5(dimDelPrecheck) || {}).status === "BLOCK_IN_TRANSIT") ? "关闭" : "取消", onOnConfirm: G26 }, { default: Me6(() => { const dpc = Xe5(dimDelPrecheck) || {}; const ddk = (dpc.dkNos && dpc.dkNos.length) ? dpc.dkNos.join("、") : "--"; return [Je6("div", { style: { padding: "8px 4px", fontSize: "14px", color: "#374151", lineHeight: "1.75" } }, [Xe5(dimDelTip) ? Je6("div", { style: { padding: "8px 10px", marginBottom: "10px", background: "#FFF3E8", border: "1px solid #FFD5B2", borderRadius: "4px", fontSize: "12.5px", color: "#D35A00", fontWeight: "600" } }, va3(Xe5(dimDelTip)), 1) : aa4("", true), dpc.status === "BLOCK_PENDING" ? Je6("div", null, [Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "该指标维度关联 " + va3(dpc.dkCount || 0) + " 条未取消的制卡订单尚未生产，暂无法删除。", 1), Je6("div", { style: { fontSize: "13px", color: "#111827", marginBottom: "6px" } }, "涉及订单编号：" + va3(ddk), 1), Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "如需删除，请先前往「卡片类型 - 制卡订单」取消对应订单。")]) : dpc.status === "BLOCK_IN_TRANSIT" ? Je6("div", null, [Je6("div", { style: { color: "#D54941", fontWeight: "600", marginBottom: "6px" } }, "关联订单正在制作或配送中（共 " + va3(dpc.dkCount || 0) + " 条未取消订单），暂无法删除。", 1), Je6("div", { style: { fontSize: "13px", color: "#111827" } }, "涉及订单编号：" + va3(ddk), 1)]) : dpc.hasRelated ? Je6("div", null, [Je6("div", { style: { fontWeight: "600", color: "#111827", marginBottom: "6px" } }, "确认删除所选指标维度吗？删除后不可恢复，同时关联该维度的点评卡也会无法正常使用（如登记积分、兑换商品）。"), Je6("div", { style: { color: "#D35A00", fontWeight: "600", marginBottom: "6px" } }, "该指标维度关联 " + va3(dpc.templateCount || 0) + " 种点评卡，共有 " + va3(dpc.cardTotalCount || 0) + " 张实体卡，其中 " + va3(dpc.cardUnusedCount || 0) + " 张待使用。", 1), Je6("div", { style: { fontSize: "13px", color: "#4B5563" } }, "历史评价记录及学生已获得积分不受影响。")]) : Je6("div", null, "确认删除所选指标维度吗？删除后不可恢复，同时关联该维度的点评卡也会无法正常使用（如登记积分、兑换商品）。")])] }), _: 2 }, 1032, ["visible", "header", "confirmBtn", "cancelBtn"]), B(Qe22, { ref_key: "commentUpdateRef", ref: $20, onChange: s11 }, null, 512), B(Zn7, { ref_key: "updateLevelOneRef", ref: n9, onChange: s11 }, null, 512), B(Qn7, { ref_key: "updateLevelTwoRef", ref: k18, onChange: s11 }, null, 512)], 64);
         };
       } };
       Oo4 = rf2(wt12, [["__scopeId", "data-v-8b09ed14"]]);
@@ -81050,17 +81049,52 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
       Qe23 = { key: 0, class: "liveBox" };
       We22 = { key: 1, class: "greyColor" };
       et25 = { __name: "commentRecordReview", emits: ["change"], setup(g15, { expose: u14 }) {
+        const normEvalMethod = (val, hasCard) => {
+          const s = String(val || "").trim().toUpperCase();
+          if (s === "CARD_CABINET" || val === "点评卡积分柜充值") return "CARD_CABINET";
+          if (s === "CARD_PHONE" || s === "CARD_SCAN" || hasCard) return "CARD_PHONE";
+          return "TEACHER";
+        };
+        const evalMethodLabel = (code) => {
+          if (code === "CARD_CABINET") return "点评卡积分柜充值";
+          if (code === "CARD_PHONE") return "点评卡手机充值";
+          return "教师点评";
+        };
+        const copyNoText = (txt) => {
+          const str = String(txt || "").trim();
+          if (!str) return;
+          const done = () => $message.success("已复制");
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(str).then(done).catch(() => {
+              const ta = document.createElement("textarea");
+              ta.value = str;
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand("copy"); } catch (e) {}
+              ta.remove();
+              done();
+            });
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = str;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); } catch (e) {}
+            ta.remove();
+            done();
+          }
+        };
         const r10 = on2({
           id: "", domain: "", studentName: "", gradeName: "", className: "", firstDimensionName: "", secondDimensionName: "",
           itemName: "", starDelta: "", commentType: "PRAISE", issuerTeacherName: "", teacherName: "",
           registrantName: "", registrantRoleName: "", evalMethod: "", evalMethodName: "", cardNo: "", createTime: "",
-          isGraceArchive: false, archiveNote: "", teacherComment: "", teacherCommentUrl: []
-        }), t7 = te(false), _21 = (p11) => h9(this, null, function* () {
+          teacherComment: "", teacherCommentUrl: []
+        }), t7 = te(false), previewImgUrl = te(""), previewVisible = te(false), _21 = (p11) => h9(this, null, function* () {
           Object.assign(r10, {
             id: "", domain: "", studentName: "", gradeName: "", className: "", firstDimensionName: "", secondDimensionName: "",
             itemName: "", starDelta: "", commentType: "PRAISE", issuerTeacherName: "", teacherName: "",
             registrantName: "", registrantRoleName: "", evalMethod: "", evalMethodName: "", cardNo: "", createTime: "",
-            isGraceArchive: false, archiveNote: "", teacherComment: "", teacherCommentUrl: []
+            teacherComment: "", teacherCommentUrl: []
           }, p11 || {});
           if (p11 != null && p11.id) yield f14(p11.id);
           t7.value = true;
@@ -81071,63 +81105,134 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           k18 == "00000" ? Object.assign(r10, $20) : $message.error(C22);
         });
         return u14({ open: _21 }), () => {
-          const D20 = E9, h = ft3;
-          const isCardRecord = r10.evalMethod === "CARD_SCAN" || Boolean(r10.cardNo);
-          if (!isCardRecord) {
-            const imgs = Array.isArray(r10.teacherCommentUrl) ? r10.teacherCommentUrl : [];
-            return h(D20, { width: "680px", header: "查看图文点评", visible: t7.value, cancelBtn: "关闭", confirmBtn: null, onOnCancel: c14, "onUpdate:visible": (v) => { t7.value = v; } }, {
+          const D20 = E9, h = ft3, TagComp = et4;
+          const mCode = normEvalMethod(r10.evalMethod, Boolean(r10.cardNo));
+          const isCardRecharge = mCode === "CARD_PHONE" || mCode === "CARD_CABINET";
+          const rawItem = String(r10.itemName || "").trim();
+          const cleanItem = (!rawItem || rawItem === "通用" || /通用表扬/.test(rawItem)) ? "--" : rawItem;
+          const realTeacher = (r10.issuerTeacherName && r10.issuerTeacherName !== "--") ? r10.issuerTeacherName : (r10.teacherName || "--");
+          const imgs = (Array.isArray(r10.teacherCommentUrl) ? r10.teacherCommentUrl : []).map((it) => {
+            if (!it) return "";
+            const u = typeof it === "string" ? it : (it.url || "");
+            if (!u) return "";
+            if (u.indexOf("data:") === 0 || u.indexOf("http") === 0 || u.indexOf("blob:") === 0) return u;
+            return (r10.domain || "") + u;
+          }).filter(Boolean);
+          const isImprove = r10.commentType === "IMPROVE";
+
+          return h(Re, null, [
+            h(D20, {
+              width: "640px",
+              header: "查看图文点评",
+              visible: t7.value,
+              cancelBtn: "关闭",
+              confirmBtn: null,
+              onOnCancel: c14,
+              "onUpdate:visible": (v) => { t7.value = v; }
+            }, {
               default: () => [
-                h(fr5, { "label-width": "90px", colon: true, class: "pt-10px pb-10px", data: r10, "label-align": "right" }, {
+                h(fr5, { "label-width": "108px", colon: true, class: "pt-6px pb-6px", data: r10, "label-align": "right" }, {
                   default: () => [
-                    h(dr4, { label: "老师评语" }, {
+                    h(dr4, { label: "学生", class: "!mb-10px" }, {
+                      default: () => [h("span", { style: { color: "#1D2129", fontWeight: "500" } }, r10.studentName || "--")]
+                    }),
+                    h(dr4, { label: "年级 / 班级", class: "!mb-10px" }, {
+                      default: () => [h("span", { style: { color: "#1D2129" } }, (r10.gradeName || "--") + " / " + (r10.className || "--"))]
+                    }),
+                    h(dr4, { label: "指标维度", class: "!mb-10px" }, {
+                      default: () => [h("span", { style: { color: "#1D2129" } }, (r10.firstDimensionName || "--") + "-" + (r10.secondDimensionName || "--"))]
+                    }),
+                    h(dr4, { label: "点评项", class: "!mb-10px" }, {
+                      default: () => [h("span", { style: { color: "#1D2129" } }, cleanItem)]
+                    }),
+                    h(dr4, { label: "奖励分值", class: "!mb-10px" }, {
                       default: () => [
-                        r10.teacherComment
-                          ? h("span", null, r10.teacherComment)
+                        h("span", { style: { fontWeight: "600", color: isImprove ? "#D54941" : "#009848" } },
+                          (isImprove ? "-" : "+") + (r10.starDelta || "0"))
+                      ]
+                    }),
+                    h(dr4, { label: "评价来源", class: "!mb-10px" }, {
+                      default: () => [
+                        h(TagComp, {
+                          theme: mCode === "CARD_CABINET" ? "warning" : (mCode === "CARD_PHONE" ? "primary" : "success"),
+                          variant: "light",
+                          size: "small"
+                        }, { default: () => evalMethodLabel(mCode) })
+                      ]
+                    }),
+                    isCardRecharge
+                      ? h(dr4, { label: "关联卡号", class: "!mb-10px" }, {
+                          default: () => [
+                            h("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } }, [
+                              h("span", { style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontWeight: "600", color: "#1D2129" } }, r10.cardNo || "--"),
+                              r10.cardNo
+                                ? h("a", {
+                                    style: { fontSize: "12px", color: "#0052D9", cursor: "pointer", whiteSpace: "nowrap" },
+                                    onClick: () => copyNoText(r10.cardNo)
+                                  }, "复制")
+                                : null
+                            ])
+                          ]
+                        })
+                      : null,
+                    h(dr4, { label: "点评老师", class: "!mb-10px" }, {
+                      default: () => [h("span", { style: { color: "#1D2129" } }, realTeacher)]
+                    }),
+                    isCardRecharge
+                      ? h(dr4, { label: "登记人 / 身份", class: "!mb-10px" }, {
+                          default: () => [
+                            h("span", { style: { color: "#1D2129" } },
+                              (r10.registrantName || realTeacher || "--") + " / " + (r10.registrantRoleName || "教师"))
+                          ]
+                        })
+                      : null,
+                    h(dr4, { label: "点评时间", class: "!mb-10px" }, {
+                      default: () => [h("span", { style: { color: "#1D2129" } }, r10.createTime || "--")]
+                    }),
+                    h(dr4, { label: "老师评语", class: "!mb-10px" }, {
+                      default: () => [
+                        r10.teacherComment && String(r10.teacherComment).trim()
+                          ? h("span", { style: { color: "#1D2129", lineHeight: "1.6", whiteSpace: "pre-wrap", wordBreak: "break-word" } }, String(r10.teacherComment))
                           : h("span", { class: "greyColor" }, "无评语")
                       ]
                     }),
-                    h(dr4, { label: "图片" }, {
+                    h(dr4, { label: "点评图片", class: "!mb-4px" }, {
                       default: () => [
                         imgs.length
-                          ? h("div", { class: "liveBox" }, [
-                              h(Ct16, {
-                                domain: r10.domain || "",
-                                fileUrls: imgs,
-                                triggerText: "上传照片",
-                                accept: ["png", "jpg", "jpeg", "mp4"],
-                                api: "/lab/file/upload",
-                                disabled: true
-                              })
-                            ])
-                          : h("span", { class: "greyColor" }, "未上传图片")
+                          ? h("div", { style: { display: "flex", flexWrap: "wrap", gap: "10px", paddingTop: "2px" } },
+                              imgs.map((src, iIdx) => h("img", {
+                                key: iIdx,
+                                src,
+                                alt: "点评图片",
+                                title: "点击放大查看",
+                                style: { width: "88px", height: "88px", objectFit: "cover", borderRadius: "6px", border: "1px solid #E5E7EB", cursor: "zoom-in" },
+                                onClick: () => { previewImgUrl.value = src; previewVisible.value = true; }
+                              }))
+                            )
+                          : h("span", { class: "greyColor" }, "--")
                       ]
                     })
                   ]
                 })
               ]
-            });
-          }
-          const rowPairs = [
-            ["学生", (r10.studentName || "--") + (r10.isGraceArchive ? "（毕业/离校30天补登归档）" : "")],
-            ["年级 / 班级", (r10.gradeName || "--") + " / " + (r10.className || "--")],
-            ["指标维度", (r10.firstDimensionName || "--") + " - " + (r10.secondDimensionName || "--")],
-            ["点评项", r10.itemName || "--"],
-            ["奖励分值", (r10.commentType === "IMPROVE" ? "-" : "+") + (r10.starDelta || "0")],
-            ["评价来源", "德育点评卡" + (r10.cardNo ? ("（卡号 " + r10.cardNo + "）") : "")],
-            ["发卡老师", r10.issuerTeacherName || r10.teacherName || "--"],
-            ["登记人 / 身份", (r10.registrantName || r10.teacherName || "--") + "（" + (r10.registrantRoleName || "教师") + "）"],
-            ["点评时间", r10.createTime || "--"]
-          ];
-          return h(D20, { width: "600px", header: "评价记录详情", visible: t7.value, cancelBtn: "关闭", confirmBtn: null, onOnCancel: c14, "onUpdate:visible": (v) => { t7.value = v; } }, {
-            default: () => [
-              h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", overflow: "hidden", fontSize: "13px" } },
-                rowPairs.map(([k, v], idx) => h("div", { key: k, style: { display: "flex", borderTop: idx === 0 ? "none" : "1px solid #F3F4F6", background: idx % 2 === 0 ? "#FFFFFF" : "#FAFAFA" } }, [
-                  h("div", { style: { width: "136px", flexShrink: "0", padding: "7px 12px", color: "#6B7280", borderRight: "1px solid #F3F4F6" } }, k),
-                  h("div", { style: { flex: "1", padding: "7px 12px", color: "#111827", wordBreak: "break-all" } }, v)
-                ]))
-              )
-            ]
-          });
+            }),
+            h(D20, {
+              width: "560px",
+              header: "点评图片预览",
+              visible: previewVisible.value,
+              "onUpdate:visible": (v) => { previewVisible.value = v; },
+              confirmBtn: null,
+              cancelBtn: "关闭"
+            }, {
+              default: () => [
+                h("div", { style: { textAlign: "center", padding: "8px 0" } }, [
+                  previewImgUrl.value
+                    ? h("img", { src: previewImgUrl.value, alt: "点评图片预览", style: { maxWidth: "100%", maxHeight: "420px", borderRadius: "8px", border: "1px solid #E5E7EB" } })
+                    : null
+                ])
+              ]
+            })
+          ]);
         };
       } };
       tt22 = rf2(et25, [["__scopeId", "data-v-5c377502"]]);
@@ -81160,7 +81265,12 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         const t7 = te(new w17());
         const v15 = Dy2();
         tl4();
-        const isCardRow = (row) => Boolean(row && (row.evalMethod === "CARD_SCAN" || row.cardNo));
+        const normRowEvalMethod = (row) => {
+          const s = String((row && row.evalMethod) || "").trim().toUpperCase();
+          if (s === "CARD_CABINET") return "CARD_CABINET";
+          if (s === "CARD_PHONE" || s === "CARD_SCAN" || (row && row.cardNo)) return "CARD_PHONE";
+          return "TEACHER";
+        };
         const c14 = te({ url: "/comment/record/gradeOptions", method: "get", params: {} }), f14 = te({ url: "/comment/record/classOptions", method: "get", gradeIdKey: "gradeId", params: {} }), p11 = M(() => [t7.value.condition.startDate, t7.value.condition.endDate]), R24 = te(0), C22 = te(false), $20 = (val) => {
           const arr = Array.isArray(val) ? val : [];
           t7.value.condition.startDate = arr[0] || "";
@@ -81183,8 +81293,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           }
           t7.value.current = 1, s11.paginationConfig.current = 1, r10.value = [], C22.value && (C22.value = false, R24.value += 1), D20();
         }, oe23 = (keys) => {
-          const cardIdSet = new Set(((s11.tableData || []).filter(isCardRow)).map((x) => x.id));
-          r10.value = (keys || []).filter((k) => !cardIdSet.has(k));
+          const lockedSet = new Set(((s11.tableData || []).filter((x) => x && x.archivedLocked)).map((x) => x.id));
+          r10.value = (keys || []).filter((k) => !lockedSet.has(k));
         }, le20 = (val, ctx) => {
           const nodeData = ctx && ctx.node && ctx.node.data;
           t7.value.condition.dimensionId = val || "";
@@ -81202,8 +81312,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             t7.value.condition.secondDimensionId = "";
           }
         }, z25 = te(""), V27 = te(false), ae21 = (row) => {
-          if (isCardRow(row)) {
-            $message.warning("德育点评卡扫码记录不支持在学校后台删除，请由授权教师在教师端学生点评明细中撤销");
+          if (row && row.archivedLocked) {
+            $message.warning("历史归档学期评价记录不可删除");
             return;
           }
           z25.value = row.id;
@@ -81222,11 +81332,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         }, S20 = te(false), ce19 = () => {
           const validIds = (r10.value || []).filter((id) => {
             const hit = (s11.tableData || []).find((x) => String(x.id) === String(id));
-            return !isCardRow(hit);
+            return !(hit && hit.archivedLocked);
           });
           r10.value = validIds;
           if (!validIds.length) {
-            $message.error("请至少选择一条常规点评记录");
+            $message.error("请至少选择一条评价记录");
             return;
           }
           S20.value = true;
@@ -81242,7 +81352,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         }), j20 = te(null), ue17 = () => {
           j20.value && j20.value.open();
         }, fe16 = () => h9(this, null, function* () {
-          B15("点评记录", "/comment/record/export", null, t7.value.condition, "csv", () => {
+          B15("评价记录", "/comment/record/export", null, t7.value.condition, "csv", () => {
             j20.value && j20.value.close();
           });
         }), ie26 = [
@@ -81250,15 +81360,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           { title: "序号", colKey: "serial-number", align: "center", width: 64 },
           { title: "学生姓名", colKey: "studentName", align: "center", width: 120, ellipsis: true },
           { title: "年级", colKey: "gradeName", align: "center", width: 105, ellipsis: true },
-          { title: "班级", colKey: "className", align: "center", width: 145, ellipsis: true, cell: "className" },
+          { title: "班级", colKey: "className", align: "center", width: 125, ellipsis: true, cell: "className" },
           { title: "指标维度", colKey: "firstDimensionName", align: "center", width: 145, ellipsis: true, cell: "firstDimensionName" },
-          { title: "点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true },
-          { title: "评价来源", colKey: "evalMethod", align: "center", width: 115, cell: "evalMethod" },
-          { title: "点评老师", colKey: "teacherName", align: "center", width: 120, ellipsis: true, cell: (_o, { row: e10 }) => isCardRow(e10) ? (e10.issuerTeacherName && e10.issuerTeacherName !== "--" ? e10.issuerTeacherName : (e10.registrantName || "--")) : (e10.teacherName || "--") },
+          { title: "点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true, cell: (_o, { row: e10 }) => { const v = String((e10 && e10.itemName) || "").trim(); return (!v || v === "通用" || /通用表扬/.test(v)) ? "--" : v; } },
+          { title: "评价来源", colKey: "evalMethod", align: "center", width: 148, cell: "evalMethod" },
+          { title: "点评老师", colKey: "teacherName", align: "center", width: 120, ellipsis: true, cell: (_o, { row: e10 }) => (e10.issuerTeacherName && e10.issuerTeacherName !== "--") ? e10.issuerTeacherName : (e10.teacherName || "--") },
           { title: "点评类型", colKey: "commentType", align: "center", width: 95, cell: "commentType" },
           { title: "奖励/扣减星星", colKey: "starDelta", align: "center", width: 120, cell: "starDelta" },
           { title: "点评时间", colKey: "createTime", align: "center", width: 168, ellipsis: true, cell: (_o, { row: e10 }) => e10.createTime || "--" },
-          { title: "操作", colKey: "approval", align: "center", cell: "approval", fixed: "right", width: 195 }
+          { title: "操作", colKey: "approval", align: "center", cell: "approval", fixed: "right", width: 185 }
         ], se25 = () => h9(this, null, function* () {
           const o10 = yield cr4({ url: "/scMoralEvalDimension/dimension/pureTree", method: "get" });
           if (o10 && o10.code === "00000") A20.value = o10.data || [];
@@ -81301,7 +81411,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     B(U23, { label: "点评项" }, { default: Me6(() => [B(b19, { modelValue: Xe5(t7).condition.itemName, "onUpdate:modelValue": (n9) => { Xe5(t7).condition.itemName = n9; }, placeholder: "请输入点评项", class: "!w-170px", clearable: true }, null, 8, ["modelValue"])]), _: 1 }),
                     B(U23, { label: "点评老师" }, { default: Me6(() => [B(b19, { modelValue: Xe5(t7).condition.teacherName, "onUpdate:modelValue": (n9) => { Xe5(t7).condition.teacherName = n9; }, placeholder: "请输入点评老师", class: "!w-170px", clearable: true }, null, 8, ["modelValue"])]), _: 1 }),
                     B(U23, { label: "点评类型" }, { default: Me6(() => [B(_e20, { modelValue: Xe5(t7).condition.commentType, "onUpdate:modelValue": (n9) => { Xe5(t7).condition.commentType = n9 || ""; }, options: [{ label: "全部", value: "" }, { label: "表扬", value: "PRAISE" }, { label: "待改进", value: "IMPROVE" }], placeholder: "全部", class: "!w-145px", clearable: true }, null, 8, ["modelValue"])]), _: 1 }),
-                    B(U23, { label: "评价来源" }, { default: Me6(() => [B(_e20, { modelValue: Xe5(t7).condition.evalMethod, "onUpdate:modelValue": (n9) => { Xe5(t7).condition.evalMethod = n9 || ""; }, options: [{ label: "全部", value: "" }, { label: "常规点评", value: "MANUAL" }, { label: "德育点评卡", value: "CARD_SCAN" }], placeholder: "全部", class: "!w-155px", clearable: true }, null, 8, ["modelValue"])]), _: 1 }),
+                    B(U23, { label: "评价来源" }, { default: Me6(() => [B(_e20, { modelValue: Xe5(t7).condition.evalMethod, "onUpdate:modelValue": (n9) => { Xe5(t7).condition.evalMethod = n9 || ""; }, options: [{ label: "全部", value: "" }, { label: "教师点评", value: "TEACHER" }, { label: "点评卡手机充值", value: "CARD_PHONE" }, { label: "点评卡积分柜充值", value: "CARD_CABINET" }], placeholder: "全部", class: "!w-170px", clearable: true }, null, 8, ["modelValue"])]), _: 1 }),
                     B(U23, { label: "点评时间" }, { default: Me6(() => [B(ve17, { class: "!w-240px", value: Xe5(p11), onChange: $20, clearable: true }, null, 8, ["value"])]), _: 1 }),
                     Je6("div", { class: "mc-filter-actions" }, [
                       B(BtnComp, { theme: "primary", onClick: F20 }, { default: Me6(() => [vo2("查询")]), _: 1 }),
@@ -81347,17 +81457,17 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   "select-on-row-click": false
                 }, {
                   className: Me6(({ row: n9 }) => [
-                    Je6("span", null, va3(n9.className || "--"), 1),
-                    n9.isGraceArchive ? B(TagComp, { theme: "warning", variant: "light", size: "small", style: { marginLeft: "4px" }, title: n9.archiveNote || "" }, { default: Me6(() => [vo2("补登归档")]), _: 1 }) : aa4("", true)
+                    Je6("span", null, va3(n9.className || "--"), 1)
                   ]),
                   firstDimensionName: Me6(({ row: n9 }) => [
                     Je6("span", null, va3(`${n9.firstDimensionName || "--"}-${n9.secondDimensionName || "--"}`), 1)
                   ]),
-                  evalMethod: Me6(({ row: n9 }) => [
-                    isCardRow(n9)
-                      ? B(TagComp, { theme: "primary", variant: "light", size: "small" }, { default: Me6(() => [vo2("德育点评卡")]), _: 1 })
-                      : B(TagComp, { theme: "default", variant: "light", size: "small" }, { default: Me6(() => [vo2("常规点评")]), _: 1 })
-                  ]),
+                  evalMethod: Me6(({ row: n9 }) => {
+                    const mc = normRowEvalMethod(n9);
+                    const lbl = mc === "CARD_CABINET" ? "点评卡积分柜充值" : (mc === "CARD_PHONE" ? "点评卡手机充值" : "教师点评");
+                    const thm = mc === "CARD_CABINET" ? "warning" : (mc === "CARD_PHONE" ? "primary" : "success");
+                    return [B(TagComp, { theme: thm, variant: "light", size: "small" }, { default: Me6(() => [vo2(lbl)]), _: 1 })];
+                  }),
                   commentType: Me6(({ row: n9 }) => [
                     Je6("span", null, va3(n9.commentType === "IMPROVE" ? "待改进" : "表扬"), 1)
                   ]),
@@ -81366,8 +81476,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     Je6("span", null, va3(("format" in o10 ? o10.format : Xe5(d13))(n9 == null ? void 0 : n9.starDelta) || "0"), 1)
                   ]),
                   approval: Me6(({ row: n9 }) => [
-                    B(B24, { variant: "text", theme: "primary", auth: "", onClick: () => de15(n9) }, { default: Me6(() => [vo2(" 查看图文点评 ")]), _: 1 }),
-                    B(B24, { variant: "text", theme: "danger", auth: "CommentRecord-Delete", onClick: () => ae21(n9) }, { default: Me6(() => [vo2(" 删除 ")]), _: 1 })
+                    Je6("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", whiteSpace: "nowrap" } }, [
+                      B(B24, { variant: "text", theme: "primary", auth: "", onClick: () => de15(n9) }, { default: Me6(() => [vo2(" 查看图文点评 ")]), _: 1 }),
+                      B(B24, { variant: "text", theme: "danger", disabled: Boolean(n9 && n9.archivedLocked), auth: "CommentRecord-Delete", onClick: () => ae21(n9) }, { default: Me6(() => [vo2(" 删除 ")]), _: 1 }, 8, ["disabled"])
+                    ])
                   ]),
                   _: 1
                 }, 8, ["data", "loading", "pagination", "max-height", "selected-row-keys"])
@@ -81378,7 +81490,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             B(G26, { width: "440px", visible: Xe5(V27), "onUpdate:visible": (v) => { V27.value = v; }, header: "提示", onOnConfirm: ne17 }, {
               default: Me6(() => [
                 Je6("div", { class: "pt-20px pb-20px text-center" }, [
-                  Je6("span", null, "删除后，不可恢复，确认删除该点评记录")
+                  Je6("span", null, "删除后，不可恢复，确认删除该评价记录？")
                 ])
               ]),
               _: 1
@@ -81388,7 +81500,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 var n9;
                 return [
                   Je6("div", nt19, [
-                    Je6("span", null, "删除后，不可恢复，确认批量删除 " + va3((n9 = Xe5(r10)) == null ? void 0 : n9.length) + " 条常规点评记录", 1)
+                    Je6("span", null, "删除后，不可恢复，确认批量删除 " + va3((n9 = Xe5(r10)) == null ? void 0 : n9.length) + " 条评价记录？", 1)
                   ])
                 ];
               }),
@@ -81402,38 +81514,104 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
   });
 
 /* __ZXH_MPC_MODULE_START__ */
-  var zxhMpcManage_exports = {}, zxhMpcDetail_exports = {}, zxhMpcGenerate_exports = {}, zxhMpcUsage_exports = {}, zxhMpcReset_exports = {}, zxhMpcVoid_exports = {};
+  var zxhMpcManage_exports = {}, zxhMpcDetail_exports = {}, zxhMpcUsage_exports = {};
+  var zxhMpcGenerate_exports = zxhMpcManage_exports, zxhMpcReset_exports = zxhMpcUsage_exports, zxhMpcVoid_exports = zxhMpcUsage_exports;
   __export(zxhMpcManage_exports, { default: () => ZxhMoralCardManagePage });
   __export(zxhMpcDetail_exports, { default: () => ZxhMoralCardDetailPage });
-  __export(zxhMpcGenerate_exports, { default: () => ZxhMoralCardGeneratePage });
   __export(zxhMpcUsage_exports, { default: () => ZxhMoralCardUsagePage });
-  __export(zxhMpcReset_exports, { default: () => ZxhMoralCardResetPage });
-  __export(zxhMpcVoid_exports, { default: () => ZxhMoralCardVoidPage });
 
-  var ZxhMoralCardManagePage, ZxhMoralCardDetailPage, ZxhMoralCardGeneratePage, ZxhMoralCardUsagePage, ZxhMoralCardResetPage, ZxhMoralCardVoidPage;
+  var ZxhMoralCardManagePage, ZxhMoralCardDetailPage, ZxhMoralCardUsagePage;
   var init_zxhMoralPointCard_Phase2 = __esm({
     "zxh-moral-point-card-phase2.js"() {
       init_commentRecord_D5DJQyIH_1796289770386();
       init_commentManagement_CF0ae_AF_1796289770386();
 
       const h = ft3;
+      // 全站强制：二维码点评卡在前，RFID点评卡在后
       const CARD_MEDIUM_OPTIONS = [
-        { label: "RFID点评卡", value: "RFID_QR" },
-        { label: "二维码点评卡", value: "PAPER_QR" }
+        { label: "二维码点评卡", value: "PAPER_QR" },
+        { label: "RFID点评卡", value: "RFID_QR" }
       ];
+      // 实体卡仅三态：待使用 / 已使用 / 已停用
       const CARD_STATUS_OPTIONS = [
         { label: "待使用", value: "UNUSED" },
         { label: "已使用", value: "USED" },
-        { label: "已作废", value: "VOID" }
+        { label: "已停用", value: "VOID" }
       ];
-      const MP_STATUS_OPTIONS = [
-        { label: "待下单", value: "WAIT_ORDER" },
+      // 制卡订单固定 6 种状态枚举
+      const DK_ORDER_STATUS_OPTIONS = [
+        { label: "待确认", value: "WAIT_ORDER" },
         { label: "待生产", value: "WAIT_PRODUCE" },
         { label: "生产中", value: "PRODUCING" },
         { label: "已发货", value: "SHIPPED" },
         { label: "已收货", value: "RECEIVED" },
         { label: "已取消", value: "CANCELED" }
       ];
+
+      function ensureMpcV05Styles() {
+        if (typeof document === "undefined" || document.getElementById("zxh-mpc-v05-styles")) return;
+        const st = document.createElement("style");
+        st.id = "zxh-mpc-v05-styles";
+        st.textContent = [
+          ".mc-inline-search-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; width: 100%; }",
+          ".mc-inline-search-form .t-form__item { margin-right: 0 !important; margin-bottom: 0 !important; }",
+          ".mc-filter-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }",
+          ".mc-act-row { display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap !important; flex-wrap: nowrap !important; }",
+          ".mc-act-row .t-button { padding-left: 6px !important; padding-right: 6px !important; }",
+          ".mc-cardno-cell { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap !important; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 600; color: #1F2937; }",
+          ".mc-copy-btn { border: 1px solid #D1D5DB; background: #F9FAFB; color: #4B5563; border-radius: 3px; padding: 0 5px; height: 20px; line-height: 18px; font-size: 11px; cursor: pointer; flex-shrink: 0; font-family: inherit; font-weight: 400; }",
+          ".mc-copy-btn:hover { border-color: #0052D9; color: #0052D9; background: #ECF2FE; }",
+          ".mc-form-row { display: flex; align-items: flex-start; width: 100%; }",
+          ".mc-form-row.is-center { align-items: center; }",
+          ".mc-form-label { width: 104px; flex-shrink: 0; text-align: right; padding-right: 12px; font-size: 13.5px; color: #374151; line-height: 32px; box-sizing: border-box; white-space: nowrap; }",
+          ".mc-form-ctrl { flex: 1; min-width: 0; text-align: left; font-size: 13.5px; color: #111827; }",
+          ".mc-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; width: 100%; }",
+          ".mc-stat-card { border: 1px solid #E5E7EB; border-radius: 8px; padding: 12px 16px; background: #FFFFFF; cursor: pointer; transition: all .15s ease; display: flex; flex-direction: column; gap: 4px; user-select: none; }",
+          ".mc-stat-card:hover { border-color: #93C5FD; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); }",
+          ".mc-stat-card.is-active { border-width: 1.5px; box-shadow: 0 3px 10px rgba(0, 82, 217, 0.08); }",
+          ".mc-page-tabs.t-tabs { width: 100%; margin-bottom: 12px; }",
+          ".mc-table td, .mc-table th { white-space: nowrap; }"
+        ].join("\n");
+        document.head.appendChild(st);
+      }
+
+      function copyPlainText(txt, toastLabel) {
+        const val = String(txt || "").trim();
+        if (!val) return;
+        const done = () => $message.success(toastLabel || "已复制");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(done).catch(() => fallbackCopy(val, done));
+        } else {
+          fallbackCopy(val, done);
+        }
+      }
+
+      function fallbackCopy(val, cb) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = val;
+          ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          if (cb) cb();
+        } catch (e) {}
+      }
+
+      function renderCardNoCell(cardNo) {
+        const val = String(cardNo || "").trim();
+        if (!val || val === "--") return h("span", null, "--");
+        return h("div", { class: "mc-cardno-cell" }, [
+          h("span", null, val),
+          h("button", {
+            type: "button",
+            class: "mc-copy-btn",
+            title: "复制",
+            onClick: (ev) => { ev.stopPropagation(); copyPlainText(val, "已复制"); }
+          }, "复制")
+        ]);
+      }
 
       function renderBadge(text, tone) {
         const palettes = {
@@ -81468,7 +81646,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 
       function renderCardStatusTag(st, stName) {
         const tone = st === "UNUSED" ? "green" : (st === "USED" ? "blue" : "red");
-        const label = stName || (st === "UNUSED" ? "待使用" : (st === "USED" ? "已使用" : "已作废"));
+        const label = stName || (st === "UNUSED" ? "待使用" : (st === "USED" ? "已使用" : "已停用"));
         return renderBadge(label, tone);
       }
 
@@ -81482,7 +81660,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           CANCELED: "gray"
         };
         const mapLabel = {
-          WAIT_ORDER: "待下单",
+          WAIT_ORDER: "待确认",
           WAIT_PRODUCE: "待生产",
           PRODUCING: "生产中",
           SHIPPED: "已发货",
@@ -81490,6 +81668,26 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           CANCELED: "已取消"
         };
         return renderBadge(stName || mapLabel[st] || st || "--", mapTone[st] || "gray");
+      }
+
+      function formatDimSlash(row) {
+        if (!row) return "--";
+        if (row.firstDimensionName && row.secondDimensionName) {
+          return row.firstDimensionName + " / " + row.secondDimensionName;
+        }
+        if (row.dimensionText) {
+          return String(row.dimensionText).replace(/-/g, " / ");
+        }
+        return row.firstDimensionName || row.secondDimensionName || "--";
+      }
+
+      function formatSpecifiedItemText(row) {
+        if (!row) return "--";
+        const raw = String(row.displayItemName || row.itemName || "").trim();
+        if (row.isGeneralCard || !raw || raw === "-" || raw === "--" || raw === "通用" || /通用表扬/.test(raw)) {
+          return "--";
+        }
+        return raw;
       }
 
       function triggerBlobDownload(blob, filename) {
@@ -81507,34 +81705,41 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         return Boolean(res && (res.code === "PERM_REVOKED" || String(res.message || "").indexOf("权限已变更") >= 0));
       }
 
+      function hasPermCode(code) {
+        try {
+          const st = jr3();
+          const map = st && st.asyncMenu;
+          if (map && typeof map === "object" && Object.prototype.hasOwnProperty.call(map, code)) {
+            return Boolean(map[code]);
+          }
+        } catch (e) {}
+        return true;
+      }
+
+      // 原始输入正整数校验（绝不静默剥离小数点、负号、空格或字母）
       function validateRawIntMsg(rawVal, min, max, errText) {
         const str = String(rawVal == null ? "" : rawVal);
-        if (window.ZXHMoralCrossHub && typeof window.ZXHMoralCrossHub.validateRawPositiveInt === "function") {
-          const r = window.ZXHMoralCrossHub.validateRawPositiveInt(str, min, max, "数值");
-          return (r.ok || r.valid) ? { valid: true, value: r.value, msg: "" } : { valid: false, value: NaN, msg: errText };
-        }
-        const trimmed = str.trim();
-        if (!trimmed || !/^\d+$/.test(trimmed)) return { valid: false, value: NaN, msg: errText };
-        const num = Number(trimmed);
+        if (!str || !/^\d+$/.test(str)) return { valid: false, value: NaN, msg: errText };
+        if (str.length > 1 && str[0] === "0") return { valid: false, value: NaN, msg: errText };
+        const num = Number(str);
         if (!Number.isSafeInteger(num) || num < min || num > max) return { valid: false, value: NaN, msg: errText };
         return { valid: true, value: num, msg: "" };
       }
 
-      // 共用：产品样式大图预览弹窗
       function useImageLightbox() {
         const visible = te(false);
         const imgUrl = te("");
-        const title = te("产品样式预览");
+        const title = te("产品样式图预览");
         const subInfo = te("");
         const openImg = (url, ttl, sub) => {
           if (!url) return;
           imgUrl.value = url;
-          title.value = ttl || "产品样式预览";
+          title.value = ttl || "产品样式图预览";
           subInfo.value = sub || "";
           visible.value = true;
         };
         const renderLightbox = () => h(E9, {
-          width: "540px",
+          width: "520px",
           visible: visible.value,
           "onUpdate:visible": (v) => { visible.value = v; },
           header: title.value,
@@ -81542,11 +81747,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           cancelBtn: "关闭"
         }, {
           default: () => [
-            h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", padding: "8px 0" } }, [
+            h("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", padding: "6px 0" } }, [
               h("img", {
                 src: imgUrl.value,
                 alt: title.value,
-                style: { maxWidth: "100%", width: "440px", borderRadius: "10px", border: "1px solid #E5E7EB", boxShadow: "0 6px 18px rgba(15,23,42,0.08)" }
+                style: { maxWidth: "100%", width: "420px", borderRadius: "8px", border: "1px solid #E5E7EB", boxShadow: "0 6px 18px rgba(15,23,42,0.08)" }
               }),
               subInfo.value ? h("div", { style: { fontSize: "12px", color: "#6B7280" } }, subInfo.value) : null
             ])
@@ -81555,125 +81760,6 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         return { openImg, renderLightbox };
       }
 
-      // 共用：点评卡二维码与防伪唯一性载荷预览弹窗
-      function useQrPreviewModal() {
-        const visible = te(false);
-        const loading = te(false);
-        const qrInfo = te(null);
-
-        const openQr = async (cardOrKey) => {
-          const key = typeof cardOrKey === "object" ? (cardOrKey.id || cardOrKey.cardNo) : cardOrKey;
-          if (!key) return;
-          loading.value = true;
-          visible.value = true;
-          try {
-            const res = await cr4({ url: "/scMoralCard/instance/qrcode/" + encodeURIComponent(String(key)), method: "get" });
-            if (res && res.code === "00000") {
-              qrInfo.value = res.data;
-            } else {
-              $message.error((res && res.message) || "加载二维码失败");
-              visible.value = false;
-            }
-          } finally {
-            loading.value = false;
-          }
-        };
-
-        const downloadSvg = () => {
-          if (!qrInfo.value || !qrInfo.value.qrPayloadRaw) return;
-          const card = qrInfo.value.card || {};
-          const svgStr = (window.__ZXHQrCode && window.__ZXHQrCode.toSvgString)
-            ? window.__ZXHQrCode.toSvgString(qrInfo.value.qrPayloadRaw, 5)
-            : "";
-          if (!svgStr) return;
-          triggerBlobDownload(new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" }), (card.cardTemplateName || "德育点评卡") + "_" + (card.cardNo || "QR") + ".svg");
-          $message.success("已下载点评卡高清二维码 SVG 文件");
-        };
-
-        const renderModal = () => {
-          const info = qrInfo.value;
-          const card = (info && info.card) || {};
-          const pl = (info && info.qrPayload) || {};
-          const isRfid = card.cardMedium === "RFID_QR";
-          return h(E9, {
-            width: "760px",
-            visible: visible.value,
-            "onUpdate:visible": (v) => { visible.value = v; },
-            header: "点评卡二维码与防伪载荷预览",
-            confirmBtn: "下载二维码SVG",
-            cancelBtn: "关闭",
-            onOnConfirm: downloadSvg
-          }, {
-            default: () => [
-              loading.value || !info
-                ? h("div", { style: { padding: "32px", textAlign: "center", color: "#666" } }, "正在生成防伪二维码...")
-                : h("div", { style: { display: "flex", gap: "20px", alignItems: "stretch", padding: "4px 0" } }, [
-                    h("div", {
-                      style: {
-                        width: "268px",
-                        flexShrink: "0",
-                        border: "1px solid " + (isRfid ? "#BFD3FE" : "#B7E8CE"),
-                        borderRadius: "8px",
-                        padding: "16px",
-                        background: isRfid ? "linear-gradient(180deg, #F5F8FF 0%, #FFFFFF 100%)" : "linear-gradient(180deg, #F3FBF7 0%, #FFFFFF 100%)",
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        justifyContent: "space-between"
-                      }
-                    }, [
-                      h("div", { style: { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" } }, [
-                        renderMediumTag(card.cardMedium, card.cardMediumName),
-                        h("span", { style: { fontSize: "15px", fontWeight: "700", color: "#009848" } }, "+" + (card.scoreValue || 0) + " 分")
-                      ]),
-                      h("div", { style: { width: "100%", textAlign: "center", marginBottom: "10px" } }, [
-                        h("div", { style: { fontSize: "16px", fontWeight: "700", color: "#1F2937", marginBottom: "4px" } }, card.cardTemplateName || "--"),
-                        h("div", { style: { fontSize: "12px", color: "#6B7280" } }, (pl.firstDimension || "") + " / " + (pl.secondDimension || "") + " · " + (pl.itemName || ""))
-                      ]),
-                      h("div", {
-                        style: { padding: "8px", background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: "6px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }
-                      }, [
-                        h("img", {
-                          src: info.qrSvgDataUrl,
-                          alt: "点评卡防伪二维码",
-                          style: { width: "184px", height: "184px", display: "block", imageRendering: "pixelated" }
-                        })
-                      ]),
-                      h("div", { style: { width: "100%", textAlign: "center", marginTop: "10px" } }, [
-                        h("div", { style: { fontSize: "12px", color: "#374151", fontFamily: "monospace", fontWeight: "600" } }, "卡号：" + (card.cardNo || "--")),
-                        h("div", { style: { fontSize: "11px", color: "#9CA3AF", marginTop: "2px" } }, isRfid ? ("芯片内码：" + String(card.rfidChipNo || "").slice(0, 14) + "...") : ("款式：" + (card.styleName || "二维码标准点评卡")))
-                      ])
-                    ]),
-                    h("div", { style: { flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "10px" } }, [
-                      h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", overflow: "hidden", fontSize: "13px" } },
-                        [
-                          ["卡片类型", pl.cardType],
-                          ["款式", pl.styleName || card.styleName || "--"],
-                          ["点评卡名称", pl.cardName],
-                          ["一级 / 二级维度", (pl.firstDimension || "--") + " / " + (pl.secondDimension || "--")],
-                          ["点评项", pl.itemName],
-                          ["积分面值", pl.score],
-                          ["卡面印刷卡号", pl.cardNo || "--"],
-                          ["唯一防伪主键 (cardUid)", pl.cardUid],
-                          ["动态轮次签名 (secToken)", (pl.secToken || "--") + "（第" + (card.cycleCount || 1) + "轮）"]
-                        ].map(([k, v], idx) => h("div", {
-                          key: k,
-                          style: { display: "flex", borderTop: idx === 0 ? "none" : "1px solid #F3F4F6", background: idx % 2 === 0 ? "#FFFFFF" : "#FAFAFA" }
-                        }, [
-                          h("div", { style: { width: "168px", flexShrink: "0", padding: "5px 10px", color: "#6B7280", borderRight: "1px solid #F3F4F6" } }, k),
-                          h("div", { style: { flex: "1", padding: "5px 10px", color: "#111827", fontFamily: idx >= 6 ? "monospace" : "inherit", wordBreak: "break-all" } }, v || "--")
-                        ]))
-                      )
-                    ])
-                  ])
-            ]
-          });
-        };
-
-        return { openQr, renderModal };
-      }
-
-      // 共用：整批并发差异提示块
       function renderAtomicDiffAlert(diffMsg, diffs) {
         if (!diffMsg && (!diffs || !diffs.length)) return null;
         return h("div", {
@@ -81687,7 +81773,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             color: "#991B1B"
           }
         }, [
-          h("div", { style: { fontWeight: "700", marginBottom: diffs && diffs.length ? "6px" : "0" } }, diffMsg || ("有 " + (diffs ? diffs.length : 0) + " 张卡状态已变化，本次未处理")),
+          h("div", { style: { fontWeight: "700", marginBottom: diffs && diffs.length ? "6px" : "0" } }, diffMsg || "所选卡片状态已发生变化，请刷新后重试"),
           diffs && diffs.length
             ? h("div", { style: { maxHeight: "120px", overflowY: "auto", background: "#FFF", border: "1px solid #FEE2E2", borderRadius: "4px", padding: "6px 8px" } },
                 diffs.map((d) => h("div", { key: d.cardNo, style: { display: "flex", justifyContent: "space-between", gap: "8px", padding: "2px 0", fontSize: "12px", color: "#374151" } }, [
@@ -81703,114 +81789,157 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         ]);
       }
 
-      // ==================== 06. 德育点评卡 › 卡片管理（含新建/修改、批量生卡、卡号查询、跳转回收清点） ====================
+      function renderFormRow(label, required, controlVNode, centerAlign) {
+        return h("div", { class: "mc-form-row" + (centerAlign ? " is-center" : "") }, [
+          h("div", { class: "mc-form-label" }, [
+            required ? h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*") : null,
+            label
+          ]),
+          h("div", { class: "mc-form-ctrl" }, Array.isArray(controlVNode) ? controlVNode : [controlVNode])
+        ]);
+      }
+
+      // ==================== 06. 德育点评卡 › 卡片类型（双页签：Tab① 卡片类型 + Tab② 制卡订单） ====================
       ZxhMoralCardManagePage = {
         __name: "MoralCardManage",
         setup() {
+          ensureMpcV05Styles();
+          const route = Dy2();
           const router = tl4();
-          const tableState = on2(new eL2());
+          const activeTab = te(route.query && route.query.tab === "orders" ? "ORDERS" : "TYPES");
+          const tplTableState = on2(new eL2());
+          const orderTableState = on2(new eL2());
           const tableCardRef = te(null);
-          const selectedKeys = te([]);
+          const selectedTplKeys = te([]);
+          const allTemplatesCache = te([]);
+
           const dimTree = te([]);
           const praiseItems = te([]);
           const packageConfig = te({ enabled: true, startDay: 1, endDay: 28, paidMin: 300, paidDefault: 500, paidMax: 100000, packages: [] });
-          const allStyles = te([]);
-          const pendingRecycleCount = te(0);
-          const qrModal = useQrPreviewModal();
+          const remainingQuota = te({ qrRemaining: 1000, rfidRemaining: 1000, qrFreeLimit: 1000, rfidFreeLimit: 1000 });
           const lightbox = useImageLightbox();
 
-          const makeInitQuery = () => ({
+          const makeTplQuery = () => ({
             current: 1,
-            size: tableState.paginationConfig.pageSize || 10,
+            size: tplTableState.paginationConfig.pageSize || 10,
             condition: {
               cardTemplateName: "",
               cardMedium: "",
-              styleName: "",
-              firstDimensionId: "",
-              secondDimensionId: "",
-              itemId: ""
+              dimensionId: ""
             }
           });
-          const query = te(makeInitQuery());
+          const tplQuery = te(makeTplQuery());
 
-          const secondDimFilterOptions = M(() => {
-            const fid = String(query.value.condition.firstDimensionId || "");
-            if (!fid) return [];
-            const d1 = (dimTree.value || []).find((x) => String(x.id) === fid);
-            return ((d1 && d1.children) || []).map((c) => ({ label: c.dimensionName, value: String(c.id) }));
-          });
-
-          const itemFilterOptions = M(() => {
-            const fid = String(query.value.condition.firstDimensionId || "");
-            const sid = String(query.value.condition.secondDimensionId || "");
-            let list = (praiseItems.value || []).filter((it) => !it.isGeneral);
-            if (sid) {
-              list = list.filter((it) => String(it.dimensionId) === sid);
-            } else if (fid) {
-              const d1 = (dimTree.value || []).find((x) => String(x.id) === fid);
-              const subIds = new Set(((d1 && d1.children) || []).map((c) => String(c.id)));
-              list = list.filter((it) => subIds.has(String(it.dimensionId)));
+          const orderDateRange = te([]);
+          const makeOrderQuery = () => ({
+            current: 1,
+            size: orderTableState.paginationConfig.pageSize || 10,
+            condition: {
+              cardTemplateName: "",
+              cardMedium: "",
+              dimensionId: "",
+              mpStatus: "",
+              startDate: "",
+              endDate: ""
             }
-            return [
-              { label: "通用（按二级维度通用表扬项）", value: "__GENERAL__" },
-              ...list.map((it) => ({ label: it.itemName, value: String(it.id) }))
-            ];
           });
+          const orderQuery = te(makeOrderQuery());
 
-          const loadMeta = async () => {
-            const res = await cr4({ url: "/scMoralCard/meta", method: "get" });
-            if (res && res.code === "00000" && res.data) {
-              dimTree.value = res.data.dimensions || [];
-              praiseItems.value = res.data.praiseItems || [];
-              if (res.data.packageConfig) packageConfig.value = res.data.packageConfig;
-              allStyles.value = res.data.allStyles || [];
-              pendingRecycleCount.value = Number(res.data.pendingRecycleCount || 0);
+          const loadMetaAndAllTemplates = async () => {
+            const [metaRes, allTplRes] = await Promise.all([
+              cr4({ url: "/scMoralCard/meta", method: "get" }),
+              cr4({ url: "/scMoralCard/template/page", method: "post", data: { current: 1, size: 500, condition: {} } })
+            ]);
+            if (metaRes && metaRes.code === "00000" && metaRes.data) {
+              dimTree.value = metaRes.data.dimensions || [];
+              praiseItems.value = metaRes.data.praiseItems || [];
+              if (metaRes.data.packageConfig) packageConfig.value = metaRes.data.packageConfig;
+              if (metaRes.data.remainingQuota) remainingQuota.value = metaRes.data.remainingQuota;
+            }
+            if (allTplRes && allTplRes.code === "00000" && allTplRes.data) {
+              allTemplatesCache.value = allTplRes.data.records || [];
             }
           };
 
-          const fetchTable = () => {
-            selectedKeys.value = [];
-            loadMeta();
-            tableState.getTableData({ url: "/scMoralCard/template/page", method: "post" }, query);
+          const fetchTplTable = () => {
+            selectedTplKeys.value = [];
+            loadMetaAndAllTemplates();
+            tplTableState.getTableData({ url: "/scMoralCard/template/page", method: "post" }, tplQuery);
           };
 
-          const onSearch = () => {
-            query.value.current = 1;
-            tableState.paginationConfig.current = 1;
-            fetchTable();
-          };
-          const onReset = () => {
-            query.value = makeInitQuery();
-            tableState.paginationConfig.current = 1;
-            fetchTable();
-          };
-          const onPageChange = ({ current, pageSize }) => {
-            query.value.current = current;
-            query.value.size = pageSize;
-            tableState.paginationConfig.current = current;
-            tableState.paginationConfig.pageSize = pageSize;
-            fetchTable();
+          const fetchOrderTable = () => {
+            loadMetaAndAllTemplates();
+            orderTableState.getTableData({ url: "/scMoralCard/mp/page", method: "post" }, orderQuery);
           };
 
-          // 新建 / 修改点评卡弹窗
+          const refreshCurrent = () => {
+            fetchTplTable();
+            fetchOrderTable();
+          };
+
+          const onSearchTpl = () => {
+            tplQuery.value.current = 1;
+            tplTableState.paginationConfig.current = 1;
+            fetchTplTable();
+          };
+          const onResetTpl = () => {
+            tplQuery.value = makeTplQuery();
+            tplTableState.paginationConfig.current = 1;
+            fetchTplTable();
+          };
+          const onTplPageChange = ({ current, pageSize }) => {
+            tplQuery.value.current = current;
+            tplQuery.value.size = pageSize;
+            tplTableState.paginationConfig.current = current;
+            tplTableState.paginationConfig.pageSize = pageSize;
+            fetchTplTable();
+          };
+
+          const onSearchOrder = () => {
+            if (orderQuery.value.condition.startDate && orderQuery.value.condition.endDate && orderQuery.value.condition.startDate > orderQuery.value.condition.endDate) {
+              $message.warning("开始日期不能晚于结束日期");
+              return;
+            }
+            orderQuery.value.current = 1;
+            orderTableState.paginationConfig.current = 1;
+            fetchOrderTable();
+          };
+          const onResetOrder = () => {
+            orderDateRange.value = [];
+            orderQuery.value = makeOrderQuery();
+            orderTableState.paginationConfig.current = 1;
+            fetchOrderTable();
+          };
+          const onOrderPageChange = ({ current, pageSize }) => {
+            orderQuery.value.current = current;
+            orderQuery.value.size = pageSize;
+            orderTableState.paginationConfig.current = current;
+            orderTableState.paginationConfig.pageSize = pageSize;
+            fetchOrderTable();
+          };
+
+          // 跳转至「卡片统计」并按该点评卡名称（及对应状态）自动筛选
+          const goCardStats = (row, statusFilter) => {
+            const q = { cardTemplateName: row.cardTemplateName || "", _ts: String(Date.now()) };
+            if (statusFilter) q.status = statusFilter;
+            router.push({ path: "/moralCardDetail", query: q });
+          };
+
+          // ---------- 弹窗 1：新建 / 编辑点评卡模板 ----------
           const editVisible = te(false);
           const editSubmitting = te(false);
-          const editLockedCore = te(false);
-          const editWasLockedWhenOpened = te(false);
           const editPermDisabled = te(false);
           const editForm = on2({
             id: "",
-            cardMedium: "",
+            cardMedium: "PAPER_QR",
             packageId: "",
             styleName: "",
             stylePreviewUrl: "",
-            stylePdfName: "",
             cardTemplateName: "",
             firstDimensionId: "",
             secondDimensionId: "",
             itemId: "",
-            scoreValue: "5",
-            remark: ""
+            scoreValue: "5"
           });
 
           const availablePackagesForEdit = M(() => {
@@ -81826,149 +81955,105 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             return (d1 && d1.children) || [];
           });
 
-          const editSpecificPraiseItems = M(() => {
+          const editPraiseItemOptions = M(() => {
             if (!editForm.secondDimensionId) return [];
             return (praiseItems.value || []).filter(
-              (it) => !it.isGeneral && String(it.dimensionId) === String(editForm.secondDimensionId)
+              (it) => !it.isGeneral && it.commentType === "PRAISE" && String(it.dimensionId) === String(editForm.secondDimensionId)
             );
           });
 
-          const editGeneralPraiseItem = M(() => {
-            if (!editForm.secondDimensionId) return null;
-            return (praiseItems.value || []).find(
-              (it) => Boolean(it.isGeneral) && String(it.dimensionId) === String(editForm.secondDimensionId)
-            ) || null;
-          });
+          const scoreCheck = M(() => validateRawIntMsg(editForm.scoreValue, 1, 999, "面值须为 1～999 的正整数"));
 
           const openCreateModal = () => {
             editForm.id = "";
-            editForm.cardMedium = "";
+            editForm.cardMedium = "PAPER_QR"; // 默认选中首项「二维码点评卡」
             editForm.packageId = "";
             editForm.styleName = "";
             editForm.stylePreviewUrl = "";
-            editForm.stylePdfName = "";
             editForm.cardTemplateName = "";
             editForm.firstDimensionId = "";
             editForm.secondDimensionId = "";
             editForm.itemId = "";
             editForm.scoreValue = "5";
-            editForm.remark = "";
-            editLockedCore.value = false;
-            editWasLockedWhenOpened.value = false;
             editPermDisabled.value = false;
             editVisible.value = true;
           };
 
           const openEditModal = (row) => {
+            if (row.locked) {
+              $message.warning("该点评卡存在未取消制卡订单或已制有效实卡，暂不可编辑");
+              return;
+            }
             editForm.id = String(row.id);
-            editForm.cardMedium = row.cardMedium || "RFID_QR";
+            editForm.cardMedium = row.cardMedium || "PAPER_QR";
             editForm.packageId = row.packageId || "";
             editForm.styleName = row.styleName || "";
             editForm.stylePreviewUrl = row.stylePreviewUrl || "";
-            editForm.stylePdfName = row.stylePdfName || "";
             editForm.cardTemplateName = row.cardTemplateName || "";
             editForm.firstDimensionId = String(row.firstDimensionId || "");
             editForm.secondDimensionId = String(row.secondDimensionId || "");
             editForm.itemId = row.isGeneralCard ? "" : String(row.itemId || "");
-            editForm.scoreValue = String(row.scoreValue || 5);
-            editForm.remark = row.remark || "";
-            const locked = Boolean(row.everSubmitted);
-            editLockedCore.value = locked;
-            editWasLockedWhenOpened.value = locked;
+            editForm.scoreValue = String(row.scoreValue == null ? "5" : row.scoreValue);
             editPermDisabled.value = false;
             editVisible.value = true;
           };
 
           const onEditMediumChange = (val) => {
-            if (editLockedCore.value) return;
-            editForm.cardMedium = val || "";
+            editForm.cardMedium = val || "PAPER_QR";
             editForm.packageId = "";
             editForm.styleName = "";
             editForm.stylePreviewUrl = "";
-            editForm.stylePdfName = "";
           };
 
           const onEditPackageChange = (pkgId) => {
-            if (editLockedCore.value) return;
             editForm.packageId = pkgId || "";
             const hit = availablePackagesForEdit.value.find((p) => String(p.packageId) === String(pkgId));
-            editForm.styleName = hit ? hit.styleName : "";
+            editForm.styleName = hit ? (hit.packageName || hit.styleName) : "";
             editForm.stylePreviewUrl = hit ? hit.previewUrl : "";
-            editForm.stylePdfName = hit ? hit.pdfName : "";
           };
 
           const onEditFirstDimChange = (val) => {
-            if (editLockedCore.value) return;
             editForm.firstDimensionId = val ? String(val) : "";
             editForm.secondDimensionId = "";
             editForm.itemId = "";
           };
 
           const onEditSecondDimChange = (val) => {
-            if (editLockedCore.value) return;
             editForm.secondDimensionId = val ? String(val) : "";
             if (editForm.itemId) {
-              const validInSub = (praiseItems.value || []).some(
-                (it) => !it.isGeneral && String(it.id) === String(editForm.itemId) && String(it.dimensionId) === String(editForm.secondDimensionId)
-              );
-              if (!validInSub) editForm.itemId = "";
-            }
-            if (!editForm.itemId) {
-              const gen = (praiseItems.value || []).find((it) => Boolean(it.isGeneral) && String(it.dimensionId) === String(editForm.secondDimensionId));
-              if (gen && gen.starDelta) editForm.scoreValue = String(Math.min(100, Math.max(1, Number(gen.starDelta) || 5)));
+              const ok = editPraiseItemOptions.value.some((it) => String(it.id) === String(editForm.itemId));
+              if (!ok) editForm.itemId = "";
             }
           };
 
           const onEditItemChange = (val) => {
-            if (editLockedCore.value) return;
             editForm.itemId = val ? String(val) : "";
             if (editForm.itemId) {
-              const hit = (praiseItems.value || []).find((it) => String(it.id) === String(editForm.itemId));
+              const hit = editPraiseItemOptions.value.find((it) => String(it.id) === String(editForm.itemId));
               if (hit && hit.starDelta) {
-                editForm.scoreValue = String(Math.min(100, Math.max(1, Number(hit.starDelta) || 5)));
+                const dScore = Math.min(999, Math.max(1, Number(hit.starDelta) || 5));
+                editForm.scoreValue = String(dScore);
               }
-            } else if (editGeneralPraiseItem.value && editGeneralPraiseItem.value.starDelta) {
-              editForm.scoreValue = String(Math.min(100, Math.max(1, Number(editGeneralPraiseItem.value.starDelta) || 5)));
             }
           };
 
           const submitTemplate = async () => {
             if (editPermDisabled.value) return;
-            const rawRemark = String(editForm.remark == null ? "" : editForm.remark);
-            const cleanRemark = rawRemark.trim() ? rawRemark.trim() : "";
-            if (cleanRemark.length > 50) {
-              $message.warning("备注不能超过 50 字");
+            if (!editForm.cardMedium) { $message.error("请选择卡片类型"); return; }
+            if (!editForm.packageId) { $message.error("请选择套餐款式"); return; }
+            const cleanName = String(editForm.cardTemplateName || "").trim();
+            if (cleanName.length < 1 || cleanName.length > 12) {
+              $message.error("请输入 1～12 字的点评卡名称");
               return;
             }
-            if (!editLockedCore.value) {
-              if (!editForm.cardMedium) {
-                $message.warning("请选择卡片类型");
-                return;
-              }
-              if (!editForm.packageId) {
-                $message.warning("请选择套餐款式");
-                return;
-              }
-              const nm = String(editForm.cardTemplateName || "").trim();
-              if (nm.length < 1 || nm.length > 12) {
-                $message.warning("请输入 1～12 字的点评卡名称");
-                return;
-              }
-              if (!editForm.firstDimensionId || !editForm.secondDimensionId) {
-                $message.warning("请选择一级维度和二级维度");
-                return;
-              }
-              if (!editForm.itemId && !editGeneralPraiseItem.value) {
-                $message.error("当前维度未配置通用表扬项");
-                return;
-              }
-              const scoreCheck = validateRawIntMsg(editForm.scoreValue, 1, 100, "面值须为 1～100 的整数");
-              if (!scoreCheck.valid) {
-                $message.warning(scoreCheck.msg);
-                return;
-              }
+            if (!editForm.firstDimensionId || !editForm.secondDimensionId) {
+              $message.error("请选择一级维度与二级维度");
+              return;
             }
-
+            if (!scoreCheck.value.valid) {
+              $message.error(scoreCheck.value.msg);
+              return;
+            }
             editSubmitting.value = true;
             try {
               const res = await cr4({
@@ -81978,756 +82063,911 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   id: editForm.id,
                   cardMedium: editForm.cardMedium,
                   packageId: editForm.packageId,
-                  cardTemplateName: String(editForm.cardTemplateName || "").trim(),
+                  cardTemplateName: cleanName,
                   firstDimensionId: editForm.firstDimensionId,
                   secondDimensionId: editForm.secondDimensionId,
-                  itemId: editForm.itemId,
-                  scoreValue: String(editForm.scoreValue),
-                  remark: cleanRemark,
-                  wasLockedWhenOpened: editWasLockedWhenOpened.value
+                  itemId: editForm.itemId || "",
+                  scoreValue: editForm.scoreValue
                 }
               });
               if (isPermRevokedResp(res)) {
                 editPermDisabled.value = true;
-                $message.warning((res && res.message) || "权限已变更，请重新查看");
+                $message.error(res.message || "权限已变更，请重新查看");
                 return;
               }
               if (res && res.code === "00000") {
                 $message.success(editForm.id ? "编辑点评卡成功" : "新建点评卡成功");
                 editVisible.value = false;
-                fetchTable();
+                refreshCurrent();
               } else {
-                const msg = (res && res.message) || "保存失败";
-                $message.error(msg);
-                if (msg.indexOf("已锁定") >= 0 || msg.indexOf("不可编辑") >= 0 || msg.indexOf("已提报") >= 0) {
-                  editLockedCore.value = true;
-                  editWasLockedWhenOpened.value = true;
-                  fetchTable();
-                }
+                $message.error((res && res.message) || "保存失败");
               }
             } finally {
               editSubmitting.value = false;
             }
           };
 
-          // 删除模板弹窗
+          // ---------- 弹窗 2：删除未制卡模板 ----------
           const delVisible = te(false);
+          const delTarget = te(null);
+          const delSubmitting = te(false);
           const delPermDisabled = te(false);
-          const delRow = te(null);
+
           const openDeleteModal = (row) => {
-            if (row.everSubmitted) {
-              $message.warning("该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可删除。");
+            if (row.locked) {
+              $message.warning("该点评卡存在未取消制卡订单或已制有效实卡，暂不可删除");
               return;
             }
-            delRow.value = row;
+            delTarget.value = row;
             delPermDisabled.value = false;
             delVisible.value = true;
           };
-          const confirmDeleteTemplate = async () => {
-            if (!delRow.value || delPermDisabled.value) return;
-            const res = await cr4({ url: "/scMoralCard/template/delete/" + delRow.value.id, method: "delete" });
-            if (isPermRevokedResp(res)) {
-              delPermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
-              return;
-            }
-            if (res && res.code === "00000") {
-              $message.success("已删除该点评卡");
-              delVisible.value = false;
-              fetchTable();
-            } else {
-              $message.error((res && res.message) || "删除失败");
-              if (res && String(res.message || "").indexOf("已提报") >= 0) {
+
+          const confirmDeleteTpl = async () => {
+            if (!delTarget.value || delPermDisabled.value) return;
+            delSubmitting.value = true;
+            try {
+              const res = await cr4({ url: "/scMoralCard/template/delete/" + encodeURIComponent(String(delTarget.value.id)), method: "delete" });
+              if (isPermRevokedResp(res)) {
+                delPermDisabled.value = true;
+                $message.error(res.message || "权限已变更，请重新查看");
+                return;
+              }
+              if (res && res.code === "00000") {
+                $message.success("删除点评卡成功");
                 delVisible.value = false;
-                fetchTable();
+                refreshCurrent();
+              } else {
+                $message.error((res && res.message) || "删除失败");
               }
+            } finally {
+              delSubmitting.value = false;
             }
           };
 
-          // 生卡 / 批量生卡弹窗（学校端无地址选择、无价格/金额/赠送额度/钱包展示、无线下自印入口）
-          const genVisible = te(false);
-          const genSubmitting = te(false);
-          const genPermDisabled = te(false);
-          const genRows = te([]);
+          // ---------- 弹窗 3：生成点评卡（必须勾选列表中至少一种点评卡类型后方可打开；分组统计：二维码点评卡在前、RFID点评卡在后） ----------
+          const makeModalVisible = te(false);
+          const makeSubmitting = te(false);
+          const makePermDisabled = te(false);
+          const makeRows = te([]);
+          const addTplPickerVal = te("");
 
-          const openGenerateModal = async (singleRow) => {
-            await loadMeta();
-            const cfg = packageConfig.value || { paidMin: 300, paidDefault: 500, paidMax: 100000, packages: [] };
-            let targets = [];
-            if (singleRow) {
-              targets = [singleRow];
-            } else {
-              const allRows = tableState.tableData || [];
-              if (!selectedKeys.value.length) {
-                $message.warning("请先勾选需要批量生卡的点评卡");
-                return;
-              }
-              targets = allRows.filter((r) => selectedKeys.value.includes(r.id));
-            }
-            if (!targets.length) {
-              $message.warning("请先选择有效的点评卡");
-              return;
-            }
-            genRows.value = targets.map((r) => {
-              const pkgOk = (cfg.packages || []).some(
-                (pk) => (String(pk.packageId) === String(r.packageId) || pk.styleName === r.styleName) && pk.cardMedium === r.cardMedium && pk.status === "ENABLED"
-              );
-              return {
-                templateId: r.id,
-                cardTemplateName: r.cardTemplateName,
-                cardMedium: r.cardMedium,
-                cardMediumName: r.cardMediumName,
-                styleName: r.styleName || "--",
-                stylePreviewUrl: r.stylePreviewUrl || "",
-                styleValid: pkgOk,
-                dimensionText: (r.firstDimensionName || "") + "-" + (r.secondDimensionName || ""),
-                itemName: r.isGeneralCard ? "通用" : (r.itemName || "--"),
-                evalValid: r.evalContentValid !== false,
-                evalReason: r.evalInvalidReason || "",
-                scoreValue: r.scoreValue,
-                expectedVersion: r.updatedVersion || 1,
-                count: String(cfg.paidDefault || 500)
-              };
+          const buildMakeRowFromTpl = (tpl) => ({
+            templateId: String(tpl.id),
+            cardTemplateName: tpl.cardTemplateName,
+            cardMedium: tpl.cardMedium || "PAPER_QR",
+            cardMediumName: tpl.cardMedium === "RFID_QR" ? "RFID点评卡" : "二维码点评卡",
+            dimensionSlash: formatDimSlash(tpl),
+            itemDisplay: formatSpecifiedItemText(tpl),
+            scoreValue: tpl.scoreValue,
+            expectedVersion: tpl.updatedVersion || 1,
+            evalContentValid: tpl.evalContentValid !== false,
+            evalInvalidReason: tpl.evalInvalidReason || "",
+            rawCount: String((packageConfig.value && packageConfig.value.paidDefault) || 500)
+          });
+
+          const sortMakeRows = (arr) => {
+            return [...arr].sort((a, b) => {
+              const wa = a.cardMedium === "PAPER_QR" ? 0 : 1;
+              const wb = b.cardMedium === "PAPER_QR" ? 0 : 1;
+              return wa - wb;
             });
-            genPermDisabled.value = false;
-            genVisible.value = true;
           };
 
-          const submitGenerate = async () => {
-            if (genPermDisabled.value) return;
-            const cfg = packageConfig.value || { paidMin: 300, paidMax: 100000 };
-            if (!genRows.value.length) {
-              $message.warning("请至少保留 1 种点评卡");
+          const openMakeCardsModal = async () => {
+            const checkedIds = new Set((selectedTplKeys.value || []).map(String));
+            if (!checkedIds.size) {
+              $message.warning("请先勾选需要生成的点评卡类型");
               return;
             }
-            let firstInvalidMsg = "";
-            for (let i = 0; i < genRows.value.length; i++) {
-              const r = genRows.value[i];
-              if (!r.styleValid) {
-                $message.error("点评卡「" + r.cardTemplateName + "」关联款式已停用或未授权，请移除后再提报");
-                return;
-              }
-              if (!r.evalValid) {
-                $message.error("点评卡「" + r.cardTemplateName + "」" + (r.evalReason || "关联评价内容已删除") + "，无法提报");
-                return;
-              }
-              const cntCheck = validateRawIntMsg(r.count, cfg.paidMin, cfg.paidMax, "张数须为 " + cfg.paidMin + "～" + cfg.paidMax + " 的正整数");
-              if (!cntCheck.valid && !firstInvalidMsg) {
-                firstInvalidMsg = "点评卡「" + r.cardTemplateName + "」" + cntCheck.msg;
-              }
-            }
-            if (firstInvalidMsg) {
-              $message.warning(firstInvalidMsg);
+            await loadMetaAndAllTemplates();
+            const pool = (allTemplatesCache.value && allTemplatesCache.value.length)
+              ? allTemplatesCache.value
+              : (tplTableState.tableData || []);
+            const chosen = pool.filter((t) => checkedIds.has(String(t.id)));
+            if (!chosen.length) {
+              $message.warning("请先勾选需要生成的点评卡类型");
               return;
             }
-            genSubmitting.value = true;
+            makeRows.value = sortMakeRows(chosen.map(buildMakeRowFromTpl));
+            addTplPickerVal.value = "";
+            makePermDisabled.value = false;
+            makeModalVisible.value = true;
+          };
+
+          const addableTemplatesForMake = M(() => {
+            const used = new Set(makeRows.value.map((r) => String(r.templateId)));
+            return (allTemplatesCache.value || [])
+              .filter((t) => !used.has(String(t.id)))
+              .sort((a, b) => (a.cardMedium === "PAPER_QR" ? 0 : 1) - (b.cardMedium === "PAPER_QR" ? 0 : 1))
+              .map((t) => ({
+                label: (t.cardMedium === "RFID_QR" ? "[RFID点评卡] " : "[二维码点评卡] ") + t.cardTemplateName + "（+" + t.scoreValue + "）",
+                value: String(t.id)
+              }));
+          });
+
+          const onAddMakeTemplate = (tid) => {
+            if (!tid) return;
+            const hit = (allTemplatesCache.value || []).find((t) => String(t.id) === String(tid));
+            if (hit) {
+              makeRows.value = sortMakeRows([...makeRows.value, buildMakeRowFromTpl(hit)]);
+            }
+            addTplPickerVal.value = "";
+          };
+
+          const removeMakeRow = (tid) => {
+            makeRows.value = makeRows.value.filter((r) => String(r.templateId) !== String(tid));
+          };
+
+          const checkMakeRowCount = (rawVal) => {
+            const min = Number((packageConfig.value && packageConfig.value.paidMin) || 300);
+            const max = Number((packageConfig.value && packageConfig.value.paidMax) || 100000);
+            return validateRawIntMsg(rawVal, min, max, "张数须为 " + min + "～" + max + " 的正整数");
+          };
+
+          const makeSummary = M(() => {
+            let qrKinds = 0, qrQty = 0, rfidKinds = 0, rfidQty = 0, hasInvalid = false;
+            makeRows.value.forEach((r) => {
+              const chk = checkMakeRowCount(r.rawCount);
+              if (!chk.valid || !r.evalContentValid) hasInvalid = true;
+              const qty = chk.valid ? chk.value : 0;
+              if (r.cardMedium === "RFID_QR") {
+                rfidKinds += 1;
+                rfidQty += qty;
+              } else {
+                qrKinds += 1;
+                qrQty += qty;
+              }
+            });
+            return { qrKinds, qrQty, rfidKinds, rfidQty, hasInvalid };
+          });
+
+          const submitMakeCards = async () => {
+            if (makePermDisabled.value) return;
+            if (!makeRows.value.length) {
+              $message.warning("请至少选择一种点评卡类型");
+              return;
+            }
+            for (let i = 0; i < makeRows.value.length; i++) {
+              const r = makeRows.value[i];
+              if (!r.evalContentValid) {
+                $message.error("点评卡「" + r.cardTemplateName + "」关联的指标维度已删除，无法生成");
+                return;
+              }
+              const chk = checkMakeRowCount(r.rawCount);
+              if (!chk.valid) {
+                $message.error("点评卡「" + r.cardTemplateName + "」" + chk.msg);
+                return;
+              }
+            }
+            makeSubmitting.value = true;
             try {
               const res = await cr4({
                 url: "/scMoralCard/mp/submit",
                 method: "post",
                 data: {
-                  items: genRows.value.map((r) => ({
+                  items: makeRows.value.map((r) => ({
                     templateId: r.templateId,
-                    count: String(r.count),
-                    rawCount: String(r.count),
+                    rawCount: r.rawCount,
                     expectedVersion: r.expectedVersion
                   }))
                 }
               });
               if (isPermRevokedResp(res)) {
-                genPermDisabled.value = true;
-                $message.warning((res && res.message) || "权限已变更，请重新查看");
+                makePermDisabled.value = true;
+                $message.error(res.message || "权限已变更，请重新查看");
                 return;
               }
               if (res && res.code === "00000") {
-                $message.success("已提报生卡订单（状态：待确认），可在「生卡记录」查看进度");
-                genVisible.value = false;
-                fetchTable();
+                const cnt = (res.data && res.data.dkList && res.data.dkList.length) || makeRows.value.length;
+                $message.success("已成功提交 " + cnt + " 条制卡订单（状态：待确认）");
+                makeModalVisible.value = false;
+                selectedTplKeys.value = [];
+                activeTab.value = "ORDERS";
+                refreshCurrent();
               } else {
-                $message.error((res && res.message) || "提报生卡失败");
+                $message.error((res && res.message) || "提交生成点评卡失败");
               }
             } finally {
-              genSubmitting.value = false;
+              makeSubmitting.value = false;
             }
           };
 
-          // 卡号快捷查询弹窗
-          const lookupVisible = te(false);
-          const lookupKeyword = te("");
-          const lookupList = te([]);
-          const runLookup = async () => {
-            const res = await cr4({
-              url: "/scMoralCard/instance/page",
-              method: "post",
-              data: { current: 1, size: 12, cardNo: lookupKeyword.value }
-            });
-            if (res && res.code === "00000") {
-              lookupList.value = (res.data && res.data.records) || [];
+          // ---------- 弹窗 4：取消单条制卡订单（仅待确认 / 待生产可点） ----------
+          const cancelOrderVisible = te(false);
+          const cancelOrderTarget = te(null);
+          const cancelOrderReason = te("");
+          const cancelOrderSubmitting = te(false);
+          const cancelPermDisabled = te(false);
+
+          const openCancelOrderModal = (row) => {
+            if (row.dkStatus !== "WAIT_ORDER" && row.dkStatus !== "WAIT_PRODUCE") return;
+            cancelOrderTarget.value = row;
+            cancelOrderReason.value = "";
+            cancelPermDisabled.value = false;
+            cancelOrderVisible.value = true;
+          };
+
+          const submitCancelOrder = async () => {
+            if (!cancelOrderTarget.value || cancelPermDisabled.value) return;
+            const reason = String(cancelOrderReason.value || "").trim();
+            if (!reason) {
+              $message.error("请填写取消原因");
+              return;
+            }
+            if (reason.length > 200) {
+              $message.error("取消原因不能超过 200 字");
+              return;
+            }
+            cancelOrderSubmitting.value = true;
+            try {
+              const res = await cr4({
+                url: "/scMoralCard/mp/cancelDk",
+                method: "post",
+                data: {
+                  mpNo: cancelOrderTarget.value.mpNo,
+                  dkNo: cancelOrderTarget.value.dkNo,
+                  cancelReason: reason
+                }
+              });
+              if (isPermRevokedResp(res)) {
+                cancelPermDisabled.value = true;
+                $message.error(res.message || "权限已变更，请重新查看");
+                return;
+              }
+              if (res && res.code === "00000") {
+                $message.success("制卡订单 " + cancelOrderTarget.value.dkNo + " 已取消");
+                cancelOrderVisible.value = false;
+                refreshCurrent();
+              } else {
+                $message.error((res && res.message) || "取消制卡订单失败");
+                fetchOrderTable();
+              }
+            } finally {
+              cancelOrderSubmitting.value = false;
             }
           };
-          const openLookupModal = () => {
-            lookupKeyword.value = "";
-            lookupVisible.value = true;
-            runLookup();
-          };
 
-          const goCardDetail = (row, statusFilter) => {
-            const q = { templateId: row.id };
-            if (statusFilter) q.status = statusFilter;
-            router.push({ path: "/moralCardDetail", query: q });
-          };
-
-          const columns = [
-            { colKey: "row-select", type: "multiple", width: 48 },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 150, ellipsis: true },
-            { title: "卡片类型", colKey: "cardMedium", align: "center", width: 120, cell: "cardMedium" },
-            { title: "一级维度", colKey: "firstDimensionName", align: "center", width: 95, ellipsis: true },
-            { title: "二级维度", colKey: "secondDimensionName", align: "center", width: 110, ellipsis: true },
-            { title: "指定点评项", colKey: "itemName", align: "center", width: 150, ellipsis: true, cell: "itemName" },
-            { title: "积分面值", colKey: "scoreValue", align: "center", width: 90, cell: "scoreValue" },
-            { title: "生成总张数", colKey: "totalGenCount", align: "center", width: 105, cell: "totalGenCount" },
-            { title: "已制张数", colKey: "madeCount", align: "center", width: 95, cell: "madeCount" },
-            { title: "已使用张数", colKey: "usedCount", align: "center", width: 105, cell: "usedCount" },
-            { title: "已作废张数", colKey: "voidCount", align: "center", width: 105, cell: "voidCount" },
-            { title: "创建时间", colKey: "createdTime", align: "center", width: 160 },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 240, cell: "approval" }
+          // Tab① 卡片类型 11 列（+ 左侧多选勾选框）
+          const tplColumns = [
+            { colKey: "row-select", type: "multiple", width: 48, align: "center" },
+            { title: "序号", colKey: "serial-number", align: "center", width: 64 },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 140, ellipsis: true },
+            { title: "卡片类型", colKey: "cardMedium", align: "center", width: 132, cell: "cardMedium" },
+            { title: "指标维度", colKey: "dimensionText", align: "center", minWidth: 155, cell: "dimensionText" },
+            { title: "指定点评项", colKey: "itemName", align: "center", minWidth: 135, cell: "itemName" },
+            { title: "面值", colKey: "scoreValue", align: "center", width: 88, cell: "scoreValue" },
+            { title: "生成总张数", colKey: "generatedCount", align: "center", width: 108, cell: "generatedCount" },
+            { title: "已制张数", colKey: "madeCount", align: "center", width: 98, cell: "madeCount" },
+            { title: "已使用张数", colKey: "usedCount", align: "center", width: 108, cell: "usedCount" },
+            { title: "已停用张数", colKey: "voidCount", align: "center", width: 108, cell: "voidCount" },
+            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 192, cell: "approval" }
           ];
 
-          const handleRefreshEvent = () => fetchTable();
+          // Tab② 制卡订单 10 列扁平表
+          const orderColumns = [
+            { title: "序号", colKey: "serial-number", align: "center", width: 64 },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 140, ellipsis: true },
+            { title: "指标维度", colKey: "dimensionText", align: "center", minWidth: 155, cell: "dimensionText" },
+            { title: "指定点评项", colKey: "itemName", align: "center", minWidth: 135, cell: "itemName" },
+            { title: "面值", colKey: "scoreValue", align: "center", width: 88, cell: "scoreValue" },
+            { title: "生成张数", colKey: "count", align: "center", width: 140, cell: "count" },
+            { title: "订单状态", colKey: "dkStatus", align: "center", width: 108, cell: "dkStatus" },
+            { title: "生成时间", colKey: "submitTime", align: "center", width: 168 },
+            { title: "订单编号", colKey: "dkNo", align: "center", width: 205, cell: "dkNo" },
+            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 92, cell: "approval" }
+          ];
+
+          const syncTabFromRoute = (r) => {
+            const targetRoute = r || route;
+            if (!targetRoute || targetRoute.path !== "/moralCardManage") return;
+            if (targetRoute.query && targetRoute.query.tab === "orders") {
+              activeTab.value = "ORDERS";
+              fetchOrderTable();
+            } else if (targetRoute.query && targetRoute.query.tab === "types") {
+              activeTab.value = "TYPES";
+              fetchTplTable();
+            }
+          };
+
+          let stopRouterAfter = null;
+          const handleRefreshEvent = () => refreshCurrent();
           Ae2(() => {
-            fetchTable();
+            syncTabFromRoute(route);
+            refreshCurrent();
+            if (router && typeof router.afterEach === "function") {
+              stopRouterAfter = router.afterEach((to) => { syncTabFromRoute(to); });
+            }
             window.addEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
           zn2(() => {
+            if (typeof stopRouterAfter === "function") stopRouterAfter();
             window.removeEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
 
-          return () => h(Re, null, [
-            h(N9, { ref: tableCardRef, searchSpaceBetween: false, newSearchFormBar: true }, {
-              search: () => [
-                h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
-                  default: () => [
-                    h(dr4, { label: "点评卡名称" }, {
-                      default: () => [h(ut3, {
-                        class: "!w-180px",
-                        modelValue: query.value.condition.cardTemplateName,
-                        "onUpdate:modelValue": (v) => { query.value.condition.cardTemplateName = v; },
-                        placeholder: "请输入点评卡名称",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "卡片类型" }, {
-                      default: () => [h(xt2, {
-                        class: "!w-160px",
-                        modelValue: query.value.condition.cardMedium,
-                        "onUpdate:modelValue": (v) => { query.value.condition.cardMedium = v; },
-                        options: CARD_MEDIUM_OPTIONS,
-                        placeholder: "全部",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "一级维度" }, {
-                      default: () => [h(xt2, {
-                        class: "!w-150px",
-                        modelValue: query.value.condition.firstDimensionId,
-                        "onUpdate:modelValue": (v) => {
-                          query.value.condition.firstDimensionId = v || "";
-                          query.value.condition.secondDimensionId = "";
-                          query.value.condition.itemId = "";
-                        },
-                        options: (dimTree.value || []).map((d) => ({ label: d.dimensionName, value: String(d.id) })),
-                        placeholder: "请选择一级维度",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "二级维度" }, {
-                      default: () => [h(xt2, {
-                        class: "!w-160px",
-                        modelValue: query.value.condition.secondDimensionId,
-                        "onUpdate:modelValue": (v) => {
-                          query.value.condition.secondDimensionId = v || "";
-                          query.value.condition.itemId = "";
-                        },
-                        disabled: !query.value.condition.firstDimensionId,
-                        options: secondDimFilterOptions.value,
-                        placeholder: "请选择二级维度",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "点评项" }, {
-                      default: () => [h(xt2, {
-                        class: "!w-180px",
-                        modelValue: query.value.condition.itemId,
-                        "onUpdate:modelValue": (v) => { query.value.condition.itemId = v || ""; },
-                        options: itemFilterOptions.value,
-                        placeholder: "请选择点评项",
-                        clearable: true
-                      })]
-                    }),
-                    h("div", { class: "mc-filter-actions" }, [
-                      h(Vg2, { theme: "primary", onClick: onSearch }, { default: () => "查询" }),
-                      h(Vg2, { variant: "outline", onClick: onReset }, { default: () => "重置" })
-                    ])
-                  ]
-                })
-              ],
-              "approval-left": () => [
-                h(J15, null, {
-                  default: () => [
-                    h(Vg2, { theme: "primary", onClick: openCreateModal }, { default: () => "新建点评卡" }),
-                    h(Vg2, { theme: "default", onClick: () => openGenerateModal(null) }, { default: () => "批量生卡" }),
-                    h(Vg2, { theme: "default", onClick: openLookupModal }, { default: () => "卡号查询" })
-                  ]
-                })
-              ],
-              default: () => [
-                h(Ms2, {
-                  class: "mc-table",
-                  stripe: false,
-                  rowKey: "id",
-                  data: tableState.tableData,
-                  columns,
-                  loading: tableState.loading,
-                  bordered: true,
-                  resizable: true,
-                  pagination: tableState.paginationConfig.total > 0 ? tableState.paginationConfig : null,
-                  "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
-                  onPageChange,
-                  "selected-row-keys": selectedKeys.value,
-                  onSelectChange: (keys) => { selectedKeys.value = keys; },
-                  "select-on-row-click": false
-                }, {
-                  cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
-                  styleName: ({ row }) => [
-                    h("a", {
-                      style: { color: "#0052D9", cursor: "pointer" },
-                      title: "点击查看产品样式图",
-                      onClick: () => lightbox.openImg(row.stylePreviewUrl, (row.styleName || "点评卡") + " · 产品样式图", row.packageName || "")
-                    }, row.styleName || "--")
-                  ],
-                  itemName: ({ row }) => [
-                    h("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", flexWrap: "wrap", justifyContent: "center" } }, [
-                      row.isGeneralCard
-                        ? renderBadge("通用", "blue")
-                        : h("span", null, row.itemName || "--"),
-                      row.evalContentValid === false
-                        ? renderBadge(row.evalInvalidReason || "评价内容已失效", "red")
-                        : null
-                    ])
-                  ],
-                  scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
-                  totalGenCount: ({ row }) => [
-                    h("a", {
-                      style: { color: "#111827", cursor: "pointer", fontWeight: "600", textDecoration: "underline" },
-                      onClick: () => goCardDetail(row, "")
-                    }, String((Number(row.madeCount) || 0) + (Number(row.pendingMakeCount) || 0)))
-                  ],
-                  madeCount: ({ row }) => [
-                    h("a", {
-                      style: { color: "#111827", cursor: "pointer", fontWeight: "600", textDecoration: "underline" },
-                      onClick: () => goCardDetail(row, "")
-                    }, String(row.madeCount || 0))
-                  ],
-                  usedCount: ({ row }) => [
-                    h("a", {
-                      style: { color: "#0052D9", cursor: "pointer", fontWeight: "500" },
-                      onClick: () => goCardDetail(row, "USED")
-                    }, String(row.usedCount || 0))
-                  ],
-                  voidCount: ({ row }) => [
-                    h("a", {
-                      style: { color: Number(row.voidCount) > 0 ? "#D54941" : "#6B7280", cursor: "pointer" },
-                      onClick: () => goCardDetail(row, "VOID")
-                    }, String(row.voidCount || 0))
-                  ],
-                  approval: ({ row }) => [
-                    h("div", { class: "mc-act-row" }, [
-                      h(Vg2, { variant: "text", theme: "primary", onClick: () => goCardDetail(row, "") }, { default: () => "卡片明细" }),
-                      h(Vg2, { variant: "text", theme: "primary", onClick: () => openGenerateModal(row) }, { default: () => "生卡" }),
-                      h(Vg2, {
-                        variant: "text",
-                        theme: "primary",
-                        disabled: Boolean(row.everSubmitted),
-                        title: row.everSubmitted ? "该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可编辑。" : "",
-                        onClick: () => openEditModal(row)
-                      }, { default: () => "编辑" }),
-                      h(Vg2, {
-                        variant: "text",
-                        theme: "danger",
-                        disabled: Boolean(row.everSubmitted),
-                        title: row.everSubmitted ? "该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可删除。" : "",
-                        onClick: () => openDeleteModal(row)
-                      }, { default: () => "删除" })
-                    ])
-                  ]
-                })
-              ]
-            }),
+          return () => {
+            const canEditTpl = hasPermCode("MoralCardManage-Template");
+            const canMakeCard = hasPermCode("MoralCardManage-Make");
+            const canCancelOrder = hasPermCode("MoralCardManage-CancelOrder");
 
-            // 弹窗1：新建 / 编辑点评卡（标题靠右对齐，控件靠左对齐）
-            h(E9, {
-              width: "620px",
-              visible: editVisible.value,
-              "onUpdate:visible": (v) => { editVisible.value = v; },
-              header: editForm.id ? "编辑点评卡" : "新建点评卡",
-              confirmBtn: { content: "确认", theme: "primary", loading: editSubmitting.value, disabled: editPermDisabled.value || editLockedCore.value || Boolean(editForm.secondDimensionId && !editForm.itemId && !editGeneralPraiseItem.value) },
-              cancelBtn: "取消",
-              onOnConfirm: submitTemplate
-            }, {
-              default: () => [
-                h("div", { style: { display: "flex", flexDirection: "column", gap: "14px", padding: "4px 2px" } }, [
-                  editLockedCore.value
-                    ? h("div", {
-                        style: { padding: "8px 12px", background: "#FFF3E8", border: "1px solid #FFD5B2", borderRadius: "4px", fontSize: "12.5px", color: "#D35A00" }
-                      }, "该点评卡存在有效生卡订单或已制卡，核心信息已锁定不可编辑。")
-                    : null,
-                  h("div", { style: { display: "flex", alignItems: "center" } }, [
-                    h("div", { style: { width: "112px", textAlign: "right", paddingRight: "12px", fontSize: "14px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"), "卡片类型"]),
-                    h("div", { style: { flex: "1", textAlign: "left" } }, [
-                      h(Ye8, {
-                        modelValue: editForm.cardMedium,
-                        "onUpdate:modelValue": onEditMediumChange,
-                        disabled: editLockedCore.value,
-                        options: CARD_MEDIUM_OPTIONS
+            return h(Re, null, [
+              h(N9, { ref: tableCardRef, searchSpaceBetween: false, newSearchFormBar: true }, {
+                search: () => [
+                  h("div", { style: { width: "100%" } }, [
+                    h(py2, {
+                      class: "mc-page-tabs",
+                      modelValue: activeTab.value,
+                      "onUpdate:modelValue": (v) => {
+                        activeTab.value = v;
+                        if (v === "ORDERS") fetchOrderTable();
+                        else fetchTplTable();
+                      }
+                    }, {
+                      default: () => [
+                        h(hy2, { value: "TYPES", label: "卡片类型" }),
+                        h(hy2, { value: "ORDERS", label: "制卡订单" })
+                      ]
+                    }),
+
+                    activeTab.value === "TYPES"
+                      ? h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
+                          default: () => [
+                            h(dr4, { label: "点评卡名称" }, {
+                              default: () => [h(ut3, {
+                                class: "!w-180px",
+                                modelValue: tplQuery.value.condition.cardTemplateName,
+                                "onUpdate:modelValue": (v) => { tplQuery.value.condition.cardTemplateName = v; },
+                                placeholder: "请输入点评卡名称",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "卡片类型" }, {
+                              default: () => [h(xt2, {
+                                class: "!w-155px",
+                                modelValue: tplQuery.value.condition.cardMedium,
+                                "onUpdate:modelValue": (v) => { tplQuery.value.condition.cardMedium = v || ""; },
+                                options: CARD_MEDIUM_OPTIONS,
+                                placeholder: "全部",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "指标维度" }, {
+                              default: () => [h(St15, {
+                                class: "!w-185px",
+                                modelValue: tplQuery.value.condition.dimensionId,
+                                "onUpdate:modelValue": (v) => { tplQuery.value.condition.dimensionId = v || ""; },
+                                options: dimTree.value,
+                                keys: { label: "dimensionName", value: "id" },
+                                filterable: true,
+                                clearable: true,
+                                placeholder: "请选择指标维度"
+                              })]
+                            }),
+                            h("div", { class: "mc-filter-actions" }, [
+                              h(Vg2, { theme: "primary", onClick: onSearchTpl }, { default: () => "查询" }),
+                              h(Vg2, { variant: "outline", onClick: onResetTpl }, { default: () => "重置" })
+                            ])
+                          ]
+                        })
+                      : h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
+                          default: () => [
+                            h(dr4, { label: "点评卡名称" }, {
+                              default: () => [h(ut3, {
+                                class: "!w-185px",
+                                modelValue: orderQuery.value.condition.cardTemplateName,
+                                "onUpdate:modelValue": (v) => { orderQuery.value.condition.cardTemplateName = v; },
+                                placeholder: "请输入点评卡名称/订单编号",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "卡片类型" }, {
+                              default: () => [h(xt2, {
+                                class: "!w-150px",
+                                modelValue: orderQuery.value.condition.cardMedium,
+                                "onUpdate:modelValue": (v) => { orderQuery.value.condition.cardMedium = v || ""; },
+                                options: CARD_MEDIUM_OPTIONS,
+                                placeholder: "全部",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "指标维度" }, {
+                              default: () => [h(St15, {
+                                class: "!w-180px",
+                                modelValue: orderQuery.value.condition.dimensionId,
+                                "onUpdate:modelValue": (v) => { orderQuery.value.condition.dimensionId = v || ""; },
+                                options: dimTree.value,
+                                keys: { label: "dimensionName", value: "id" },
+                                filterable: true,
+                                clearable: true,
+                                placeholder: "请选择指标维度"
+                              })]
+                            }),
+                            h(dr4, { label: "订单状态" }, {
+                              default: () => [h(xt2, {
+                                class: "!w-145px",
+                                modelValue: orderQuery.value.condition.mpStatus,
+                                "onUpdate:modelValue": (v) => { orderQuery.value.condition.mpStatus = v || ""; },
+                                options: DK_ORDER_STATUS_OPTIONS,
+                                placeholder: "全部",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "生成时间" }, {
+                              default: () => [h(Zn3, {
+                                class: "!w-240px",
+                                value: orderDateRange.value,
+                                onChange: (val) => {
+                                  orderDateRange.value = Array.isArray(val) ? val : [];
+                                  orderQuery.value.condition.startDate = orderDateRange.value[0] || "";
+                                  orderQuery.value.condition.endDate = orderDateRange.value[1] || "";
+                                },
+                                clearable: true
+                              })]
+                            }),
+                            h("div", { class: "mc-filter-actions" }, [
+                              h(Vg2, { theme: "primary", onClick: onSearchOrder }, { default: () => "查询" }),
+                              h(Vg2, { variant: "outline", onClick: onResetOrder }, { default: () => "重置" })
+                            ])
+                          ]
+                        })
+                  ])
+                ],
+                "approval-left": () => activeTab.value === "TYPES"
+                  ? [
+                      h(J15, null, {
+                        default: () => [
+                          h(Vg2, { theme: "primary", disabled: !canEditTpl, onClick: openCreateModal }, { default: () => "新建点评卡" }),
+                          h(Vg2, { theme: "default", disabled: !canMakeCard, onClick: openMakeCardsModal }, { default: () => "生成点评卡" })
+                        ]
                       })
-                    ])
-                  ]),
-                  h("div", { style: { display: "flex", alignItems: "center" } }, [
-                    h("div", { style: { width: "112px", textAlign: "right", paddingRight: "12px", fontSize: "14px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"), "套餐款式"]),
-                    h("div", { style: { flex: "1", textAlign: "left" } }, [
-                      editLockedCore.value
-                        ? h("div", { style: { padding: "6px 10px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: "4px", fontSize: "13px", color: "#374151" } }, (editForm.styleName || "--"))
-                        : h(xt2, {
-                            style: { width: "100%" },
-                            modelValue: editForm.packageId,
-                            "onUpdate:modelValue": onEditPackageChange,
-                            disabled: !editForm.cardMedium,
-                            options: availablePackagesForEdit.value.map((pk) => ({
-                              label: pk.packageName || pk.styleName,
-                              value: String(pk.packageId)
-                            })),
-                            empty: "暂无可用款式",
-                            placeholder: "请选择套餐款式"
-                          })
-                    ])
-                  ]),
-                  editForm.stylePreviewUrl
-                    ? h("div", { style: { display: "flex", alignItems: "flex-start" } }, [
-                        h("div", { style: { width: "112px", textAlign: "right", paddingRight: "12px", paddingTop: "4px", fontSize: "14px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, "产品样式图"),
-                        h("div", { style: { flex: "1", display: "flex", alignItems: "center", gap: "12px", textAlign: "left" } }, [
+                    ]
+                  : [],
+                default: () => activeTab.value === "TYPES"
+                  ? [
+                      h(Ms2, {
+                        key: "tbl-card-types",
+                        class: "mc-table",
+                        stripe: false,
+                        rowKey: "id",
+                        data: tplTableState.tableData,
+                        columns: tplColumns,
+                        loading: tplTableState.loading,
+                        bordered: true,
+                        resizable: true,
+                        pagination: tplTableState.paginationConfig.total > 0 ? tplTableState.paginationConfig : null,
+                        "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
+                        onPageChange: onTplPageChange,
+                        "selected-row-keys": selectedTplKeys.value,
+                        onSelectChange: (keys) => { selectedTplKeys.value = keys; },
+                        "select-on-row-click": false
+                      }, {
+                        cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
+                        dimensionText: ({ row }) => [h("span", null, formatDimSlash(row))],
+                        itemName: ({ row }) => [
+                          h("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", justifyContent: "center" } }, [
+                            h("span", null, formatSpecifiedItemText(row)),
+                            row.evalContentValid === false ? renderBadge("评价内容已删", "red") : null
+                          ])
+                        ],
+                        scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
+                        generatedCount: ({ row }) => [
+                          h("a", {
+                            style: { color: "#0052D9", cursor: "pointer", fontWeight: "600", textDecoration: "underline" },
+                            title: "点击跳转卡片统计查看",
+                            onClick: () => goCardStats(row, "")
+                          }, String(row.generatedCount != null ? row.generatedCount : ((Number(row.madeCount) || 0) + (Number(row.pendingMakeCount) || 0))))
+                        ],
+                        madeCount: ({ row }) => [
+                          h("a", {
+                            style: { color: "#111827", cursor: "pointer", fontWeight: "600", textDecoration: "underline" },
+                            title: "点击跳转卡片统计查看",
+                            onClick: () => goCardStats(row, "")
+                          }, String(row.madeCount || 0))
+                        ],
+                        usedCount: ({ row }) => [
+                          h("a", {
+                            style: { color: "#0052D9", cursor: "pointer", fontWeight: "500", textDecoration: "underline" },
+                            title: "点击跳转卡片统计（已使用）",
+                            onClick: () => goCardStats(row, "USED")
+                          }, String(row.usedCount || 0))
+                        ],
+                        voidCount: ({ row }) => [
+                          h("a", {
+                            style: { color: Number(row.voidCount) > 0 ? "#D54941" : "#6B7280", cursor: "pointer", textDecoration: "underline" },
+                            title: "点击跳转卡片统计（已停用）",
+                            onClick: () => goCardStats(row, "VOID")
+                          }, String(row.voidCount || 0))
+                        ],
+                        approval: ({ row }) => [
+                          h("div", { class: "mc-act-row" }, [
+                            h(Vg2, { variant: "text", theme: "primary", onClick: () => goCardStats(row, "") }, { default: () => "查看卡片" }),
+                            h(Vg2, {
+                              variant: "text",
+                              theme: "primary",
+                              disabled: !canEditTpl || Boolean(row.locked),
+                              title: row.locked ? "存在未取消制卡订单或有效张数大于 0，暂不可编辑" : "",
+                              onClick: () => openEditModal(row)
+                            }, { default: () => "编辑" }),
+                            h(Vg2, {
+                              variant: "text",
+                              theme: "danger",
+                              disabled: !canEditTpl || Boolean(row.locked),
+                              title: row.locked ? "存在未取消制卡订单或有效张数大于 0，暂不可删除" : "",
+                              onClick: () => openDeleteModal(row)
+                            }, { default: () => "删除" })
+                          ])
+                        ]
+                      })
+                    ]
+                  : [
+                      h(Ms2, {
+                        key: "tbl-card-orders",
+                        class: "mc-table",
+                        stripe: false,
+                        rowKey: "id",
+                        data: orderTableState.tableData,
+                        columns: orderColumns,
+                        loading: orderTableState.loading,
+                        bordered: true,
+                        resizable: true,
+                        pagination: orderTableState.paginationConfig.total > 0 ? orderTableState.paginationConfig : null,
+                        "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
+                        onPageChange: onOrderPageChange
+                      }, {
+                        dimensionText: ({ row }) => [h("span", null, formatDimSlash(row))],
+                        itemName: ({ row }) => [h("span", null, formatSpecifiedItemText(row))],
+                        scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
+                        count: ({ row }) => [
+                          row.dkStatus !== "CANCELED" && Number(row.canceledCount) > 0
+                            ? h("span", null, [
+                                h("span", { style: { fontWeight: "600" } }, String(row.count)),
+                                h("span", { style: { fontSize: "12px", color: "#D35A00", marginLeft: "4px" } }, "（实发有效 " + row.effectiveCount + "）")
+                              ])
+                            : h("span", { style: { fontWeight: "600" } }, String(row.count || 0))
+                        ],
+                        dkStatus: ({ row }) => [renderDkStatusTag(row.dkStatus, row.dkStatusName)],
+                        dkNo: ({ row }) => [renderCardNoCell(row.dkNo)],
+                        approval: ({ row }) => {
+                          const canCancelRow = canCancelOrder && (row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE");
+                          return [
+                            h("div", { class: "mc-act-row" }, [
+                              h(Vg2, {
+                                variant: "text",
+                                theme: canCancelRow ? "danger" : "default",
+                                disabled: !canCancelRow,
+                                title: canCancelRow ? "取消该条制卡订单" : "仅待确认、待生产状态的订单支持取消",
+                                onClick: () => openCancelOrderModal(row)
+                              }, { default: () => "取消" })
+                            ])
+                          ];
+                        }
+                      })
+                    ]
+              }),
+
+              // 弹窗 1：新建 / 编辑点评卡模板（原生右对齐标题 + 左对齐控件）
+              h(E9, {
+                width: "580px",
+                visible: editVisible.value,
+                "onUpdate:visible": (v) => { editVisible.value = v; },
+                header: editForm.id ? "编辑点评卡" : "新建点评卡",
+                confirmBtn: { content: "确定", theme: "primary", loading: editSubmitting.value, disabled: editPermDisabled.value || !scoreCheck.value.valid },
+                cancelBtn: "取消",
+                onOnConfirm: submitTemplate
+              }, {
+                default: () => [
+                  h("div", { style: { display: "flex", flexDirection: "column", gap: "14px", padding: "4px 4px" } }, [
+                    renderFormRow("卡片类型", true, h(Ye8, {
+                      modelValue: editForm.cardMedium,
+                      "onUpdate:modelValue": onEditMediumChange,
+                      options: CARD_MEDIUM_OPTIONS
+                    }), true),
+                    renderFormRow("套餐款式", true, h(xt2, {
+                      style: { width: "100%" },
+                      modelValue: editForm.packageId,
+                      "onUpdate:modelValue": onEditPackageChange,
+                      options: availablePackagesForEdit.value.map((pk) => ({
+                        label: pk.packageName || pk.styleName,
+                        value: String(pk.packageId)
+                      })),
+                      placeholder: availablePackagesForEdit.value.length ? "请选择套餐款式" : "暂无可用款式",
+                      clearable: false
+                    }), true),
+                    editForm.stylePreviewUrl
+                      ? renderFormRow("产品样式图", false, h("div", { style: { display: "flex", alignItems: "center", gap: "10px" } }, [
                           h("img", {
                             src: editForm.stylePreviewUrl,
                             alt: editForm.styleName || "产品样式图",
-                            style: { width: "136px", height: "86px", objectFit: "cover", borderRadius: "6px", border: "1px solid #D1D5DB", cursor: "zoom-in" },
-                            onClick: () => lightbox.openImg(editForm.stylePreviewUrl, (editForm.styleName || "套餐款式") + " · 产品样式图", "点击图片可放大核对")
+                            style: { width: "136px", height: "84px", objectFit: "cover", borderRadius: "6px", border: "1px solid #E5E7EB", cursor: "zoom-in" },
+                            onClick: () => lightbox.openImg(editForm.stylePreviewUrl, (editForm.styleName || "点评卡") + " · 产品样式图", "")
                           }),
-                          h("div", { style: { fontSize: "12px", color: "#6B7280", lineHeight: "1.6" } }, [
-                            h("div", { style: { color: "#1F2937", fontWeight: "500" } }, editForm.styleName || "--"),
-                            h("div", null, "点击缩略图可放大预览")
-                          ])
-                        ])
-                      ])
-                    : null,
-                  h("div", { style: { display: "flex", alignItems: "center" } }, [
-                    h("div", { style: { width: "112px", textAlign: "right", paddingRight: "12px", fontSize: "14px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"), "点评卡名称"]),
-                    h("div", { style: { flex: "1", textAlign: "left" } }, [
-                      h(ut3, {
-                        style: { width: "100%" },
-                        modelValue: editForm.cardTemplateName,
-                        "onUpdate:modelValue": (v) => { editForm.cardTemplateName = v; },
-                        disabled: editLockedCore.value,
-                        maxlength: 12,
-                        placeholder: "请输入点评卡名称"
-                      })
-                    ])
-                  ]),
-                  h("div", { style: { display: "flex", alignItems: "center" } }, [
-                    h("div", { style: { width: "112px", textAlign: "right", paddingRight: "12px", fontSize: "14px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"), "指标维度"]),
-                    h("div", { style: { flex: "1", display: "flex", gap: "10px", textAlign: "left" } }, [
-                      h(xt2, {
-                        style: { flex: "1" },
-                        modelValue: editForm.firstDimensionId,
-                        "onUpdate:modelValue": onEditFirstDimChange,
-                        disabled: editLockedCore.value,
-                        options: (dimTree.value || []).map((d) => ({ label: d.dimensionName, value: String(d.id) })),
-                        placeholder: "请选择一级维度"
-                      }),
-                      h(xt2, {
-                        style: { flex: "1" },
-                        modelValue: editForm.secondDimensionId,
-                        "onUpdate:modelValue": onEditSecondDimChange,
-                        disabled: editLockedCore.value || !editForm.firstDimensionId,
-                        options: editSecondDims.value.map((d2) => ({ label: d2.dimensionName, value: String(d2.id) })),
-                        placeholder: "请选择二级维度"
-                      })
-                    ])
-                  ]),
-                  h("div", { style: { display: "flex", alignItems: "flex-start" } }, [
-                    h("div", { style: { width: "112px", textAlign: "right", paddingRight: "12px", paddingTop: "5px", fontSize: "14px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, "指定点评项"),
-                    h("div", { style: { flex: "1", textAlign: "left" } }, [
-                      h(xt2, {
-                        style: { width: "100%" },
-                        modelValue: editForm.itemId,
-                        "onUpdate:modelValue": onEditItemChange,
-                        disabled: editLockedCore.value || !editForm.secondDimensionId,
-                        clearable: true,
-                        options: editSpecificPraiseItems.value.map((it) => ({
-                          label: it.itemName + "（+" + (it.starDelta || 5) + "）",
-                          value: String(it.id)
-                        })),
-                        placeholder: "请选择指定点评项"
-                      }),
-                      editForm.secondDimensionId && !editForm.itemId
-                        ? (editGeneralPraiseItem.value
-                            ? h("div", { style: { fontSize: "12px", color: "#009848", marginTop: "4px" } }, "当前未指定具体项：将采用二级维度通用表扬项「" + editGeneralPraiseItem.value.itemName + "」匹配计分")
-                            : h("div", { style: { fontSize: "12px", color: "#D54941", fontWeight: "600", marginTop: "4px" } }, "当前维度未配置通用表扬项，请先配置通用表扬项或选择具体表扬项"))
-                        : null
-                    ])
-                  ]),
-                  h("div", { style: { display: "flex", alignItems: "flex-start" } }, [
-                    h("div", { style: { width: "112px", textAlign: "right", paddingRight: "12px", paddingTop: "5px", fontSize: "14px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"), "积分面值"]),
-                    h("div", { style: { flex: "1", textAlign: "left" } }, (() => {
-                      const scoreErr = editLockedCore.value ? "" : validateRawIntMsg(editForm.scoreValue, 1, 100, "面值须为 1～100 的整数").msg;
-                      return [
-                        h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } }, [
-                          h(ut3, {
-                            style: { width: "110px" },
-                            status: scoreErr ? "error" : "default",
-                            modelValue: editForm.scoreValue,
-                            "onUpdate:modelValue": (v) => { editForm.scoreValue = String(v == null ? "" : v); },
-                            disabled: editLockedCore.value,
-                            placeholder: "请输入积分面值"
-                          }),
-                          h("span", { style: { fontSize: "13px", color: "#374151" } }, "分"),
-                          ...[1, 2, 3, 5, 10, 20].map((num) => h(Vg2, {
-                            key: num,
-                            size: "small",
-                            variant: String(editForm.scoreValue) === String(num) ? "base" : "outline",
-                            theme: String(editForm.scoreValue) === String(num) ? "primary" : "default",
-                            disabled: editLockedCore.value,
-                            onClick: () => { editForm.scoreValue = String(num); }
-                          }, { default: () => "+" + num }))
-                        ]),
-                        scoreErr
-                          ? h("div", { style: { fontSize: "12px", color: "#D54941", fontWeight: "500", marginTop: "4px" } }, scoreErr)
-                          : h("div", { style: { fontSize: "12px", color: "#9CA3AF", marginTop: "4px" } }, "范围 1～100 整数")
-                      ];
-                    })())
+                          h("span", { style: { fontSize: "12px", color: "#6B7280" } }, "点击缩略图可放大预览")
+                        ]), false)
+                      : null,
+                    renderFormRow("点评卡名称", true, h(ut3, {
+                      style: { width: "100%" },
+                      modelValue: editForm.cardTemplateName,
+                      "onUpdate:modelValue": (v) => { editForm.cardTemplateName = v; },
+                      maxlength: 12,
+                      placeholder: "请输入点评卡名称（1～12字）",
+                      clearable: true
+                    }), true),
+                    renderFormRow("一级维度", true, h(xt2, {
+                      style: { width: "100%" },
+                      modelValue: editForm.firstDimensionId,
+                      "onUpdate:modelValue": onEditFirstDimChange,
+                      options: (dimTree.value || []).map((d) => ({ label: d.dimensionName, value: String(d.id) })),
+                      placeholder: "请选择一级维度",
+                      clearable: true
+                    }), true),
+                    renderFormRow("二级维度", true, h(xt2, {
+                      style: { width: "100%" },
+                      modelValue: editForm.secondDimensionId,
+                      "onUpdate:modelValue": onEditSecondDimChange,
+                      disabled: !editForm.firstDimensionId,
+                      options: editSecondDims.value.map((c) => ({ label: c.dimensionName, value: String(c.id) })),
+                      placeholder: "请选择二级维度",
+                      clearable: true
+                    }), true),
+                    renderFormRow("指定点评项", false, h(xt2, {
+                      style: { width: "100%" },
+                      modelValue: editForm.itemId,
+                      "onUpdate:modelValue": onEditItemChange,
+                      disabled: !editForm.secondDimensionId,
+                      options: editPraiseItemOptions.value.map((it) => ({ label: it.itemName, value: String(it.id) })),
+                      placeholder: "请选择指定点评项（选填，不选显示 --）",
+                      clearable: true
+                    }), true),
+                    renderFormRow("面值", true, [
+                      h("div", { style: { display: "flex", alignItems: "center", gap: "8px" } }, [
+                        h(ut3, {
+                          style: { width: "180px" },
+                          modelValue: editForm.scoreValue,
+                          "onUpdate:modelValue": (v) => { editForm.scoreValue = String(v == null ? "" : v); },
+                          placeholder: "请输入面值（1～999）"
+                        }),
+                        h("span", { style: { fontSize: "12.5px", color: "#6B7280" } }, "分（1～999 正整数）")
+                      ]),
+                      !scoreCheck.value.valid
+                        ? h("div", { style: { color: "#D54941", fontSize: "12px", marginTop: "4px" } }, scoreCheck.value.msg)
+                        : null,
+                      h("div", { style: { display: "flex", alignItems: "center", gap: "6px", marginTop: "8px", flexWrap: "wrap" } },
+                        [1, 2, 3, 5, 10, 20].map((num) => h(Vg2, {
+                          key: num,
+                          size: "small",
+                          variant: String(editForm.scoreValue) === String(num) ? "base" : "outline",
+                          theme: String(editForm.scoreValue) === String(num) ? "primary" : "default",
+                          onClick: () => { editForm.scoreValue = String(num); }
+                        }, { default: () => "+" + num }))
+                      )
+                    ], false)
                   ])
-                ])
-              ]
-            }),
+                ]
+              }),
 
-            // 弹窗2：生卡 / 批量生卡（无收货地址、无金额/赠送额度/钱包、无线下自印）
-            h(E9, {
-              width: "780px",
-              visible: genVisible.value,
-              "onUpdate:visible": (v) => { genVisible.value = v; },
-              header: genRows.value.length > 1 ? "批量生卡提报" : "点评卡生卡提报",
-              confirmBtn: { content: "确认", theme: "primary", loading: genSubmitting.value, disabled: genPermDisabled.value },
-              cancelBtn: "取消",
-              onOnConfirm: submitGenerate
-            }, {
-              default: () => {
-                const cfg = packageConfig.value || { startDay: 1, endDay: 28, paidMin: 300, paidDefault: 500, paidMax: 100000 };
-                return [
-                  h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "4px 0" } }, [
+              // 弹窗 2：删除点评卡模板确认
+              h(E9, {
+                width: "460px",
+                visible: delVisible.value,
+                "onUpdate:visible": (v) => { delVisible.value = v; },
+                header: "删除点评卡",
+                confirmBtn: { content: "确认删除", theme: "danger", loading: delSubmitting.value, disabled: delPermDisabled.value },
+                cancelBtn: "取消",
+                onOnConfirm: confirmDeleteTpl
+              }, {
+                default: () => [
+                  h("div", { style: { fontSize: "13.5px", color: "#374151", lineHeight: "1.7", padding: "4px 0" } },
+                    "确认删除点评卡类型「" + ((delTarget.value && delTarget.value.cardTemplateName) || "--") + "」吗？删除后不可恢复。"
+                  )
+                ]
+              }),
+
+              // 弹窗 3：生成点评卡（分组统计固定 二维码点评卡在前、RFID点评卡在后；全局默认付费无赠送）
+              h(E9, {
+                width: "820px",
+                visible: makeModalVisible.value,
+                "onUpdate:visible": (v) => { makeModalVisible.value = v; },
+                header: "生成点评卡",
+                confirmBtn: { content: "确认生成", theme: "primary", loading: makeSubmitting.value, disabled: makePermDisabled.value || !makeRows.value.length || makeSummary.value.hasInvalid },
+                cancelBtn: "取消",
+                onOnConfirm: submitMakeCards
+              }, {
+                default: () => [
+                  h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } }, [
+                    // 分组统计：严格 二维码点评卡 在前、RFID点评卡 在后
                     h("div", {
-                      style: { padding: "7px 12px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "4px", fontSize: "12.5px", color: "#334155" }
-                    }, "本月可办理日期：" + cfg.startDay + "～" + cfg.endDay + " 日 · 单款单次 " + cfg.paidMin + "～" + cfg.paidMax + " 张"),
-                    h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", maxHeight: "320px", overflow: "auto" } }, [
+                      style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }
+                    }, [
+                      h("div", {
+                        style: { padding: "10px 14px", borderRadius: "6px", background: "#F3FBF7", border: "1px solid #B7E8CE", display: "flex", justifyContent: "space-between", alignItems: "center" }
+                      }, [
+                        renderBadge("二维码点评卡", "green"),
+                        h("span", { style: { fontSize: "12.5px", color: "#065F46", fontWeight: "600" } }, "本次提报 " + makeSummary.value.qrKinds + " 款 · 共 " + makeSummary.value.qrQty + " 张")
+                      ]),
+                      h("div", {
+                        style: { padding: "10px 14px", borderRadius: "6px", background: "#F5F8FF", border: "1px solid #BFD3FE", display: "flex", justifyContent: "space-between", alignItems: "center" }
+                      }, [
+                        renderBadge("RFID点评卡", "blue"),
+                        h("span", { style: { fontSize: "12.5px", color: "#1E40AF", fontWeight: "600" } }, "本次提报 " + makeSummary.value.rfidKinds + " 款 · 共 " + makeSummary.value.rfidQty + " 张")
+                      ])
+                    ]),
+
+                    addableTemplatesForMake.value.length > 0
+                      ? h("div", { style: { display: "flex", alignItems: "center", gap: "10px" } }, [
+                          h("span", { style: { fontSize: "13px", color: "#374151", flexShrink: "0" } }, "添加卡片类型："),
+                          h(xt2, {
+                            style: { width: "320px" },
+                            modelValue: addTplPickerVal.value,
+                            "onUpdate:modelValue": onAddMakeTemplate,
+                            options: addableTemplatesForMake.value,
+                            placeholder: "请选择需一并生成的卡片类型",
+                            clearable: true
+                          })
+                        ])
+                      : null,
+
+                    h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", overflow: "hidden" } }, [
                       h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "13px" } }, [
                         h("thead", null, [
-                          h("tr", { style: { background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" } }, [
-                            h("th", { style: { padding: "8px 10px", textAlign: "left" } }, "点评卡名称"),
-                            h("th", { style: { padding: "8px 10px", textAlign: "center" } }, "卡片类型 / 款式"),
-                            h("th", { style: { padding: "8px 10px", textAlign: "center" } }, "维度 / 点评项"),
-                            h("th", { style: { padding: "8px 10px", textAlign: "center" } }, "面值"),
-                            h("th", { style: { padding: "8px 10px", textAlign: "center", width: "190px" } }, "生卡张数"),
-                            genRows.value.length > 1 ? h("th", { style: { padding: "8px 10px", textAlign: "center", width: "64px" } }, "操作") : null
+                          h("tr", { style: { background: "#F5F7FA", color: "#4B5563", borderBottom: "1px solid #E5E7EB" } }, [
+                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "卡片类型"),
+                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "点评卡名称"),
+                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "指标维度"),
+                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "指定点评项"),
+                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "74px" } }, "面值"),
+                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "200px" } }, "生成张数"),
+                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "68px" } }, "操作")
                           ])
                         ]),
-                        h("tbody", null, genRows.value.map((r, idx) => {
-                          const rowErr = validateRawIntMsg(r.count, cfg.paidMin, cfg.paidMax, "张数须为 " + cfg.paidMin + "～" + cfg.paidMax + " 的正整数").msg;
-                          return h("tr", { key: r.templateId, style: { borderBottom: "1px solid #F3F4F6" } }, [
-                            h("td", { style: { padding: "8px 10px", fontWeight: "500" } }, r.cardTemplateName),
-                            h("td", { style: { padding: "8px 10px", textAlign: "center" } }, [
-                              renderMediumTag(r.cardMedium, r.cardMediumName),
-                              h("div", { style: { fontSize: "12px", color: r.styleValid ? "#4B5563" : "#D54941", marginTop: "2px" } },
-                                r.styleName + (r.styleValid ? "" : "（已停用/不可用）"))
-                            ]),
-                            h("td", { style: { padding: "8px 10px", textAlign: "center", color: "#4B5563" } }, [
-                              h("div", null, r.dimensionText + " / " + r.itemName),
-                              !r.evalValid ? h("div", { style: { fontSize: "11.5px", color: "#D54941", fontWeight: "600" } }, r.evalReason || "评价内容已失效") : null
-                            ]),
-                            h("td", { style: { padding: "8px 10px", textAlign: "center", color: "#009848", fontWeight: "600" } }, "+" + r.scoreValue),
-                            h("td", { style: { padding: "8px 10px", textAlign: "left", verticalAlign: "top" } }, [
-                              h(ut3, {
-                                status: rowErr ? "error" : "default",
-                                modelValue: r.count,
-                                "onUpdate:modelValue": (v) => { r.count = String(v == null ? "" : v); },
-                                placeholder: cfg.paidMin + "～" + cfg.paidMax
-                              }),
-                              rowErr
-                                ? h("div", { style: { fontSize: "11.5px", color: "#D54941", fontWeight: "500", marginTop: "3px", lineHeight: "1.35" } }, rowErr)
-                                : null
-                            ]),
-                            genRows.value.length > 1
-                              ? h("td", { style: { padding: "8px 10px", textAlign: "center" } }, [
-                                  h(Vg2, {
-                                    variant: "text",
-                                    theme: "danger",
-                                    size: "small",
-                                    onClick: () => { genRows.value.splice(idx, 1); }
-                                  }, { default: () => "移除" })
-                                ])
-                              : null
-                          ]);
-                        }))
+                        h("tbody", null,
+                          makeRows.value.map((r) => {
+                            const chk = checkMakeRowCount(r.rawCount);
+                            return h("tr", { key: r.templateId, style: { borderTop: "1px solid #F3F4F6" } }, [
+                              h("td", { style: { padding: "10px", textAlign: "center" } }, [renderMediumTag(r.cardMedium, r.cardMediumName)]),
+                              h("td", { style: { padding: "10px", textAlign: "center", fontWeight: "600", color: "#111827" } }, r.cardTemplateName),
+                              h("td", { style: { padding: "10px", textAlign: "center", color: "#4B5563" } }, r.dimensionSlash),
+                              h("td", { style: { padding: "10px", textAlign: "center", color: "#4B5563" } }, [
+                                h("span", null, r.itemDisplay),
+                                !r.evalContentValid ? h("div", { style: { color: "#D54941", fontSize: "11.5px" } }, "评价内容已删") : null
+                              ]),
+                              h("td", { style: { padding: "10px", textAlign: "center", color: "#009848", fontWeight: "600" } }, "+" + r.scoreValue),
+                              h("td", { style: { padding: "10px", textAlign: "center" } }, [
+                                h(ut3, {
+                                  style: { width: "165px" },
+                                  modelValue: r.rawCount,
+                                  "onUpdate:modelValue": (v) => { r.rawCount = String(v == null ? "" : v); },
+                                  placeholder: "请输入张数"
+                                }),
+                                !chk.valid
+                                  ? h("div", { style: { color: "#D54941", fontSize: "11.5px", marginTop: "3px", textAlign: "left", paddingLeft: "8px" } }, chk.msg)
+                                  : null
+                              ]),
+                              h("td", { style: { padding: "10px", textAlign: "center" } }, [
+                                h(Vg2, {
+                                  variant: "text",
+                                  theme: "danger",
+                                  disabled: makeRows.value.length <= 1,
+                                  onClick: () => removeMakeRow(r.templateId)
+                                }, { default: () => "移除" })
+                              ])
+                            ]);
+                          })
+                        )
                       ])
                     ])
                   ])
-                ];
-              }
-            }),
+                ]
+              }),
 
-            // 弹窗3：删除点评卡确认
-            h(E9, {
-              width: "440px",
-              visible: delVisible.value,
-              "onUpdate:visible": (v) => { delVisible.value = v; },
-              header: "删除确认",
-              confirmBtn: { content: "确认", theme: "danger", disabled: delPermDisabled.value },
-              cancelBtn: "取消",
-              onOnConfirm: confirmDeleteTemplate
-            }, {
-              default: () => [
-                h("div", { style: { padding: "14px 4px", fontSize: "14px", color: "#374151", lineHeight: "1.6" } },
-                  "确认删除尚未提报过的点评卡「" + ((delRow.value && delRow.value.cardTemplateName) || "") + "」吗？删除后不可恢复。")
-              ]
-            }),
-
-            // 弹窗4：卡号快捷查询
-            h(E9, {
-              width: "1020px",
-              visible: lookupVisible.value,
-              "onUpdate:visible": (v) => { lookupVisible.value = v; },
-              header: "卡号快捷查询",
-              footer: false
-            }, {
-              default: () => [
-                h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", paddingBottom: "8px" } }, [
-                  h("div", { style: { display: "flex", gap: "8px" } }, [
-                    h(ut3, {
-                      style: { flex: "1" },
-                      modelValue: lookupKeyword.value,
-                      "onUpdate:modelValue": (v) => { lookupKeyword.value = v; },
-                      placeholder: "请输入卡号",
-                      clearable: true
-                    }),
-                    h(Vg2, { theme: "primary", onClick: runLookup }, { default: () => "查询" })
-                  ]),
-                  h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", maxHeight: "320px", overflow: "auto" } }, [
-                    h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "13px" } }, [
-                      h("thead", null, [
-                        h("tr", { style: { background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" } }, [
-                          h("th", { style: { padding: "8px", whiteSpace: "nowrap" } }, "卡号"),
-                          h("th", { style: { padding: "8px" } }, "点评卡名称"),
-                          h("th", { style: { padding: "8px" } }, "卡片类型"),
-                          h("th", { style: { padding: "8px", whiteSpace: "nowrap" } }, "面值"),
-                          h("th", { style: { padding: "8px", whiteSpace: "nowrap" } }, "当前可登记积分"),
-                          h("th", { style: { padding: "8px" } }, "使用学生"),
-                          h("th", { style: { padding: "8px" } }, "就读班级"),
-                          h("th", { style: { padding: "8px", whiteSpace: "nowrap" } }, "制作时间"),
-                          h("th", { style: { padding: "8px" } }, "状态"),
-                          h("th", { style: { padding: "8px" } }, "操作")
-                        ])
-                      ]),
-                      h("tbody", null, lookupList.value.length
-                        ? lookupList.value.map((c) => h("tr", { key: c.id, style: { borderBottom: "1px solid #F3F4F6", textAlign: "center" } }, [
-                            h("td", { style: { padding: "8px", fontFamily: "monospace", fontWeight: "600", whiteSpace: "nowrap" } }, c.cardNo),
-                            h("td", { style: { padding: "8px" } }, c.cardTemplateName),
-                            h("td", { style: { padding: "8px" } }, [renderMediumTag(c.cardMedium, c.cardMediumName)]),
-                            h("td", { style: { padding: "8px", color: "#009848", fontWeight: "600", whiteSpace: "nowrap" } }, "+" + (c.scoreValue || 0)),
-                            h("td", { style: { padding: "8px", fontWeight: "600", color: c.availableScore > 0 ? "#009848" : "#6B7280" } },
-                              String(c.availableScore || 0) + (c.evalContentValid === false ? "（关联评价内容已删除）" : "")),
-                            h("td", { style: { padding: "8px" } }, c.lastStudentName || c.usedStudentName || c.studentName || "--"),
-                            h("td", { style: { padding: "8px" } }, c.lastClassName || c.usedClassName || c.className || "--"),
-                            h("td", { style: { padding: "8px", whiteSpace: "nowrap" } }, c.madeTime || c.createdTime || "--"),
-                            h("td", { style: { padding: "8px" } }, [renderCardStatusTag(c.status, c.statusName)]),
-                            h("td", { style: { padding: "8px" } }, [
-                              h(Vg2, {
-                                variant: "text",
-                                theme: "primary",
-                                onClick: () => {
-                                  lookupVisible.value = false;
-                                  router.push({ path: "/moralCardDetail", query: { cardNo: c.cardNo } });
-                                }
-                              }, { default: () => "卡片明细" })
-                            ])
-                          ]))
-                        : [h("tr", null, [h("td", { colspan: 10, style: { padding: "24px", textAlign: "center", color: "#9CA3AF" } }, "暂无对应数据")])])
+              // 弹窗 4：取消制卡订单（原生右对齐标题 + 左对齐控件）
+              h(E9, {
+                width: "540px",
+                visible: cancelOrderVisible.value,
+                "onUpdate:visible": (v) => { cancelOrderVisible.value = v; },
+                header: "取消制卡订单",
+                confirmBtn: { content: "确认取消", theme: "danger", loading: cancelOrderSubmitting.value, disabled: cancelPermDisabled.value },
+                cancelBtn: "关闭",
+                onOnConfirm: submitCancelOrder
+              }, {
+                default: () => {
+                  const ord = cancelOrderTarget.value || {};
+                  return [
+                    h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "4px 2px" } }, [
+                      h("div", { style: { padding: "9px 12px", background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: "6px", fontSize: "13px", color: "#9A3412", lineHeight: "1.6" } },
+                        "确认取消订单 " + (ord.dkNo || "--") + "（" + (ord.cardTemplateName || "--") + "，共 " + (ord.count || 0) + " 张）吗？确认后无法恢复。" +
+                        (ord.dkStatus === "WAIT_PRODUCE" && ord.paidSubmitted ? "已付费用将退回原付款钱包。" : "")
+                      ),
+                      renderFormRow("订单编号", false, h("span", { style: { fontFamily: "monospace", fontWeight: "600" } }, ord.dkNo || "--"), true),
+                      renderFormRow("点评卡名称", false, (ord.cardTemplateName || "--") + "（" + (ord.dkStatusName || "--") + " · " + (ord.count || 0) + " 张）", true),
+                      renderFormRow("取消原因", true, [
+                        h("textarea", {
+                          value: cancelOrderReason.value,
+                          onInput: (ev) => { cancelOrderReason.value = ev.target.value; },
+                          maxLength: 200,
+                          rows: 3,
+                          placeholder: "请输入取消原因（1～200字）",
+                          style: { width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid #DCDCDC", borderRadius: "4px", fontSize: "13px", fontFamily: "inherit", resize: "vertical" }
+                        }),
+                        h("div", { style: { textAlign: "right", fontSize: "12px", color: "#9CA3AF", marginTop: "2px" } }, String((cancelOrderReason.value || "").trim().length) + " / 200")
+                      ], false)
                     ])
-                  ])
-                ])
-              ]
-            }),
+                  ];
+                }
+              }),
 
-            qrModal.renderModal(),
-            lightbox.renderLightbox()
-          ]);
+              lightbox.renderLightbox()
+            ]);
+          };
         }
       };
 
-      // ==================== 06-B. 德育点评卡 › 卡号明细（作废=临时执行冻结锁，重新启用=恢复作废前原状态） ====================
+      // ==================== 07. 德育点评卡 › 卡片统计（全校单卡资产台账 1卡1行 + 停用 / 启用 / 重置；无线上回收；禁显二维码） ====================
       ZxhMoralCardDetailPage = {
         __name: "MoralCardDetail",
         setup() {
+          ensureMpcV05Styles();
           const route = Dy2();
           const router = tl4();
           const tableState = on2(new eL2());
           const tableCardRef = te(null);
           const selectedKeys = te([]);
-          const summary = te({ madeTotal: 0, unusedTotal: 0, usedTotal: 0, voidTotal: 0, pendingRecycleTotal: 0 });
-          const currentTpl = te(null);
+          const dimTree = te([]);
           const dateRange = te([]);
-          const qrModal = useQrPreviewModal();
+          const summary = te({
+            madeTotal: 0, madeQr: 0, madeRfid: 0,
+            unusedTotal: 0, unusedQr: 0, unusedRfid: 0,
+            usedTotal: 0, usedQr: 0, usedRfid: 0,
+            voidTotal: 0, voidQr: 0, voidRfid: 0
+          });
 
-          const makeQueryFromRoute = () => ({
+          const makeInitQuery = () => ({
             current: 1,
             size: tableState.paginationConfig.pageSize || 10,
             condition: {
-              templateId: String(route.query.templateId || ""),
-              mpNo: String(route.query.mpNo || ""),
-              mcNo: String(route.query.mcNo || ""),
-              cardNo: String(route.query.cardNo || ""),
-              cardTemplateName: String(route.query.cardTemplateName || ""),
-              cardMedium: "",
-              status: String(route.query.status || ""),
-              recycleFilter: "",
+              cardNo: "",
+              cardTemplateName: (route.query && route.query.cardTemplateName) ? String(route.query.cardTemplateName) : "",
+              cardMedium: (route.query && route.query.cardMedium) ? String(route.query.cardMedium) : "",
+              dimensionId: "",
+              status: (route.query && route.query.status) ? String(route.query.status) : "",
               startDate: "",
               endDate: ""
             }
           });
-          const query = te(makeQueryFromRoute());
+          const query = te(makeInitQuery());
 
-          const loadTemplateHeader = async () => {
-            if (!query.value.condition.templateId) {
-              currentTpl.value = null;
-              return;
-            }
-            const res = await cr4({ url: "/scMoralCard/template/page", method: "post", data: { current: 1, size: 50 } });
+          const loadMeta = async () => {
+            const res = await cr4({ url: "/scMoralCard/meta", method: "get" });
             if (res && res.code === "00000" && res.data) {
-              currentTpl.value = (res.data.records || []).find((t) => String(t.id) === String(query.value.condition.templateId)) || null;
+              dimTree.value = res.data.dimensions || [];
             }
           };
 
-          const fetchTable = () => {
+          const fetchLedger = async () => {
             selectedKeys.value = [];
-            loadTemplateHeader();
-            tableState.getTableData({ url: "/scMoralCard/instance/page", method: "post" }, query, (data) => {
-              if (data && data.summary) summary.value = data.summary;
-            });
+            loadMeta();
+            tableState.loading = true;
+            try {
+              const res = await cr4({
+                url: "/scMoralCard/instance/page",
+                method: "post",
+                data: {
+                  current: query.value.current,
+                  size: query.value.size,
+                  condition: query.value.condition
+                }
+              });
+              if (res && res.code === "00000" && res.data) {
+                tableState.tableData = res.data.records || [];
+                tableState.paginationConfig.total = Number(res.data.total || 0);
+                tableState.paginationConfig.current = Number(res.data.current || query.value.current || 1);
+                tableState.paginationConfig.pageSize = Number(res.data.size || query.value.size || 10);
+                if (res.data.summary) summary.value = res.data.summary;
+              } else if (res && res.message) {
+                $message.error(res.message);
+              }
+            } finally {
+              tableState.loading = false;
+            }
           };
 
           const onSearch = () => {
@@ -82737,335 +82977,441 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             }
             query.value.current = 1;
             tableState.paginationConfig.current = 1;
-            fetchTable();
+            fetchLedger();
           };
+
           const onReset = () => {
             dateRange.value = [];
             query.value = {
               current: 1,
               size: tableState.paginationConfig.pageSize || 10,
-              condition: {
-                templateId: String(route.query.templateId || ""),
-                mpNo: "",
-                mcNo: "",
-                cardNo: "",
-                cardTemplateName: "",
-                cardMedium: "",
-                status: "",
-                recycleFilter: "",
-                startDate: "",
-                endDate: ""
-              }
+              condition: { cardNo: "", cardTemplateName: "", cardMedium: "", dimensionId: "", status: "", startDate: "", endDate: "" }
             };
             tableState.paginationConfig.current = 1;
-            fetchTable();
+            fetchLedger();
           };
+
           const onPageChange = ({ current, pageSize }) => {
             query.value.current = current;
             query.value.size = pageSize;
             tableState.paginationConfig.current = current;
             tableState.paginationConfig.pageSize = pageSize;
-            fetchTable();
+            fetchLedger();
           };
 
-          const buildSnapshots = (rows) => rows.map((r) => ({
-            cardNo: r.cardNo,
-            status: r.status,
-            cycleCount: r.cycleCount || 1,
-            recycledPendingReset: Boolean(r.recycledPendingReset)
-          }));
+          const onClickSummaryCard = (statusVal) => {
+            query.value.condition.status = statusVal;
+            query.value.current = 1;
+            tableState.paginationConfig.current = 1;
+            fetchLedger();
+          };
 
-          const selectedRows = () => (tableState.tableData || []).filter((r) => selectedKeys.value.includes(r.id));
+          const resolveCheckedRows = () => {
+            const keySet = new Set((selectedKeys.value || []).map(String));
+            return (tableState.tableData || []).filter((r) => keySet.has(String(r.id)) || keySet.has(String(r.cardNo)));
+          };
 
-          // 1) 实物回收确认弹窗（进入回收清点待重置池，不改卡片当前状态）
-          const rcyVisible = te(false);
-          const rcyPermDisabled = te(false);
-          const rcyTargets = te([]);
-          const rcySnapshots = te([]);
-          const rcyDiffMsg = te("");
-          const rcyDiffs = te([]);
+          // ---------- 弹窗 A：停用点评卡（仅 待使用 / 已使用 可点） ----------
+          const disableVisible = te(false);
+          const disableTargets = te([]);
+          const disableReason = te("");
+          const disableSubmitting = te(false);
+          const disablePermDisabled = te(false);
+          const disableDiffMsg = te("");
+          const disableDiffs = te([]);
 
-          const openRecycleModal = (rows) => {
-            const eligible = (rows || []).filter((r) => !r.recycledPendingReset);
-            if (!eligible.length) {
-              $message.warning("请选择尚未进入待清点池的点评卡进行回收");
+          const openDisableModal = (singleRow) => {
+            const rows = singleRow ? [singleRow] : resolveCheckedRows();
+            if (!rows.length) {
+              $message.warning("请先勾选需要停用的点评卡");
               return;
             }
-            if (eligible.length > 500) {
+            if (rows.length > 500) {
               $message.warning("单次批量操作最多支持 500 张点评卡");
               return;
             }
-            rcyTargets.value = eligible;
-            rcySnapshots.value = buildSnapshots(eligible);
-            rcyDiffMsg.value = "";
-            rcyDiffs.value = [];
-            rcyPermDisabled.value = false;
-            rcyVisible.value = true;
+            if (rows.some((r) => r.status === "VOID")) {
+              $message.warning("所选卡片包含已停用状态，请取消勾选后再试");
+              return;
+            }
+            disableTargets.value = rows.map((r) => Object.assign({}, r));
+            disableReason.value = "";
+            disablePermDisabled.value = false;
+            disableDiffMsg.value = "";
+            disableDiffs.value = [];
+            disableVisible.value = true;
           };
 
-          const confirmRecycle = async () => {
-            if (rcyPermDisabled.value) return;
-            const res = await cr4({
-              url: "/scMoralCard/instance/recycle",
-              method: "post",
-              data: {
-                cardNos: rcyTargets.value.map((r) => r.cardNo),
-                snapshots: rcySnapshots.value
-              }
+          const disableBreakdown = M(() => {
+            let unusedCnt = 0, usedCnt = 0;
+            disableTargets.value.forEach((r) => {
+              if (r.status === "USED") usedCnt++;
+              else unusedCnt++;
             });
-            if (isPermRevokedResp(res)) {
-              rcyPermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
+            return { total: disableTargets.value.length, unusedCnt, usedCnt };
+          });
+
+          const submitDisable = async () => {
+            if (disablePermDisabled.value || !disableTargets.value.length) return;
+            const reason = String(disableReason.value || "").trim();
+            if (!reason) {
+              $message.error("请填写停用原因");
               return;
             }
-            if (res && res.code === "BATCH_STATE_CHANGED") {
-              rcyDiffMsg.value = res.message;
-              rcyDiffs.value = (res.data && res.data.diffs) || [];
-              fetchTable();
-              // 更新快照供操作人核对后再次点击确认
-              setTimeout(() => {
-                const latestMap = {};
-                (tableState.tableData || []).forEach((r) => { latestMap[r.cardNo] = r; });
-                rcyTargets.value = rcyTargets.value.map((old) => latestMap[old.cardNo] || old).filter((x) => !x.recycledPendingReset);
-                rcySnapshots.value = buildSnapshots(rcyTargets.value);
-              }, 80);
+            if (reason.length > 100) {
+              $message.error("停用原因不能超过 100 字");
               return;
             }
-            if (res && res.code === "00000") {
-              $message.success("已将 " + res.data.recycledCount + " 张点评卡转入「重置记录 › 回收清点」待重置池");
-              rcyVisible.value = false;
-              fetchTable();
-            } else {
-              $message.error((res && res.message) || "回收失败");
+            disableSubmitting.value = true;
+            try {
+              const res = await cr4({
+                url: "/scMoralCard/void/execute",
+                method: "post",
+                data: {
+                  cardNos: disableTargets.value.map((r) => r.cardNo),
+                  voidReason: reason,
+                  snapshots: disableTargets.value.map((r) => ({ cardNo: r.cardNo, status: r.status, cycleCount: r.cycleCount }))
+                }
+              });
+              if (isPermRevokedResp(res)) {
+                disablePermDisabled.value = true;
+                $message.error(res.message || "权限已变更，请重新查看");
+                return;
+              }
+              if (res && res.code === "BATCH_STATE_CHANGED") {
+                disableDiffMsg.value = res.message || "所选卡片状态已发生变化，请刷新后重试";
+                disableDiffs.value = (res.data && res.data.diffs) || [];
+                $message.warning(disableDiffMsg.value);
+                fetchLedger();
+                return;
+              }
+              if (res && res.code === "00000") {
+                $message.success("已停用 " + disableTargets.value.length + " 张点评卡");
+                disableVisible.value = false;
+                fetchLedger();
+              } else {
+                $message.error((res && res.message) || "停用失败");
+              }
+            } finally {
+              disableSubmitting.value = false;
             }
           };
 
-          // 2) 作废（临时执行冻结锁）弹窗
-          const voidVisible = te(false);
-          const voidPermDisabled = te(false);
-          const voidTargets = te([]);
-          const voidSnapshots = te([]);
-          const voidReason = te("");
-          const voidDiffMsg = te("");
-          const voidDiffs = te([]);
+          // ---------- 弹窗 B：启用点评卡（仅 已停用 可点，严格恢复停用前原状态且轮次不变） ----------
+          const enableVisible = te(false);
+          const enableTargets = te([]);
+          const enableSubmitting = te(false);
+          const enablePermDisabled = te(false);
+          const enableDiffMsg = te("");
+          const enableDiffs = te([]);
 
-          const openVoidModal = (rows) => {
-            const eligible = (rows || []).filter((r) => r.status === "UNUSED" || r.status === "USED");
-            if (!eligible.length) {
-              $message.warning("请选择处于「待使用」或「已使用」状态的点评卡");
+          const openEnableModal = (singleRow) => {
+            const rows = singleRow ? [singleRow] : resolveCheckedRows();
+            if (!rows.length) {
+              $message.warning("请先勾选需要启用的点评卡");
               return;
             }
-            if (eligible.length > 500) {
+            if (rows.length > 500) {
               $message.warning("单次批量操作最多支持 500 张点评卡");
               return;
             }
-            voidTargets.value = eligible;
-            voidSnapshots.value = buildSnapshots(eligible);
-            voidReason.value = "";
-            voidDiffMsg.value = "";
-            voidDiffs.value = [];
-            voidPermDisabled.value = false;
-            voidVisible.value = true;
-          };
-
-          const confirmVoid = async () => {
-            if (voidPermDisabled.value) return;
-            if (!String(voidReason.value || "").trim()) {
-              $message.warning("请填写作废原因");
+            if (rows.some((r) => r.status !== "VOID")) {
+              $message.warning("仅已停用状态的点评卡支持启用");
               return;
             }
-            const res = await cr4({
-              url: "/scMoralCard/void/execute",
-              method: "post",
-              data: {
-                cardNos: voidTargets.value.map((r) => r.cardNo),
-                voidReason: String(voidReason.value).trim(),
-                snapshots: voidSnapshots.value
-              }
+            enableTargets.value = rows.map((r) => Object.assign({}, r));
+            enablePermDisabled.value = false;
+            enableDiffMsg.value = "";
+            enableDiffs.value = [];
+            enableVisible.value = true;
+          };
+
+          const enableBreakdown = M(() => {
+            let prevUnused = 0, prevUsed = 0;
+            enableTargets.value.forEach((r) => {
+              if (r.prevStatusBeforeVoid === "USED") prevUsed++;
+              else prevUnused++;
             });
-            if (isPermRevokedResp(res)) {
-              voidPermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
-              return;
-            }
-            if (res && res.code === "BATCH_STATE_CHANGED") {
-              voidDiffMsg.value = res.message;
-              voidDiffs.value = (res.data && res.data.diffs) || [];
-              fetchTable();
-              setTimeout(() => {
-                const latestMap = {};
-                (tableState.tableData || []).forEach((r) => { latestMap[r.cardNo] = r; });
-                voidTargets.value = voidTargets.value.map((old) => latestMap[old.cardNo] || old).filter((x) => x.status !== "VOID");
-                voidSnapshots.value = buildSnapshots(voidTargets.value);
-              }, 80);
-              return;
-            }
-            if (res && res.code === "00000") {
-              $message.success("已作废 " + res.data.voidCount + " 张点评卡（已保存各卡作废前状态）");
-              voidVisible.value = false;
-              fetchTable();
-            } else {
-              $message.error((res && res.message) || "作废失败");
+            return { total: enableTargets.value.length, prevUnused, prevUsed };
+          });
+
+          const submitEnable = async () => {
+            if (enablePermDisabled.value || !enableTargets.value.length) return;
+            enableSubmitting.value = true;
+            try {
+              const res = await cr4({
+                url: "/scMoralCard/void/reenable",
+                method: "post",
+                data: {
+                  cardNos: enableTargets.value.map((r) => r.cardNo),
+                  snapshots: enableTargets.value.map((r) => ({ cardNo: r.cardNo, status: r.status, cycleCount: r.cycleCount }))
+                }
+              });
+              if (isPermRevokedResp(res)) {
+                enablePermDisabled.value = true;
+                $message.error(res.message || "权限已变更，请重新查看");
+                return;
+              }
+              if (res && res.code === "BATCH_STATE_CHANGED") {
+                enableDiffMsg.value = res.message || "所选卡片状态已发生变化，请刷新后重试";
+                enableDiffs.value = (res.data && res.data.diffs) || [];
+                $message.warning(enableDiffMsg.value);
+                fetchLedger();
+                return;
+              }
+              if (res && res.code === "00000") {
+                $message.success("已启用 " + enableTargets.value.length + " 张点评卡（已恢复停用前状态）");
+                enableVisible.value = false;
+                fetchLedger();
+              } else {
+                $message.error((res && res.message) || "启用失败");
+              }
+            } finally {
+              enableSubmitting.value = false;
             }
           };
 
-          // 3) 重新启用（解除作废执行锁，严格还原作废前原状态）弹窗
-          const reenableVisible = te(false);
-          const reenablePermDisabled = te(false);
-          const reenableTargets = te([]);
-          const reenableSnapshots = te([]);
-          const reenableDiffMsg = te("");
-          const reenableDiffs = te([]);
+          // ---------- 弹窗 C：重置点评卡（已使用 / 已停用可重置，待使用置灰且批量拦截） ----------
+          const resetVisible = te(false);
+          const resetTargets = te([]);
+          const resetSubmitting = te(false);
+          const resetPermDisabled = te(false);
+          const resetDiffMsg = te("");
+          const resetDiffs = te([]);
 
-          const openReenableModal = (rows) => {
-            const eligible = (rows || []).filter((r) => r.status === "VOID");
-            if (!eligible.length) {
-              $message.warning("请选择处于「已作废」状态的点评卡");
+          const openResetModal = (singleRow) => {
+            const rows = singleRow ? [singleRow] : resolveCheckedRows();
+            if (!rows.length) {
+              $message.warning("请先勾选需要重置的点评卡");
               return;
             }
-            if (eligible.length > 500) {
+            if (rows.length > 500) {
               $message.warning("单次批量操作最多支持 500 张点评卡");
               return;
             }
-            reenableTargets.value = eligible;
-            reenableSnapshots.value = buildSnapshots(eligible);
-            reenableDiffMsg.value = "";
-            reenableDiffs.value = [];
-            reenablePermDisabled.value = false;
-            reenableVisible.value = true;
+            if (rows.some((r) => r.status !== "USED" && r.status !== "VOID")) {
+              $message.warning("仅已使用或已停用状态的点评卡支持重置");
+              return;
+            }
+            resetTargets.value = rows.map((r) => Object.assign({}, r));
+            resetPermDisabled.value = false;
+            resetDiffMsg.value = "";
+            resetDiffs.value = [];
+            resetVisible.value = true;
           };
 
-          const confirmReenable = async () => {
-            if (reenablePermDisabled.value) return;
-            const res = await cr4({
-              url: "/scMoralCard/void/reenable",
-              method: "post",
-              data: {
-                cardNos: reenableTargets.value.map((r) => r.cardNo),
-                snapshots: reenableSnapshots.value
+          const submitReset = async () => {
+            if (resetPermDisabled.value || !resetTargets.value.length) return;
+            resetSubmitting.value = true;
+            try {
+              const res = await cr4({
+                url: "/scMoralCard/reset/execute",
+                method: "post",
+                data: {
+                  cardNos: resetTargets.value.map((r) => r.cardNo),
+                  snapshots: resetTargets.value.map((r) => ({ cardNo: r.cardNo, status: r.status, cycleCount: r.cycleCount }))
+                }
+              });
+              if (isPermRevokedResp(res)) {
+                resetPermDisabled.value = true;
+                $message.error(res.message || "权限已变更，请重新查看");
+                return;
               }
-            });
-            if (isPermRevokedResp(res)) {
-              reenablePermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
-              return;
-            }
-            if (res && res.code === "BATCH_STATE_CHANGED") {
-              reenableDiffMsg.value = res.message;
-              reenableDiffs.value = (res.data && res.data.diffs) || [];
-              fetchTable();
-              setTimeout(() => {
-                const latestMap = {};
-                (tableState.tableData || []).forEach((r) => { latestMap[r.cardNo] = r; });
-                reenableTargets.value = reenableTargets.value.map((old) => latestMap[old.cardNo] || old).filter((x) => x.status === "VOID");
-                reenableSnapshots.value = buildSnapshots(reenableTargets.value);
-              }, 80);
-              return;
-            }
-            if (res && res.code === "00000") {
-              $message.success("已重新启用 " + res.data.restoredCount + " 张点评卡（恢复为待使用 " + res.data.restoredUnusedCount + " 张、恢复为已使用 " + res.data.restoredUsedCount + " 张）");
-              reenableVisible.value = false;
-              fetchTable();
-            } else {
-              $message.error((res && res.message) || "重新启用失败");
+              if (res && res.code === "BATCH_STATE_CHANGED") {
+                resetDiffMsg.value = res.message || "所选卡片状态已发生变化，请刷新后重试";
+                resetDiffs.value = (res.data && res.data.diffs) || [];
+                $message.warning(resetDiffMsg.value);
+                fetchLedger();
+                return;
+              }
+              if (res && res.code === "00000") {
+                $message.success("已重置 " + resetTargets.value.length + " 张点评卡（轮次 +1，已恢复为待使用）");
+                resetVisible.value = false;
+                fetchLedger();
+              } else {
+                $message.error((res && res.message) || "重置失败");
+              }
+            } finally {
+              resetSubmitting.value = false;
             }
           };
 
+          // 13 列单卡台账表（1 卡 1 行，卡号 ≥ 200px 单行不折行，操作列固定 停用 / 启用 / 重置 单行不折行）
           const columns = [
-            { colKey: "row-select", type: "multiple", width: 48 },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 200 },
-            { title: "当前可登记积分", colKey: "availableScore", align: "center", width: 165, cell: "availableScore" },
-            { title: "状态", colKey: "status", align: "center", width: 130, cell: "status" },
-            { title: "制作时间", colKey: "madeTime", align: "center", width: 170, cell: (_h, { row }) => row.madeTime || row.createdTime || "--" },
-            { title: "最近回收时间", colKey: "lastRecycleTime", align: "center", width: 170, cell: (_h, { row }) => row.lastRecycleTime || "--" },
-            { title: "待清点标记", colKey: "recycledPendingReset", align: "center", width: 115, cell: "recycledPendingReset" },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 185, cell: "approval" }
+            { colKey: "row-select", type: "multiple", width: 48, align: "center" },
+            { title: "点评卡号", colKey: "cardNo", align: "center", width: 228, minWidth: 205, cell: "cardNo" },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 135, ellipsis: true },
+            { title: "卡片类型", colKey: "cardMedium", align: "center", width: 128, cell: "cardMedium" },
+            { title: "指标维度", colKey: "dimensionText", align: "center", minWidth: 150, cell: "dimensionText" },
+            { title: "指定点评项", colKey: "itemName", align: "center", minWidth: 135, cell: "itemName" },
+            { title: "面值", colKey: "scoreValue", align: "center", width: 84, cell: "scoreValue" },
+            { title: "卡片轮次", colKey: "cycleText", align: "center", width: 96 },
+            { title: "当前状态", colKey: "status", align: "center", width: 100, cell: "status" },
+            { title: "使用学生", colKey: "useStudentText", align: "center", width: 105 },
+            { title: "就读班级", colKey: "useClassText", align: "center", width: 125 },
+            { title: "制作时间", colKey: "madeTime", align: "center", width: 168 },
+            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 168, cell: "approval" }
           ];
 
-          const handleRefreshEvent = () => fetchTable();
+          const applyQueryFromRoute = (r) => {
+            const targetRoute = r || route;
+            if (!targetRoute || targetRoute.path !== "/moralCardDetail") return;
+            const q = targetRoute.query || {};
+            if (q.cardTemplateName !== undefined || q.status !== undefined || q._ts !== undefined) {
+              query.value.condition.cardTemplateName = q.cardTemplateName ? String(q.cardTemplateName) : "";
+              query.value.condition.status = q.status ? String(q.status) : "";
+              query.value.current = 1;
+              tableState.paginationConfig.current = 1;
+              fetchLedger();
+            }
+          };
+
+          let stopRouterAfter = null;
+          const handleRefreshEvent = () => fetchLedger();
           Ae2(() => {
-            fetchTable();
+            fetchLedger();
+            if (router && typeof router.afterEach === "function") {
+              stopRouterAfter = router.afterEach((to) => { applyQueryFromRoute(to); });
+            }
             window.addEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
           zn2(() => {
+            if (typeof stopRouterAfter === "function") stopRouterAfter();
             window.removeEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
 
           return () => {
-            const reUnusedCnt = reenableTargets.value.filter((r) => r.prevStatusBeforeVoid !== "USED").length;
-            const reUsedCnt = reenableTargets.value.filter((r) => r.prevStatusBeforeVoid === "USED").length;
+            const canDisable = hasPermCode("MoralCardDetail-Disable");
+            const canEnable = hasPermCode("MoralCardDetail-Enable");
+            const canReset = hasPermCode("MoralCardDetail-Reset");
+            const curSt = query.value.condition.status || "";
+            const s = summary.value;
+
+            const statCards = [
+              {
+                key: "",
+                title: "已制总张数",
+                total: s.madeTotal || 0,
+                qr: s.madeQr || 0,
+                rfid: s.madeRfid || 0,
+                accent: "#0052D9",
+                activeBg: "#F2F7FF",
+                activeBorder: "#0052D9"
+              },
+              {
+                key: "UNUSED",
+                title: "待使用张数",
+                total: s.unusedTotal || 0,
+                qr: s.unusedQr || 0,
+                rfid: s.unusedRfid || 0,
+                accent: "#009848",
+                activeBg: "#F0FBF5",
+                activeBorder: "#009848"
+              },
+              {
+                key: "USED",
+                title: "已使用张数",
+                total: s.usedTotal || 0,
+                qr: s.usedQr || 0,
+                rfid: s.usedRfid || 0,
+                accent: "#0052D9",
+                activeBg: "#F2F7FF",
+                activeBorder: "#0052D9"
+              },
+              {
+                key: "VOID",
+                title: "已停用张数",
+                total: s.voidTotal || 0,
+                qr: s.voidQr || 0,
+                rfid: s.voidRfid || 0,
+                accent: "#D54941",
+                activeBg: "#FEF3F2",
+                activeBorder: "#D54941"
+              }
+            ];
 
             return h(Re, null, [
               h(N9, { ref: tableCardRef, searchSpaceBetween: false, newSearchFormBar: true }, {
                 search: () => [
-                  h("div", { style: { width: "100%", display: "flex", flexDirection: "column" } }, [
-                    h("div", {
-                      style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", paddingBottom: "12px", marginBottom: "12px", borderBottom: "1px solid #F3F4F6", width: "100%" }
-                    }, [
-                      h("div", { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } }, [
-                        h("button", {
-                          type: "button",
-                          class: "mc-back-icon-btn",
-                          title: "返回卡片管理",
-                          "aria-label": "返回卡片管理",
-                          onClick: () => router.push({ path: "/moralCardManage" }),
-                          innerHTML: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>'
-                        }),
-                        h("span", { style: { fontSize: "15px", fontWeight: "700", color: "#111827" } },
-                          currentTpl.value ? ("当前点评卡：" + currentTpl.value.cardTemplateName) : "卡片明细"),
-                        currentTpl.value ? renderMediumTag(currentTpl.value.cardMedium, currentTpl.value.cardMediumName) : null,
-                        currentTpl.value ? h("span", { style: { fontSize: "13px", color: "#4B5563" } },
-                          "指标维度：" + (currentTpl.value.dimensionText || ((currentTpl.value.firstDimensionName || "") + "-" + (currentTpl.value.secondDimensionName || "")))) : null,
-                        currentTpl.value ? h("span", { style: { fontSize: "13px", color: "#4B5563" } },
-                          "指定点评项：" + (currentTpl.value.isGeneralCard ? "通用" : (currentTpl.value.itemName || "--"))) : null,
-                        currentTpl.value ? h("span", { style: { fontSize: "13px", color: "#009848", fontWeight: "600" } },
-                          "面值：+" + (currentTpl.value.scoreValue || 0)) : null
-                      ]),
-                      h("div", { style: { display: "flex", alignItems: "center", gap: "16px", fontSize: "13px", flexWrap: "wrap" } }, [
-                        h("span", null, ["已制成：", h("b", { style: { color: "#111827" } }, String(summary.value.madeTotal || 0))]),
-                        h("span", null, ["待使用：", h("b", { style: { color: "#009848" } }, String(summary.value.unusedTotal || 0))]),
-                        h("span", null, ["已使用：", h("b", { style: { color: "#0052D9" } }, String(summary.value.usedTotal || 0))]),
-                        h("span", null, ["已作废：", h("b", { style: { color: "#D54941" } }, String(summary.value.voidTotal || 0))]),
-                        h("span", null, ["待清点：", h("b", { style: { color: "#D35A00" } }, String(summary.value.pendingRecycleTotal || 0))])
-                      ])
-                    ]),
+                  h("div", { style: { width: "100%" } }, [
+                    // 顶部 4 张整卡高亮汇总筛选卡（副标题固定 二维码点评卡 X 张 · RFID点评卡 Y 张）
+                    h("div", { class: "mc-stat-grid" },
+                      statCards.map((sc) => {
+                        const active = curSt === sc.key;
+                        return h("div", {
+                          key: sc.title,
+                          class: "mc-stat-card" + (active ? " is-active" : ""),
+                          style: active ? { borderColor: sc.activeBorder, backgroundColor: sc.activeBg } : {},
+                          onClick: () => onClickSummaryCard(sc.key)
+                        }, [
+                          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } }, [
+                            h("span", { style: { fontSize: "13px", fontWeight: "600", color: active ? sc.accent : "#4B5563" } }, sc.title),
+                            active ? renderBadge("当前筛选", sc.key === "UNUSED" ? "green" : (sc.key === "VOID" ? "red" : "blue")) : null
+                          ]),
+                          h("div", { style: { fontSize: "24px", fontWeight: "700", color: sc.accent, lineHeight: "1.3", fontVariantNumeric: "tabular-nums" } }, String(sc.total)),
+                          h("div", { style: { fontSize: "11.5px", color: "#6B7280", lineHeight: "1.4" } },
+                            "二维码点评卡 " + sc.qr + " 张 · RFID点评卡 " + sc.rfid + " 张"
+                          )
+                        ]);
+                      })
+                    ),
+
+                    // 6 项筛选栏 + 同行查询/重置
                     h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
                       default: () => [
-                        h(dr4, { label: "卡号" }, {
+                        h(dr4, { label: "点评卡号" }, {
                           default: () => [h(ut3, {
-                            class: "!w-165px",
+                            class: "!w-185px",
                             modelValue: query.value.condition.cardNo,
                             "onUpdate:modelValue": (v) => { query.value.condition.cardNo = v; },
-                            placeholder: "请输入卡号",
+                            placeholder: "请输入点评卡号",
                             clearable: true
                           })]
                         }),
-                        h(dr4, { label: "当前状态" }, {
+                        h(dr4, { label: "点评卡名称" }, {
+                          default: () => [h(ut3, {
+                            class: "!w-165px",
+                            modelValue: query.value.condition.cardTemplateName,
+                            "onUpdate:modelValue": (v) => { query.value.condition.cardTemplateName = v; },
+                            placeholder: "请输入点评卡名称",
+                            clearable: true
+                          })]
+                        }),
+                        h(dr4, { label: "卡片类型" }, {
                           default: () => [h(xt2, {
-                            class: "!w-145px",
-                            modelValue: query.value.condition.status,
-                            "onUpdate:modelValue": (v) => { query.value.condition.status = v; },
-                            options: CARD_STATUS_OPTIONS,
+                            class: "!w-150px",
+                            modelValue: query.value.condition.cardMedium,
+                            "onUpdate:modelValue": (v) => { query.value.condition.cardMedium = v || ""; },
+                            options: CARD_MEDIUM_OPTIONS,
                             placeholder: "全部",
                             clearable: true
                           })]
                         }),
-                        h(dr4, { label: "回收情况" }, {
+                        h(dr4, { label: "指标维度" }, {
+                          default: () => [h(St15, {
+                            class: "!w-175px",
+                            modelValue: query.value.condition.dimensionId,
+                            "onUpdate:modelValue": (v) => { query.value.condition.dimensionId = v || ""; },
+                            options: dimTree.value,
+                            keys: { label: "dimensionName", value: "id" },
+                            filterable: true,
+                            clearable: true,
+                            placeholder: "请选择指标维度"
+                          })]
+                        }),
+                        h(dr4, { label: "当前状态" }, {
                           default: () => [h(xt2, {
-                            class: "!w-160px",
-                            modelValue: query.value.condition.recycleFilter,
-                            "onUpdate:modelValue": (v) => { query.value.condition.recycleFilter = v; },
-                            options: [
-                              { label: "待清点", value: "PENDING" },
-                              { label: "无待清点记录", value: "NONE" }
-                            ],
+                            class: "!w-135px",
+                            modelValue: query.value.condition.status,
+                            "onUpdate:modelValue": (v) => { query.value.condition.status = v || ""; },
+                            options: CARD_STATUS_OPTIONS,
                             placeholder: "全部",
                             clearable: true
                           })]
                         }),
                         h(dr4, { label: "制作时间" }, {
                           default: () => [h(Zn3, {
-                            class: "!w-240px",
+                            class: "!w-235px",
                             value: dateRange.value,
                             onChange: (val) => {
                               dateRange.value = Array.isArray(val) ? val : [];
@@ -83084,11 +83430,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                   ])
                 ],
                 "approval-left": () => [
-                  h(J15, null, {
+                  h(J15, { align: "center" }, {
                     default: () => [
-                      h(Vg2, { theme: "primary", onClick: () => openRecycleModal(selectedRows()) }, { default: () => "批量回收" }),
-                      h(Vg2, { theme: "default", onClick: () => openVoidModal(selectedRows()) }, { default: () => "批量作废" }),
-                      h(Vg2, { theme: "default", onClick: () => openReenableModal(selectedRows()) }, { default: () => "批量重新启用" })
+                      h(Vg2, { variant: "outline", theme: "danger", disabled: !canDisable, onClick: () => openDisableModal(null) }, { default: () => "批量停用" }),
+                      h(Vg2, { variant: "outline", theme: "primary", disabled: !canEnable, onClick: () => openEnableModal(null) }, { default: () => "批量启用" }),
+                      h(Vg2, { variant: "outline", theme: "primary", disabled: !canReset, onClick: () => openResetModal(null) }, { default: () => "批量重置" }),
+                      selectedKeys.value.length > 0
+                        ? h("span", { style: { fontSize: "12.5px", color: "#4B5563", marginLeft: "4px" } }, "已勾选 " + selectedKeys.value.length + " 张")
+                        : null
                     ]
                   })
                 ],
@@ -83109,1454 +83458,138 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     onSelectChange: (keys) => { selectedKeys.value = keys; },
                     "select-on-row-click": false
                   }, {
+                    cardNo: ({ row }) => [renderCardNoCell(row.cardNo)],
                     cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
-                    availableScore: ({ row }) => [
-                      row.evalContentValid === false
-                        ? h("span", { style: { color: "#D54941", fontSize: "12px", fontWeight: "600" } }, "0（关联评价内容已删除）")
-                        : h("span", { style: { color: row.availableScore > 0 ? "#009848" : "#6B7280", fontWeight: "600" } }, String(row.availableScore || 0))
-                    ],
-                    status: ({ row }) => [
-                      h("div", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", gap: "2px" } }, [
-                        renderCardStatusTag(row.status, row.statusName),
-                        row.status === "VOID" && row.prevStatusBeforeVoid
-                          ? h("span", { style: { fontSize: "11px", color: "#6B7280" } }, "作废前：" + (row.prevStatusBeforeVoid === "USED" ? "已使用" : "待使用"))
-                          : null
+                    dimensionText: ({ row }) => [h("span", null, formatDimSlash(row))],
+                    itemName: ({ row }) => [
+                      h("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", justifyContent: "center" } }, [
+                        h("span", null, formatSpecifiedItemText(row)),
+                        row.evalContentValid === false ? renderBadge("评价内容已删", "gray") : null
                       ])
                     ],
-                    recycledPendingReset: ({ row }) => [
-                      row.recycledPendingReset ? renderBadge("待清点", "orange") : h("span", { style: { color: "#9CA3AF" } }, "--")
-                    ],
-                    approval: ({ row }) => [
-                      h("div", { class: "mc-act-row" }, [
-                        h(Vg2, {
-                          variant: "text",
-                          theme: "primary",
-                          disabled: Boolean(row.recycledPendingReset),
-                          title: row.recycledPendingReset ? "已有待清点回收记录" : "登记实物回收并进入回收清点待重置池",
-                          onClick: () => openRecycleModal([row])
-                        }, { default: () => "回收" }),
-                        row.status === "VOID"
-                          ? h(Vg2, { variant: "text", theme: "primary", onClick: () => openReenableModal([row]) }, { default: () => "重新启用" })
-                          : h(Vg2, { variant: "text", theme: "danger", onClick: () => openVoidModal([row]) }, { default: () => "作废" })
-                      ])
-                    ]
-                  })
-                ]
-              }),
-
-              // 回收确认框
-              h(E9, {
-                width: "520px",
-                visible: rcyVisible.value,
-                "onUpdate:visible": (v) => { rcyVisible.value = v; },
-                header: "点评卡回收",
-                confirmBtn: { content: "确认", theme: "primary", disabled: rcyPermDisabled.value || !rcyTargets.value.length },
-                cancelBtn: "取消",
-                onOnConfirm: confirmRecycle
-              }, {
-                default: () => [
-                  renderAtomicDiffAlert(rcyDiffMsg.value, rcyDiffs.value),
-                  h("div", { style: { fontSize: "14px", color: "#374151", lineHeight: "1.7" } },
-                    "确认将所选 " + rcyTargets.value.length + " 张实体点评卡登记回收？确认后将转入「重置记录 › 回收清点」列表中。回收不影响卡片状态")
-                ]
-              }),
-
-              // 作废确认框
-              h(E9, {
-                width: "520px",
-                visible: voidVisible.value,
-                "onUpdate:visible": (v) => { voidVisible.value = v; },
-                header: "作废点评卡",
-                confirmBtn: { content: "确认", theme: "primary", disabled: voidPermDisabled.value || !voidTargets.value.length },
-                cancelBtn: "取消",
-                onOnConfirm: confirmVoid
-              }, {
-                default: () => [
-                  renderAtomicDiffAlert(voidDiffMsg.value, voidDiffs.value),
-                  h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } }, [
-                    h("div", { style: { fontSize: "13.5px", color: "#374151", lineHeight: "1.65" } },
-                      "已选 " + voidTargets.value.length + " 张点评卡（待使用 " + voidTargets.value.filter((x) => x.status === "UNUSED").length + " 张，已使用 " + voidTargets.value.filter((x) => x.status === "USED").length + " 张），确认作废这些点评卡吗？确认后将冻结，不可扫码登记"),
-                    h("div", { style: { display: "flex", alignItems: "flex-start" } }, [
-                      h("div", { style: { width: "92px", textAlign: "right", paddingRight: "12px", paddingTop: "6px", fontSize: "13.5px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"), "作废原因"]),
-                      h("textarea", {
-                        style: { flex: "1", minHeight: "82px", padding: "8px 10px", border: "1px solid #D1D5DB", borderRadius: "4px", fontSize: "13px", color: "#111827", lineHeight: "1.5", resize: "vertical", outline: "none", boxSizing: "border-box", fontFamily: "inherit" },
-                        value: voidReason.value,
-                        onInput: (ev) => { voidReason.value = ev.target.value; },
-                        maxlength: 100,
-                        placeholder: "请输入作废原因"
-                      })
-                    ])
-                  ])
-                ]
-              }),
-
-              // 重新启用确认框
-              h(E9, {
-                width: "540px",
-                visible: reenableVisible.value,
-                "onUpdate:visible": (v) => { reenableVisible.value = v; },
-                header: "启用确认",
-                confirmBtn: { content: "确认", theme: "primary", disabled: reenablePermDisabled.value || !reenableTargets.value.length },
-                cancelBtn: "取消",
-                onOnConfirm: confirmReenable
-              }, {
-                default: () => [
-                  renderAtomicDiffAlert(reenableDiffMsg.value, reenableDiffs.value),
-                  h("div", { style: { fontSize: "14px", color: "#374151", lineHeight: "1.75" } },
-                    "确认重新启用所选 " + reenableTargets.value.length + " 张点评卡吗？（其中待使用 " + reUnusedCnt + " 张 / 已使用 " + reUsedCnt + " 张）。确认后将恢复点评卡的作废前状态，待使用状态的点评卡仍可继续登记积分。")
-                ]
-              }),
-
-              qrModal.renderModal()
-            ]);
-          };
-        }
-      };
-
-      // ==================== 07. 德育点评卡 › 生卡记录（外层 MP 批次 + 批次详情按单条 DK 取消办理 + 隐私脱敏 + 确认收货） ====================
-      ZxhMoralCardGeneratePage = {
-        __name: "MoralCardGenerate",
-        setup() {
-          const route = Dy2();
-          const router = tl4();
-          const tableState = on2(new eL2());
-          const tableCardRef = te(null);
-          const dateRange = te([]);
-          const dimTree = te([]);
-          const lightbox = useImageLightbox();
-
-          const dimensionOptions = M(() => {
-            const opts = [];
-            (dimTree.value || []).forEach((d1) => {
-              (d1.children || []).forEach((d2) => {
-                opts.push({ label: d1.dimensionName + "-" + d2.dimensionName, value: String(d2.id) });
-              });
-            });
-            return opts;
-          });
-
-          const loadMeta = async () => {
-            const res = await cr4({ url: "/scMoralCard/meta", method: "get" });
-            if (res && res.code === "00000" && res.data) {
-              dimTree.value = res.data.dimensions || [];
-            }
-          };
-
-          const makeInitQuery = () => ({
-            current: 1,
-            size: tableState.paginationConfig.pageSize || 10,
-            condition: {
-              mpNo: "",
-              mcNo: "",
-              dkNo: "",
-              dimensionId: "",
-              cardTemplateName: "",
-              mpStatus: "",
-              startDate: "",
-              endDate: ""
-            }
-          });
-          const query = te(makeInitQuery());
-
-          const fetchTable = () => {
-            tableState.getTableData({ url: "/scMoralCard/mp/page", method: "post" }, query);
-          };
-
-          const onSearch = () => {
-            if (query.value.condition.startDate && query.value.condition.endDate && query.value.condition.startDate > query.value.condition.endDate) {
-              $message.warning("开始日期不能晚于结束日期");
-              return;
-            }
-            query.value.current = 1;
-            tableState.paginationConfig.current = 1;
-            fetchTable();
-          };
-          const onReset = () => {
-            dateRange.value = [];
-            query.value = makeInitQuery();
-            tableState.paginationConfig.current = 1;
-            fetchTable();
-          };
-          const onPageChange = ({ current, pageSize }) => {
-            query.value.current = current;
-            query.value.size = pageSize;
-            tableState.paginationConfig.current = current;
-            tableState.paginationConfig.pageSize = pageSize;
-            fetchTable();
-          };
-
-          // 批次详情弹窗（含单条 DK 取消办理）
-          const detailVisible = te(false);
-          const currentMp = te(null);
-
-          const openBatchDetail = async (mpRowOrNo) => {
-            const mpNo = typeof mpRowOrNo === "object" ? mpRowOrNo.mpNo : mpRowOrNo;
-            if (!mpNo) return;
-            const res = await cr4({ url: "/scMoralCard/mp/detail/" + encodeURIComponent(String(mpNo)), method: "get" });
-            if (res && res.code === "00000") {
-              currentMp.value = res.data;
-              detailVisible.value = true;
-            } else {
-              $message.error((res && res.message) || "加载批次详情失败");
-            }
-          };
-
-          // 单条办理记录 DK 取消弹窗
-          const cancelDkVisible = te(false);
-          const cancelDkPermDisabled = te(false);
-          const cancelDkProducingBlocked = te(false);
-          const cancelDkTarget = te(null);
-          const cancelDkExpectedStatus = te("");
-          const cancelDkReason = te("");
-
-          const openCancelDkModal = (dk) => {
-            if (dk.hasPendingMcaLive) {
-              $message.warning("该记录存在待审核售后申请，暂无法取消，请联系代理商或运营处理");
-              return;
-            }
-            cancelDkTarget.value = dk;
-            cancelDkExpectedStatus.value = dk.dkStatus;
-            cancelDkReason.value = "";
-            cancelDkPermDisabled.value = false;
-            cancelDkProducingBlocked.value = false;
-            cancelDkVisible.value = true;
-          };
-
-          const submitCancelDk = async () => {
-            if (!cancelDkTarget.value || cancelDkPermDisabled.value || cancelDkProducingBlocked.value) return;
-            const reason = String(cancelDkReason.value || "").trim();
-            if (!reason) {
-              $message.warning("请填写取消说明");
-              return;
-            }
-            if (reason.length > 200) {
-              $message.warning("取消说明限 1～200 字");
-              return;
-            }
-            const res = await cr4({
-              url: "/scMoralCard/mp/cancelDk",
-              method: "post",
-              data: {
-                mpNo: (cancelDkTarget.value && cancelDkTarget.value.mpNo) || (currentMp.value ? currentMp.value.mpNo : ""),
-                dkNo: cancelDkTarget.value.dkNo,
-                cancelReason: reason,
-                expectedDkStatus: cancelDkExpectedStatus.value
-              }
-            });
-            if (isPermRevokedResp(res)) {
-              cancelDkPermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
-              return;
-            }
-            if (res && res.code === "DK_STATUS_SHIFTED_TO_PAID") {
-              $message.warning(res.message || "该记录已下单，请重新确认取消");
-              if (res.data) {
-                currentMp.value = res.data;
-                const latestDk = (res.data.dkList || []).find((d) => d.dkNo === cancelDkTarget.value.dkNo);
-                if (latestDk) {
-                  cancelDkTarget.value = latestDk;
-                  cancelDkExpectedStatus.value = latestDk.dkStatus;
-                }
-              }
-              return;
-            }
-            if (res && res.code === "ALREADY_PRODUCING") {
-              cancelDkProducingBlocked.value = true;
-              $message.error(res.message || "已进入生产，无法取消");
-              if (res.data) currentMp.value = res.data;
-              fetchTable();
-              return;
-            }
-            if (res && res.code === "00000") {
-              currentMp.value = res.data;
-              cancelDkVisible.value = false;
-              fetchTable();
-              $message.success(
-                res.data && res.data.mpStatus === "CANCELED"
-                  ? "已取消本批最后一条有效办理记录，整批状态已自动更新为「已取消」"
-                  : "已取消办理记录 " + cancelDkTarget.value.dkNo
-              );
-            } else {
-              $message.error((res && res.message) || "取消办理失败");
-            }
-          };
-
-          // 物流跟踪弹窗 & 确认收货弹窗
-          const traceVisible = te(false);
-          const traceMp = te(null);
-          const openLogisticsModal = async (mp) => {
-            const res = await cr4({ url: "/scMoralCard/mp/detail/" + encodeURIComponent(String(mp.mpNo)), method: "get" });
-            traceMp.value = (res && res.code === "00000" && res.data) ? res.data : mp;
-            traceVisible.value = true;
-          };
-
-          const rcvVisible = te(false);
-          const rcvPermDisabled = te(false);
-          const rcvMp = te(null);
-          const openConfirmReceive = (mp) => {
-            if (mp.shipTargetType === "AGENT") {
-              $message.warning("寄往代理商地址的批次由代理商核验代收，学校端无需点击确认收货");
-              return;
-            }
-            rcvMp.value = mp;
-            rcvPermDisabled.value = false;
-            rcvVisible.value = true;
-          };
-          const submitConfirmReceive = async () => {
-            if (!rcvMp.value || rcvPermDisabled.value) return;
-            const res = await cr4({
-              url: "/scMoralCard/mp/confirmReceive",
-              method: "post",
-              data: { mpNo: rcvMp.value.mpNo }
-            });
-            if (isPermRevokedResp(res)) {
-              rcvPermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
-              return;
-            }
-            if (res && res.code === "00000") {
-              $message.success("已确认收货，批次状态已更新为「已收货」");
-              rcvVisible.value = false;
-              if (currentMp.value && currentMp.value.mpNo === rcvMp.value.mpNo) {
-                currentMp.value = res.data;
-              }
-              fetchTable();
-            } else {
-              $message.error((res && res.message) || "确认收货失败");
-            }
-          };
-
-          const delDkVisible = te(false);
-          const delDkTarget = te(null);
-          const openDeleteDkModal = (row) => {
-            delDkTarget.value = row;
-            delDkVisible.value = true;
-          };
-          const submitDeleteDk = async () => {
-            if (!delDkTarget.value) return;
-            const res = await cr4({ url: "/scMoralCard/mp/deleteDk", method: "post", data: { dkNo: delDkTarget.value.dkNo } });
-            if (res && res.code === "00000") {
-              $message.success("已删除订单 " + delDkTarget.value.dkNo);
-              delDkVisible.value = false;
-              fetchTable();
-            } else {
-              $message.error((res && res.message) || "删除失败");
-            }
-          };
-
-          const columns = [
-            { title: "序号", colKey: "serial", align: "center", width: 64, cell: (_h, { rowIndex }) => ((tableState.paginationConfig.current - 1) * tableState.paginationConfig.pageSize + rowIndex + 1) },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
-            { title: "指标维度", colKey: "dimensionText", align: "center", width: 165, ellipsis: true },
-            { title: "指定点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true },
-            { title: "面值", colKey: "scoreValue", align: "center", width: 85, cell: (_h, { row }) => "+ " + (row.scoreValue || 0) },
-            { title: "生成张数", colKey: "count", align: "center", width: 95 },
-            { title: "订单状态", colKey: "dkStatus", align: "center", width: 115, cell: "dkStatus" },
-            { title: "生成时间", colKey: "submitTime", align: "center", width: 168 },
-            { title: "订单编号", colKey: "dkNo", align: "center", width: 185, ellipsis: true },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 100, cell: "approval" }
-          ];
-
-          const handleRefreshEvent = () => {
-            fetchTable();
-            if (detailVisible.value && currentMp.value) {
-              openBatchDetail(currentMp.value.mpNo);
-            }
-          };
-          Ae2(() => {
-            loadMeta();
-            fetchTable();
-            window.addEventListener("zxh-moral-card-refresh", handleRefreshEvent);
-          });
-          zn2(() => {
-            window.removeEventListener("zxh-moral-card-refresh", handleRefreshEvent);
-          });
-
-          return () => {
-            const mp = currentMp.value;
-            const dkTgt = cancelDkTarget.value;
-            return h(Re, null, [
-              h(N9, { ref: tableCardRef, searchSpaceBetween: false, newSearchFormBar: true }, {
-                search: () => [
-                  h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
-                    default: () => [
-                      h(dr4, { label: "点评卡名称" }, {
-                        default: () => [h(ut3, {
-                          class: "!w-170px",
-                          modelValue: query.value.condition.cardTemplateName,
-                          "onUpdate:modelValue": (v) => { query.value.condition.cardTemplateName = v; },
-                          placeholder: "请输入点评卡名称",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "订单编号" }, {
-                        default: () => [h(ut3, {
-                          class: "!w-170px",
-                          modelValue: query.value.condition.dkNo,
-                          "onUpdate:modelValue": (v) => { query.value.condition.dkNo = v; },
-                          placeholder: "请输入订单编号",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "指标维度" }, {
-                        default: () => [h(xt2, {
-                          class: "!w-180px",
-                          modelValue: query.value.condition.dimensionId,
-                          "onUpdate:modelValue": (v) => { query.value.condition.dimensionId = v || ""; },
-                          options: dimensionOptions.value,
-                          placeholder: "请选择指标维度",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "订单状态" }, {
-                        default: () => [h(xt2, {
-                          class: "!w-145px",
-                          modelValue: query.value.condition.mpStatus,
-                          "onUpdate:modelValue": (v) => { query.value.condition.mpStatus = v; },
-                          options: [
-                            { label: "待确认", value: "WAIT_ORDER" },
-                            { label: "待生产", value: "WAIT_PRODUCE" },
-                            { label: "生产中", value: "PRODUCING" },
-                            { label: "已发货", value: "SHIPPED" },
-                            { label: "已收货", value: "RECEIVED" },
-                            { label: "取消审核中", value: "CANCEL_AUDITING" },
-                            { label: "部分取消", value: "PARTIAL_CANCELED" },
-                            { label: "已取消", value: "CANCELED" }
-                          ],
-                          placeholder: "请选择订单状态",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "生成时间" }, {
-                        default: () => [h(Zn3, {
-                          class: "!w-240px",
-                          value: dateRange.value,
-                          onChange: (val) => {
-                            dateRange.value = Array.isArray(val) ? val : [];
-                            query.value.condition.startDate = dateRange.value[0] || "";
-                            query.value.condition.endDate = dateRange.value[1] || "";
-                          },
-                          clearable: true
-                        })]
-                      }),
-                      h("div", { class: "mc-filter-actions" }, [
-                        h(Vg2, { theme: "primary", onClick: onSearch }, { default: () => "查询" }),
-                        h(Vg2, { variant: "outline", onClick: onReset }, { default: () => "重置" })
-                      ])
-                    ]
-                  })
-                ],
-                default: () => [
-                  h(Ms2, {
-                    class: "mc-table",
-                    stripe: false,
-                    rowKey: "id",
-                    data: tableState.tableData,
-                    columns,
-                    loading: tableState.loading,
-                    bordered: true,
-                    resizable: true,
-                    pagination: tableState.paginationConfig.total > 0 ? tableState.paginationConfig : null,
-                    "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
-                    onPageChange
-                  }, {
-                    dkStatus: ({ row }) => [
-                      h("div", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", gap: "3px" } }, [
-                        renderDkStatusTag(row.dkStatus, row.dkStatusName),
-                        row.hasPendingMcaLive
-                          ? renderBadge("取消审核中", "orange")
-                          : (row.canceledCount > 0 && row.dkStatus !== "CANCELED"
-                              ? renderBadge("部分取消", "blue")
-                              : null)
-                      ])
-                    ],
+                    scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
+                    status: ({ row }) => [renderCardStatusTag(row.status, row.statusName)],
                     approval: ({ row }) => {
-                      const canCancel = row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE";
-                      return [h("div", { class: "mc-act-row" }, [
-                        h(Vg2, {
-                          variant: "text",
-                          theme: "primary",
-                          disabled: !canCancel,
-                          title: canCancel ? "" : "仅待确认、待生产状态支持取消订单",
-                          onClick: () => { if (canCancel) openCancelDkModal(row); }
-                        }, { default: () => "取消" })
-                      ])];
+                      const allowDis = canDisable && (row.status === "UNUSED" || row.status === "USED");
+                      const allowEn = canEnable && row.status === "VOID";
+                      const allowRst = canReset && (row.status === "USED" || row.status === "VOID");
+                      return [
+                        h("div", { class: "mc-act-row" }, [
+                          h(Vg2, {
+                            variant: "text",
+                            theme: allowDis ? "danger" : "default",
+                            disabled: !allowDis,
+                            title: allowDis ? "停用该点评卡" : "当前状态不可停用",
+                            onClick: () => openDisableModal(row)
+                          }, { default: () => "停用" }),
+                          h(Vg2, {
+                            variant: "text",
+                            theme: allowEn ? "primary" : "default",
+                            disabled: !allowEn,
+                            title: allowEn ? "启用该点评卡并恢复停用前状态" : "仅已停用状态的点评卡支持启用",
+                            onClick: () => openEnableModal(row)
+                          }, { default: () => "启用" }),
+                          h(Vg2, {
+                            variant: "text",
+                            theme: allowRst ? "primary" : "default",
+                            disabled: !allowRst,
+                            title: allowRst ? "重置该点评卡（轮次+1，恢复待使用）" : "仅已使用或已停用状态的点评卡支持重置",
+                            onClick: () => openResetModal(row)
+                          }, { default: () => "重置" })
+                        ])
+                      ];
                     }
                   })
                 ]
               }),
 
-              // 批次详情弹窗（含单条 DK 列表与取消办理）
+              // 弹窗 A：停用点评卡
               h(E9, {
-                width: "960px",
-                visible: detailVisible.value,
-                "onUpdate:visible": (v) => { detailVisible.value = v; },
-                header: "批次详情",
-                confirmBtn: null,
-                cancelBtn: "关闭"
-              }, {
-                default: () => !mp ? [] : [
-                  h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } }, [
-                    // 顶部批次汇总 + 收货脱敏信息
-                    h("div", {
-                      style: { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "10px 18px", padding: "12px 14px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "6px", fontSize: "13px" }
-                    }, [
-                      h("div", null, [h("span", { style: { color: "#6B7280" } }, "当前状态："), renderDkStatusTag(mp.mpStatus, mp.mpStatusName)]),
-                      h("div", null, [h("span", { style: { color: "#6B7280" } }, "提报人："), h("span", null, mp.submitOperator || "--")]),
-                      h("div", null, [h("span", { style: { color: "#6B7280" } }, "提报时间："), h("span", null, mp.submitTime || "--")]),
-                      h("div", null, [h("span", { style: { color: "#6B7280" } }, "有效种数 / 张数："), h("b", { style: { color: "#009848" } }, mp.validTypeCount + " 种 / " + mp.validTotalCount + " 张")]),
-                      h("div", { style: { gridColumn: "1 / -1", display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px dashed #E2E8F0", paddingTop: "8px" } }, [
-                        h("div", null, [
-                          h("span", { style: { color: "#6B7280" } }, "收货信息："),
-                          mp.shippingDisplayMode === "AGENT_PROXY"
-                            ? renderBadge(mp.shippingDisplayText || "代理商代收", "blue")
-                            : h("span", { style: { color: "#111827" } }, mp.shippingDisplayText || "--")
-                        ]),
-                        h("div", { style: { display: "flex", gap: "8px" } }, [
-                          mp.mpStatus === "SHIPPED" || mp.mpStatus === "RECEIVED"
-                            ? h(Vg2, { size: "small", variant: "outline", onClick: () => openLogisticsModal(mp) }, { default: () => "物流跟踪" })
-                            : null,
-                          mp.mpStatus === "SHIPPED"
-                            ? h(Vg2, {
-                                size: "small",
-                                theme: "primary",
-                                disabled: mp.shipTargetType === "AGENT",
-                                onClick: () => openConfirmReceive(mp)
-                              }, { default: () => mp.shipTargetType === "AGENT" ? "代理商代收（无需学校收货）" : "确认收货" })
-                            : null
-                        ])
-                      ])
-                    ]),
-
-                    // 中间：本批全部办理记录 DK 表格
-                    h("div", null, [
-                      h("div", { style: { fontSize: "13.5px", fontWeight: "700", color: "#1F2937", marginBottom: "8px" } }, "本批办理记录明细（按单条 DK 独立管理）"),
-                      h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", overflow: "auto" } }, [
-                        h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "12.5px" } }, [
-                          h("thead", null, [
-                            h("tr", { style: { background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" } }, [
-                              h("th", { style: { padding: "8px" } }, "办理编号 DK"),
-                              h("th", { style: { padding: "8px" } }, "卡片类型"),
-                              h("th", { style: { padding: "8px" } }, "款式"),
-                              h("th", { style: { padding: "8px" } }, "点评卡名称"),
-                              h("th", { style: { padding: "8px" } }, "两级维度"),
-                              h("th", { style: { padding: "8px" } }, "点评项"),
-                              h("th", { style: { padding: "8px" } }, "积分面值"),
-                              h("th", { style: { padding: "8px" } }, "生卡张数"),
-                              h("th", { style: { padding: "8px" } }, "单条状态"),
-                              h("th", { style: { padding: "8px" } }, "操作")
-                            ])
-                          ]),
-                          h("tbody", null, (mp.dkList || []).map((dk) => h("tr", { key: dk.dkNo, style: { borderBottom: "1px solid #F3F4F6", textAlign: "center" } }, [
-                            h("td", { style: { padding: "8px", fontFamily: "monospace", fontWeight: "600" } }, dk.dkNo),
-                            h("td", { style: { padding: "8px" } }, [renderMediumTag(dk.cardMedium, dk.cardMediumName)]),
-                            h("td", { style: { padding: "8px" } }, [
-                              h("a", {
-                                style: { color: "#0052D9", cursor: "pointer" },
-                                title: "快照版式：" + (dk.stylePdfName || ""),
-                                onClick: () => lightbox.openImg(dk.stylePreviewUrl, (dk.styleName || "款式") + " · 提报锁定快照", "锁定版式文件：" + (dk.stylePdfName || "--"))
-                              }, dk.styleName || "--")
-                            ]),
-                            h("td", { style: { padding: "8px", fontWeight: "500" } }, dk.cardTemplateName),
-                            h("td", { style: { padding: "8px" } }, dk.dimensionText || ((dk.firstDimensionName || "") + "-" + (dk.secondDimensionName || ""))),
-                            h("td", { style: { padding: "8px" } }, dk.isGeneralCard ? "通用" : (dk.itemName || "--")),
-                            h("td", { style: { padding: "8px", color: "#009848", fontWeight: "600" } }, "+" + dk.scoreValue),
-                            h("td", { style: { padding: "8px", fontWeight: "600" } }, dk.count + " 张"),
-                            h("td", { style: { padding: "8px" } }, [
-                              renderDkStatusTag(dk.dkStatus, dk.dkStatusName),
-                              dk.cancelReason ? h("div", { style: { fontSize: "11px", color: "#6B7280", marginTop: "2px" }, title: dk.cancelReason }, "原因：" + dk.cancelReason.slice(0, 12) + (dk.cancelReason.length > 12 ? "..." : "")) : null
-                            ]),
-                            h("td", { style: { padding: "8px" } }, [
-                              dk.dkStatus === "WAIT_ORDER" || dk.dkStatus === "WAIT_PRODUCE"
-                                ? h(Vg2, {
-                                    variant: "text",
-                                    theme: "danger",
-                                    size: "small",
-                                    onClick: () => openCancelDkModal(dk)
-                                  }, { default: () => "取消办理" })
-                                : h("span", { style: { color: "#9CA3AF" } }, "--")
-                            ])
-                          ])))
-                        ])
-                      ])
-                    ]),
-
-                    // 底部：按时间倒序的履约进度时间线
-                    h("div", null, [
-                      h("div", { style: { fontSize: "13.5px", fontWeight: "700", color: "#1F2937", marginBottom: "6px" } }, "履约进度（按时间倒序）"),
-                      h("div", { style: { maxHeight: "150px", overflowY: "auto", padding: "8px 12px", background: "#FAFAFA", border: "1px solid #E5E7EB", borderRadius: "6px" } },
-                        ((mp.timeline && mp.timeline.length) ? mp.timeline : [{ time: mp.submitTime, title: "学校已提报生卡批次" }]).map((tl, idx) => h("div", {
-                          key: idx,
-                          style: { display: "flex", gap: "12px", padding: "4px 0", fontSize: "12.5px", color: idx === 0 ? "#111827" : "#6B7280", fontWeight: idx === 0 ? "600" : "400" }
-                        }, [
-                          h("span", { style: { fontFamily: "monospace", flexShrink: "0" } }, tl.time || "--"),
-                          h("span", null, tl.title || "--")
-                        ]))
-                      )
-                    ])
-                  ])
-                ]
-              }),
-
-              // 取消订单确认弹窗
-              h(E9, {
-                width: "520px",
-                visible: cancelDkVisible.value,
-                "onUpdate:visible": (v) => { cancelDkVisible.value = v; },
-                header: "取消订单",
-                confirmBtn: { content: "确认", theme: "danger", disabled: cancelDkPermDisabled.value || cancelDkProducingBlocked.value },
+                width: "540px",
+                visible: disableVisible.value,
+                "onUpdate:visible": (v) => { disableVisible.value = v; },
+                header: "停用点评卡",
+                confirmBtn: { content: "确认停用", theme: "danger", loading: disableSubmitting.value, disabled: disablePermDisabled.value || Boolean(disableDiffs.value.length) },
                 cancelBtn: "取消",
-                onOnConfirm: submitCancelDk
-              }, {
-                default: () => !dkTgt ? [] : [
-                  h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", fontSize: "13.5px", color: "#374151", lineHeight: "1.7" } }, [
-                    cancelDkProducingBlocked.value
-                      ? h("div", { style: { padding: "8px 10px", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: "4px", color: "#991B1B", fontWeight: "600" } }, "已进入生产，无法取消")
-                      : null,
-                    h("div", { style: { fontWeight: "600", color: "#111827" } },
-                      "确认取消订单 " + dkTgt.dkNo + "（" + dkTgt.cardTemplateName + "，共 " + dkTgt.count + " 张）吗？确认后无法恢复。"),
-                    dkTgt.dkStatus === "WAIT_PRODUCE" && dkTgt.paidSubmitted
-                      ? h("div", { style: { padding: "8px 10px", background: "#ECF2FE", border: "1px solid #BFD3FE", borderRadius: "4px", fontSize: "12.5px", color: "#0052D9" } },
-                          "已付费用将退回原付款钱包。")
-                      : null,
-                    h("div", { style: { display: "flex", alignItems: "flex-start" } }, [
-                      h("div", { style: { width: "92px", textAlign: "right", paddingRight: "12px", paddingTop: "6px", fontSize: "13.5px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"), "取消说明"]),
-                      h("textarea", {
-                        style: { flex: "1", minHeight: "82px", padding: "8px 10px", border: "1px solid #D1D5DB", borderRadius: "4px", fontSize: "13px", color: "#111827", lineHeight: "1.5", resize: "vertical", outline: "none", boxSizing: "border-box", fontFamily: "inherit" },
-                        value: cancelDkReason.value,
-                        onInput: (ev) => { cancelDkReason.value = ev.target.value; },
-                        maxlength: 200,
-                        placeholder: "请输入取消说明"
-                      })
-                    ])
-                  ])
-                ]
-              }),
-
-              // 删除已取消订单确认弹窗
-              h(E9, {
-                width: "440px",
-                visible: delDkVisible.value,
-                "onUpdate:visible": (v) => { delDkVisible.value = v; },
-                header: "删除确认",
-                confirmBtn: { content: "确认", theme: "danger" },
-                cancelBtn: "取消",
-                onOnConfirm: submitDeleteDk
-              }, {
-                default: () => [
-                  h("div", { style: { padding: "12px 4px", fontSize: "14px", color: "#374151", lineHeight: "1.6" } },
-                    "确认删除已取消订单 " + ((delDkTarget.value && delDkTarget.value.dkNo) || "") + " 吗？删除后不可恢复。")
-                ]
-              }),
-
-              // 物流跟踪弹窗
-              h(E9, {
-                width: "600px",
-                visible: traceVisible.value,
-                "onUpdate:visible": (v) => { traceVisible.value = v; },
-                header: "物流跟踪",
-                confirmBtn: null,
-                cancelBtn: "关闭"
+                onOnConfirm: submitDisable
               }, {
                 default: () => {
-                  const tm = traceMp.value;
-                  if (!tm) return [];
+                  const bd = disableBreakdown.value;
+                  const single = bd.total === 1 ? disableTargets.value[0] : null;
                   return [
-                    h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", fontSize: "13px" } }, [
-                      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 16px", padding: "10px 12px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "6px" } }, [
-                        h("div", null, [h("span", { style: { color: "#6B7280" } }, "承运商："), h("b", null, tm.carrier || "--")]),
-                        h("div", null, [h("span", { style: { color: "#6B7280" } }, "运单号："), h("b", { style: { fontFamily: "monospace" } }, tm.trackingNo || "--")]),
-                        h("div", null, [h("span", { style: { color: "#6B7280" } }, "发货时间："), h("span", null, tm.shipTime || "--")]),
-                        h("div", null, [h("span", { style: { color: "#6B7280" } }, "签收时间："), h("span", null, tm.signedTime || "运输中")]),
-                        h("div", { style: { gridColumn: "1 / -1" } }, [
-                          h("span", { style: { color: "#6B7280" } }, "收货方向："),
-                          tm.shippingDisplayMode === "AGENT_PROXY"
-                            ? renderBadge(tm.shippingDisplayText || "代理商代收", "blue")
-                            : h("span", null, tm.shippingDisplayText || "--")
-                        ]),
-                        tm.mpStatus === "SHIPPED" && tm.expectedAutoReceiveTime && tm.shipTargetType === "SCHOOL"
-                          ? h("div", { style: { gridColumn: "1 / -1", color: "#D35A00", fontSize: "12px" } }, "预计自动确认收货时间：" + tm.expectedAutoReceiveTime + "（签收满 7 天自动收货）")
-                          : null
-                      ]),
-                      h("div", { style: { padding: "10px 12px", border: "1px solid #E5E7EB", borderRadius: "6px", maxHeight: "220px", overflowY: "auto" } },
-                        ((tm.traces && tm.traces.length) ? tm.traces : [{ time: tm.shipTime || "--", desc: "已发出，等待物流轨迹回传" }]).map((tr, i) => h("div", {
-                          key: i,
-                          style: { padding: "6px 0", borderTop: i === 0 ? "none" : "1px dashed #F3F4F6", color: i === 0 ? "#111827" : "#6B7280" }
-                        }, [
-                          h("div", { style: { fontSize: "12px", fontFamily: "monospace" } }, tr.time),
-                          h("div", { style: { fontWeight: i === 0 ? "600" : "400" } }, tr.desc)
-                        ]))
-                      )
+                    renderAtomicDiffAlert(disableDiffMsg.value, disableDiffs.value),
+                    h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "2px 0" } }, [
+                      h("div", { style: { padding: "10px 12px", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: "6px", fontSize: "13px", color: "#991B1B", lineHeight: "1.65" } },
+                        "已选 " + bd.total + " 张点评卡（待使用 " + bd.unusedCnt + " 张，已使用 " + bd.usedCnt + " 张），确认停用这些点评卡吗？确认后将冻结，不可扫码登记。"
+                      ),
+                      single ? renderFormRow("点评卡号", false, h("span", { style: { fontFamily: "monospace", fontWeight: "600" } }, single.cardNo), true) : null,
+                      single ? renderFormRow("当前状态", false, renderCardStatusTag(single.status, single.statusName), true) : null,
+                      renderFormRow("停用原因", true, [
+                        h("textarea", {
+                          value: disableReason.value,
+                          onInput: (ev) => { disableReason.value = ev.target.value; },
+                          maxLength: 100,
+                          rows: 3,
+                          placeholder: "请输入停用原因，如卡片遗失、破损等（1～100字）",
+                          style: { width: "100%", boxSizing: "border-box", padding: "8px 10px", border: "1px solid #DCDCDC", borderRadius: "4px", fontSize: "13px", fontFamily: "inherit", resize: "vertical" }
+                        }),
+                        h("div", { style: { textAlign: "right", fontSize: "12px", color: "#9CA3AF", marginTop: "2px" } }, String((disableReason.value || "").trim().length) + " / 100")
+                      ], false)
                     ])
                   ];
                 }
               }),
 
-              // 确认收货弹窗
+              // 弹窗 B：启用点评卡
               h(E9, {
-                width: "460px",
-                visible: rcvVisible.value,
-                "onUpdate:visible": (v) => { rcvVisible.value = v; },
-                header: "确认收货",
-                confirmBtn: { content: "确认", theme: "primary", disabled: rcvPermDisabled.value },
+                width: "540px",
+                visible: enableVisible.value,
+                "onUpdate:visible": (v) => { enableVisible.value = v; },
+                header: "启用点评卡",
+                confirmBtn: { content: "确认启用", theme: "primary", loading: enableSubmitting.value, disabled: enablePermDisabled.value || Boolean(enableDiffs.value.length) },
                 cancelBtn: "取消",
-                onOnConfirm: submitConfirmReceive
-              }, {
-                default: () => [
-                  h("div", { style: { padding: "10px 2px", fontSize: "14px", color: "#374151", lineHeight: "1.7" } },
-                    "确认已收到批次 " + ((rcvMp.value && rcvMp.value.mpNo) || "") + " 的全部实体点评卡吗？确认后订单状态将完结为「已收货」。")
-                ]
-              }),
-
-              lightbox.renderLightbox()
-            ]);
-          };
-        }
-      };
-
-      // ==================== 08. 德育点评卡 › 使用记录（只读全量卡务登记审计流水，含「点评已撤销」保留行与导出） ====================
-      ZxhMoralCardUsagePage = {
-        __name: "MoralCardUsage",
-        setup() {
-          const tableState = on2(new eL2());
-          const tableCardRef = te(null);
-          const dateRange = te([]);
-          const dimTree = te([]);
-          const historyItems = te([]);
-          const gradeApi = te({ url: "/comment/record/gradeOptions", method: "get", params: {} });
-          const classApi = te({ url: "/comment/record/classOptions", method: "get", gradeIdKey: "gradeId", params: {} });
-          const gcKey = te(0);
-
-          const makeInitQuery = () => ({
-            current: 1,
-            size: tableState.paginationConfig.pageSize || 10,
-            condition: {
-              gradeId: "",
-              classId: "",
-              studentName: "",
-              cardNo: "",
-              cardTemplateName: "",
-              cardMedium: "",
-              firstDimensionId: "",
-              secondDimensionId: "",
-              itemName: "",
-              registrantRole: "",
-              startDate: "",
-              endDate: ""
-            }
-          });
-          const query = te(makeInitQuery());
-
-          const secondDimOpts = M(() => {
-            const fid = String(query.value.condition.firstDimensionId || "");
-            if (!fid) return [];
-            const d1 = (dimTree.value || []).find((x) => String(x.id) === fid);
-            return ((d1 && d1.children) || []).map((c) => ({ label: c.dimensionName, value: String(c.id) }));
-          });
-
-          const loadMeta = async () => {
-            const res = await cr4({ url: "/scMoralCard/meta", method: "get" });
-            if (res && res.code === "00000" && res.data) {
-              dimTree.value = res.data.dimensions || [];
-              historyItems.value = (res.data.historyItemNames || []).map((nm) => ({ label: nm, value: nm }));
-            }
-          };
-
-          const fetchTable = () => {
-            loadMeta();
-            tableState.getTableData({ url: "/scMoralCard/usage/page", method: "post" }, query);
-          };
-
-          const onSearch = () => {
-            if (query.value.condition.startDate && query.value.condition.endDate && query.value.condition.startDate > query.value.condition.endDate) {
-              $message.warning("开始日期不能晚于结束日期");
-              return;
-            }
-            query.value.current = 1;
-            tableState.paginationConfig.current = 1;
-            fetchTable();
-          };
-          const onReset = () => {
-            dateRange.value = [];
-            query.value = makeInitQuery();
-            gcKey.value += 1;
-            tableState.paginationConfig.current = 1;
-            fetchTable();
-          };
-          const onPageChange = ({ current, pageSize }) => {
-            query.value.current = current;
-            query.value.size = pageSize;
-            tableState.paginationConfig.current = current;
-            tableState.paginationConfig.pageSize = pageSize;
-            fetchTable();
-          };
-
-          const exportUsageCsv = async () => {
-            const resp = await fetch("/api/scMoralCard/usage/export", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(query.value.condition)
-            });
-            const blob = await resp.blob();
-            triggerBlobDownload(blob, "德育点评卡使用记录_" + new Date().toISOString().slice(0, 10) + ".xls");
-            $message.success("已导出当前筛选结果（自适应列宽 Excel）");
-          };
-
-          const columns = [
-            { title: "学生姓名", colKey: "studentName", align: "center", width: 110, ellipsis: true },
-            { title: "年级", colKey: "gradeName", align: "center", width: 95, ellipsis: true },
-            { title: "班级", colKey: "className", align: "center", width: 120, ellipsis: true, cell: "className" },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
-            { title: "卡片类型", colKey: "cardMedium", align: "center", width: 115, cell: "cardMedium" },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 200 },
-            { title: "一级维度", colKey: "firstDimensionName", align: "center", width: 95 },
-            { title: "二级维度", colKey: "secondDimensionName", align: "center", width: 105 },
-            { title: "点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true },
-            { title: "获得积分", colKey: "scoreValue", align: "center", width: 90, cell: "scoreValue" },
-            { title: "发卡老师", colKey: "issuerTeacherName", align: "center", width: 100, cell: (_h, { row }) => row.issuerTeacherName || "--" },
-            { title: "登记人", colKey: "registrantName", align: "center", width: 110, cell: (_h, { row }) => row.registrantName || "--" },
-            { title: "登记身份", colKey: "registrantRoleName", align: "center", width: 90 },
-            { title: "卡片轮次", colKey: "cycleNo", align: "center", width: 90, cell: (_h, { row }) => "第" + (row.cycleNo || 1) + "轮" },
-            { title: "使用时间", colKey: "usedTime", align: "center", width: 165 },
-            { title: "关联点评状态", colKey: "evalStatus", align: "center", fixed: "right", width: 120, cell: "evalStatus" }
-          ];
-
-          const handleRefreshEvent = () => fetchTable();
-          Ae2(() => {
-            fetchTable();
-            window.addEventListener("zxh-moral-card-refresh", handleRefreshEvent);
-          });
-          zn2(() => {
-            window.removeEventListener("zxh-moral-card-refresh", handleRefreshEvent);
-          });
-
-          return () => h(Re, null, [
-            h(N9, { ref: tableCardRef, searchSpaceBetween: false, newSearchFormBar: true }, {
-              search: () => [
-                h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
-                  default: () => [
-                    h(J19, {
-                      key: gcKey.value,
-                      labelGradeName: "年级",
-                      labelClassName: "班级",
-                      widthClass: "!w-160px",
-                      showAll: true,
-                      isSearch: true,
-                      "initial-grade-id": query.value.condition.gradeId,
-                      "initial-class-id": query.value.condition.classId,
-                      "onUpdate:gradeId": (v) => { query.value.condition.gradeId = v || ""; query.value.condition.classId = ""; },
-                      "onUpdate:classId": (v) => { query.value.condition.classId = v || ""; },
-                      gradeApi: gradeApi.value,
-                      classApi: classApi.value
-                    }),
-                    h(dr4, { label: "学生姓名" }, {
-                      default: () => [h(ut3, {
-                        class: "!w-155px",
-                        modelValue: query.value.condition.studentName,
-                        "onUpdate:modelValue": (v) => { query.value.condition.studentName = v; },
-                        placeholder: "请输入学生姓名",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "卡号" }, {
-                      default: () => [h(ut3, {
-                        class: "!w-160px",
-                        modelValue: query.value.condition.cardNo,
-                        "onUpdate:modelValue": (v) => { query.value.condition.cardNo = v; },
-                        placeholder: "请输入卡号",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "点评卡名称" }, {
-                      default: () => [h(ut3, {
-                        class: "!w-165px",
-                        modelValue: query.value.condition.cardTemplateName,
-                        "onUpdate:modelValue": (v) => { query.value.condition.cardTemplateName = v; },
-                        placeholder: "请输入点评卡名称",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "卡片类型" }, {
-                      default: () => [h(xt2, {
-                        class: "!w-145px",
-                        modelValue: query.value.condition.cardMedium,
-                        "onUpdate:modelValue": (v) => { query.value.condition.cardMedium = v; },
-                        options: CARD_MEDIUM_OPTIONS,
-                        placeholder: "全部",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "一级维度" }, {
-                      default: () => [h(xt2, {
-                        class: "!w-140px",
-                        modelValue: query.value.condition.firstDimensionId,
-                        "onUpdate:modelValue": (v) => { query.value.condition.firstDimensionId = v || ""; query.value.condition.secondDimensionId = ""; },
-                        options: (dimTree.value || []).map((d) => ({ label: d.dimensionName, value: String(d.id) })),
-                        placeholder: "全部",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "二级维度" }, {
-                      default: () => [h(xt2, {
-                        class: "!w-150px",
-                        modelValue: query.value.condition.secondDimensionId,
-                        "onUpdate:modelValue": (v) => { query.value.condition.secondDimensionId = v || ""; },
-                        disabled: !query.value.condition.firstDimensionId,
-                        options: secondDimOpts.value,
-                        placeholder: query.value.condition.firstDimensionId ? "全部" : "先选一级",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "点评项" }, {
-                      default: () => [h(ut3, {
-                        class: "!w-165px",
-                        modelValue: query.value.condition.itemName,
-                        "onUpdate:modelValue": (v) => { query.value.condition.itemName = v; },
-                        placeholder: "支持历史已删名称",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "登记身份" }, {
-                      default: () => [h(xt2, {
-                        class: "!w-135px",
-                        modelValue: query.value.condition.registrantRole,
-                        "onUpdate:modelValue": (v) => { query.value.condition.registrantRole = v; },
-                        options: [
-                          { label: "教师", value: "TEACHER" },
-                          { label: "家长", value: "PARENT" }
-                        ],
-                        placeholder: "全部",
-                        clearable: true
-                      })]
-                    }),
-                    h(dr4, { label: "使用时间" }, {
-                      default: () => [h(Zn3, {
-                        class: "!w-240px",
-                        value: dateRange.value,
-                        onChange: (val) => {
-                          dateRange.value = Array.isArray(val) ? val : [];
-                          query.value.condition.startDate = dateRange.value[0] || "";
-                          query.value.condition.endDate = dateRange.value[1] || "";
-                        },
-                        clearable: true
-                      })]
-                    }),
-                    h("div", { class: "mc-filter-actions" }, [
-                      h(Vg2, { theme: "primary", onClick: onSearch }, { default: () => "查询" }),
-                      h(Vg2, { variant: "outline", onClick: onReset }, { default: () => "重置" })
-                    ])
-                  ]
-                })
-              ],
-              "approval-right": () => [
-                h(Vg2, { variant: "outline", onClick: exportUsageCsv }, {
-                  default: () => [
-                    h("span", { class: "iconfont icon-daochu", style: { marginRight: "6px" } }),
-                    "导出"
-                  ]
-                })
-              ],
-              default: () => [
-                h(Ms2, {
-                  class: "mc-table",
-                  stripe: false,
-                  rowKey: "id",
-                  data: tableState.tableData,
-                  columns,
-                  loading: tableState.loading,
-                  bordered: true,
-                  resizable: true,
-                  pagination: tableState.paginationConfig.total > 0 ? tableState.paginationConfig : null,
-                  "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
-                  onPageChange
-                }, {
-                  className: ({ row }) => [
-                    h("span", null, row.className || "--"),
-                    row.isGraceArchive ? h("span", { style: { marginLeft: "4px" }, title: row.archiveNote || "" }, [renderBadge("补登归档", "orange")]) : null
-                  ],
-                  cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
-                  scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
-                  evalStatus: ({ row }) => [
-                    row.evalStatus === "REVOKED"
-                      ? renderBadge("点评已撤销", "gray")
-                      : renderBadge("有效", "green")
-                  ]
-                })
-              ]
-            })
-          ]);
-        }
-      };
-
-      // ==================== 09. 德育点评卡 › 重置记录（回收清点 / 已重置 双页签 + 整批原子暂停防错） ====================
-      ZxhMoralCardResetPage = {
-        __name: "MoralCardReset",
-        setup() {
-          const activeTab = te("PENDING");
-          const pendingState = on2(new eL2());
-          const doneState = on2(new eL2());
-          const tableCardRef = te(null);
-          const selectedPendingKeys = te([]);
-          const pendingDateRange = te([]);
-          const doneDateRange = te([]);
-
-          const makePendingQuery = () => ({
-            current: 1,
-            size: pendingState.paginationConfig.pageSize || 10,
-            condition: {
-              recycleOperator: "",
-              cardNo: "",
-              cardTemplateName: "",
-              cardMedium: "",
-              mpNo: "",
-              currentStatus: "",
-              startDate: "",
-              endDate: ""
-            }
-          });
-          const makeDoneQuery = () => ({
-            current: 1,
-            size: doneState.paginationConfig.pageSize || 10,
-            condition: {
-              cardNo: "",
-              cardTemplateName: "",
-              cardMedium: "",
-              operatorName: "",
-              startDate: "",
-              endDate: ""
-            }
-          });
-          const pendingQuery = te(makePendingQuery());
-          const doneQuery = te(makeDoneQuery());
-
-          const fetchPending = () => {
-            selectedPendingKeys.value = [];
-            pendingState.getTableData({ url: "/scMoralCard/reset/pendingPage", method: "post" }, pendingQuery);
-          };
-          const fetchDone = () => {
-            doneState.getTableData({ url: "/scMoralCard/reset/donePage", method: "post" }, doneQuery);
-          };
-          const fetchAll = () => {
-            fetchPending();
-            fetchDone();
-          };
-
-          const onSearchPending = () => {
-            if (pendingQuery.value.condition.startDate && pendingQuery.value.condition.endDate && pendingQuery.value.condition.startDate > pendingQuery.value.condition.endDate) {
-              $message.warning("开始日期不能晚于结束日期");
-              return;
-            }
-            pendingQuery.value.current = 1;
-            pendingState.paginationConfig.current = 1;
-            fetchPending();
-          };
-          const onResetPending = () => {
-            pendingDateRange.value = [];
-            pendingQuery.value = makePendingQuery();
-            pendingState.paginationConfig.current = 1;
-            fetchPending();
-          };
-          const onPendingPageChange = ({ current, pageSize }) => {
-            pendingQuery.value.current = current;
-            pendingQuery.value.size = pageSize;
-            pendingState.paginationConfig.current = current;
-            pendingState.paginationConfig.pageSize = pageSize;
-            fetchPending();
-          };
-
-          const onSearchDone = () => {
-            if (doneQuery.value.condition.startDate && doneQuery.value.condition.endDate && doneQuery.value.condition.startDate > doneQuery.value.condition.endDate) {
-              $message.warning("开始日期不能晚于结束日期");
-              return;
-            }
-            doneQuery.value.current = 1;
-            doneState.paginationConfig.current = 1;
-            fetchDone();
-          };
-          const onResetDone = () => {
-            doneDateRange.value = [];
-            doneQuery.value = makeDoneQuery();
-            doneState.paginationConfig.current = 1;
-            fetchDone();
-          };
-          const onDonePageChange = ({ current, pageSize }) => {
-            doneQuery.value.current = current;
-            doneQuery.value.size = pageSize;
-            doneState.paginationConfig.current = current;
-            doneState.paginationConfig.pageSize = pageSize;
-            fetchDone();
-          };
-
-          // 重置确认弹窗（汇总待使用A、已使用B、已作废C + 整批暂停防错）
-          const resetModalVisible = te(false);
-          const resetPermDisabled = te(false);
-          const resetTargets = te([]);
-          const resetSnapshots = te([]);
-          const resetDiffMsg = te("");
-          const resetDiffs = te([]);
-
-          const openResetConfirmModal = () => {
-            const rows = (pendingState.tableData || []).filter((r) => selectedPendingKeys.value.includes(r.id));
-            if (!rows.length) {
-              $message.warning("请先勾选已核对实物的待清点点评卡");
-              return;
-            }
-            if (rows.length > 500) {
-              $message.warning("单次批量操作最多支持 500 张点评卡");
-              return;
-            }
-            resetTargets.value = rows;
-            resetSnapshots.value = rows.map((r) => ({
-              cardNo: r.cardNo,
-              status: r.currentStatus,
-              cycleCount: r.cycleCount || 1,
-              recycledPendingReset: true
-            }));
-            resetDiffMsg.value = "";
-            resetDiffs.value = [];
-            resetPermDisabled.value = false;
-            resetModalVisible.value = true;
-          };
-
-          const removeChangedRowsFromReset = () => {
-            const diffSet = new Set((resetDiffs.value || []).map((d) => String(d.cardNo)));
-            resetTargets.value = resetTargets.value.filter((r) => !diffSet.has(String(r.cardNo)));
-            resetSnapshots.value = resetTargets.value.map((r) => ({
-              cardNo: r.cardNo,
-              status: r.currentStatus,
-              cycleCount: r.cycleCount || 1,
-              recycledPendingReset: true
-            }));
-            resetDiffMsg.value = "";
-            resetDiffs.value = [];
-            if (!resetTargets.value.length) {
-              resetModalVisible.value = false;
-            }
-          };
-
-          const submitResetExecute = async () => {
-            if (resetPermDisabled.value || !resetTargets.value.length) return;
-            const res = await cr4({
-              url: "/scMoralCard/reset/execute",
-              method: "post",
-              data: {
-                cardNos: resetTargets.value.map((r) => r.cardNo),
-                snapshots: resetSnapshots.value
-              }
-            });
-            if (isPermRevokedResp(res)) {
-              resetPermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
-              return;
-            }
-            if (res && res.code === "BATCH_STATE_CHANGED") {
-              resetDiffMsg.value = res.message || "有卡片状态已发生变化，请重新核对";
-              resetDiffs.value = (res.data && res.data.diffs) || [];
-              const latestSnaps = (res.data && res.data.latestSnapshots) || [];
-              const snapMap = {};
-              latestSnaps.forEach((s) => { snapMap[String(s.cardNo)] = s; });
-              resetTargets.value = resetTargets.value
-                .filter((r) => Boolean(snapMap[String(r.cardNo)]))
-                .map((r) => Object.assign({}, r, { currentStatus: snapMap[String(r.cardNo)].status, cycleCount: snapMap[String(r.cardNo)].cycleCount }));
-              resetSnapshots.value = latestSnaps;
-              fetchPending();
-              return;
-            }
-            if (res && res.code === "00000") {
-              $message.success("已完成清点重置（共 " + res.data.resetCount + " 张），全部开启新一轮回到待使用");
-              resetModalVisible.value = false;
-              fetchAll();
-            } else {
-              $message.error((res && res.message) || "重置失败");
-            }
-          };
-
-          // 已重置批次单卡明细查看弹窗
-          const detailBatchVisible = te(false);
-          const detailBatch = te(null);
-          const openDoneDetail = (row) => {
-            detailBatch.value = row;
-            detailBatchVisible.value = true;
-          };
-
-          const pendingColumns = [
-            { colKey: "row-select", type: "multiple", width: 48 },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 200 },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 150, ellipsis: true },
-            { title: "卡片类型", colKey: "cardMedium", align: "center", width: 118, cell: "cardMedium" },
-            { title: "指标维度", colKey: "dimensionText", align: "center", width: 165, ellipsis: true },
-            { title: "点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true },
-            { title: "面值", colKey: "scoreValue", align: "center", width: 80, cell: (_h, { row }) => "+" + row.scoreValue },
-            { title: "回收时状态", colKey: "recycleSnapshotStatus", align: "center", width: 110, cell: "recycleSnapshotStatus" },
-            { title: "当前状态", colKey: "currentStatus", align: "center", width: 110, cell: "currentStatus" },
-            { title: "回收人", colKey: "recycleOperator", align: "center", width: 125 },
-            { title: "回收时间", colKey: "recycleTime", align: "center", width: 168 }
-          ];
-
-          const doneColumns = [
-            { title: "序号", colKey: "serial", align: "center", width: 80, cell: (_h, { rowIndex }) => ((doneState.paginationConfig.current - 1) * doneState.paginationConfig.pageSize + rowIndex + 1) },
-            { title: "点评卡号", colKey: "cardNo", align: "center", width: 220 },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 220, ellipsis: true },
-            { title: "重置时间", colKey: "resetTime", align: "center", width: 220 },
-            { title: "操作人员", colKey: "operatorName", align: "center", width: 160 }
-          ];
-
-          const handleRefreshEvent = () => fetchAll();
-          Ae2(() => {
-            fetchAll();
-            window.addEventListener("zxh-moral-card-refresh", handleRefreshEvent);
-          });
-          zn2(() => {
-            window.removeEventListener("zxh-moral-card-refresh", handleRefreshEvent);
-          });
-
-          return () => {
-            const cntA = resetTargets.value.filter((r) => r.currentStatus === "UNUSED").length;
-            const cntB = resetTargets.value.filter((r) => r.currentStatus === "USED").length;
-            const cntC = resetTargets.value.filter((r) => r.currentStatus === "VOID").length;
-
-            return h(Re, null, [
-              h(N9, { ref: tableCardRef, searchSpaceBetween: false, newSearchFormBar: true }, {
-                search: () => [
-                  h("div", { style: { width: "100%" } }, [
-                    h(py2, {
-                      modelValue: activeTab.value,
-                      "onUpdate:modelValue": (v) => { activeTab.value = v; },
-                      style: { marginBottom: "12px", width: "100%" }
-                    }, {
-                      default: () => [
-                        h(hy2, { value: "PENDING", label: "回收清点（" + (pendingState.paginationConfig.total || 0) + "）" }),
-                        h(hy2, { value: "DONE", label: "已重置" })
-                      ]
-                    }),
-                    activeTab.value === "PENDING"
-                    ? h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
-                        default: () => [
-                          h(dr4, { label: "回收人" }, {
-                            default: () => [h(ut3, {
-                              class: "!w-155px",
-                              modelValue: pendingQuery.value.condition.recycleOperator,
-                              "onUpdate:modelValue": (v) => { pendingQuery.value.condition.recycleOperator = v; },
-                              placeholder: "请输入回收人",
-                              clearable: true
-                            })]
-                          }),
-                          h(dr4, { label: "回收时间" }, {
-                            default: () => [h(Zn3, {
-                              class: "!w-235px",
-                              value: pendingDateRange.value,
-                              onChange: (val) => {
-                                pendingDateRange.value = Array.isArray(val) ? val : [];
-                                pendingQuery.value.condition.startDate = pendingDateRange.value[0] || "";
-                                pendingQuery.value.condition.endDate = pendingDateRange.value[1] || "";
-                              },
-                              clearable: true
-                            })]
-                          }),
-                          h(dr4, { label: "卡号" }, {
-                            default: () => [h(ut3, {
-                              class: "!w-160px",
-                              modelValue: pendingQuery.value.condition.cardNo,
-                              "onUpdate:modelValue": (v) => { pendingQuery.value.condition.cardNo = v; },
-                              placeholder: "请输入卡号",
-                              clearable: true
-                            })]
-                          }),
-                          h(dr4, { label: "点评卡名称" }, {
-                            default: () => [h(ut3, {
-                              class: "!w-165px",
-                              modelValue: pendingQuery.value.condition.cardTemplateName,
-                              "onUpdate:modelValue": (v) => { pendingQuery.value.condition.cardTemplateName = v; },
-                              placeholder: "请输入点评卡名称",
-                              clearable: true
-                            })]
-                          }),
-                          h(dr4, { label: "卡片类型" }, {
-                            default: () => [h(xt2, {
-                              class: "!w-145px",
-                              modelValue: pendingQuery.value.condition.cardMedium,
-                              "onUpdate:modelValue": (v) => { pendingQuery.value.condition.cardMedium = v; },
-                              options: CARD_MEDIUM_OPTIONS,
-                              placeholder: "全部",
-                              clearable: true
-                            })]
-                          }),
-                          h(dr4, { label: "当前状态" }, {
-                            default: () => [h(xt2, {
-                              class: "!w-145px",
-                              modelValue: pendingQuery.value.condition.currentStatus,
-                              "onUpdate:modelValue": (v) => { pendingQuery.value.condition.currentStatus = v; },
-                              options: CARD_STATUS_OPTIONS,
-                              placeholder: "全部",
-                              clearable: true
-                            })]
-                          }),
-                          h("div", { class: "mc-filter-actions" }, [
-                            h(Vg2, { theme: "primary", onClick: onSearchPending }, { default: () => "查询" }),
-                            h(Vg2, { variant: "outline", onClick: onResetPending }, { default: () => "重置" })
-                          ])
-                        ]
-                      })
-                    : h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
-                        default: () => [
-                          h(dr4, { label: "点评卡号" }, {
-                            default: () => [h(ut3, {
-                              class: "!w-180px",
-                              modelValue: doneQuery.value.condition.cardNo,
-                              "onUpdate:modelValue": (v) => { doneQuery.value.condition.cardNo = v; },
-                              placeholder: "请输入点评卡号",
-                              clearable: true
-                            })]
-                          }),
-                          h(dr4, { label: "点评卡名称" }, {
-                            default: () => [h(ut3, {
-                              class: "!w-180px",
-                              modelValue: doneQuery.value.condition.cardTemplateName,
-                              "onUpdate:modelValue": (v) => { doneQuery.value.condition.cardTemplateName = v; },
-                              placeholder: "请输入点评卡名称",
-                              clearable: true
-                            })]
-                          }),
-                          h(dr4, { label: "重置时间" }, {
-                            default: () => [h(Zn3, {
-                              class: "!w-240px",
-                              value: doneDateRange.value,
-                              onChange: (val) => {
-                                doneDateRange.value = Array.isArray(val) ? val : [];
-                                doneQuery.value.condition.startDate = doneDateRange.value[0] || "";
-                                doneQuery.value.condition.endDate = doneDateRange.value[1] || "";
-                              },
-                              clearable: true
-                            })]
-                          }),
-                          h("div", { class: "mc-filter-actions" }, [
-                            h(Vg2, { theme: "primary", onClick: onSearchDone }, { default: () => "查询" }),
-                            h(Vg2, { variant: "outline", onClick: onResetDone }, { default: () => "重置" })
-                          ])
-                        ]
-                      })
-                  ])
-                ],
-                "approval-left": () => activeTab.value === "PENDING"
-                  ? [
-                      h(J15, null, {
-                        default: () => [
-                          h(Vg2, { theme: "primary", onClick: openResetConfirmModal }, { default: () => "重置" })
-                        ]
-                      })
-                    ]
-                  : [],
-                default: () => activeTab.value === "PENDING"
-                  ? [
-                      h(Ms2, {
-                        key: "tbl-pending",
-                        class: "mc-table",
-                        stripe: false,
-                        rowKey: "id",
-                        data: pendingState.tableData,
-                        columns: pendingColumns,
-                        loading: pendingState.loading,
-                        bordered: true,
-                        resizable: true,
-                        pagination: pendingState.paginationConfig.total > 0 ? pendingState.paginationConfig : null,
-                        "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
-                        onPageChange: onPendingPageChange,
-                        "selected-row-keys": selectedPendingKeys.value,
-                        onSelectChange: (keys) => { selectedPendingKeys.value = keys; },
-                        "select-on-row-click": false
-                      }, {
-                        cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
-                        recycleSnapshotStatus: ({ row }) => [renderCardStatusTag(row.recycleSnapshotStatus, row.recycleSnapshotStatusName)],
-                        currentStatus: ({ row }) => [renderCardStatusTag(row.currentStatus, row.currentStatusName)]
-                      })
-                    ]
-                  : [
-                      h(Ms2, {
-                        key: "tbl-done",
-                        class: "mc-table",
-                        stripe: false,
-                        rowKey: "id",
-                        data: doneState.tableData,
-                        columns: doneColumns,
-                        loading: doneState.loading,
-                        bordered: true,
-                        resizable: true,
-                        pagination: doneState.paginationConfig.total > 0 ? doneState.paginationConfig : null,
-                        "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
-                        onPageChange: onDonePageChange
-                      }, {
-                        approval: ({ row }) => [
-                          h(Vg2, { variant: "text", theme: "primary", onClick: () => openDoneDetail(row) }, { default: () => "查看" })
-                        ]
-                      })
-                    ]
-              }),
-
-              // 重置确认弹窗
-              h(E9, {
-                width: "560px",
-                visible: resetModalVisible.value,
-                "onUpdate:visible": (v) => { resetModalVisible.value = v; },
-                header: "重置确认",
-                confirmBtn: { content: resetDiffs.value.length ? "按最新状态全部确认重置" : "确认", theme: "primary", disabled: resetPermDisabled.value || !resetTargets.value.length },
-                cancelBtn: "取消",
-                onOnConfirm: submitResetExecute
-              }, {
-                default: () => [
-                  renderAtomicDiffAlert(resetDiffMsg.value, resetDiffs.value),
-                  resetDiffs.value.length > 0 && resetTargets.value.length > resetDiffs.value.length
-                    ? h("div", { style: { marginBottom: "10px" } }, [
-                        h(Vg2, { size: "small", variant: "outline", theme: "warning", onClick: removeChangedRowsFromReset }, { default: () => "剔除状态变化行后重新核对" })
-                      ])
-                    : null,
-                  h("div", { style: { fontSize: "14px", color: "#374151", lineHeight: "1.75" } }, [
-                    h("div", { style: { fontWeight: "600" } }, "确认重置所选 " + resetTargets.value.length + " 张点评卡吗？"),
-                    h("div", { style: { marginTop: "4px" } }, "其中待使用 " + cntA + " 张、已使用 " + cntB + " 张、已作废 " + cntC + " 张。"),
-                    h("div", { style: { marginTop: "6px", fontSize: "13px", color: "#4B5563" } }, "确认后全部开启新一轮并回到待使用，已作废卡也将解除作废状态恢复使用。学生已获得的历史积分不受影响。")
-                  ])
-                ]
-              }),
-
-              // 已重置批次单卡明细查看弹窗
-              h(E9, {
-                width: "860px",
-                visible: detailBatchVisible.value,
-                "onUpdate:visible": (v) => { detailBatchVisible.value = v; },
-                header: "重置单卡明细" + (detailBatch.value ? (" · " + detailBatch.value.resetBatchNo) : ""),
-                confirmBtn: null,
-                cancelBtn: "关闭"
+                onOnConfirm: submitEnable
               }, {
                 default: () => {
-                  const rb = detailBatch.value;
-                  if (!rb) return [];
+                  const bd = enableBreakdown.value;
+                  const single = bd.total === 1 ? enableTargets.value[0] : null;
                   return [
-                    h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", maxHeight: "360px", overflow: "auto" } }, [
-                      h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "12.5px" } }, [
-                        h("thead", null, [
-                          h("tr", { style: { background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" } }, [
-                            h("th", { style: { padding: "8px" } }, "卡号"),
-                            h("th", { style: { padding: "8px" } }, "点评卡名称"),
-                            h("th", { style: { padding: "8px" } }, "卡片类型"),
-                            h("th", { style: { padding: "8px" } }, "回收时间"),
-                            h("th", { style: { padding: "8px" } }, "回收人"),
-                            h("th", { style: { padding: "8px" } }, "重置前状态"),
-                            h("th", { style: { padding: "8px" } }, "重置后状态"),
-                            h("th", { style: { padding: "8px" } }, "重置人"),
-                            h("th", { style: { padding: "8px" } }, "重置时间")
-                          ])
-                        ]),
-                        h("tbody", null, (rb.items || []).map((it) => h("tr", { key: it.cardNo, style: { borderBottom: "1px solid #F3F4F6", textAlign: "center" } }, [
-                          h("td", { style: { padding: "8px", fontFamily: "monospace", fontWeight: "600", whiteSpace: "nowrap" } }, it.cardNo),
-                          h("td", { style: { padding: "8px" } }, it.cardTemplateName),
-                          h("td", { style: { padding: "8px" } }, [renderMediumTag(it.cardMedium, it.cardMediumName)]),
-                          h("td", { style: { padding: "8px" } }, it.recycleTime || "--"),
-                          h("td", { style: { padding: "8px" } }, it.recycleOperator || "--"),
-                          h("td", { style: { padding: "8px" } }, it.beforeStatusName || "--"),
-                          h("td", { style: { padding: "8px" } }, [renderBadge("待使用", "green")]),
-                          h("td", { style: { padding: "8px" } }, it.operatorName || rb.operatorName || "--"),
-                          h("td", { style: { padding: "8px" } }, it.resetTime || rb.resetTime || "--")
-                        ])))
-                      ])
+                    renderAtomicDiffAlert(enableDiffMsg.value, enableDiffs.value),
+                    h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "2px 0" } }, [
+                      h("div", { style: { padding: "10px 12px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: "6px", fontSize: "13px", color: "#1E40AF", lineHeight: "1.65" } },
+                        "确认启用所选 " + bd.total + " 张点评卡吗？确认后将恢复点评卡的停用前状态。其中，待使用状态的点评卡仍可继续登记积分。"
+                      ),
+                      single ? renderFormRow("点评卡号", false, h("span", { style: { fontFamily: "monospace", fontWeight: "600" } }, single.cardNo), true) : null,
+                      renderFormRow("恢复状态明细", false, "恢复为「待使用」 " + bd.prevUnused + " 张，恢复为「已使用」 " + bd.prevUsed + " 张（卡片轮次保持不变）", true)
+                    ])
+                  ];
+                }
+              }),
+
+              // 弹窗 C：重置点评卡（针对已使用或已停用卡片）
+              h(E9, {
+                width: "540px",
+                visible: resetVisible.value,
+                "onUpdate:visible": (v) => { resetVisible.value = v; },
+                header: "重置点评卡",
+                confirmBtn: { content: "确认重置", theme: "primary", loading: resetSubmitting.value, disabled: resetPermDisabled.value || Boolean(resetDiffs.value.length) },
+                cancelBtn: "取消",
+                onOnConfirm: submitReset
+              }, {
+                default: () => {
+                  const cnt = resetTargets.value.length;
+                  const single = cnt === 1 ? resetTargets.value[0] : null;
+                  return [
+                    renderAtomicDiffAlert(resetDiffMsg.value, resetDiffs.value),
+                    h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "2px 0" } }, [
+                      h("div", { style: { padding: "10px 12px", background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "6px", fontSize: "13px", color: "#166534", lineHeight: "1.65" } },
+                        "确认重置所选 " + cnt + " 张点评卡吗？重置后卡片轮次将自动加 1 并恢复为「待使用」状态，当前使用学生与就读班级清空为 --，原卡号、卡片类型、指标维度、指定点评项与面值保持不变；学生此前已获得的积分与历史使用记录不受影响。"
+                      ),
+                      single ? renderFormRow("点评卡号", false, h("span", { style: { fontFamily: "monospace", fontWeight: "600" } }, single.cardNo), true) : null,
+                      single ? renderFormRow("点评卡名称", false, single.cardTemplateName || "--", true) : null,
+                      single ? renderFormRow("当前状态", false, renderCardStatusTag(single.status, single.statusName), true) : null,
+                      single ? renderFormRow("轮次变更", false, "第" + (Number(single.cycleCount) || 1) + "轮 → 第" + ((Number(single.cycleCount) || 1) + 1) + "轮", true) : null,
+                      single ? renderFormRow("本轮使用学生", false, (single.useStudentText || "--") + (single.useClassText && single.useClassText !== "--" ? ("（" + single.useClassText + "）") : ""), true) : null
                     ])
                   ];
                 }
@@ -84566,475 +83599,577 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         }
       };
 
-      // ==================== 10. 德育点评卡 › 作废记录（保存作废前状态 + 重新启用严格还原原状态） ====================
-      ZxhMoralCardVoidPage = {
-        __name: "MoralCardVoid",
+      // ==================== 08. 德育点评卡 › 卡片记录（三页签：使用记录 + 停用/启用记录 + 重置记录） ====================
+      ZxhMoralCardUsagePage = {
+        __name: "MoralCardUsage",
         setup() {
-          const tableState = on2(new eL2());
+          ensureMpcV05Styles();
+          const route = Dy2();
+          const router = tl4();
+          const resolveTabFromRoute = (r) => {
+            const t = r && r.query && r.query.tab;
+            if (t === "toggle") return "TOGGLE";
+            if (t === "reset") return "RESET";
+            return "USAGE";
+          };
+          const activeTab = te(resolveTabFromRoute(route));
           const tableCardRef = te(null);
-          const selectedKeys = te([]);
-          const dateRange = te([]);
 
-          const makeInitQuery = () => ({
+          const usageState = on2(new eL2());
+          const toggleState = on2(new eL2());
+          const resetState = on2(new eL2());
+
+          const dimTree = te([]);
+          const gradeApi = te({ url: "/comment/record/gradeOptions", method: "get", params: {} });
+          const classApi = te({ url: "/comment/record/classOptions", method: "get", gradeIdKey: "gradeId", params: {} });
+          const gcKey = te(0);
+
+          const usageDateRange = te([]);
+          const toggleDateRange = te([]);
+          const resetDateRange = te([]);
+
+          const makeUsageQuery = () => ({
             current: 1,
-            size: tableState.paginationConfig.pageSize || 10,
+            size: usageState.paginationConfig.pageSize || 10,
             condition: {
+              gradeId: "",
+              classId: "",
+              studentName: "",
               cardNo: "",
               cardTemplateName: "",
               cardMedium: "",
-              mpNo: "",
-              voidReason: "",
-              currentCardStatus: "",
+              dimensionId: "",
+              itemName: "",
+              teacherName: "",
+              registrantRole: "",
               startDate: "",
               endDate: ""
             }
           });
-          const query = te(makeInitQuery());
+          const usageQuery = te(makeUsageQuery());
 
-          const fetchTable = () => {
-            selectedKeys.value = [];
-            tableState.getTableData({ url: "/scMoralCard/void/page", method: "post" }, query);
+          const makeToggleQuery = () => ({
+            current: 1,
+            size: toggleState.paginationConfig.pageSize || 10,
+            condition: {
+              cardNo: "",
+              cardTemplateName: "",
+              cardMedium: "",
+              actionType: "",
+              startDate: "",
+              endDate: ""
+            }
+          });
+          const toggleQuery = te(makeToggleQuery());
+
+          const makeResetQuery = () => ({
+            current: 1,
+            size: resetState.paginationConfig.pageSize || 10,
+            condition: {
+              cardNo: "",
+              cardTemplateName: "",
+              startDate: "",
+              endDate: ""
+            }
+          });
+          const resetQuery = te(makeResetQuery());
+
+          const loadMeta = async () => {
+            const res = await cr4({ url: "/scMoralCard/meta", method: "get" });
+            if (res && res.code === "00000" && res.data) {
+              dimTree.value = res.data.dimensions || [];
+            }
           };
 
-          const onSearch = () => {
-            if (query.value.condition.startDate && query.value.condition.endDate && query.value.condition.startDate > query.value.condition.endDate) {
+          const fetchUsage = () => {
+            loadMeta();
+            usageState.getTableData({ url: "/scMoralCard/usage/page", method: "post" }, usageQuery);
+          };
+          const fetchToggle = () => {
+            toggleState.getTableData({ url: "/scMoralCard/void/page", method: "post" }, toggleQuery);
+          };
+          const fetchReset = () => {
+            resetState.getTableData({ url: "/scMoralCard/reset/donePage", method: "post" }, resetQuery);
+          };
+          const fetchAll = () => {
+            fetchUsage();
+            fetchToggle();
+            fetchReset();
+          };
+
+          // Tab① 使用记录检索与导出
+          const onSearchUsage = () => {
+            if (usageQuery.value.condition.startDate && usageQuery.value.condition.endDate && usageQuery.value.condition.startDate > usageQuery.value.condition.endDate) {
               $message.warning("开始日期不能晚于结束日期");
               return;
             }
-            query.value.current = 1;
-            tableState.paginationConfig.current = 1;
-            fetchTable();
+            usageQuery.value.current = 1;
+            usageState.paginationConfig.current = 1;
+            fetchUsage();
           };
-          const onReset = () => {
-            dateRange.value = [];
-            query.value = makeInitQuery();
-            tableState.paginationConfig.current = 1;
-            fetchTable();
+          const onResetUsage = () => {
+            usageDateRange.value = [];
+            usageQuery.value = makeUsageQuery();
+            gcKey.value += 1;
+            usageState.paginationConfig.current = 1;
+            fetchUsage();
           };
-          const onPageChange = ({ current, pageSize }) => {
-            query.value.current = current;
-            query.value.size = pageSize;
-            tableState.paginationConfig.current = current;
-            tableState.paginationConfig.pageSize = pageSize;
-            fetchTable();
+          const onUsagePageChange = ({ current, pageSize }) => {
+            usageQuery.value.current = current;
+            usageQuery.value.size = pageSize;
+            usageState.paginationConfig.current = current;
+            usageState.paginationConfig.pageSize = pageSize;
+            fetchUsage();
           };
-
-          // 1) 新增作废登记弹窗（勾选待使用/已使用实卡，已作废置灰不可选）
-          const addVisible = te(false);
-          const addPermDisabled = te(false);
-          const addSearchKw = te("");
-          const addCandidateList = te([]);
-          const addSelectedNos = te([]);
-          const addSnapshotsMap = te({});
-          const addReason = te("");
-          const addDiffMsg = te("");
-          const addDiffs = te([]);
-
-          const loadAddCandidates = async () => {
-            const res = await cr4({
-              url: "/scMoralCard/instance/page",
-              method: "post",
-              data: { current: 1, size: 40, cardNo: addSearchKw.value }
+          const exportUsageXls = async () => {
+            const resp = await fetch("/api/scMoralCard/usage/export", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(usageQuery.value.condition)
             });
-            if (res && res.code === "00000" && res.data) {
-              const list = res.data.records || [];
-              addCandidateList.value = list;
-              const sm = Object.assign({}, addSnapshotsMap.value);
-              list.forEach((c) => {
-                sm[c.cardNo] = { cardNo: c.cardNo, status: c.status, cycleCount: c.cycleCount || 1, recycledPendingReset: Boolean(c.recycledPendingReset) };
-              });
-              addSnapshotsMap.value = sm;
-            }
+            const blob = await resp.blob();
+            triggerBlobDownload(blob, "德育点评卡使用记录_" + new Date().toISOString().slice(0, 10) + ".xls");
+            $message.success("已导出当前筛选使用记录（.xls）");
           };
 
-          const openAddVoidModal = () => {
-            addSearchKw.value = "";
-            addSelectedNos.value = [];
-            addSnapshotsMap.value = {};
-            addReason.value = "";
-            addDiffMsg.value = "";
-            addDiffs.value = [];
-            addPermDisabled.value = false;
-            addVisible.value = true;
-            loadAddCandidates();
+          // Tab② 停用/启用记录检索
+          const onSearchToggle = () => {
+            if (toggleQuery.value.condition.startDate && toggleQuery.value.condition.endDate && toggleQuery.value.condition.startDate > toggleQuery.value.condition.endDate) {
+              $message.warning("开始日期不能晚于结束日期");
+              return;
+            }
+            toggleQuery.value.current = 1;
+            toggleState.paginationConfig.current = 1;
+            fetchToggle();
+          };
+          const onResetToggle = () => {
+            toggleDateRange.value = [];
+            toggleQuery.value = makeToggleQuery();
+            toggleState.paginationConfig.current = 1;
+            fetchToggle();
+          };
+          const onTogglePageChange = ({ current, pageSize }) => {
+            toggleQuery.value.current = current;
+            toggleQuery.value.size = pageSize;
+            toggleState.paginationConfig.current = current;
+            toggleState.paginationConfig.pageSize = pageSize;
+            fetchToggle();
           };
 
-          const toggleAddPick = (card, checked) => {
-            if (card.status === "VOID") return;
-            if (checked) {
-              if (!addSelectedNos.value.includes(card.cardNo)) addSelectedNos.value = [...addSelectedNos.value, card.cardNo];
-            } else {
-              addSelectedNos.value = addSelectedNos.value.filter((n) => n !== card.cardNo);
+          // Tab③ 重置记录检索
+          const onSearchReset = () => {
+            if (resetQuery.value.condition.startDate && resetQuery.value.condition.endDate && resetQuery.value.condition.startDate > resetQuery.value.condition.endDate) {
+              $message.warning("开始日期不能晚于结束日期");
+              return;
             }
+            resetQuery.value.current = 1;
+            resetState.paginationConfig.current = 1;
+            fetchReset();
+          };
+          const onResetReset = () => {
+            resetDateRange.value = [];
+            resetQuery.value = makeResetQuery();
+            resetState.paginationConfig.current = 1;
+            fetchReset();
+          };
+          const onResetPageChange = ({ current, pageSize }) => {
+            resetQuery.value.current = current;
+            resetQuery.value.size = pageSize;
+            resetState.paginationConfig.current = current;
+            resetState.paginationConfig.pageSize = pageSize;
+            fetchReset();
           };
 
-          const submitAddVoid = async () => {
-            if (addPermDisabled.value) return;
-            if (!addSelectedNos.value.length) {
-              $message.warning("请勾选需要作废的待使用或已使用点评卡");
-              return;
-            }
-            if (addSelectedNos.value.length > 500) {
-              $message.warning("单次批量操作最多支持 500 张点评卡");
-              return;
-            }
-            if (!String(addReason.value || "").trim()) {
-              $message.warning("请填写作废原因");
-              return;
-            }
-            const snaps = addSelectedNos.value.map((no) => addSnapshotsMap.value[no]).filter(Boolean);
-            const res = await cr4({
-              url: "/scMoralCard/void/execute",
-              method: "post",
-              data: {
-                cardNos: addSelectedNos.value,
-                voidReason: String(addReason.value).trim(),
-                snapshots: snaps
-              }
-            });
-            if (isPermRevokedResp(res)) {
-              addPermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
-              return;
-            }
-            if (res && res.code === "BATCH_STATE_CHANGED") {
-              addDiffMsg.value = res.message;
-              addDiffs.value = (res.data && res.data.diffs) || [];
-              await loadAddCandidates();
-              addSelectedNos.value = addSelectedNos.value.filter((no) => {
-                const hit = addCandidateList.value.find((c) => c.cardNo === no);
-                return hit && hit.status !== "VOID";
-              });
-              return;
-            }
-            if (res && res.code === "00000") {
-              $message.success("已新增作废登记 " + res.data.voidCount + " 张点评卡");
-              addVisible.value = false;
-              fetchTable();
-            } else {
-              $message.error((res && res.message) || "作废登记失败");
-            }
-          };
-
-          // 2) 重新启用弹窗（严格恢复各卡保存的作废前状态）
-          const reVisible = te(false);
-          const rePermDisabled = te(false);
-          const reTargets = te([]);
-          const reDiffMsg = te("");
-          const reDiffs = te([]);
-
-          const openReenableFromVoidRows = (rows) => {
-            const eligible = (rows || []).filter((r) => r.canReenable);
-            if (!eligible.length) {
-              $message.warning("请勾选当前仍处于「已作废」且尚未恢复的记录");
-              return;
-            }
-            if (eligible.length > 500) {
-              $message.warning("单次批量操作最多支持 500 张点评卡");
-              return;
-            }
-            reTargets.value = eligible;
-            reDiffMsg.value = "";
-            reDiffs.value = [];
-            rePermDisabled.value = false;
-            reVisible.value = true;
-          };
-
-          const submitReenable = async () => {
-            if (rePermDisabled.value || !reTargets.value.length) return;
-            const res = await cr4({
-              url: "/scMoralCard/void/reenable",
-              method: "post",
-              data: {
-                cardNos: reTargets.value.map((r) => r.cardNo),
-                snapshots: reTargets.value.map((r) => ({ cardNo: r.cardNo, status: "VOID" }))
-              }
-            });
-            if (isPermRevokedResp(res)) {
-              rePermDisabled.value = true;
-              $message.warning((res && res.message) || "权限已变更，请重新查看");
-              return;
-            }
-            if (res && res.code === "BATCH_STATE_CHANGED") {
-              reDiffMsg.value = res.message;
-              reDiffs.value = (res.data && res.data.diffs) || [];
-              fetchTable();
-              return;
-            }
-            if (res && res.code === "00000") {
-              $message.success("已重新启用 " + res.data.restoredCount + " 张点评卡（恢复为待使用 " + res.data.restoredUnusedCount + " 张、恢复为已使用 " + res.data.restoredUsedCount + " 张）");
-              reVisible.value = false;
-              fetchTable();
-            } else {
-              $message.error((res && res.message) || "重新启用失败");
-              fetchTable();
-            }
-          };
-
-          const columns = [
-            {
-              colKey: "row-select",
-              type: "multiple",
-              width: 48,
-              disabled: ({ row }) => !row.canReenable
-            },
-            { title: "卡号", colKey: "cardNo", align: "center", width: 200 },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", width: 145, ellipsis: true },
-            { title: "卡片类型", colKey: "cardMedium", align: "center", width: 115, cell: "cardMedium" },
-            { title: "作废前状态", colKey: "prevStatus", align: "center", width: 110, cell: "prevStatus" },
-            { title: "当前状态", colKey: "currentCardStatus", align: "center", width: 110, cell: "currentCardStatus" },
-            { title: "作废原因", colKey: "voidReason", align: "center", width: 185, ellipsis: true },
-            { title: "作废人", colKey: "operatorName", align: "center", width: 95 },
-            { title: "作废时间", colKey: "voidTime", align: "center", width: 162 },
-            { title: "恢复方式", colKey: "restoreWay", align: "center", width: 110, cell: "restoreWay" },
-            { title: "恢复人", colKey: "restoreOperator", align: "center", width: 95, cell: (_h, { row }) => row.restoreOperator || "--" },
-            { title: "恢复时间", colKey: "restoreTime", align: "center", width: 162, cell: (_h, { row }) => row.restoreTime || "--" },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 115, cell: "approval" }
+          // Tab① 使用记录 16 列居中表
+          const usageColumns = [
+            { title: "学生姓名", colKey: "studentName", align: "center", width: 105, ellipsis: true },
+            { title: "年级", colKey: "gradeName", align: "center", width: 92 },
+            { title: "班级", colKey: "className", align: "center", width: 105 },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 135, ellipsis: true },
+            { title: "卡片类型", colKey: "cardMedium", align: "center", width: 128, cell: "cardMedium" },
+            { title: "点评卡号", colKey: "cardNo", align: "center", width: 224, minWidth: 205, cell: "cardNo" },
+            { title: "一级维度", colKey: "firstDimensionName", align: "center", width: 96 },
+            { title: "二级维度", colKey: "secondDimensionName", align: "center", width: 106 },
+            { title: "点评项", colKey: "itemName", align: "center", minWidth: 125, cell: "itemName" },
+            { title: "获得积分", colKey: "scoreValue", align: "center", width: 90, cell: "scoreValue" },
+            { title: "点评老师", colKey: "issuerTeacherName", align: "center", width: 105, cell: (_h, { row }) => row.issuerTeacherName || row.teacherName || "--" },
+            { title: "登记人", colKey: "registrantName", align: "center", width: 105, cell: (_h, { row }) => row.registrantName || "--" },
+            { title: "登记身份", colKey: "registrantRoleName", align: "center", width: 90 },
+            { title: "卡片轮次", colKey: "cycleNo", align: "center", width: 92, cell: (_h, { row }) => "第" + (row.cycleNo || 1) + "轮" },
+            { title: "使用时间", colKey: "usedTime", align: "center", width: 168 },
+            { title: "关联点评状态", colKey: "evalStatus", align: "center", fixed: "right", width: 118, cell: "evalStatus" }
           ];
 
-          const handleRefreshEvent = () => fetchTable();
+          // Tab② 停用/启用记录 审计流水表
+          const toggleColumns = [
+            { title: "序号", colKey: "serial-number", align: "center", width: 64 },
+            { title: "点评卡号", colKey: "cardNo", align: "center", width: 228, minWidth: 205, cell: "cardNo" },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 135, ellipsis: true },
+            { title: "卡片类型", colKey: "cardMedium", align: "center", width: 128, cell: "cardMedium" },
+            { title: "动作类型", colKey: "actionType", align: "center", width: 96, cell: "actionType" },
+            { title: "变更前状态", colKey: "beforeStatus", align: "center", width: 108, cell: "beforeStatus" },
+            { title: "变更后状态", colKey: "afterStatus", align: "center", width: 108, cell: "afterStatus" },
+            { title: "停用原因", colKey: "reason", align: "center", minWidth: 185, ellipsis: true, cell: (_h, { row }) => row.actionType === "ENABLE" ? "--" : (row.reason || "--") },
+            { title: "操作人", colKey: "operatorName", align: "center", width: 108 },
+            { title: "操作时间", colKey: "operateTime", align: "center", width: 168 }
+          ];
+
+          // Tab③ 重置记录 5 列全居中扁平表（序号 / 点评卡号 / 点评卡名称 / 重置时间 / 操作人员）
+          const resetColumns = [
+            { title: "序号", colKey: "serial-number", align: "center", width: 76 },
+            { title: "点评卡号", colKey: "cardNo", align: "center", minWidth: 228, cell: "cardNo" },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 180 },
+            { title: "重置时间", colKey: "resetTime", align: "center", width: 200 },
+            { title: "操作人员", colKey: "operatorName", align: "center", width: 140 }
+          ];
+
+          const syncRouteTab = (r) => {
+            const targetRoute = r || route;
+            if (!targetRoute || targetRoute.path !== "/moralCardUsage") return;
+            if (targetRoute.query && targetRoute.query.tab) {
+              activeTab.value = resolveTabFromRoute(targetRoute);
+            }
+          };
+
+          let stopRouterAfter = null;
+          const handleRefreshEvent = () => fetchAll();
           Ae2(() => {
-            fetchTable();
+            syncRouteTab(route);
+            fetchAll();
+            if (router && typeof router.afterEach === "function") {
+              stopRouterAfter = router.afterEach((to) => { syncRouteTab(to); });
+            }
             window.addEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
           zn2(() => {
+            if (typeof stopRouterAfter === "function") stopRouterAfter();
             window.removeEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
 
           return () => {
-            const xUnused = reTargets.value.filter((r) => r.prevStatus !== "USED").length;
-            const yUsed = reTargets.value.filter((r) => r.prevStatus === "USED").length;
+            const canExport = hasPermCode("MoralCardUsage-Export");
 
             return h(Re, null, [
               h(N9, { ref: tableCardRef, searchSpaceBetween: false, newSearchFormBar: true }, {
                 search: () => [
-                  h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
-                    default: () => [
-                      h(dr4, { label: "卡号" }, {
-                        default: () => [h(ut3, {
-                          class: "!w-160px",
-                          modelValue: query.value.condition.cardNo,
-                          "onUpdate:modelValue": (v) => { query.value.condition.cardNo = v; },
-                          placeholder: "请输入卡号",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "点评卡名称" }, {
-                        default: () => [h(ut3, {
-                          class: "!w-165px",
-                          modelValue: query.value.condition.cardTemplateName,
-                          "onUpdate:modelValue": (v) => { query.value.condition.cardTemplateName = v; },
-                          placeholder: "请输入点评卡名称",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "卡片类型" }, {
-                        default: () => [h(xt2, {
-                          class: "!w-145px",
-                          modelValue: query.value.condition.cardMedium,
-                          "onUpdate:modelValue": (v) => { query.value.condition.cardMedium = v; },
-                          options: CARD_MEDIUM_OPTIONS,
-                          placeholder: "全部",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "作废原因" }, {
-                        default: () => [h(ut3, {
-                          class: "!w-165px",
-                          modelValue: query.value.condition.voidReason,
-                          "onUpdate:modelValue": (v) => { query.value.condition.voidReason = v; },
-                          placeholder: "请输入作废原因",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "当前状态" }, {
-                        default: () => [h(xt2, {
-                          class: "!w-140px",
-                          modelValue: query.value.condition.currentCardStatus,
-                          "onUpdate:modelValue": (v) => { query.value.condition.currentCardStatus = v; },
-                          options: CARD_STATUS_OPTIONS,
-                          placeholder: "全部",
-                          clearable: true
-                        })]
-                      }),
-                      h(dr4, { label: "作废时间" }, {
-                        default: () => [h(Zn3, {
-                          class: "!w-235px",
-                          value: dateRange.value,
-                          onChange: (val) => {
-                            dateRange.value = Array.isArray(val) ? val : [];
-                            query.value.condition.startDate = dateRange.value[0] || "";
-                            query.value.condition.endDate = dateRange.value[1] || "";
-                          },
-                          clearable: true
-                        })]
-                      }),
-                      h("div", { class: "mc-filter-actions" }, [
-                        h(Vg2, { theme: "primary", onClick: onSearch }, { default: () => "查询" }),
-                        h(Vg2, { variant: "outline", onClick: onReset }, { default: () => "重置" })
-                      ])
-                    ]
-                  })
-                ],
-                "approval-left": () => [
-                  h(J15, null, {
-                    default: () => [
-                      h(Vg2, { theme: "primary", onClick: openAddVoidModal }, { default: () => "新增作废登记" }),
-                      h(Vg2, {
-                        theme: "default",
-                        onClick: () => openReenableFromVoidRows((tableState.tableData || []).filter((r) => selectedKeys.value.includes(r.id)))
-                      }, { default: () => "批量重新启用" })
-                    ]
-                  })
-                ],
-                default: () => [
-                  h(Ms2, {
-                    class: "mc-table",
-                    stripe: false,
-                    rowKey: "id",
-                    data: tableState.tableData,
-                    columns,
-                    loading: tableState.loading,
-                    bordered: true,
-                    resizable: true,
-                    pagination: tableState.paginationConfig.total > 0 ? tableState.paginationConfig : null,
-                    "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
-                    onPageChange,
-                    "selected-row-keys": selectedKeys.value,
-                    onSelectChange: (keys) => { selectedKeys.value = keys; },
-                    "select-on-row-click": false
-                  }, {
-                    cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
-                    prevStatus: ({ row }) => [renderCardStatusTag(row.prevStatus, row.prevStatusName)],
-                    currentCardStatus: ({ row }) => [renderCardStatusTag(row.currentCardStatus, row.currentCardStatusName)],
-                    restoreWay: ({ row }) => [
-                      row.restoreWay && row.restoreWay !== "--"
-                        ? renderBadge(row.restoreWay, row.restoreWay === "清点重置" ? "green" : "blue")
-                        : h("span", { style: { color: "#9CA3AF" } }, "--")
-                    ],
-                    approval: ({ row }) => [
-                      h("div", { class: "mc-act-row" }, [
-                        h(Vg2, {
-                          variant: "text",
-                          theme: "primary",
-                          disabled: !row.canReenable,
-                          title: row.canReenable ? "" : "该作废记录已恢复，不可重复启用",
-                          onClick: () => openReenableFromVoidRows([row])
-                        }, { default: () => "重新启用" })
-                      ])
-                    ]
-                  })
-                ]
-              }),
+                  h("div", { style: { width: "100%" } }, [
+                    h(py2, {
+                      class: "mc-page-tabs",
+                      modelValue: activeTab.value,
+                      "onUpdate:modelValue": (v) => {
+                        activeTab.value = v;
+                        if (v === "TOGGLE") fetchToggle();
+                        else if (v === "RESET") fetchReset();
+                        else fetchUsage();
+                      }
+                    }, {
+                      default: () => [
+                        h(hy2, { value: "USAGE", label: "使用记录" }),
+                        h(hy2, { value: "TOGGLE", label: "停用/启用记录" }),
+                        h(hy2, { value: "RESET", label: "重置记录" })
+                      ]
+                    }),
 
-              // 新增作废登记弹窗
-              h(E9, {
-                width: "800px",
-                visible: addVisible.value,
-                "onUpdate:visible": (v) => { addVisible.value = v; },
-                header: "新增作废登记",
-                confirmBtn: { content: "确认", theme: "primary", disabled: addPermDisabled.value },
-                cancelBtn: "取消",
-                onOnConfirm: submitAddVoid
-              }, {
-                default: () => [
-                  renderAtomicDiffAlert(addDiffMsg.value, addDiffs.value),
-                  h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } }, [
-                    h("div", { style: { display: "flex", alignItems: "flex-start" } }, [
-                      h("div", { style: { width: "92px", textAlign: "right", paddingRight: "12px", paddingTop: "6px", fontSize: "13.5px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [
-                        h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"),
-                        "选择点评卡"
-                      ]),
-                      h("div", { style: { flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "10px" } }, [
-                        h("div", { style: { display: "flex", alignItems: "center", gap: "8px" } }, [
-                          h(ut3, {
-                            style: { flex: "1" },
-                            modelValue: addSearchKw.value,
-                            "onUpdate:modelValue": (v) => { addSearchKw.value = v; },
-                            placeholder: "请输入卡号",
-                            clearable: true
-                          }),
-                          h(Vg2, { theme: "primary", onClick: loadAddCandidates }, { default: () => "查询" }),
-                          h("span", { style: { fontSize: "12.5px", color: "#4E5969", whiteSpace: "nowrap", marginLeft: "4px" } }, [
-                            "已选 ",
-                            h("b", { style: { color: "#01A239" } }, String(addSelectedNos.value.length)),
-                            " 张"
-                          ])
-                        ]),
-                        h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", maxHeight: "230px", overflow: "auto" } }, [
-                          h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "12.5px" } }, [
-                            h("thead", null, [
-                              h("tr", { style: { background: "#F2F5FA", borderBottom: "1px solid #E5E7EB" } }, [
-                                h("th", { style: { padding: "8px 6px", width: "44px", textAlign: "center" } }, "选择"),
-                                h("th", { style: { padding: "8px 6px", textAlign: "center" } }, "卡号"),
-                                h("th", { style: { padding: "8px 6px", textAlign: "center" } }, "点评卡名称"),
-                                h("th", { style: { padding: "8px 6px", textAlign: "center" } }, "卡片类型"),
-                                h("th", { style: { padding: "8px 6px", textAlign: "center" } }, "当前状态"),
-                                h("th", { style: { padding: "8px 6px", textAlign: "center" } }, "待清点标记")
-                              ])
-                            ]),
-                            h("tbody", null, addCandidateList.value.length
-                              ? addCandidateList.value.map((c) => {
-                                  const isVoid = c.status === "VOID";
-                                  const checked = addSelectedNos.value.includes(c.cardNo);
-                                  return h("tr", {
-                                    key: c.cardNo,
-                                    style: { borderBottom: "1px solid #F3F4F6", textAlign: "center", opacity: isVoid ? "0.5" : "1", background: checked ? "#F0FDF4" : "transparent" }
-                                  }, [
-                                    h("td", { style: { padding: "7px 6px" } }, [
-                                      h("input", {
-                                        type: "checkbox",
-                                        checked,
-                                        disabled: isVoid,
-                                        onChange: (ev) => toggleAddPick(c, ev.target.checked)
-                                      })
-                                    ]),
-                                    h("td", { style: { padding: "7px 6px", fontFamily: "monospace", fontWeight: "600", whiteSpace: "nowrap" } }, c.cardNo),
-                                    h("td", { style: { padding: "7px 6px" } }, c.cardTemplateName),
-                                    h("td", { style: { padding: "7px 6px" } }, [renderMediumTag(c.cardMedium, c.cardMediumName)]),
-                                    h("td", { style: { padding: "7px 6px" } }, [renderCardStatusTag(c.status, c.statusName)]),
-                                    h("td", { style: { padding: "7px 6px" } }, c.recycledPendingReset ? "待清点（原样保留）" : "--")
-                                  ]);
-                                })
-                              : [h("tr", null, [h("td", { colspan: 6, style: { padding: "18px", textAlign: "center", color: "#9CA3AF" } }, "暂无对应数据")])])
-                          ])
-                        ])
-                      ])
-                    ]),
-                    h("div", { style: { display: "flex", alignItems: "flex-start" } }, [
-                      h("div", { style: { width: "92px", textAlign: "right", paddingRight: "12px", paddingTop: "6px", fontSize: "13.5px", color: "#374151", flexShrink: "0", boxSizing: "border-box" } }, [
-                        h("span", { style: { color: "#D54941", marginRight: "4px" } }, "*"),
-                        "作废原因"
-                      ]),
-                      h("div", { style: { flex: "1", textAlign: "left" } }, [
-                        h("textarea", {
-                          style: { width: "100%", minHeight: "82px", padding: "8px 10px", border: "1px solid #D1D5DB", borderRadius: "4px", fontSize: "13px", color: "#111827", lineHeight: "1.5", resize: "vertical", outline: "none", boxSizing: "border-box", fontFamily: "inherit" },
-                          value: addReason.value,
-                          onInput: (ev) => { addReason.value = ev.target.value; },
-                          maxlength: 100,
-                          placeholder: "请输入作废原因"
+                    activeTab.value === "USAGE"
+                      ? h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
+                          default: () => [
+                            h(J19, {
+                              key: gcKey.value,
+                              labelGradeName: "年级",
+                              labelClassName: "班级",
+                              widthClass: "!w-150px",
+                              showAll: true,
+                              isSearch: true,
+                              "initial-grade-id": usageQuery.value.condition.gradeId,
+                              "initial-class-id": usageQuery.value.condition.classId,
+                              "onUpdate:gradeId": (v) => { usageQuery.value.condition.gradeId = v || ""; usageQuery.value.condition.classId = ""; },
+                              "onUpdate:classId": (v) => { usageQuery.value.condition.classId = v || ""; },
+                              gradeApi: gradeApi.value,
+                              classApi: classApi.value
+                            }),
+                            h(dr4, { label: "学生姓名" }, {
+                              default: () => [h(ut3, {
+                                class: "!w-145px",
+                                modelValue: usageQuery.value.condition.studentName,
+                                "onUpdate:modelValue": (v) => { usageQuery.value.condition.studentName = v; },
+                                placeholder: "请输入学生姓名",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "点评卡号" }, {
+                              default: () => [h(ut3, {
+                                class: "!w-175px",
+                                modelValue: usageQuery.value.condition.cardNo,
+                                "onUpdate:modelValue": (v) => { usageQuery.value.condition.cardNo = v; },
+                                placeholder: "请输入点评卡号",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "点评卡名称" }, {
+                              default: () => [h(ut3, {
+                                class: "!w-155px",
+                                modelValue: usageQuery.value.condition.cardTemplateName,
+                                "onUpdate:modelValue": (v) => { usageQuery.value.condition.cardTemplateName = v; },
+                                placeholder: "请输入点评卡名称",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "卡片类型" }, {
+                              default: () => [h(xt2, {
+                                class: "!w-145px",
+                                modelValue: usageQuery.value.condition.cardMedium,
+                                "onUpdate:modelValue": (v) => { usageQuery.value.condition.cardMedium = v || ""; },
+                                options: CARD_MEDIUM_OPTIONS,
+                                placeholder: "全部",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "指标维度" }, {
+                              default: () => [h(St15, {
+                                class: "!w-170px",
+                                modelValue: usageQuery.value.condition.dimensionId,
+                                "onUpdate:modelValue": (v) => { usageQuery.value.condition.dimensionId = v || ""; },
+                                options: dimTree.value,
+                                keys: { label: "dimensionName", value: "id" },
+                                filterable: true,
+                                clearable: true,
+                                placeholder: "请选择指标维度"
+                              })]
+                            }),
+                            h(dr4, { label: "点评项" }, {
+                              default: () => [h(ut3, {
+                                class: "!w-150px",
+                                modelValue: usageQuery.value.condition.itemName,
+                                "onUpdate:modelValue": (v) => { usageQuery.value.condition.itemName = v; },
+                                placeholder: "请输入点评项",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "点评老师" }, {
+                              default: () => [h(ut3, {
+                                class: "!w-145px",
+                                modelValue: usageQuery.value.condition.teacherName,
+                                "onUpdate:modelValue": (v) => { usageQuery.value.condition.teacherName = v; },
+                                placeholder: "请输入点评老师",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "登记身份" }, {
+                              default: () => [h(xt2, {
+                                class: "!w-130px",
+                                modelValue: usageQuery.value.condition.registrantRole,
+                                "onUpdate:modelValue": (v) => { usageQuery.value.condition.registrantRole = v || ""; },
+                                options: [
+                                  { label: "教师", value: "TEACHER" },
+                                  { label: "家长", value: "PARENT" },
+                                  { label: "学生", value: "STUDENT" }
+                                ],
+                                placeholder: "全部",
+                                clearable: true
+                              })]
+                            }),
+                            h(dr4, { label: "使用时间" }, {
+                              default: () => [h(Zn3, {
+                                class: "!w-235px",
+                                value: usageDateRange.value,
+                                onChange: (val) => {
+                                  usageDateRange.value = Array.isArray(val) ? val : [];
+                                  usageQuery.value.condition.startDate = usageDateRange.value[0] || "";
+                                  usageQuery.value.condition.endDate = usageDateRange.value[1] || "";
+                                },
+                                clearable: true
+                              })]
+                            }),
+                            h("div", { class: "mc-filter-actions" }, [
+                              h(Vg2, { theme: "primary", onClick: onSearchUsage }, { default: () => "查询" }),
+                              h(Vg2, { variant: "outline", onClick: onResetUsage }, { default: () => "重置" })
+                            ])
+                          ]
                         })
-                      ])
-                    ])
+                      : activeTab.value === "TOGGLE"
+                        ? h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
+                            default: () => [
+                              h(dr4, { label: "点评卡号" }, {
+                                default: () => [h(ut3, {
+                                  class: "!w-185px",
+                                  modelValue: toggleQuery.value.condition.cardNo,
+                                  "onUpdate:modelValue": (v) => { toggleQuery.value.condition.cardNo = v; },
+                                  placeholder: "请输入点评卡号",
+                                  clearable: true
+                                })]
+                              }),
+                              h(dr4, { label: "点评卡名称" }, {
+                                default: () => [h(ut3, {
+                                  class: "!w-165px",
+                                  modelValue: toggleQuery.value.condition.cardTemplateName,
+                                  "onUpdate:modelValue": (v) => { toggleQuery.value.condition.cardTemplateName = v; },
+                                  placeholder: "请输入点评卡名称",
+                                  clearable: true
+                                })]
+                              }),
+                              h(dr4, { label: "卡片类型" }, {
+                                default: () => [h(xt2, {
+                                  class: "!w-150px",
+                                  modelValue: toggleQuery.value.condition.cardMedium,
+                                  "onUpdate:modelValue": (v) => { toggleQuery.value.condition.cardMedium = v || ""; },
+                                  options: CARD_MEDIUM_OPTIONS,
+                                  placeholder: "全部",
+                                  clearable: true
+                                })]
+                              }),
+                              h(dr4, { label: "动作类型" }, {
+                                default: () => [h(xt2, {
+                                  class: "!w-135px",
+                                  modelValue: toggleQuery.value.condition.actionType,
+                                  "onUpdate:modelValue": (v) => { toggleQuery.value.condition.actionType = v || ""; },
+                                  options: [
+                                    { label: "停用", value: "DISABLE" },
+                                    { label: "启用", value: "ENABLE" }
+                                  ],
+                                  placeholder: "全部",
+                                  clearable: true
+                                })]
+                              }),
+                              h(dr4, { label: "操作时间" }, {
+                                default: () => [h(Zn3, {
+                                  class: "!w-235px",
+                                  value: toggleDateRange.value,
+                                  onChange: (val) => {
+                                    toggleDateRange.value = Array.isArray(val) ? val : [];
+                                    toggleQuery.value.condition.startDate = toggleDateRange.value[0] || "";
+                                    toggleQuery.value.condition.endDate = toggleDateRange.value[1] || "";
+                                  },
+                                  clearable: true
+                                })]
+                              }),
+                              h("div", { class: "mc-filter-actions" }, [
+                                h(Vg2, { theme: "primary", onClick: onSearchToggle }, { default: () => "查询" }),
+                                h(Vg2, { variant: "outline", onClick: onResetToggle }, { default: () => "重置" })
+                              ])
+                            ]
+                          })
+                        : h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
+                            default: () => [
+                              h(dr4, { label: "点评卡号" }, {
+                                default: () => [h(ut3, {
+                                  class: "!w-190px",
+                                  modelValue: resetQuery.value.condition.cardNo,
+                                  "onUpdate:modelValue": (v) => { resetQuery.value.condition.cardNo = v; },
+                                  placeholder: "请输入点评卡号",
+                                  clearable: true
+                                })]
+                              }),
+                              h(dr4, { label: "点评卡名称" }, {
+                                default: () => [h(ut3, {
+                                  class: "!w-180px",
+                                  modelValue: resetQuery.value.condition.cardTemplateName,
+                                  "onUpdate:modelValue": (v) => { resetQuery.value.condition.cardTemplateName = v; },
+                                  placeholder: "请输入点评卡名称",
+                                  clearable: true
+                                })]
+                              }),
+                              h(dr4, { label: "重置时间" }, {
+                                default: () => [h(Zn3, {
+                                  class: "!w-240px",
+                                  value: resetDateRange.value,
+                                  onChange: (val) => {
+                                    resetDateRange.value = Array.isArray(val) ? val : [];
+                                    resetQuery.value.condition.startDate = resetDateRange.value[0] || "";
+                                    resetQuery.value.condition.endDate = resetDateRange.value[1] || "";
+                                  },
+                                  clearable: true
+                                })]
+                              }),
+                              h("div", { class: "mc-filter-actions" }, [
+                                h(Vg2, { theme: "primary", onClick: onSearchReset }, { default: () => "查询" }),
+                                h(Vg2, { variant: "outline", onClick: onResetReset }, { default: () => "重置" })
+                              ])
+                            ]
+                          })
                   ])
-                ]
-              }),
-
-              // 重新启用确认弹窗
-              h(E9, {
-                width: "540px",
-                visible: reVisible.value,
-                "onUpdate:visible": (v) => { reVisible.value = v; },
-                header: "启用确认",
-                confirmBtn: { content: "确认", theme: "primary", disabled: rePermDisabled.value },
-                cancelBtn: "取消",
-                onOnConfirm: submitReenable
-              }, {
-                default: () => [
-                  renderAtomicDiffAlert(reDiffMsg.value, reDiffs.value),
-                  h("div", { style: { fontSize: "14px", color: "#374151", lineHeight: "1.75" } },
-                    "确认重新启用所选 " + reTargets.value.length + " 张点评卡吗？（其中待使用 " + xUnused + " 张 / 已使用 " + yUsed + " 张）。确认后将恢复点评卡的作废前状态，待使用状态的点评卡仍可继续登记积分。")
-                ]
+                ],
+                "approval-right": () => activeTab.value === "USAGE"
+                  ? [
+                      h(Vg2, { variant: "outline", disabled: !canExport, onClick: exportUsageXls }, {
+                        default: () => [
+                          h("span", { class: "iconfont icon-daochu", style: { marginRight: "6px" } }),
+                          "导出"
+                        ]
+                      })
+                    ]
+                  : [],
+                default: () => activeTab.value === "USAGE"
+                  ? [
+                      h(Ms2, {
+                        key: "tbl-usage",
+                        class: "mc-table",
+                        stripe: false,
+                        rowKey: "id",
+                        data: usageState.tableData,
+                        columns: usageColumns,
+                        loading: usageState.loading,
+                        bordered: true,
+                        resizable: true,
+                        pagination: usageState.paginationConfig.total > 0 ? usageState.paginationConfig : null,
+                        "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
+                        onPageChange: onUsagePageChange
+                      }, {
+                        cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
+                        cardNo: ({ row }) => [renderCardNoCell(row.cardNo)],
+                        itemName: ({ row }) => [h("span", null, formatSpecifiedItemText(row))],
+                        scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
+                        evalStatus: ({ row }) => [
+                          row.evalStatus === "REVOKED"
+                            ? renderBadge("点评已撤销", "gray")
+                            : renderBadge("有效", "green")
+                        ]
+                      })
+                    ]
+                  : activeTab.value === "TOGGLE"
+                    ? [
+                        h(Ms2, {
+                          key: "tbl-toggle",
+                          class: "mc-table",
+                          stripe: false,
+                          rowKey: "id",
+                          data: toggleState.tableData,
+                          columns: toggleColumns,
+                          loading: toggleState.loading,
+                          bordered: true,
+                          resizable: true,
+                          pagination: toggleState.paginationConfig.total > 0 ? toggleState.paginationConfig : null,
+                          "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
+                          onPageChange: onTogglePageChange
+                        }, {
+                          cardNo: ({ row }) => [renderCardNoCell(row.cardNo)],
+                          cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
+                          actionType: ({ row }) => [
+                            row.actionType === "ENABLE"
+                              ? renderBadge("启用", "green")
+                              : renderBadge("停用", "red")
+                          ],
+                          beforeStatus: ({ row }) => [renderCardStatusTag(row.beforeStatus, row.beforeStatusName)],
+                          afterStatus: ({ row }) => [renderCardStatusTag(row.afterStatus, row.afterStatusName)]
+                        })
+                      ]
+                    : [
+                        h(Ms2, {
+                          key: "tbl-reset",
+                          class: "mc-table",
+                          stripe: false,
+                          rowKey: "id",
+                          data: resetState.tableData,
+                          columns: resetColumns,
+                          loading: resetState.loading,
+                          bordered: true,
+                          resizable: true,
+                          pagination: resetState.paginationConfig.total > 0 ? resetState.paginationConfig : null,
+                          "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
+                          onPageChange: onResetPageChange
+                        }, {
+                          cardNo: ({ row }) => [renderCardNoCell(row.cardNo)]
+                        })
+                      ]
               })
             ]);
           };
@@ -101577,12 +100712,13 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         return n9;
       };
       f$ = { __name: "RecursiveMenu", props: { menuItems: { type: Array, required: true, default: () => [] } }, setup(e10) {
-        const t7 = jr3(), n9 = M(() => t7.asyncMenu), r10 = (i13) => n9.value[i13], o10 = tl4(), a9 = (i13) => {
-          o10.push({ name: i13.value });
+        const t7 = jr3(), n9 = M(() => t7.asyncMenu), r10 = (i13) => n9.value[i13], o10 = tl4(), a9 = (i13, fallbackKey) => {
+          const targetName = (i13 && typeof i13 === "object" && i13.value) ? i13.value : (fallbackKey || i13);
+          if (targetName) o10.push({ name: targetName }).catch(() => {});
         };
         return (i13, s11) => {
           const l14 = yy2, u14 = fc3("recursive-menu", true), f14 = gy2;
-          return nt4(true), so2(Re, null, Ph(e10.menuItems, (c14) => (nt4(), so2(Re, { key: c14.key }, [!c14.button && r10(c14.key) ? (nt4(), so2(Re, { key: 0 }, [c14.children ? c14.children.some((d15) => d15.button) ? (nt4(), It(l14, { key: 2, value: c14.key, onClick: a9 }, hl5({ default: Me6(() => [vo2(" " + va3(c14.name), 1)]), _: 2 }, [c14.icon ? { name: "icon", fn: Me6(() => [Je6("i", { class: wr3(["iconfont", c14.icon]) }, null, 2)]), key: "0" } : void 0]), 1032, ["value"])) : (nt4(), It(f14, { key: 1, title: c14.name, value: c14.key }, hl5({ default: Me6(() => [B(u14, { "menu-items": c14.children }, null, 8, ["menu-items"])]), _: 2 }, [c14.icon ? { name: "icon", fn: Me6(() => [Je6("i", { class: wr3(["iconfont", c14.icon]) }, null, 2)]), key: "0" } : void 0]), 1032, ["title", "value"])) : (nt4(), It(l14, { key: 0, value: c14.key, onClick: a9 }, hl5({ default: Me6(() => [vo2(" " + va3(c14.name), 1)]), _: 2 }, [c14.icon ? { name: "icon", fn: Me6(() => [Je6("i", { class: wr3(["iconfont", c14.icon]) }, null, 2)]), key: "0" } : void 0]), 1032, ["value"]))], 64)) : aa4("", true)], 64))), 128);
+          return nt4(true), so2(Re, null, Ph(e10.menuItems, (c14) => (nt4(), so2(Re, { key: c14.key }, [!c14.button && r10(c14.key) ? (nt4(), so2(Re, { key: 0 }, [c14.children ? c14.children.some((d15) => d15.button) ? (nt4(), It(l14, { key: 2, value: c14.key, onClick: (ev) => a9(ev, c14.key) }, hl5({ default: Me6(() => [vo2(" " + va3(c14.name), 1)]), _: 2 }, [c14.icon ? { name: "icon", fn: Me6(() => [Je6("i", { class: wr3(["iconfont", c14.icon]) }, null, 2)]), key: "0" } : void 0]), 1032, ["value", "onClick"])) : (nt4(), It(f14, { key: 1, title: c14.name, value: c14.key }, hl5({ default: Me6(() => [B(u14, { "menu-items": c14.children }, null, 8, ["menu-items"])]), _: 2 }, [c14.icon ? { name: "icon", fn: Me6(() => [Je6("i", { class: wr3(["iconfont", c14.icon]) }, null, 2)]), key: "0" } : void 0]), 1032, ["title", "value"])) : (nt4(), It(l14, { key: 0, value: c14.key, onClick: (ev) => a9(ev, c14.key) }, hl5({ default: Me6(() => [vo2(" " + va3(c14.name), 1)]), _: 2 }, [c14.icon ? { name: "icon", fn: Me6(() => [Je6("i", { class: wr3(["iconfont", c14.icon]) }, null, 2)]), key: "0" } : void 0]), 1032, ["value", "onClick"]))], 64)) : aa4("", true)], 64))), 128);
         };
       } };
       d$ = rf2(f$, [["__scopeId", "data-v-bb02f784"]]);
@@ -102098,6 +101234,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             "name": "\u5220\u9664",
             "key": "CommentRecord-Delete",
             "button": true
+          },
+          {
+            "name": "\u5BFC\u51FA",
+            "key": "CommentRecord-Export",
+            "button": true
           }
         ]
       },
@@ -102168,24 +101309,57 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         "key": "MoralPointCard",
         "children": [
           {
-            "name": "\u5361\u7247\u7BA1\u7406",
-            "key": "MoralCardManage"
+            "name": "\u5361\u7247\u7C7B\u578B",
+            "key": "MoralCardManage",
+            "children": [
+              {
+                "name": "\u65B0\u5EFA/\u7F16\u8F91/\u5220\u9664\u6A21\u677F",
+                "key": "MoralCardManage-Template",
+                "button": true
+              },
+              {
+                "name": "\u5236\u4F5C\u70B9\u8BC4\u5361",
+                "key": "MoralCardManage-Make",
+                "button": true
+              },
+              {
+                "name": "\u53D6\u6D88\u5236\u5361\u8BA2\u5355",
+                "key": "MoralCardManage-CancelOrder",
+                "button": true
+              }
+            ]
           },
           {
-            "name": "\u751F\u5361\u8BB0\u5F55",
-            "key": "MoralCardGenerate"
+            "name": "\u5361\u7247\u7EDF\u8BA1",
+            "key": "MoralCardDetail",
+            "children": [
+              {
+                "name": "\u505C\u7528",
+                "key": "MoralCardDetail-Disable",
+                "button": true
+              },
+              {
+                "name": "\u542F\u7528",
+                "key": "MoralCardDetail-Enable",
+                "button": true
+              },
+              {
+                "name": "\u91CD\u7F6E",
+                "key": "MoralCardDetail-Reset",
+                "button": true
+              }
+            ]
           },
           {
-            "name": "\u4F7F\u7528\u8BB0\u5F55",
-            "key": "MoralCardUsage"
-          },
-          {
-            "name": "\u91CD\u7F6E\u8BB0\u5F55",
-            "key": "MoralCardReset"
-          },
-          {
-            "name": "\u4F5C\u5E9F\u8BB0\u5F55",
-            "key": "MoralCardVoid"
+            "name": "\u5361\u7247\u8BB0\u5F55",
+            "key": "MoralCardUsage",
+            "children": [
+              {
+                "name": "\u5BFC\u51FA",
+                "key": "MoralCardUsage-Export",
+                "button": true
+              }
+            ]
           }
         ]
       }
@@ -102413,9 +101587,25 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           v15.getAsyncMenu(), m14();
         });
         const m14 = () => {
-          o10.value = [];
-          const y18 = _21(r10, f14.value);
-          y18.length && o10.value.push(y18[0].key);
+          const ancestors = [];
+          const findAncestors = (nodes, targetKey, chain) => {
+            if (!targetKey || !Array.isArray(nodes)) return false;
+            for (let i = 0; i < nodes.length; i++) {
+              const n = nodes[i];
+              if (!n || n.button) continue;
+              if (String(n.key).toLowerCase() === String(targetKey).toLowerCase()) {
+                chain.forEach((k) => { if (!ancestors.includes(k)) ancestors.push(k); });
+                return true;
+              }
+              const nonBtnChildren = (n.children || []).filter((c) => !c.button);
+              if (nonBtnChildren.length && findAncestors(nonBtnChildren, targetKey, chain.concat(n.key))) {
+                return true;
+              }
+            }
+            return false;
+          };
+          findAncestors(r10, f14.value, []);
+          ancestors.forEach((k) => { if (!o10.value.includes(k)) o10.value.push(k); });
         }, _21 = (y18, h11) => h11 ? y18.filter((b19) => {
           if (b19.key.toLowerCase().includes(h11.toLowerCase())) return true;
           if (b19.children && b19.children.length) {
@@ -102525,7 +101715,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         };
       } };
       j$ = rf2($$, [["__scopeId", "data-v-a2f28362"]]);
-      F$ = [{ path: "/", component: j$, redirect: "/home", children: [{ path: "/home", name: "Home", meta: { key: "Home", title: "\u8003\u52E4\u6570\u636E\u770B\u677F" }, component: () => ge16(() => Promise.resolve().then(() => (init_attendanceDataDashboard_D4cN7Zg2_1796289770386(), attendanceDataDashboard_D4cN7Zg2_1796289770386_exports)), __vite__mapDeps([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35])) }, { path: "/attendanceDataDashboard", name: "AttendanceDataDashboard", meta: { key: "AttendanceDataDashboard", title: "\u63A7\u8F8D\u4FDD\u5B66\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_moralDataDashboard_CJgQYlP_1796289770386(), moralDataDashboard_CJgQYlP_1796289770386_exports)), __vite__mapDeps([36, 37, 38, 6, 1, 2, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 33, 34, 39])) }, { path: "/dossierMgmt", name: "DossierMgmt", meta: { key: "DossierMgmt", title: "\u5B66\u6821\u6863\u6848" }, component: () => ge16(() => Promise.resolve().then(() => (init_dossierMgmt_IK6LhwOj_1796289770386(), dossierMgmt_IK6LhwOj_1796289770386_exports)), __vite__mapDeps([40, 41, 42, 43, 8, 44, 45, 46, 47, 48, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 54, 55, 1, 56, 57, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 64])) }, { path: "/gradeMgmt", name: "GradeMgmt", meta: { key: "GradeMgmt", title: "\u5E74\u7EA7\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_gradeMgmt_hU_e5vwm_1796289770386(), gradeMgmt_hU_e5vwm_1796289770386_exports)), __vite__mapDeps([65, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 50, 11, 13, 16, 17, 18, 7, 10, 14, 19, 20, 21, 22, 23, 60, 49, 58, 59, 27, 28, 29, 30, 61, 62, 63, 71, 72])) }, { path: "/classMgmt", name: "ClassMgmt", meta: { key: "ClassMgmt", title: "\u73ED\u7EA7\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_currentClass_vhqJ_nwn_1796289770386(), currentClass_vhqJ_nwn_1796289770386_exports)), __vite__mapDeps([73, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 1, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 7, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 60, 28, 29, 49, 56, 57, 71, 58, 59, 27, 30, 61, 62, 63, 74])) }, { path: "/classGraduation", name: "ClassGraduation", meta: { key: "ClassGraduation", parent: "ClassMgmt", title: "\u5347\u73ED\u4E0E\u6BD5\u4E1A", name: "classGraduation", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_classGraduation_1dSnupMx_1796289770386(), classGraduation_1dSnupMx_1796289770386_exports)), __vite__mapDeps([75, 76, 42, 43, 8, 44, 77, 78, 16, 17, 18, 11, 12, 13, 24, 25, 10, 14, 15, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 79, 80, 81, 82, 83, 56, 57, 84, 85, 86])) }, { path: "/classUpgrade", name: "ClassUpgrade", meta: { key: "ClassUpgrade", parent: "ClassMgmt", title: "\u5347\u73ED\u4E0E\u6BD5\u4E1A", name: "classUpgrade", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_classUpgrade_BPQa_hoK_1796289770386(), classUpgrade_BPQa_hoK_1796289770386_exports)), __vite__mapDeps([78, 16, 17, 18, 11, 8, 12, 13, 24, 25, 10, 14, 15, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 58, 43, 44, 59, 60, 61, 62, 52, 63, 79, 80, 81])) }, { path: "/schoolrollRecord", name: "SchoolrollRecord", meta: { key: "SchoolrollRecord", parent: "ClassMgmt", title: "\u5B66\u7C4D\u53D8\u52A8\u8BB0\u5F55", name: "schoolrollRecord", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_schoolrollRecord_ZPbFNpuS_1796289770386(), schoolrollRecord_ZPbFNpuS_1796289770386_exports)), __vite__mapDeps([87, 76, 42, 43, 8, 44, 77, 67, 68, 49, 2, 41, 45, 16, 17, 18, 58, 59, 20, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 79, 80, 71, 51, 53, 56, 57, 88])) }, { path: "/studentMgmt", name: "StudentMgmt", meta: { key: "StudentMgmt", title: "\u5B66\u751F\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_DA5SF0JH_1796289770386(), index_DA5SF0JH_1796289770386_exports)), __vite__mapDeps([89, 46, 47, 41, 42, 43, 8, 44, 45, 67, 68, 90, 91, 48, 92, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 51, 52, 31, 53, 56, 57, 1, 2, 50, 61, 62, 24, 25, 26, 27, 28, 29, 30, 32, 54, 55, 93, 79, 80, 94, 95, 83, 84, 96, 58, 59, 60, 63, 97, 49, 71, 69, 70, 66, 98])) }, { path: "/postMgmt", name: "PostMgmt", meta: { key: "PostMgmt", title: "\u804C\u52A1\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_jKpTVyfQ_1796289770386(), index_jKpTVyfQ_1796289770386_exports)), __vite__mapDeps([99, 46, 47, 48, 41, 42, 43, 8, 44, 45, 79, 80, 16, 17, 18, 11, 12, 13, 7, 9, 10, 14, 15, 19, 20, 21, 22, 23, 58, 59, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 100, 101, 102, 51, 53, 103])) }, { path: "/teacherMgmt", name: "TeacherMgmt", meta: { key: "TeacherMgmt", title: "\u6559\u5E08\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_CBbaRpFy_1796289770386(), index_CBbaRpFy_1796289770386_exports)), __vite__mapDeps([104, 46, 47, 105, 41, 42, 43, 8, 44, 45, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 66, 67, 68, 90, 91, 48, 92, 1, 49, 71, 69, 70, 106])) }, { path: "/teacherUpdate", name: "TeacherUpdate", meta: { key: "TeacherUpdate", title: "\u6559\u5E08\u7BA1\u7406\u66F4\u65B0", parent: "TeacherMgmt", name: "teacherUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_teacherUpdate_C2q9EaRw_1796289770386(), teacherUpdate_C2q9EaRw_1796289770386_exports)), __vite__mapDeps([107, 41, 42, 43, 8, 44, 45, 76, 77, 108, 20, 17, 21, 79, 80, 16, 18, 109, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 62, 7, 10, 14, 19, 22, 23, 56, 57, 110])) }, { path: "/teacherAuditDetail", name: "TeacherAuditDetail", meta: { key: "TeacherAuditDetail", title: "\u6559\u5E08\u5BA1\u6838\u8BE6\u60C5", parent: "TeacherMgmt", name: "teacherAuditDetail", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_teacherAuditDetail_CsYSeJQQ_1796289770386(), teacherAuditDetail_CsYSeJQQ_1796289770386_exports)), __vite__mapDeps([111, 76, 42, 43, 8, 44, 77, 108, 20, 17, 21, 79, 80, 16, 18, 109, 54, 12, 55, 51, 9, 52, 15, 31, 53, 112])) }, { path: "/operationRoleMgmt", name: "OperationRoleMgmt", meta: { key: "OperationRoleMgmt", title: "\u89D2\u8272\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleMgmt_D9v8oFA6_1796289770386(), operationRoleMgmt_D9v8oFA6_1796289770386_exports)), __vite__mapDeps([113, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 50, 11, 13, 54, 55, 49, 2, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 114])) }, { path: "/operationRoleUpdate", name: "OperationRoleUpdate", meta: { key: "OperationRoleUpdate", title: "\u89D2\u8272\u7BA1\u7406\u66F4\u65B0", parent: "OperationRoleMgmt", name: "operationRoleUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleUpdate_B4HFwUCy_1796289770386(), operationRoleUpdate_B4HFwUCy_1796289770386_exports)), __vite__mapDeps([115, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 54, 55, 56, 57])) }, { path: "/operationRoleDetail", name: "OperationRoleDetail", meta: { key: "OperationRoleDetail", title: "\u89D2\u8272\u7BA1\u7406\u8BE6\u60C5", parent: "OperationRoleMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleDetail_D9wVLFMF_1796289770386(), operationRoleDetail_D9wVLFMF_1796289770386_exports)), __vite__mapDeps([116, 115, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 54, 55, 56, 57])) }, { path: "/operationSetPermission", name: "OperationSetPermission", meta: { key: "OperationSetPermission", title: "\u914D\u7F6E\u6743\u9650", parent: "OperationRoleMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_setPermission_CtRCxlKJ_1796289770386(), setPermission_CtRCxlKJ_1796289770386_exports)), __vite__mapDeps([117, 76, 42, 43, 8, 44, 77, 20, 17, 21, 118, 119, 9, 31, 59, 22, 14, 15, 120, 56, 57, 121])) }, { path: "/personalCenter", name: "PersonalCenter", meta: { key: "PersonalCenter", title: "\u4E2A\u4EBA\u4E2D\u5FC3" }, component: () => ge16(() => Promise.resolve().then(() => (init_personalCenter_CPEdcDEu_1796289770386(), personalCenter_CPEdcDEu_1796289770386_exports)), __vite__mapDeps([122, 46, 47, 41, 42, 43, 8, 44, 45, 51, 9, 12, 52, 15, 31, 53, 11, 13, 56, 57, 50, 123])) }, { path: "/operationUserMgmt", name: "OperationUserMgmt", meta: { key: "OperationUserMgmt", title: "\u7528\u6237\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserMgmt_DqL7XItl_1796289770386(), operationUserMgmt_DqL7XItl_1796289770386_exports)), __vite__mapDeps([124, 41, 42, 43, 8, 44, 45, 66, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 67, 68, 50, 11, 13, 7, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 49, 2, 58, 59, 27, 28, 29, 30, 60, 61, 62, 63, 125])) }, { path: "/operatioUserUpdate", name: "OperationUserUpdate", meta: { key: "OperationUserUpdate", title: "\u7528\u6237\u7BA1\u7406\u66F4\u65B0", parent: "OperationUserMgmt", name: "operationUserUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserUpdate_jsd2fEXf_1796289770386(), operationUserUpdate_jsd2fEXf_1796289770386_exports)), __vite__mapDeps([126, 76, 42, 43, 8, 44, 77, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 7, 10, 14, 16, 18, 19, 20, 21, 22, 23, 54, 55, 56, 57])) }, { path: "/operationUserDetail", name: "OperationUserDetail", meta: { key: "OperationUserDetail", title: "\u7528\u6237\u7BA1\u7406\u8BE6\u60C5", parent: "OperationUserMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserDetail_SLDD2Tq5_1796289770386(), operationUserDetail_SLDD2Tq5_1796289770386_exports)), __vite__mapDeps([127, 126, 76, 42, 43, 8, 44, 77, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 7, 10, 14, 16, 18, 19, 20, 21, 22, 23, 54, 55, 56, 57])) }, { path: "/operationUserReset", name: "OperationUserReset", meta: { key: "OperationUserReset", title: "\u7528\u6237\u7BA1\u7406\u91CD\u7F6E\u5BC6\u7801", parent: "OperationUserMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserReset_BquaD5Ye_1796289770386(), operationUserReset_BquaD5Ye_1796289770386_exports)), __vite__mapDeps([128, 76, 42, 43, 8, 44, 77, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 56, 57])) }, { path: "/weekTeacherMgmt", name: "WeekTeacherMgmt", meta: { key: "WeekTeacherMgmt", title: "\u503C\u5468\u8001\u5E08\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_weekTeacherMgmt_C7m2MdEv_1796289770386(), weekTeacherMgmt_C7m2MdEv_1796289770386_exports)), __vite__mapDeps([129, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 11, 13, 16, 17, 18, 20, 21, 27, 28, 29, 7, 10, 14, 19, 22, 23, 30, 61, 62, 24, 25, 26, 32, 58, 59, 60, 63, 130])) }, { path: "/wechatPushSettings", name: "WechatPushSettings", meta: { key: "WechatPushSettings", title: "\u516C\u4F17\u53F7\u4FE1\u606F\u63A8\u9001\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_wechatPushSettings_Db40Cbiu_1796289770386(), wechatPushSettings_Db40Cbiu_1796289770386_exports)), __vite__mapDeps([131, 46, 47, 48, 25, 10, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 132, 133])) }, { path: "/dailyAttendanceSheet", name: "DailyAttendanceSheet", meta: { key: "DailyAttendanceSheet", title: "\u65E5\u8003\u52E4\u8868" }, component: () => ge16(() => Promise.resolve().then(() => (init_dailyAttendanceSheet_BTOo5N_z_1796289770386(), dailyAttendanceSheet_BTOo5N_z_1796289770386_exports)), __vite__mapDeps([134, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 49, 135, 136, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/attendanceRecord", name: "AttendanceRecord", meta: { key: "AttendanceRecord", title: "\u6253\u5361\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_attendanceRecord_CToFhfeM_1796289770386(), attendanceRecord_CToFhfeM_1796289770386_exports)), __vite__mapDeps([137, 138, 42, 43, 8, 44, 2, 139, 67, 68, 140, 93, 95, 28, 11, 12, 13, 29, 83, 56, 57, 84, 9, 96, 141, 90, 41, 45, 91, 48, 69, 51, 52, 15, 31, 53, 70, 1, 49, 136, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 79, 80, 24, 25, 26, 32])) }, { path: "/classAttendanceStatistics", name: "ClassAttendanceStatistics", meta: { key: "ClassAttendanceStatistics", title: "\u73ED\u7EA7\u8003\u52E4\u7EDF\u8BA1" }, component: () => ge16(() => Promise.resolve().then(() => (init_classAttendanceStatistics_kjG3O3Zx_1796289770386(), classAttendanceStatistics_kjG3O3Zx_1796289770386_exports)), __vite__mapDeps([142, 46, 47, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 49, 136, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/timetableArrangements", name: "TimetableArrangements", meta: { key: "TimetableArrangements", title: "\u73ED\u6B21\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangements_C0JjNA01_1796289770386(), timetableArrangements_C0JjNA01_1796289770386_exports)), __vite__mapDeps([143, 67, 68, 48, 135, 49, 2, 58, 43, 8, 44, 59, 20, 17, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63])) }, { path: "/timetableArrangementsAdd", name: "TimetableArrangementsAdd", meta: { key: "TimetableArrangementsAdd", title: "\u65B0\u589E\u73ED\u6B21", parent: "TimetableArrangements", name: "timetableArrangementsAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangementsAdd_3CLVtKH_1796289770386(), timetableArrangementsAdd_3CLVtKH_1796289770386_exports)), __vite__mapDeps([144, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 54, 55, 61, 17, 62, 25, 10, 14, 16, 18, 19, 26, 7, 20, 21, 22, 23, 56, 57, 145])) }, { path: "/timetableArrangementsRecord", name: "TimetableArrangementsRecord", meta: { key: "TimetableArrangementsRecord", title: "\u4FEE\u6539\u8BB0\u5F55", parent: "TimetableArrangements", name: "timetableArrangementsRecord", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangementsRecord_BMqNoqV1_1796289770386(), timetableArrangementsRecord_BMqNoqV1_1796289770386_exports)), __vite__mapDeps([146, 76, 42, 43, 8, 44, 77, 67, 68, 48, 49, 2, 135, 58, 59, 20, 17, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 56, 57])) }, { path: "/rosterSettings", name: "RosterSettings", meta: { key: "RosterSettings", title: "\u6392\u73ED\u8868\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_rosterSettings_vnYA2cek_1796289770386(), rosterSettings_vnYA2cek_1796289770386_exports)), __vite__mapDeps([147, 67, 68, 48, 1, 2, 148, 149, 150, 151, 82, 83, 56, 57, 84, 85, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 61, 31, 62, 152, 60, 43, 44, 153])) }, { path: "/rosterSettingsAdd", name: "RosterSettingsAdd", meta: { key: "RosterSettingsAdd", title: "\u6392\u73ED\u8868\u8BBE\u7F6E", parent: "RosterSettings", name: "rosterSettingsAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_rosterSettingsAdd_DQg11ZEW_1796289770386(), rosterSettingsAdd_DQg11ZEW_1796289770386_exports)), __vite__mapDeps([154, 41, 42, 43, 8, 44, 45, 76, 77, 1, 2, 49, 155, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 135, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 118, 119, 120, 82, 83, 84, 85, 156, 24, 25, 26, 32, 79, 80, 150, 151])) }, { path: "/schedulingSpecialDates", name: "SchedulingSpecialDates", meta: { key: "SchedulingSpecialDates", title: "\u7279\u6B8A\u65E5\u671F\u6392\u73ED" }, component: () => ge16(() => Promise.resolve().then(() => (init_schedulingSpecialDates_CZ1MUOTL_1796289770386(), schedulingSpecialDates_CZ1MUOTL_1796289770386_exports)), __vite__mapDeps([157, 138, 42, 43, 8, 44, 2, 139, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/schedulingSpecialDatesAdd", name: "SchedulingSpecialDatesAdd", meta: { key: "SchedulingSpecialDatesAdd", title: "\u65B0\u589E\u7279\u6B8A\u65E5\u671F\u6392\u73ED", parent: "SchedulingSpecialDates", name: "schedulingSpecialDatesAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_schedulingSpecialDatesAdd_B1n_vz0N_1796289770386(), schedulingSpecialDatesAdd_B1n_vz0N_1796289770386_exports)), __vite__mapDeps([158, 41, 42, 43, 8, 44, 45, 76, 77, 1, 2, 49, 155, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 135, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 118, 119, 120, 82, 83, 84, 85, 156, 24, 25, 26, 32, 150, 151])) }, { path: "/transportSettings", name: "TransportSettings", meta: { key: "TransportSettings", title: "\u653E\u5B66\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_transportSettings_C44rOsX7_1796289770386(), transportSettings_C44rOsX7_1796289770386_exports)), __vite__mapDeps([159, 46, 47, 150, 151, 56, 57, 51, 9, 12, 52, 15, 31, 53, 61, 8, 17, 62, 25, 10, 11, 13, 14, 16, 18, 19, 26, 132, 20, 21, 7, 22, 23, 160])) }, { path: "/leaveMgmt", name: "LeaveMgmt", meta: { key: "LeaveMgmt", title: "\u8BF7\u5047\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_leaveMgmt_CX4psVmM_1796289770386(), leaveMgmt_CX4psVmM_1796289770386_exports)), __vite__mapDeps([161, 46, 47, 48, 1, 2, 93, 16, 17, 18, 95, 28, 11, 8, 12, 13, 29, 83, 56, 57, 84, 9, 42, 43, 44, 96, 100, 101, 41, 45, 7, 10, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 162])) }, { path: "/dismissalRecord", name: "DismissalRecord", meta: { key: "DismissalRecord", title: "\u653E\u5B66\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_dismissalRecord_DAmCmyhv_1796289770386(), dismissalRecord_DAmCmyhv_1796289770386_exports)), __vite__mapDeps([163, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 2, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32, 148, 149])) }, { path: "/afterSchoolQRCode", name: "AfterSchoolQRCode", meta: { key: "AfterSchoolQRCode", title: "\u653E\u5B66\u4E8C\u7EF4\u7801" }, component: () => ge16(() => Promise.resolve().then(() => (init_afterSchoolQRCode_BlITpUjH_1796289770386(), afterSchoolQRCode_BlITpUjH_1796289770386_exports)), __vite__mapDeps([164, 67, 68, 140, 93, 2, 95, 28, 11, 8, 12, 13, 29, 83, 56, 57, 84, 9, 42, 43, 44, 96, 141, 90, 41, 45, 91, 48, 69, 51, 52, 15, 31, 53, 70, 49, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 79, 80, 33, 34])) }, { path: "/schoolyearManagement", name: "SchoolyearManagement", meta: { key: "SchoolyearManagement", title: "\u5B66\u5E74\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_schoolyear_Management_D_IxgmPe_1796289770386(), schoolyear_Management_D_IxgmPe_1796289770386_exports)), __vite__mapDeps([165, 48, 1, 2, 41, 42, 43, 8, 44, 45, 66, 24, 25, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 150, 151, 58, 59, 60, 61, 62, 52, 63, 166])) }, { path: "/operationLog", name: "OperationLog", meta: { key: "OperationLog", title: "\u64CD\u4F5C\u65E5\u5FD7" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationLog_DI9ySHLK_1796289770386(), operationLog_DI9ySHLK_1796289770386_exports)), __vite__mapDeps([167, 46, 47, 48, 1, 2, 41, 42, 43, 8, 44, 45, 93, 11, 12, 13, 7, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 168])) }, { path: "/commentManagement", name: "CommentManagement", meta: { key: "CommentManagement", title: "\u8BC4\u4EF7\u9879\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_commentManagement_CF0ae_AF_1796289770386(), commentManagement_CF0ae_AF_1796289770386_exports)), __vite__mapDeps([169, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 170, 1, 171, 138, 139, 148, 149, 172, 140, 141, 50, 173, 119, 174, 150, 151, 175, 82, 85, 49, 152, 176])) }, { path: "/commentRecord", name: "CommentRecord", meta: { key: "CommentRecord", title: "\u8BC4\u4EF7\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_commentRecord_D5DJQyIH_1796289770386(), commentRecord_D5DJQyIH_1796289770386_exports)), __vite__mapDeps([177, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 69, 70, 92, 170, 1, 171, 138, 139, 148, 149, 172, 49, 173, 119, 174, 178])) }, { path: "/qualityRecord", name: "QualityRecord", meta: { key: "QualityRecord", title: "\u8BC4\u4EF7\u62A5\u544A" }, component: () => ge16(() => Promise.resolve().then(() => (init_qualityRecord_rQWqyYhV_1796289770386(), qualityRecord_rQWqyYhV_1796289770386_exports)), __vite__mapDeps([179, 90, 41, 42, 43, 8, 44, 45, 91, 66, 67, 68, 48, 50, 49, 2, 1, 170, 56, 57, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 51, 52, 53, 93, 58, 59, 60, 61, 62, 63, 180])) }, { path: "/moralCardManage", name: "MoralCardManage", meta: { key: "MoralCardManage", title: "\u5361\u7247\u7BA1\u7406" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcManage_exports)) }, { path: "/moralCardDetail", name: "MoralCardDetail", meta: { key: "MoralCardDetail", title: "\u5361\u7247\u660E\u7EC6", parent: "MoralCardManage", name: "moralCardDetail" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcDetail_exports)) }, { path: "/moralCardGenerate", name: "MoralCardGenerate", meta: { key: "MoralCardGenerate", title: "\u751F\u5361\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcGenerate_exports)) }, { path: "/moralCardUsage", name: "MoralCardUsage", meta: { key: "MoralCardUsage", title: "\u4F7F\u7528\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcGenerate_exports && zxhMpcUsage_exports)) }, { path: "/moralCardReset", name: "MoralCardReset", meta: { key: "MoralCardReset", title: "\u91CD\u7F6E\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcReset_exports)) }, { path: "/moralCardVoid", name: "MoralCardVoid", meta: { key: "MoralCardVoid", title: "\u4F5C\u5E9F\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcVoid_exports)) }, { path: "/classEvaluationOverview", name: "ClassEvaluationOverview", meta: { key: "ClassEvaluationOverview", title: "\u73ED\u7EA7\u8BC4\u4EF7\u6982\u89C8" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationOverview_DYDVGXg_1796289770386(), classEvaluationOverview_DYDVGXg_1796289770386_exports)), __vite__mapDeps([181, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 48, 69, 70, 92, 170, 1, 3, 49, 150, 151, 71])) }, { path: "/classEvaluationRecord", name: "ClassEvaluationRecord", meta: { key: "ClassEvaluationRecord", title: "\u73ED\u7EA7\u8BC4\u4EF7\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationRecord_DzK_Ee6O_1796289770386(), classEvaluationRecord_DzK_Ee6O_1796289770386_exports)), __vite__mapDeps([182, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 69, 70, 92, 171, 138, 139, 148, 149, 172, 1, 49, 3, 170, 183])) }, { path: "/checkManagement", name: "CheckManagement", meta: { key: "CheckManagement", title: "\u68C0\u67E5\u9879\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_checkManagement_CIlqFpuK_1796289770386(), checkManagement_CIlqFpuK_1796289770386_exports)), __vite__mapDeps([184, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 170, 1, 50, 173, 119, 174, 54, 55, 175, 82, 85, 49, 150, 151, 152, 33, 34, 185])) }, { path: "/classEvaluationSettings", name: "ClassEvaluationSettings", meta: { key: "ClassEvaluationSettings", title: "\u73ED\u7EA7\u8BC4\u4EF7\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationSettings_B1DDaQ1Q_1796289770386(), classEvaluationSettings_B1DDaQ1Q_1796289770386_exports)), __vite__mapDeps([186, 67, 68, 48, 49, 2, 150, 151])) }, { path: "/equipmentMgmt", name: "EquipmentMgmt", meta: { key: "EquipmentMgmt", title: "\u8BBE\u5907\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_equipmentMgmt_CiuiVQss_1796289770386(), equipmentMgmt_CiuiVQss_1796289770386_exports)), __vite__mapDeps([187, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 2, 58, 43, 8, 44, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 188])) }, { path: "/warningConfig", name: "WarningConfig", meta: { key: "WarningConfig", title: "\u9884\u8B66\u914D\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_warningConfig_Bh7YyMUt_1796289770386(), warningConfig_Bh7YyMUt_1796289770386_exports)), __vite__mapDeps([189, 46, 47, 48, 102, 150, 151, 28, 11, 8, 12, 13, 29, 56, 57, 190])) }, { path: "/protectingEdu", name: "ProtectingEdu", meta: { key: "ProtectingEdu", title: "\u63A7\u8F8D\u4FDD\u5B66\u770B\u677F" }, component: () => ge16(() => Promise.resolve().then(() => (init_protectingEdu_CZLRlY0R_1796289770386(), protectingEdu_CZLRlY0R_1796289770386_exports)), __vite__mapDeps([191, 37, 38, 33, 34, 6, 148, 149, 192])) }, { path: "/preventingDropoutWarning", name: "PreventingDropoutWarning", meta: { key: "PreventingDropoutWarning", title: "\u63A7\u8F8D\u4FDD\u5B66\u9884\u8B66" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutWarning_jqReLVwO_1796289770386(), preventingDropoutWarning_jqReLVwO_1796289770386_exports)), __vite__mapDeps([193, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 92, 7, 8, 10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 194, 41, 42, 43, 44, 45, 171, 138, 2, 139, 93, 94, 79, 80, 95, 28, 29, 83, 84, 96, 58, 59, 27, 30, 60, 61, 62, 63, 97, 148, 149, 172, 50, 24, 25, 26, 32, 54, 55, 49, 195, 196])) }, { path: "/preventingDropoutledger", name: "PreventingDropoutledger", meta: { key: "PreventingDropoutledger", title: "\u63A7\u8F8D\u4FDD\u5B66\u53F0\u8D26" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutledger_o5N_Rd0C_1796289770386(), preventingDropoutledger_o5N_Rd0C_1796289770386_exports)), __vite__mapDeps([197, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 194, 171, 138, 2, 139, 93, 94, 79, 80, 95, 28, 11, 13, 29, 83, 84, 96, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 97, 148, 149, 172, 50, 24, 25, 26, 32, 54, 55, 49, 195, 198])) }, { path: "/preventingDropoutCare", name: "PreventingDropoutCare", meta: { key: "PreventingDropoutCare", title: "\u5173\u7231\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutCare_CngwKIz2_1796289770386(), preventingDropoutCare_CngwKIz2_1796289770386_exports)), __vite__mapDeps([199, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 95, 28, 11, 13, 29, 83, 84, 96, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 148, 149, 200])) }] }, { path: "/login", name: "Login", component: () => ge16(() => Promise.resolve().then(() => (init_index_CAPb0Muk_1796289770386(), index_CAPb0Muk_1796289770386_exports)), __vite__mapDeps([201, 1, 2, 50, 11, 8, 12, 13, 51, 9, 52, 15, 31, 53, 20, 17, 21, 202])) }, { path: "/forgotPassword", name: "ForgotPassword", component: () => ge16(() => Promise.resolve().then(() => (init_forgotPassword_CImTbdNa_1796289770386(), forgotPassword_CImTbdNa_1796289770386_exports)), __vite__mapDeps([203, 1, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 8, 13, 42, 43, 44, 204])) }];
+      F$ = [{ path: "/", component: j$, redirect: "/home", children: [{ path: "/home", name: "Home", meta: { key: "Home", title: "\u8003\u52E4\u6570\u636E\u770B\u677F" }, component: () => ge16(() => Promise.resolve().then(() => (init_attendanceDataDashboard_D4cN7Zg2_1796289770386(), attendanceDataDashboard_D4cN7Zg2_1796289770386_exports)), __vite__mapDeps([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35])) }, { path: "/attendanceDataDashboard", name: "AttendanceDataDashboard", meta: { key: "AttendanceDataDashboard", title: "\u63A7\u8F8D\u4FDD\u5B66\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_moralDataDashboard_CJgQYlP_1796289770386(), moralDataDashboard_CJgQYlP_1796289770386_exports)), __vite__mapDeps([36, 37, 38, 6, 1, 2, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 33, 34, 39])) }, { path: "/dossierMgmt", name: "DossierMgmt", meta: { key: "DossierMgmt", title: "\u5B66\u6821\u6863\u6848" }, component: () => ge16(() => Promise.resolve().then(() => (init_dossierMgmt_IK6LhwOj_1796289770386(), dossierMgmt_IK6LhwOj_1796289770386_exports)), __vite__mapDeps([40, 41, 42, 43, 8, 44, 45, 46, 47, 48, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 54, 55, 1, 56, 57, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 64])) }, { path: "/gradeMgmt", name: "GradeMgmt", meta: { key: "GradeMgmt", title: "\u5E74\u7EA7\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_gradeMgmt_hU_e5vwm_1796289770386(), gradeMgmt_hU_e5vwm_1796289770386_exports)), __vite__mapDeps([65, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 50, 11, 13, 16, 17, 18, 7, 10, 14, 19, 20, 21, 22, 23, 60, 49, 58, 59, 27, 28, 29, 30, 61, 62, 63, 71, 72])) }, { path: "/classMgmt", name: "ClassMgmt", meta: { key: "ClassMgmt", title: "\u73ED\u7EA7\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_currentClass_vhqJ_nwn_1796289770386(), currentClass_vhqJ_nwn_1796289770386_exports)), __vite__mapDeps([73, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 1, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 7, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 60, 28, 29, 49, 56, 57, 71, 58, 59, 27, 30, 61, 62, 63, 74])) }, { path: "/classGraduation", name: "ClassGraduation", meta: { key: "ClassGraduation", parent: "ClassMgmt", title: "\u5347\u73ED\u4E0E\u6BD5\u4E1A", name: "classGraduation", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_classGraduation_1dSnupMx_1796289770386(), classGraduation_1dSnupMx_1796289770386_exports)), __vite__mapDeps([75, 76, 42, 43, 8, 44, 77, 78, 16, 17, 18, 11, 12, 13, 24, 25, 10, 14, 15, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 79, 80, 81, 82, 83, 56, 57, 84, 85, 86])) }, { path: "/classUpgrade", name: "ClassUpgrade", meta: { key: "ClassUpgrade", parent: "ClassMgmt", title: "\u5347\u73ED\u4E0E\u6BD5\u4E1A", name: "classUpgrade", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_classUpgrade_BPQa_hoK_1796289770386(), classUpgrade_BPQa_hoK_1796289770386_exports)), __vite__mapDeps([78, 16, 17, 18, 11, 8, 12, 13, 24, 25, 10, 14, 15, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 58, 43, 44, 59, 60, 61, 62, 52, 63, 79, 80, 81])) }, { path: "/schoolrollRecord", name: "SchoolrollRecord", meta: { key: "SchoolrollRecord", parent: "ClassMgmt", title: "\u5B66\u7C4D\u53D8\u52A8\u8BB0\u5F55", name: "schoolrollRecord", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_schoolrollRecord_ZPbFNpuS_1796289770386(), schoolrollRecord_ZPbFNpuS_1796289770386_exports)), __vite__mapDeps([87, 76, 42, 43, 8, 44, 77, 67, 68, 49, 2, 41, 45, 16, 17, 18, 58, 59, 20, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 79, 80, 71, 51, 53, 56, 57, 88])) }, { path: "/studentMgmt", name: "StudentMgmt", meta: { key: "StudentMgmt", title: "\u5B66\u751F\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_DA5SF0JH_1796289770386(), index_DA5SF0JH_1796289770386_exports)), __vite__mapDeps([89, 46, 47, 41, 42, 43, 8, 44, 45, 67, 68, 90, 91, 48, 92, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 51, 52, 31, 53, 56, 57, 1, 2, 50, 61, 62, 24, 25, 26, 27, 28, 29, 30, 32, 54, 55, 93, 79, 80, 94, 95, 83, 84, 96, 58, 59, 60, 63, 97, 49, 71, 69, 70, 66, 98])) }, { path: "/postMgmt", name: "PostMgmt", meta: { key: "PostMgmt", title: "\u804C\u52A1\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_jKpTVyfQ_1796289770386(), index_jKpTVyfQ_1796289770386_exports)), __vite__mapDeps([99, 46, 47, 48, 41, 42, 43, 8, 44, 45, 79, 80, 16, 17, 18, 11, 12, 13, 7, 9, 10, 14, 15, 19, 20, 21, 22, 23, 58, 59, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 100, 101, 102, 51, 53, 103])) }, { path: "/teacherMgmt", name: "TeacherMgmt", meta: { key: "TeacherMgmt", title: "\u6559\u5E08\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_index_CBbaRpFy_1796289770386(), index_CBbaRpFy_1796289770386_exports)), __vite__mapDeps([104, 46, 47, 105, 41, 42, 43, 8, 44, 45, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 66, 67, 68, 90, 91, 48, 92, 1, 49, 71, 69, 70, 106])) }, { path: "/teacherUpdate", name: "TeacherUpdate", meta: { key: "TeacherUpdate", title: "\u6559\u5E08\u7BA1\u7406\u66F4\u65B0", parent: "TeacherMgmt", name: "teacherUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_teacherUpdate_C2q9EaRw_1796289770386(), teacherUpdate_C2q9EaRw_1796289770386_exports)), __vite__mapDeps([107, 41, 42, 43, 8, 44, 45, 76, 77, 108, 20, 17, 21, 79, 80, 16, 18, 109, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 62, 7, 10, 14, 19, 22, 23, 56, 57, 110])) }, { path: "/teacherAuditDetail", name: "TeacherAuditDetail", meta: { key: "TeacherAuditDetail", title: "\u6559\u5E08\u5BA1\u6838\u8BE6\u60C5", parent: "TeacherMgmt", name: "teacherAuditDetail", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_teacherAuditDetail_CsYSeJQQ_1796289770386(), teacherAuditDetail_CsYSeJQQ_1796289770386_exports)), __vite__mapDeps([111, 76, 42, 43, 8, 44, 77, 108, 20, 17, 21, 79, 80, 16, 18, 109, 54, 12, 55, 51, 9, 52, 15, 31, 53, 112])) }, { path: "/operationRoleMgmt", name: "OperationRoleMgmt", meta: { key: "OperationRoleMgmt", title: "\u89D2\u8272\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleMgmt_D9v8oFA6_1796289770386(), operationRoleMgmt_D9v8oFA6_1796289770386_exports)), __vite__mapDeps([113, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 50, 11, 13, 54, 55, 49, 2, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 114])) }, { path: "/operationRoleUpdate", name: "OperationRoleUpdate", meta: { key: "OperationRoleUpdate", title: "\u89D2\u8272\u7BA1\u7406\u66F4\u65B0", parent: "OperationRoleMgmt", name: "operationRoleUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleUpdate_B4HFwUCy_1796289770386(), operationRoleUpdate_B4HFwUCy_1796289770386_exports)), __vite__mapDeps([115, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 54, 55, 56, 57])) }, { path: "/operationRoleDetail", name: "OperationRoleDetail", meta: { key: "OperationRoleDetail", title: "\u89D2\u8272\u7BA1\u7406\u8BE6\u60C5", parent: "OperationRoleMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationRoleDetail_D9wVLFMF_1796289770386(), operationRoleDetail_D9wVLFMF_1796289770386_exports)), __vite__mapDeps([116, 115, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 54, 55, 56, 57])) }, { path: "/operationSetPermission", name: "OperationSetPermission", meta: { key: "OperationSetPermission", title: "\u914D\u7F6E\u6743\u9650", parent: "OperationRoleMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_setPermission_CtRCxlKJ_1796289770386(), setPermission_CtRCxlKJ_1796289770386_exports)), __vite__mapDeps([117, 76, 42, 43, 8, 44, 77, 20, 17, 21, 118, 119, 9, 31, 59, 22, 14, 15, 120, 56, 57, 121])) }, { path: "/personalCenter", name: "PersonalCenter", meta: { key: "PersonalCenter", title: "\u4E2A\u4EBA\u4E2D\u5FC3" }, component: () => ge16(() => Promise.resolve().then(() => (init_personalCenter_CPEdcDEu_1796289770386(), personalCenter_CPEdcDEu_1796289770386_exports)), __vite__mapDeps([122, 46, 47, 41, 42, 43, 8, 44, 45, 51, 9, 12, 52, 15, 31, 53, 11, 13, 56, 57, 50, 123])) }, { path: "/operationUserMgmt", name: "OperationUserMgmt", meta: { key: "OperationUserMgmt", title: "\u7528\u6237\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserMgmt_DqL7XItl_1796289770386(), operationUserMgmt_DqL7XItl_1796289770386_exports)), __vite__mapDeps([124, 41, 42, 43, 8, 44, 45, 66, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 67, 68, 50, 11, 13, 7, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 49, 2, 58, 59, 27, 28, 29, 30, 60, 61, 62, 63, 125])) }, { path: "/operatioUserUpdate", name: "OperationUserUpdate", meta: { key: "OperationUserUpdate", title: "\u7528\u6237\u7BA1\u7406\u66F4\u65B0", parent: "OperationUserMgmt", name: "operationUserUpdate", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserUpdate_jsd2fEXf_1796289770386(), operationUserUpdate_jsd2fEXf_1796289770386_exports)), __vite__mapDeps([126, 76, 42, 43, 8, 44, 77, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 7, 10, 14, 16, 18, 19, 20, 21, 22, 23, 54, 55, 56, 57])) }, { path: "/operationUserDetail", name: "OperationUserDetail", meta: { key: "OperationUserDetail", title: "\u7528\u6237\u7BA1\u7406\u8BE6\u60C5", parent: "OperationUserMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserDetail_SLDD2Tq5_1796289770386(), operationUserDetail_SLDD2Tq5_1796289770386_exports)), __vite__mapDeps([127, 126, 76, 42, 43, 8, 44, 77, 49, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 61, 17, 62, 7, 10, 14, 16, 18, 19, 20, 21, 22, 23, 54, 55, 56, 57])) }, { path: "/operationUserReset", name: "OperationUserReset", meta: { key: "OperationUserReset", title: "\u7528\u6237\u7BA1\u7406\u91CD\u7F6E\u5BC6\u7801", parent: "OperationUserMgmt" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationUserReset_BquaD5Ye_1796289770386(), operationUserReset_BquaD5Ye_1796289770386_exports)), __vite__mapDeps([128, 76, 42, 43, 8, 44, 77, 50, 51, 9, 12, 52, 15, 31, 53, 11, 13, 56, 57])) }, { path: "/weekTeacherMgmt", name: "WeekTeacherMgmt", meta: { key: "WeekTeacherMgmt", title: "\u503C\u5468\u8001\u5E08\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_weekTeacherMgmt_C7m2MdEv_1796289770386(), weekTeacherMgmt_C7m2MdEv_1796289770386_exports)), __vite__mapDeps([129, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 11, 13, 16, 17, 18, 20, 21, 27, 28, 29, 7, 10, 14, 19, 22, 23, 30, 61, 62, 24, 25, 26, 32, 58, 59, 60, 63, 130])) }, { path: "/wechatPushSettings", name: "WechatPushSettings", meta: { key: "WechatPushSettings", title: "\u516C\u4F17\u53F7\u4FE1\u606F\u63A8\u9001\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_wechatPushSettings_Db40Cbiu_1796289770386(), wechatPushSettings_Db40Cbiu_1796289770386_exports)), __vite__mapDeps([131, 46, 47, 48, 25, 10, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 132, 133])) }, { path: "/dailyAttendanceSheet", name: "DailyAttendanceSheet", meta: { key: "DailyAttendanceSheet", title: "\u65E5\u8003\u52E4\u8868" }, component: () => ge16(() => Promise.resolve().then(() => (init_dailyAttendanceSheet_BTOo5N_z_1796289770386(), dailyAttendanceSheet_BTOo5N_z_1796289770386_exports)), __vite__mapDeps([134, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 49, 135, 136, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/attendanceRecord", name: "AttendanceRecord", meta: { key: "AttendanceRecord", title: "\u6253\u5361\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_attendanceRecord_CToFhfeM_1796289770386(), attendanceRecord_CToFhfeM_1796289770386_exports)), __vite__mapDeps([137, 138, 42, 43, 8, 44, 2, 139, 67, 68, 140, 93, 95, 28, 11, 12, 13, 29, 83, 56, 57, 84, 9, 96, 141, 90, 41, 45, 91, 48, 69, 51, 52, 15, 31, 53, 70, 1, 49, 136, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 79, 80, 24, 25, 26, 32])) }, { path: "/classAttendanceStatistics", name: "ClassAttendanceStatistics", meta: { key: "ClassAttendanceStatistics", title: "\u73ED\u7EA7\u8003\u52E4\u7EDF\u8BA1" }, component: () => ge16(() => Promise.resolve().then(() => (init_classAttendanceStatistics_kjG3O3Zx_1796289770386(), classAttendanceStatistics_kjG3O3Zx_1796289770386_exports)), __vite__mapDeps([142, 46, 47, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 1, 2, 49, 136, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/timetableArrangements", name: "TimetableArrangements", meta: { key: "TimetableArrangements", title: "\u73ED\u6B21\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangements_C0JjNA01_1796289770386(), timetableArrangements_C0JjNA01_1796289770386_exports)), __vite__mapDeps([143, 67, 68, 48, 135, 49, 2, 58, 43, 8, 44, 59, 20, 17, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63])) }, { path: "/timetableArrangementsAdd", name: "TimetableArrangementsAdd", meta: { key: "TimetableArrangementsAdd", title: "\u65B0\u589E\u73ED\u6B21", parent: "TimetableArrangements", name: "timetableArrangementsAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangementsAdd_3CLVtKH_1796289770386(), timetableArrangementsAdd_3CLVtKH_1796289770386_exports)), __vite__mapDeps([144, 76, 42, 43, 8, 44, 77, 49, 2, 51, 9, 12, 52, 15, 31, 53, 11, 13, 54, 55, 61, 17, 62, 25, 10, 14, 16, 18, 19, 26, 7, 20, 21, 22, 23, 56, 57, 145])) }, { path: "/timetableArrangementsRecord", name: "TimetableArrangementsRecord", meta: { key: "TimetableArrangementsRecord", title: "\u4FEE\u6539\u8BB0\u5F55", parent: "TimetableArrangements", name: "timetableArrangementsRecord", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_timetableArrangementsRecord_BMqNoqV1_1796289770386(), timetableArrangementsRecord_BMqNoqV1_1796289770386_exports)), __vite__mapDeps([146, 76, 42, 43, 8, 44, 77, 67, 68, 48, 49, 2, 135, 58, 59, 20, 17, 21, 22, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 31, 62, 52, 63, 56, 57])) }, { path: "/rosterSettings", name: "RosterSettings", meta: { key: "RosterSettings", title: "\u6392\u73ED\u8868\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_rosterSettings_vnYA2cek_1796289770386(), rosterSettings_vnYA2cek_1796289770386_exports)), __vite__mapDeps([147, 67, 68, 48, 1, 2, 148, 149, 150, 151, 82, 83, 56, 57, 84, 85, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 61, 31, 62, 152, 60, 43, 44, 153])) }, { path: "/rosterSettingsAdd", name: "RosterSettingsAdd", meta: { key: "RosterSettingsAdd", title: "\u6392\u73ED\u8868\u8BBE\u7F6E", parent: "RosterSettings", name: "rosterSettingsAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_rosterSettingsAdd_DQg11ZEW_1796289770386(), rosterSettingsAdd_DQg11ZEW_1796289770386_exports)), __vite__mapDeps([154, 41, 42, 43, 8, 44, 45, 76, 77, 1, 2, 49, 155, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 135, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 118, 119, 120, 82, 83, 84, 85, 156, 24, 25, 26, 32, 79, 80, 150, 151])) }, { path: "/schedulingSpecialDates", name: "SchedulingSpecialDates", meta: { key: "SchedulingSpecialDates", title: "\u7279\u6B8A\u65E5\u671F\u6392\u73ED" }, component: () => ge16(() => Promise.resolve().then(() => (init_schedulingSpecialDates_CZ1MUOTL_1796289770386(), schedulingSpecialDates_CZ1MUOTL_1796289770386_exports)), __vite__mapDeps([157, 138, 42, 43, 8, 44, 2, 139, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32])) }, { path: "/schedulingSpecialDatesAdd", name: "SchedulingSpecialDatesAdd", meta: { key: "SchedulingSpecialDatesAdd", title: "\u65B0\u589E\u7279\u6B8A\u65E5\u671F\u6392\u73ED", parent: "SchedulingSpecialDates", name: "schedulingSpecialDatesAdd", caches: true }, component: () => ge16(() => Promise.resolve().then(() => (init_schedulingSpecialDatesAdd_B1n_vz0N_1796289770386(), schedulingSpecialDatesAdd_B1n_vz0N_1796289770386_exports)), __vite__mapDeps([158, 41, 42, 43, 8, 44, 45, 76, 77, 1, 2, 49, 155, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 135, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 118, 119, 120, 82, 83, 84, 85, 156, 24, 25, 26, 32, 150, 151])) }, { path: "/transportSettings", name: "TransportSettings", meta: { key: "TransportSettings", title: "\u653E\u5B66\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_transportSettings_C44rOsX7_1796289770386(), transportSettings_C44rOsX7_1796289770386_exports)), __vite__mapDeps([159, 46, 47, 150, 151, 56, 57, 51, 9, 12, 52, 15, 31, 53, 61, 8, 17, 62, 25, 10, 11, 13, 14, 16, 18, 19, 26, 132, 20, 21, 7, 22, 23, 160])) }, { path: "/leaveMgmt", name: "LeaveMgmt", meta: { key: "LeaveMgmt", title: "\u8BF7\u5047\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_leaveMgmt_CX4psVmM_1796289770386(), leaveMgmt_CX4psVmM_1796289770386_exports)), __vite__mapDeps([161, 46, 47, 48, 1, 2, 93, 16, 17, 18, 95, 28, 11, 8, 12, 13, 29, 83, 56, 57, 84, 9, 42, 43, 44, 96, 100, 101, 41, 45, 7, 10, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 162])) }, { path: "/dismissalRecord", name: "DismissalRecord", meta: { key: "DismissalRecord", title: "\u653E\u5B66\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_dismissalRecord_DAmCmyhv_1796289770386(), dismissalRecord_DAmCmyhv_1796289770386_exports)), __vite__mapDeps([163, 67, 68, 90, 41, 42, 43, 8, 44, 45, 91, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 2, 93, 58, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 24, 25, 26, 32, 148, 149])) }, { path: "/afterSchoolQRCode", name: "AfterSchoolQRCode", meta: { key: "AfterSchoolQRCode", title: "\u653E\u5B66\u4E8C\u7EF4\u7801" }, component: () => ge16(() => Promise.resolve().then(() => (init_afterSchoolQRCode_BlITpUjH_1796289770386(), afterSchoolQRCode_BlITpUjH_1796289770386_exports)), __vite__mapDeps([164, 67, 68, 140, 93, 2, 95, 28, 11, 8, 12, 13, 29, 83, 56, 57, 84, 9, 42, 43, 44, 96, 141, 90, 41, 45, 91, 48, 69, 51, 52, 15, 31, 53, 70, 49, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 79, 80, 33, 34])) }, { path: "/schoolyearManagement", name: "SchoolyearManagement", meta: { key: "SchoolyearManagement", title: "\u5B66\u5E74\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_schoolyear_Management_D_IxgmPe_1796289770386(), schoolyear_Management_D_IxgmPe_1796289770386_exports)), __vite__mapDeps([165, 48, 1, 2, 41, 42, 43, 8, 44, 45, 66, 24, 25, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 7, 9, 20, 21, 22, 23, 30, 31, 32, 150, 151, 58, 59, 60, 61, 62, 52, 63, 166])) }, { path: "/operationLog", name: "OperationLog", meta: { key: "OperationLog", title: "\u64CD\u4F5C\u65E5\u5FD7" }, component: () => ge16(() => Promise.resolve().then(() => (init_operationLog_DI9ySHLK_1796289770386(), operationLog_DI9ySHLK_1796289770386_exports)), __vite__mapDeps([167, 46, 47, 48, 1, 2, 41, 42, 43, 8, 44, 45, 93, 11, 12, 13, 7, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 58, 59, 60, 61, 62, 52, 63, 168])) }, { path: "/commentManagement", name: "CommentManagement", meta: { key: "CommentManagement", title: "\u8BC4\u4EF7\u9879\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_commentManagement_CF0ae_AF_1796289770386(), commentManagement_CF0ae_AF_1796289770386_exports)), __vite__mapDeps([169, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 170, 1, 171, 138, 139, 148, 149, 172, 140, 141, 50, 173, 119, 174, 150, 151, 175, 82, 85, 49, 152, 176])) }, { path: "/commentRecord", name: "CommentRecord", meta: { key: "CommentRecord", title: "\u8BC4\u4EF7\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_commentRecord_D5DJQyIH_1796289770386(), commentRecord_D5DJQyIH_1796289770386_exports)), __vite__mapDeps([177, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 69, 70, 92, 170, 1, 171, 138, 139, 148, 149, 172, 49, 173, 119, 174, 178])) }, { path: "/qualityRecord", name: "QualityRecord", meta: { key: "QualityRecord", title: "\u8BC4\u4EF7\u62A5\u544A" }, component: () => ge16(() => Promise.resolve().then(() => (init_qualityRecord_rQWqyYhV_1796289770386(), qualityRecord_rQWqyYhV_1796289770386_exports)), __vite__mapDeps([179, 90, 41, 42, 43, 8, 44, 45, 91, 66, 67, 68, 48, 50, 49, 2, 1, 170, 56, 57, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 51, 52, 53, 93, 58, 59, 60, 61, 62, 63, 180])) }, { path: "/moralCardManage", name: "MoralCardManage", meta: { key: "MoralCardManage", title: "\u5361\u7247\u7C7B\u578B" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcManage_exports)) }, { path: "/moralCardType", name: "MoralCardType", redirect: "/moralCardManage" }, { path: "/moralCardDetail", name: "MoralCardDetail", meta: { key: "MoralCardDetail", title: "\u5361\u7247\u7EDF\u8BA1" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcDetail_exports)) }, { path: "/moralCardStats", name: "MoralCardStats", redirect: "/moralCardDetail" }, { path: "/moralCardUsage", name: "MoralCardUsage", meta: { key: "MoralCardUsage", title: "\u5361\u7247\u8BB0\u5F55" }, component: () => Promise.resolve().then(() => (init_zxhMoralPointCard_Phase2(), zxhMpcUsage_exports)) }, { path: "/moralCardRecords", name: "MoralCardRecords", redirect: "/moralCardUsage" }, { path: "/moralCardGenerate", name: "MoralCardGenerate", redirect: (to) => ({ path: "/moralCardManage", query: Object.assign({}, to.query, { tab: "orders" }) }) }, { path: "/moralCardVoid", name: "MoralCardVoid", redirect: (to) => ({ path: "/moralCardUsage", query: Object.assign({}, to.query, { tab: "toggle" }) }) }, { path: "/moralCardReset", name: "MoralCardReset", redirect: (to) => ({ path: "/moralCardUsage", query: Object.assign({}, to.query, { tab: "reset" }) }) }, { path: "/classEvaluationOverview", name: "ClassEvaluationOverview", meta: { key: "ClassEvaluationOverview", title: "\u73ED\u7EA7\u8BC4\u4EF7\u6982\u89C8" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationOverview_DYDVGXg_1796289770386(), classEvaluationOverview_DYDVGXg_1796289770386_exports)), __vite__mapDeps([181, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 48, 69, 70, 92, 170, 1, 3, 49, 150, 151, 71])) }, { path: "/classEvaluationRecord", name: "ClassEvaluationRecord", meta: { key: "ClassEvaluationRecord", title: "\u73ED\u7EA7\u8BC4\u4EF7\u8BB0\u5F55" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationRecord_DzK_Ee6O_1796289770386(), classEvaluationRecord_DzK_Ee6O_1796289770386_exports)), __vite__mapDeps([182, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 69, 70, 92, 171, 138, 139, 148, 149, 172, 1, 49, 3, 170, 183])) }, { path: "/checkManagement", name: "CheckManagement", meta: { key: "CheckManagement", title: "\u68C0\u67E5\u9879\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_checkManagement_CIlqFpuK_1796289770386(), checkManagement_CIlqFpuK_1796289770386_exports)), __vite__mapDeps([184, 41, 42, 43, 8, 44, 45, 105, 93, 2, 51, 9, 12, 52, 15, 31, 53, 79, 80, 24, 25, 10, 11, 13, 14, 16, 17, 18, 19, 26, 27, 28, 29, 7, 20, 21, 22, 23, 30, 32, 61, 62, 94, 95, 83, 56, 57, 84, 96, 58, 59, 60, 63, 97, 67, 68, 90, 91, 48, 170, 1, 50, 173, 119, 174, 54, 55, 175, 82, 85, 49, 150, 151, 152, 33, 34, 185])) }, { path: "/classEvaluationSettings", name: "ClassEvaluationSettings", meta: { key: "ClassEvaluationSettings", title: "\u73ED\u7EA7\u8BC4\u4EF7\u8BBE\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_classEvaluationSettings_B1DDaQ1Q_1796289770386(), classEvaluationSettings_B1DDaQ1Q_1796289770386_exports)), __vite__mapDeps([186, 67, 68, 48, 49, 2, 150, 151])) }, { path: "/equipmentMgmt", name: "EquipmentMgmt", meta: { key: "EquipmentMgmt", title: "\u8BBE\u5907\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_equipmentMgmt_CiuiVQss_1796289770386(), equipmentMgmt_CiuiVQss_1796289770386_exports)), __vite__mapDeps([187, 67, 68, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 49, 2, 58, 43, 8, 44, 59, 20, 17, 21, 22, 7, 10, 11, 13, 14, 16, 18, 19, 23, 27, 28, 29, 30, 60, 61, 62, 63, 188])) }, { path: "/warningConfig", name: "WarningConfig", meta: { key: "WarningConfig", title: "\u9884\u8B66\u914D\u7F6E" }, component: () => ge16(() => Promise.resolve().then(() => (init_warningConfig_Bh7YyMUt_1796289770386(), warningConfig_Bh7YyMUt_1796289770386_exports)), __vite__mapDeps([189, 46, 47, 48, 102, 150, 151, 28, 11, 8, 12, 13, 29, 56, 57, 190])) }, { path: "/protectingEdu", name: "ProtectingEdu", meta: { key: "ProtectingEdu", title: "\u63A7\u8F8D\u4FDD\u5B66\u770B\u677F" }, component: () => ge16(() => Promise.resolve().then(() => (init_protectingEdu_CZLRlY0R_1796289770386(), protectingEdu_CZLRlY0R_1796289770386_exports)), __vite__mapDeps([191, 37, 38, 33, 34, 6, 148, 149, 192])) }, { path: "/preventingDropoutWarning", name: "PreventingDropoutWarning", meta: { key: "PreventingDropoutWarning", title: "\u63A7\u8F8D\u4FDD\u5B66\u9884\u8B66" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutWarning_jqReLVwO_1796289770386(), preventingDropoutWarning_jqReLVwO_1796289770386_exports)), __vite__mapDeps([193, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 92, 7, 8, 10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 194, 41, 42, 43, 44, 45, 171, 138, 2, 139, 93, 94, 79, 80, 95, 28, 29, 83, 84, 96, 58, 59, 27, 30, 60, 61, 62, 63, 97, 148, 149, 172, 50, 24, 25, 26, 32, 54, 55, 49, 195, 196])) }, { path: "/preventingDropoutledger", name: "PreventingDropoutledger", meta: { key: "PreventingDropoutledger", title: "\u63A7\u8F8D\u4FDD\u5B66\u53F0\u8D26" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutledger_o5N_Rd0C_1796289770386(), preventingDropoutledger_o5N_Rd0C_1796289770386_exports)), __vite__mapDeps([197, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 194, 171, 138, 2, 139, 93, 94, 79, 80, 95, 28, 11, 13, 29, 83, 84, 96, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 97, 148, 149, 172, 50, 24, 25, 26, 32, 54, 55, 49, 195, 198])) }, { path: "/preventingDropoutCare", name: "PreventingDropoutCare", meta: { key: "PreventingDropoutCare", title: "\u5173\u7231\u7BA1\u7406" }, component: () => ge16(() => Promise.resolve().then(() => (init_preventingDropoutCare_CngwKIz2_1796289770386(), preventingDropoutCare_CngwKIz2_1796289770386_exports)), __vite__mapDeps([199, 66, 41, 42, 43, 8, 44, 45, 67, 68, 48, 69, 56, 57, 51, 9, 12, 52, 15, 31, 53, 70, 95, 28, 11, 13, 29, 83, 84, 96, 58, 59, 20, 17, 21, 22, 7, 10, 14, 16, 18, 19, 23, 27, 30, 60, 61, 62, 63, 148, 149, 200])) }] }, { path: "/login", name: "Login", component: () => ge16(() => Promise.resolve().then(() => (init_index_CAPb0Muk_1796289770386(), index_CAPb0Muk_1796289770386_exports)), __vite__mapDeps([201, 1, 2, 50, 11, 8, 12, 13, 51, 9, 52, 15, 31, 53, 20, 17, 21, 202])) }, { path: "/forgotPassword", name: "ForgotPassword", component: () => ge16(() => Promise.resolve().then(() => (init_forgotPassword_CImTbdNa_1796289770386(), forgotPassword_CImTbdNa_1796289770386_exports)), __vite__mapDeps([203, 1, 2, 50, 51, 9, 12, 52, 15, 31, 53, 11, 8, 13, 42, 43, 44, 204])) }];
       L$ = () => Ye25(void 0, null, function* () {
         const e10 = yield cr4({ url: "/paymentVersion/getSystemVersion/SCHOOL_VERSION", method: "get" }), { code: t7, data: n9 } = e10;
         if (t7 === "00000") {

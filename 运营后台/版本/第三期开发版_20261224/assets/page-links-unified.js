@@ -66,13 +66,13 @@ window.UnifiedPages={
       ]
     },
     {
+      "id": "channel.productModel",
+      "t": "产品型号管理"
+    },
+    {
       "id": "menu.智能校徽",
       "t": "智能校徽",
       "c": [
-        {
-          "id": "channel.productModel",
-          "t": "产品型号管理"
-        },
         {
           "id": "legacy.statisticsHandle",
           "t": "办理统计"
@@ -114,6 +114,10 @@ window.UnifiedPages={
         {
           "id": "moralCard.orders",
           "t": "办理明细"
+        },
+        {
+          "id": "moralCard.refunds",
+          "t": "退款单"
         },
         {
           "id": "moralCard.refundAudit",
@@ -279,7 +283,8 @@ window.UnifiedPages={
       "self": false,
       "parameters": {
         "embedded": "1",
-        "page": "contractManagement"
+        "page": "contractManagement",
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -302,7 +307,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "schoolManagement",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -314,7 +319,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "agentManagement",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -337,7 +342,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "agentLevel",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -362,13 +367,13 @@ window.UnifiedPages={
     },
     "channel.productModel": {
       "title": "产品型号管理",
-      "owner": "智能校徽",
+      "owner": "产品型号管理",
       "url": "dependencies/channel-ops/index.html",
       "self": false,
       "parameters": {
         "embedded": "1",
         "page": "productModel",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -621,7 +626,8 @@ window.UnifiedPages={
       "self": false,
       "parameters": {
         "embedded": "1",
-        "page": "log"
+        "page": "log",
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -654,7 +660,8 @@ window.UnifiedPages={
       "self": false,
       "parameters": {
         "embedded": "1",
-        "page": "settle"
+        "page": "settle",
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -688,7 +695,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "mcStat",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -700,7 +707,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "mcOrder",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -712,7 +719,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "mcRefund",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -724,7 +731,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "mcRefundAudit",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -736,7 +743,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "agentWallet",
-        "v": "20261222-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     },
@@ -748,7 +755,7 @@ window.UnifiedPages={
       "parameters": {
         "embedded": "1",
         "page": "rechargePayOrder",
-        "v": "20261223-v05"
+        "v": "20261228v06"
       },
       "readiness": "zxh-content-v1"
     }

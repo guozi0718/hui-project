@@ -397,14 +397,19 @@ function moralProductsPage() {
   C.completeMoralCardCatalogSamples?.();
   const agent = activeAgent();
   const hubProf = window.ZXHMoralCrossHub?.resolveAgentProfile?.(agentId) || null;
-  const discountPct = hubProf && Number.isFinite(Number(hubProf.moralCardDiscountPct))
-    ? Number(hubProf.moralCardDiscountPct)
-    : Number((((S.levels.find(x => x.id === agent?.levelId)?.supplyPriceCoefficient ?? agent?.supplyPriceCoefficient ?? 0.9)) * 100).toFixed(2));
+  const rawCoeff = hubProf && Number.isFinite(Number(hubProf.moralCardCoefficient)) && Number(hubProf.moralCardCoefficient) >= 0.10 && Number(hubProf.moralCardCoefficient) <= 9.99
+    ? Number(hubProf.moralCardCoefficient)
+    : (hubProf && Number.isFinite(Number(hubProf.moralCardDiscountPct)) && Number(hubProf.moralCardDiscountPct) > 0
+        ? Number((Number(hubProf.moralCardDiscountPct) / 100).toFixed(2))
+        : Number(S.levels.find(x => x.id === agent?.levelId)?.supplyPriceCoefficient ?? agent?.supplyPriceCoefficient ?? 0.9));
+  const moralCoeff = Math.min(9.99, Math.max(0.10, Number(Number(rawCoeff || 1).toFixed(2))));
   const v = U.values();
-  const categoryOptions = ['RFID点评卡', '二维码点评卡'];
+  const categoryOptions = ['二维码点评卡', 'RFID点评卡'];
   const authIds = agent && Array.isArray(agent.authorizedProducts)
     ? new Set(agent.authorizedProducts.map(a => a.productId))
     : new Set(hubProf?.authorizedProductIds || []);
+
+  const catRank = c => c === '二维码点评卡' ? 0 : (c === 'RFID点评卡' ? 1 : 2);
 
   const rows = S.products
     .filter(p => !p.deleted && agentProductTypeOf(p) === '德育点评卡类' && authIds.has(p.id))
@@ -413,11 +418,16 @@ function moralProductsPage() {
       const normName = String(p.modelName || '');
       const statusText = isProductSelectable(p) ? '启用' : '停用';
       const supply = Number(p.supplyPrice);
-      const chPrice = Number.isFinite(supply) && supply > 0
-        ? Number(((supply * discountPct) / 100).toFixed(2))
+      const maxP = Number(p.maxPrice);
+      const rawCh = Number.isFinite(supply) && supply > 0
+        ? Number((supply * moralCoeff).toFixed(2))
+        : NaN;
+      const chPrice = Number.isFinite(rawCh)
+        ? Math.max(0.01, Number.isFinite(maxP) && maxP > 0 ? Math.min(maxP, rawCh) : rawCh)
         : NaN;
       return { p, normCat, normName, statusText, chPrice };
     })
+    .sort((a, b) => (catRank(a.normCat) - catRank(b.normCat)) || String(a.p.modelCode || '').localeCompare(String(b.p.modelCode || '')))
     .filter(item => {
       if (!matches(v.mcModelCode, item.p.modelCode)) return false;
       if (!matches(v.mcModelName, item.normName)) return false;
@@ -441,7 +451,8 @@ function moralProductsPage() {
       money(chPrice),
       money(p.maxPrice),
       U.status(statusText),
-    ]));
+    ]))
+    + N(`渠道价＝产品基准拿货价 × 点评卡代理系数（当前系数 ${moralCoeff.toFixed(2)}，范围 0.10～9.99，四舍五入到分，且满足 ¥0.01 ≤ 渠道价 ≤ 最高销售价），作为代理校批次支付时从预充值钱包扣款的结算单价；最高销售价仅作只读参考。`);
 }
 function productViewDialog(productId) {
   const agent = activeAgent(), auth = (agent?.authorizedProducts || []).find(a => a.productId === productId), p = S.products.find(x => x.id === productId && !x.deleted);

@@ -871,43 +871,55 @@ const agOfUser=u=>AG_MEMBER[u]||AG_USERS_DEL[u]||'';
 /* 某账号的曾用名：取它在日志里出现过、与当前姓名不同的姓名快照（不另建改名历史表） */
 const logAlias=(logs,u,cur)=>[...new Set(logs.filter(l=>l.nm&&l.nm!==cur&&String(l.actor).replace('（高权限）','')===u).map(l=>l.nm))];
 /* 代理商操作类型（两端日志页的展示范围；查看证件照、查看手机号、下载矢量文件为敏感数据访问留痕，两端都展示） */
-const AG_LOG_TYPES=['确认下单','批次发货','取消办理','发起退款','申请退款','撤回退款申请','提现申请','撤回提现申请','收款账户','钱包充值','撤回充值申请','产品与价格','德育点评卡套餐','代理商档案','确认收货','角色管理','账号管理','导出数据','查看证件照','查看手机号','下载矢量文件','代发通知','代发定时通知','修改通知','删除通知','删除定时通知','新增代理商客服','编辑客服','删除客服','设置默认客服','修改关联学校','提出反馈','回复反馈','反馈追问','新增学校客户','编辑学校客户','学校合同管理','考勤设备配置'];
+const AG_LOG_TYPES=['确认下单','批次支付','确认生产','明细导出','批次发货','取消办理','直接退款','发起退款','申请退款','撤回退款申请','提现申请','撤回提现申请','收款账户','提交充值申请','重新提交充值申请','撤回充值申请','钱包充值','关闭充值支付单','产品与价格','保存点评卡套餐','德育点评卡套餐','代理商档案','新增收货地址','编辑收货地址','删除收货地址','设为默认地址','确认收货','角色管理','账号管理','导出数据','查看证件照','查看手机号','下载矢量文件','代发通知','代发定时通知','修改通知','删除通知','删除定时通知','新增代理商客服','编辑客服','删除客服','设置默认客服','修改关联学校','提出反馈','回复反馈','反馈追问','新增学校客户','编辑学校客户','学校合同管理','考勤设备配置'];
 /* 操作类型筛选的业务分组（运管端、代理商端操作日志的类型联想下拉共用）：按业务块而不是按操作方分组，两端同名的类型只列一次；
    后续阶段的类型（退款重试、渠道回调、自动退回、超时关单、新增承运商）也在分组内占位，是否展示由各端的类型白名单决定 */
 const LOG_TYPE_GROUPS=[
- ['订单与发货',['确认下单','批次发货','取消办理','超时关单']],
+ ['德育点评卡',['保存点评卡套餐','德育点评卡套餐','批次支付','确认生产','明细导出','直接退款','产品与价格']],
+ ['订单与发货',['确认下单','批次发货','取消办理','确认收货','超时关单']],
  ['退款',['发起退款','申请退款','撤回退款申请','审核退款申请','置退款关闭','退款重试','渠道回调','自动退回']],
- ['提现与结算',['提现申请','撤回提现申请','审核提现申请','提现打款','代理商结算','收款账户','钱包充值','撤回充值申请']],
- ['产品与套餐配置',['产品与价格','德育点评卡套餐','代理商档案']],
+ ['钱包与财务结算',['提交充值申请','重新提交充值申请','撤回充值申请','钱包充值','关闭充值支付单','提现申请','撤回提现申请','审核提现申请','提现打款','代理商结算','收款账户']],
+ ['代理商档案与客户',['代理商档案','新增收货地址','编辑收货地址','删除收货地址','设为默认地址','新增学校客户','编辑学校客户','学校合同管理','考勤设备配置']],
  ['家校通知',['代发通知','代发定时通知','修改通知','删除通知','删除定时通知']],
  ['客服管理',['新增代理商客服','编辑客服','删除客服','设置默认客服','修改关联学校']],
  ['用户反馈',['提出反馈','回复反馈','反馈追问']],
- ['客户与设备',['新增学校客户','编辑学校客户','学校合同管理','考勤设备配置']],
- ['敏感数据访问',['查看证件照','查看手机号','下载矢量文件','导出数据']],
- ['系统配置',['承运商启停','新增承运商','短信提醒设置','角色管理','账号管理']]];
+ ['数据导出与访问',['导出数据','查看证件照','查看手机号','下载矢量文件']],
+ ['系统设置',['承运商启停','新增承运商','短信提醒设置','角色管理','账号管理']]];
 /* ---------- 操作日志列表与详情（运管端、代理商端共用口径） ----------
    日志是低频备查：列表一行一条，操作对象只显示文字、不做跳转（编号用等宽字，台账名、收款账户、承运商、角色、账号、代理商等名称用正文字体），
    操作详情单行省略；点行（行末「详情」为主入口，见 assets/row-click.js）拉出日志详情抽屉，列全部字段与完整详情，编号可复制。
    想看单据现状：复制编号到对应页面搜索——不为每类对象各做一种打开方式 */
 const logEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* 操作对象是否为编号（办理记录、退款单、退款流水、支付单、退款申请、提现申请、订单批次、矢量文件编号、用户反馈记录编号） */
-const logIsNo=t=>/^(SS|RO|RT|PM|RA|WD|FH|DK|MC|MCA|MCR|MRT|WL|WP|WRA|[PTSA][WJ])\d|^VF-/.test(String(t||''));
-const logTargetTxt=t=>!t?'—':logIsNo(t)?'<span class="mono">'+logEsc(t)+'</span>':logEsc(t);
+/* 操作对象是否为编号或包含业务编号（MC/DK/MCR/MCA/WRA/WL/MP/SS/RO/RT/PM/RA/WD/FH/HT/VF/反馈编号等） */
+const LOG_NO_RE=/\b((?:MC|DK|MCR|MCA|MRT|WRA|WL|WP|MP|SS|RO|RT|PM|RA|WD|FH|HT|LG|BK)\d{6,}|[PTSA][WJ]\d{6,}|VF-[A-Za-z0-9-]+)\b/;
+const logExtractNo=t=>{const m=String(t||'').match(LOG_NO_RE);return m?m[1]:''};
+const logIsNo=t=>/^(SS|RO|RT|PM|RA|WD|FH|MP|DK|MC|MCA|MCR|MRT|WL|WP|WRA|HT|LG|BK|[PTSA][WJ])\d|^VF-/.test(String(t||''));
+function logTargetTxt(t,withCopy){
+  if(!t)return '—';
+  const s=String(t);
+  if(logIsNo(s))return '<span class="mono">'+logEsc(s)+'</span>'+(withCopy?cp(s):'');
+  const m=s.match(LOG_NO_RE);
+  if(m){
+    const idx=m.index,no=m[1];
+    return logEsc(s.slice(0,idx))+'<span class="mono">'+logEsc(no)+'</span>'+(withCopy?cp(no):'')+logEsc(s.slice(idx+no.length));
+  }
+  return logEsc(s);
+}
 /* 列表行（两端共用）：who 为操作人单元格内容，i 为当前页内的行号（详情按行号取） */
 function logRowHtml(l,i,who,tagMap){
   return '<tr><td style="white-space:nowrap;font-variant-numeric:tabular-nums">'+l.t+'</td><td style="white-space:nowrap">'+who+'</td><td style="white-space:nowrap">'+tag(l.type,tagMap)+'</td>'+
-    '<td style="white-space:nowrap">'+logTargetTxt(l.target)+'</td><td class="lg-dc"><div class="lg-dt" title="'+logEsc(l.detail)+'">'+logEsc(l.detail)+'</div></td>'+
-    '<td><span class="mono" style="color:var(--color-text-muted)">'+logEsc(l.ip)+'</span></td>'+
+    '<td style="white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis" title="'+logEsc(l.target||'')+'">'+logTargetTxt(l.target,false)+'</td><td class="lg-dc"><div class="lg-dt" title="'+logEsc(l.detail)+'">'+logEsc(l.detail)+'</div></td>'+
+    '<td><span class="mono" style="color:var(--color-text-muted)">'+logEsc(l.ip||'--')+'</span></td>'+
     '<td><button class="act row-main" onclick="openLog('+i+')">详情</button></td></tr>';
 }
-/* 日志详情抽屉正文：who 为操作人，ag 为所属代理商（运管端查看代理商账号的操作时传） */
+/* 日志详情抽屉正文（OL-02）：who 为操作人，ag 为所属代理商（仅展示所属代理商，不展示操作端/所属学校） */
 function logDetailHtml(l,who,ag,tagMap){
-  return kv('操作时间','<span style="font-variant-numeric:tabular-nums">'+l.t+'</span>')+
+  return kv('操作时间','<span class="mono" style="font-variant-numeric:tabular-nums">'+logEsc(l.t)+'</span>')+
     kv('操作人',who)+(ag?kv('所属代理商',logEsc(ag)):'')+
     kv('操作类型',tag(l.type,tagMap))+
-    kv('操作对象',logTargetTxt(l.target)+(logIsNo(l.target)?cp(l.target):''))+
+    kv('操作对象',logTargetTxt(l.target,true))+
     kv('操作详情','<span class="lg-full">'+logEsc(l.detail)+'</span>')+
-    kv('来源 IP',l.ip&&l.ip!=='—'?'<span class="mono">'+logEsc(l.ip)+'</span>':'—');
+    kv('来源 IP',l.ip&&l.ip!=='—'&&l.ip!=='--'?'<span class="mono">'+logEsc(l.ip)+'</span>':'--');
 }
 (function(){const st=document.createElement('style');st.textContent=
   'td.lg-dc{max-width:0;width:100%}'+   /* 其余列按内容定宽、不换行，操作详情列吃掉余下宽度，内容超出单行省略 */

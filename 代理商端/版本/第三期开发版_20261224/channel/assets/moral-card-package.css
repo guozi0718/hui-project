@@ -280,3 +280,21 @@ body .ch-dialog .ipt:disabled {
   cursor: not-allowed !important;
   opacity: 1 !important;
 }
+
+/* 列表金额列统一靠右对齐（表头与单元格一致）：产品与价格（渠道价/最高销售价）、学校套餐（销售单价） */
+[data-channel-page="agentMoralProducts"] .ch-table table th:nth-child(5),
+[data-channel-page="agentMoralProducts"] .ch-table table td:nth-child(5),
+[data-channel-page="agentMoralProducts"] .ch-table table th:nth-child(6),
+[data-channel-page="agentMoralProducts"] .ch-table table td:nth-child(6),
+[data-channel-page="agentProducts"] .ch-table table th:nth-child(5),
+[data-channel-page="agentProducts"] .ch-table table td:nth-child(5),
+[data-channel-page="agentProducts"] .ch-table table th:nth-child(6),
+[data-channel-page="agentProducts"] .ch-table table td:nth-child(6),
+.mc-pkg-table-wrap table th:nth-child(4),
+.mc-pkg-table-wrap table td:nth-child(4),
+.mc-pkg-dialog .package-original-body table th:nth-child(3),
+.mc-pkg-dialog .package-original-body table td:nth-child(3) {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -74,8 +74,9 @@ button{cursor:pointer}
 .log-table tbody tr.clickable{cursor:pointer}
 .col-time{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--text-1)}
 .col-actor{white-space:nowrap}
-.actor-line{color:var(--text-1)}
-.actor-status{margin-left:4px;font-size:10px;padding:0 5px;border-radius:4px;background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb}
+.actor-line{color:var(--text-1);font-weight:500}
+.actor-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}
+.actor-status{margin-left:4px;font-size:10px;padding:0 5px;border-radius:4px;background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb;font-weight:400}
 .col-type{white-space:nowrap}
 .col-obj{white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis}
 .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums;color:#374151}
@@ -226,7 +227,7 @@ button{cursor:pointer}
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="操作日志详情">
   <div class="drawer-hd">
     <h3>操作日志详情</h3>
-    <button type="button" class="drawer-x" id="drawer-close" aria-label="关闭">✕</button>
+    <button type="button" class="drawer-x" id="drawer-close" aria-label="关闭">×</button>
   </div>
   <div class="drawer-bd" id="drawer-bd"></div>
 </aside>
@@ -247,24 +248,118 @@ button{cursor:pointer}
 
   // 本代理商端操作人账号目录（仅代理商账号，绝不包含运营平台账号）
   const AGENT_ACCOUNTS = [
-    { name: '林晓雨', user: 'ag_lin', status: 'ACTIVE' },
-    { name: '陈明', user: 'ag_chen', status: 'ACTIVE' },
+    { name: '陈经理', user: 'hz_qihang_approved', status: 'ACTIVE' },
+    { name: '林佳怡', user: 'ag_lin', status: 'ACTIVE' },
     { name: '周启航', user: 'ag_zhou', status: 'ACTIVE' },
+    { name: '陈明', user: 'ag_chen', status: 'ACTIVE' },
     { name: '汪晓彤', user: 'ag_wang', status: 'DISABLED' },
     { name: '唐雨薇', user: 'ag_tang', status: 'DELETED' }
   ];
 
+  function resolveCurrentAgentDisplayName(){
+    try {
+      const activeIdent = JSON.parse(localStorage.getItem('zxh_phase2_active_identity_v5') || 'null');
+      const agId = (window.parent && window.parent.sessionStorage && window.parent.sessionStorage.getItem('zxh-demo-agent')) || activeIdent?.agentId || 'agent-hangzhou-approved-demo';
+      if (window.parent && window.parent.MCAgentData && typeof window.parent.MCAgentData.getActiveAgentProfile === 'function') {
+        const p = window.parent.MCAgentData.getActiveAgentProfile(agId);
+        if (p && p.agentName) return p.agentName;
+      }
+      if (agId === 'agent-ningbo-yunqi') return '宁波云启教育';
+      if (agId === 'agent-jinhua-demo') return '金华智教科技';
+    } catch {}
+    return '杭州启航教育';
+  }
+
   // 分组操作类型（仅代理商端业务操作）
   const TYPE_GROUPS = [
+    { group: '德育点评卡', items: ['保存点评卡套餐', '德育点评卡套餐', '批次支付', '确认生产', '明细导出', '直接退款', '取消办理', '申请退款', '撤回退款申请'] },
+    { group: '钱包与财务结算', items: ['提交充值申请', '重新提交充值申请', '撤回充值申请', '钱包充值', '提现申请', '撤回提现申请', '收款账户'] },
     { group: '家校通知', items: ['代发通知', '定时代发通知', '修改通知', '删除通知'] },
     { group: '客服管理', items: ['新增客服', '编辑客服', '删除客服', '关联学校', '设置默认客服'] },
     { group: '用户反馈', items: ['回复学校反馈', '提交代理商反馈', '追问代理商反馈'] },
-    { group: '客户与账号', items: ['新增学校客户', '编辑学校客户', '学校合同管理', '角色管理', '账号管理'] },
-    { group: '智能校徽与设备结算', items: ['确认下单', '取消办理', '申请退款', '考勤设备配置', '提现申请', '撤回提现申请'] }
+    { group: '客户与账号', items: ['代理商档案', '新增收货地址', '编辑收货地址', '删除收货地址', '设为默认地址', '新增学校客户', '编辑学校客户', '学校合同管理', '角色管理', '账号管理'] },
+    { group: '智能校徽与数据导出', items: ['确认下单', '批次发货', '考勤设备配置', '导出数据'] }
   ];
 
-  // 演示日志（全部为本代理商账号产生的操作；所有类型均采用流水账详情展示，不展示通知原貌快照，删除类统一显示 删除通知“完整标题”）
+  const _pad2 = n => String(n).padStart(2, '0');
+  const _recentTs = (dAgo, hh, mm, ss) => {
+    const d = new Date(Date.now() - dAgo * 86400000);
+    d.setHours(hh, mm, ss, 0);
+    return d.getFullYear() + '-' + _pad2(d.getMonth() + 1) + '-' + _pad2(d.getDate()) + ' ' + _pad2(d.getHours()) + ':' + _pad2(d.getMinutes()) + ':' + _pad2(d.getSeconds());
+  };
+
+  // 演示日志（全部为本代理商账号产生的操作；含德育点评卡部分取消/部分退款、退款单导出、制卡包导出［含18位卡号与二维码地址］、套餐变更 Diff）
   const SEED_LOGS = [
+    {
+      id: 'LG-MC-01',
+      time: _recentTs(0, 17, 12, 36),
+      actorName: '林佳怡',
+      actorUser: 'ag_lin',
+      type: '直接退款',
+      object: '退款单：MCR2026121210480503',
+      detail: '退回「曲水一中」待生产记录 DK2026121210201903（晨读诵读标兵）：本次退卡 150 张，退回预充值钱包 ¥162.00（退款单：MCR2026121210480503，钱包流水：WL2026121210480503），操作后记录状态：待生产；退款说明：学校年级人数核减，部分退回办理张数',
+      ip: '115.236.18.57'
+    },
+    {
+      id: 'LG-MC-02',
+      time: _recentTs(0, 16, 58, 10),
+      actorName: '周启航',
+      actorUser: 'ag_zhou',
+      type: '取消办理',
+      object: '办理记录：DK2026121611053003',
+      detail: '取消「西湖实验小学」点评卡记录 DK2026121611053003（书香阅读之星，原状态：待支付）：本次取消 100 张，退回金额 ¥0.00，取消后状态：待支付；取消说明：学校调整本学期首批定制数量',
+      ip: '115.236.18.42'
+    },
+    {
+      id: 'LG-MC-03',
+      time: _recentTs(0, 16, 20, 48),
+      actorName: '周启航',
+      actorUser: 'ag_zhou',
+      type: '明细导出',
+      object: '订单批次：MC2026121109152801',
+      detail: '导出点评卡制卡包「MC2026121109152801_【市实验一小】德育点评卡制作包.zip」（学校：市实验一小，按二维码点评卡在前、RFID点评卡在后逐卡展开，含 18 位 DP 卡号与二维码地址明细表及印刷版式 PDF，共 1,200 张卡；操作动作：下载缓存包）',
+      ip: '115.236.18.42'
+    },
+    {
+      id: 'LG-MC-04',
+      time: _recentTs(0, 15, 50, 14),
+      actorName: '林佳怡',
+      actorUser: 'ag_lin',
+      type: '导出数据',
+      object: '德育点评卡退款单',
+      detail: '导出德育点评卡退款单 Excel（共 4 条，时间范围：近 30 天，文件：德育点评卡退款单.xlsx）',
+      ip: '115.236.18.57'
+    },
+    {
+      id: 'LG-MC-05',
+      time: _recentTs(0, 14, 30, 22),
+      actorName: '林佳怡',
+      actorUser: 'ag_lin',
+      type: '批次支付',
+      object: '点评卡批次：市实验一小（共 2 款）',
+      detail: '完成「市实验一小」点评卡待支付批次结算：有效记录 2 款（DK2026121509152201、DK2026121509152202），合计 1,000 张，钱包实付 ¥2,115.00（关联流水：WL2026121509152201），批次流转至「待生产」',
+      ip: '115.236.18.57'
+    },
+    {
+      id: 'LG-MC-06',
+      time: _recentTs(1, 16, 15, 5),
+      actorName: '周启航',
+      actorUser: 'ag_zhou',
+      type: '保存点评卡套餐',
+      object: '学校套餐：杭州市采荷第二小学',
+      detail: '编辑「杭州市采荷第二小学」德育点评卡套餐：单次最少定制张数 由「200 张」编辑为「300 张」；单次最多定制张数 由「50,000 张」编辑为「100,000 张」；有效套餐：二维码点评卡、RFID点评卡（共 2 款）',
+      ip: '115.236.18.42'
+    },
+    {
+      id: 'LG-MC-07',
+      time: _recentTs(1, 8, 50, 30),
+      actorName: '林佳怡',
+      actorUser: 'ag_lin',
+      type: '提交充值申请',
+      object: '充值申请：WRA2026121408503003',
+      detail: '提交线下充值申请 WRA2026121408503003：打款方式 公对公打款，打款金额 ¥6,000.00，付款户名「杭州启航教育科技有限公司」，银行流水号 CMB2026121408459017，实际打款日期 2026-12-14（已上传回单附件）',
+      ip: '115.236.18.57'
+    },
     {
       id: 'LG-001',
       time: '2026-12-03 16:45:01',
@@ -624,8 +719,24 @@ button{cursor:pointer}
     openCombo: '' // '' | 'type' | 'actor'
   };
 
+  const BIZ_NO_RE = /\\b((?:MC|DK|MCR|MCA|MRT|WRA|WL|WP|MP|SS|RO|RT|PM|RA|WD|FH|HT|LG|BK)\\d{6,}|[PTSA][WJ]\\d{6,}|VF-[A-Za-z0-9-]+)\\b/;
+
   function isIdLike(obj){
-    return /^[A-Z]{2,4}\d{6,}$/.test(String(obj || '').trim());
+    return /^[A-Z]{2,4}\\d{6,}$/.test(String(obj || '').trim());
+  }
+
+  function renderObjectHtml(obj, withCopyBtn){
+    const raw = String(obj || '').trim();
+    if (!raw) return '--';
+    if (isIdLike(raw)) {
+      return '<span class="mono">' + esc(raw) + '</span>' + (withCopyBtn ? '<button type="button" class="copy-btn" data-copy="' + esc(raw) + '">复制</button>' : '');
+    }
+    const m = raw.match(BIZ_NO_RE);
+    if (m) {
+      const idx = m.index, no = m[1];
+      return esc(raw.slice(0, idx)) + '<span class="mono">' + esc(no) + '</span>' + (withCopyBtn ? '<button type="button" class="copy-btn" data-copy="' + esc(no) + '">复制</button>' : '') + esc(raw.slice(idx + no.length));
+    }
+    return esc(raw);
   }
 
   function firstLineSummary(detail){
@@ -635,11 +746,11 @@ button{cursor:pointer}
   }
 
   function tagClass(t){
-    if (/新增|代发|提交|关联|确认下单/.test(t)) return 'tag-green';
-    if (/定时代发|编辑|修改|回复|追问|设置|学校合同|角色|账号/.test(t)) return 'tag-blue';
-    if (/提现|撤回/.test(t)) return 'tag-purple';
-    if (/退款|取消办理/.test(t)) return 'tag-warn';
-    if (/删除|取消默认/.test(t)) return 'tag-red';
+    if (/新增|代发|提交|关联|确认下单|批次支付|确认生产|钱包充值/.test(t)) return 'tag-green';
+    if (/定时代发|编辑|修改|回复|追问|设置|学校合同|角色|账号|明细导出|导出数据|重新提交/.test(t)) return 'tag-blue';
+    if (/套餐|提现/.test(t)) return 'tag-purple';
+    if (/申请退款/.test(t)) return 'tag-warn';
+    if (/删除|取消|直接退款|撤回/.test(t)) return 'tag-red';
     return 'tag-off';
   }
 
@@ -648,7 +759,7 @@ button{cursor:pointer}
     const nowMs = Math.max(Date.now(), Date.parse('2026-12-03T23:59:59+08:00'));
     const kw = state.kw.trim().toLowerCase();
     return list.filter(r => {
-      if (kw && !(String(r.object).toLowerCase().includes(kw) || String(r.detail).toLowerCase().includes(kw))) return false;
+      if (kw && !(String(r.object).toLowerCase().includes(kw) || String(r.detail).toLowerCase().includes(kw) || String(r.ip || '').toLowerCase().includes(kw))) return false;
       if (state.type && r.type !== state.type) return false;
       if (state.actor && r.actorUser !== state.actor) return false;
       const ms = Date.parse(String(r.time || '').replace(' ', 'T') + '+08:00');
@@ -940,18 +1051,18 @@ button{cursor:pointer}
 
   function openDetailDrawer(row){
     if (!row) return;
-    const objHtml = isIdLike(row.object)
-      ? '<span class="mono">' + esc(row.object) + '</span><button type="button" class="copy-btn" data-copy="' + esc(row.object) + '">复制</button>'
-      : esc(row.object);
+    const agName = resolveCurrentAgentDisplayName();
+    const objHtml = renderObjectHtml(row.object, true);
     const stBadge = row.actorStatus === 'DISABLED' ? '<span class="actor-status">已停用</span>' : row.actorStatus === 'DELETED' ? '<span class="actor-status">已删除</span>' : '';
     const detailText = formatLedgerDetail(row);
     const baseRows = [
       ['操作时间', '<span class="mono">' + esc(row.time) + '</span>'],
-      ['操作人', esc(row.actorName) + '（<span class="mono">' + esc(row.actorUser) + '</span>）' + stBadge],
+      ['操作人', esc(row.actorName) + stBadge],
+      ['所属代理商', esc(agName)],
       ['操作类型', '<span class="tag ' + tagClass(row.type) + '">' + esc(row.type) + '</span>'],
       ['操作对象', objHtml],
       ['操作详情', '<span class="lg-full">' + esc(detailText) + '</span>'],
-      ['来源 IP', '<span class="mono">' + esc(row.ip) + '</span>']
+      ['来源 IP', '<span class="mono">' + esc(row.ip || '--') + '</span>']
     ];
 
     const bd = document.getElementById('drawer-bd');
@@ -979,14 +1090,29 @@ button{cursor:pointer}
   function exportFilteredExcel(){
     const rows = filteredLogs();
     if (!rows.length) { toast('当前筛选条件下暂无可导出数据'); return; }
-    const rangeLabel = ({'1d':'今天','7d':'近 7 天','30d':'近 30 天','custom':(state.startDate||'不限')+' 至 '+(state.endDate||'不限')})[state.range] || '近 30 天';
-    const actorHit = AGENT_ACCOUNTS.find(a => a.user === state.actor);
-    const summary = '导出范围：' + rangeLabel + ' ｜ 操作类型：' + (state.type || '全部') + ' ｜ 操作人：' + (actorHit ? (actorHit.name + '（' + actorHit.user + '）') : '全部') + (state.kw.trim() ? ' ｜ 关键词：' + state.kw.trim() : '') + ' ｜ 共 ' + rows.length + ' 条记录';
-    const tableHTML = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:"Microsoft YaHei",Arial,sans-serif;font-size:11pt}td,th{border:1px solid #d0d7de;padding:6px 10px;vertical-align:top;white-space:pre-wrap}th{background:#f2f4f7;font-weight:bold;text-align:center}.title{font-size:14pt;font-weight:bold;text-align:center;background:#ffffff;height:36px}.sub{font-size:10pt;color:#555555;text-align:left;background:#fafafa}</style></head><body><table><tr><td colspan="6" class="title">代理商后台 - 操作日志导出（当前筛选结果）</td></tr><tr><td colspan="6" class="sub">' + esc(summary) + '</td></tr><tr><th>操作时间</th><th>操作人</th><th>操作类型</th><th>操作对象</th><th>操作详情</th><th>来源 IP</th></tr>' + rows.map(r => '<tr><td>' + esc(r.time) + '</td><td>' + esc(r.actorName + '（' + r.actorUser + '）') + '</td><td>' + esc(r.type) + '</td><td>' + esc(r.object) + '</td><td>' + esc(r.detail) + '</td><td>' + esc(r.ip) + '</td></tr>').join('') + '</table></body></html>';
-    const blob = new Blob(['\\ufeff' + tableHTML], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const agName = resolveCurrentAgentDisplayName();
+    const csvCell = (val, forceText) => {
+      const s = String(val ?? '').replace(/\\r?\\n/g, ' ');
+      if (forceText && /^[A-Za-z0-9-]{12,}$/.test(s)) return '="\\"' + s.replace(/"/g, '""') + '\\""';
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    const headers = ['操作时间', '操作人', '所属代理商', '操作类型', '操作对象', '操作详情', '来源 IP'];
+    const lines = [headers.map(h => csvCell(h, false)).join(',')];
+    rows.forEach(r => {
+      lines.push([
+        csvCell(r.time, false),
+        csvCell(r.actorName, false),
+        csvCell(agName, false),
+        csvCell(r.type, false),
+        csvCell(r.object, true),
+        csvCell(r.detail, false),
+        csvCell(r.ip || '--', false)
+      ].join(','));
+    });
+    const blob = new Blob(['\\ufeff' + lines.join('\\r\\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = '代理商操作日志_' + rows.length + '条.xls';
+    a.download = '代理商操作日志_' + rows.length + '条.csv';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1032,14 +1158,17 @@ button{cursor:pointer}
       pageBtns.push('<button type="button" class="pg-btn' + (i === state.page ? ' active' : '') + '" data-pg="' + i + '">' + i + '</button>');
     }
 
+    const agName = resolveCurrentAgentDisplayName();
     const chips = [];
     if (state.kw.trim()) chips.push('关键词：' + state.kw.trim());
     if (state.type) chips.push('操作类型：' + state.type);
     if (state.actor) chips.push('操作人：' + (activeActor ? activeActor.name : state.actor));
-    if (state.range === 'custom') chips.push('时间：' + (state.startDate || '不限') + ' ~ ' + (state.endDate || '不限'));
+    if (state.range === '1d') chips.push('时间：今天');
+    else if (state.range === '7d') chips.push('时间：近 7 天');
+    else if (state.range === 'custom') chips.push('时间：' + (state.startDate || '不限') + ' ~ ' + (state.endDate || '不限'));
 
     document.getElementById('app').innerHTML =
-      '<div class="page-hd"><h1>操作日志</h1><span class="page-sub">本代理商端操作留痕（家校通知 / 客服管理 / 用户反馈 / 客户与账号 / 智能校徽与结算）</span></div>' +
+      '<div class="page-hd"><h1>操作日志</h1></div>' +
       '<div class="card">' +
         '<div class="filter-bar">' +
           '<input class="search-ipt" id="f-kw" placeholder="操作对象 / 详情关键词" value="' + esc(state.kw) + '">' +
@@ -1059,12 +1188,13 @@ button{cursor:pointer}
           (state.range === 'custom'
             ? '<div class="dt-range"><input type="date" class="dt-ipt" id="f-d1" value="' + esc(state.startDate) + '" aria-label="开始日期"><span>~</span><input type="date" class="dt-ipt" id="f-d2" value="' + esc(state.endDate) + '" aria-label="结束日期"></div>'
             : '') +
+          '<button type="button" class="btn" id="f-query" style="background:var(--brand);border-color:var(--brand);color:#fff">查询</button>' +
           '<button type="button" class="btn" id="f-reset">重置</button>' +
           '<div class="fb-grow"></div>' +
           '<button type="button" class="btn" id="f-export">导出当前结果</button>' +
         '</div>' +
         '<div class="fb-active-tip' + (chips.length ? ' show' : '') + '" id="f-active-tip">' +
-          '<span>' + (chips.length ? ('已筛选：' + esc(chips.join(' ｜ '))) : '') + '</span>' +
+          '<span>' + (chips.length ? ('已筛选：' + esc(chips.join(' ｜ ')) + ' ｜ 共 ' + rows.length + ' 条') : '') + '</span>' +
           '<button type="button" class="clear-all" id="f-clear-all" aria-label="清除全部筛选">×</button>' +
         '</div>' +
         '<div class="table-wrap"><table class="log-table"><thead><tr>' +
@@ -1072,16 +1202,16 @@ button{cursor:pointer}
         '</tr></thead><tbody>' +
           (slice.length ? slice.map((r, idx) => {
             const stBadge = r.actorStatus === 'DISABLED' ? '<span class="actor-status">已停用</span>' : r.actorStatus === 'DELETED' ? '<span class="actor-status">已删除</span>' : '';
-            const objCell = isIdLike(r.object) ? '<span class="mono">' + esc(r.object) + '</span>' : esc(r.object);
+            const objCell = renderObjectHtml(r.object, false);
             const fullDetail = formatLedgerDetail(r);
             const oneLine = firstLineSummary(fullDetail);
             return '<tr class="clickable" data-detail-idx="' + idx + '">' +
               '<td class="col-time">' + esc(r.time) + '</td>' +
-              '<td class="col-actor"><div class="actor-line">' + esc(r.actorName + '（' + r.actorUser + '）') + stBadge + '</div></td>' +
+              '<td class="col-actor"><div class="actor-line">' + esc(r.actorName) + stBadge + '</div><div class="actor-sub">' + esc(agName) + '</div></td>' +
               '<td class="col-type"><span class="tag ' + tagClass(r.type) + '">' + esc(r.type) + '</span></td>' +
               '<td class="col-obj" title="' + esc(r.object) + '">' + objCell + '</td>' +
               '<td class="lg-dc"><div class="lg-dt" title="' + esc(fullDetail) + '">' + esc(oneLine) + '</div></td>' +
-              '<td class="col-ip"><span class="mono">' + esc(r.ip) + '</span></td>' +
+              '<td class="col-ip"><span class="mono">' + esc(r.ip || '--') + '</span></td>' +
               '<td class="col-act"><button type="button" class="act-btn" data-detail-idx="' + idx + '">详情</button></td>' +
             '</tr>';
           }).join('') : '<tr><td colspan="7" class="empty-cell">暂无对应数据</td></tr>') +
@@ -1130,6 +1260,7 @@ button{cursor:pointer}
       state.kw = ''; state.type = ''; state.typeQuery = ''; state.actor = ''; state.actorQuery = '';
       state.range = '30d'; state.startDate = ''; state.endDate = ''; state.openCombo = ''; state.page = 1; render();
     };
+    document.getElementById('f-query')?.addEventListener('click', () => { state.page = 1; render(); });
     document.getElementById('f-reset').addEventListener('click', resetAll);
     document.getElementById('f-clear-all')?.addEventListener('click', resetAll);
     document.getElementById('f-export').addEventListener('click', exportFilteredExcel);

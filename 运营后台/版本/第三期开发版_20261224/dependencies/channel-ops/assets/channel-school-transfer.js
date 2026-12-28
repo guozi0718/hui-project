@@ -91,6 +91,46 @@ export async function transferSchool(draft) {
     const accountIndex = account ? M.school.indexOf(account) : -1;
     const config = accountIndex >= 0 ? schoolConfigs[accountIndex] : null;
     if (config) { config.enabled = false; config.revision = Number(config.revision || 0) + 1; }
+    // 同步关闭该校「德育点评卡办理」功能开关并递增版本号，使旧代理商提交拦截、新代理商默认关闭
+    if (account) {
+      try {
+        const mcKey = 'zxh_phase2_moral_card_packages_v3';
+        const mcStore = JSON.parse(localStorage.getItem(mcKey) || '{}') || {};
+        const prevMc = mcStore[`SCHOOL:${account.id}`]
+          || mcStore[`SCHOOL_MASTER:${school.id}`]
+          || (account.name ? mcStore[`SCHOOL_NAME:${account.name}`] : null)
+          || mcStore[`AGENT_SCHOOL:${oldAgent.id}:${account.id}`]
+          || null;
+        const nextRev = Number(prevMc?.revision || 0) + 1;
+        const nextMc = {
+          ...(prevMc ? structuredClone(prevMc) : {
+            schemaV: 8,
+            paidDefault: 500,
+            paidMin: 300,
+            paidMax: 100000,
+            startDay: 1,
+            endDay: 31,
+            packages: [],
+          }),
+          ownerKey: `SCHOOL:${account.id}`,
+          ownerType: 'SCHOOL',
+          ownerId: account.id,
+          masterSchoolId: school.id,
+          ownerName: account.name || school.name,
+          agentId: next.id,
+          agentName: next.agentName,
+          enabled: false,
+          revision: nextRev,
+          updatedAt: changedAt,
+        };
+        delete mcStore[`AGENT_SCHOOL:${oldAgent.id}:${account.id}`];
+        mcStore[`SCHOOL:${account.id}`] = nextMc;
+        if (account.name) mcStore[`SCHOOL_NAME:${account.name}`] = structuredClone(nextMc);
+        mcStore[`SCHOOL_MASTER:${school.id}`] = structuredClone(nextMc);
+        mcStore[`AGENT_SCHOOL:${next.id}:${account.id}`] = structuredClone(nextMc);
+        localStorage.setItem(mcKey, JSON.stringify(mcStore));
+      } catch {}
+    }
     closeOtherRelations(school.id);
     const record = { id: uid('school-transfer'), schoolId: school.id, schoolName: school.name,
       oldAgentId: oldAgent.id, oldAgentName: oldAgent.agentName, newAgentId: next.id, newAgentName: next.agentName,

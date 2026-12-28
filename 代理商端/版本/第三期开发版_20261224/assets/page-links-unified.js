@@ -35,6 +35,7 @@ window.UnifiedPages={
         { "id": "mcProducts", "t": "产品与价格", "route": "mcProducts" },
         { "id": "mcStatisticsHandle", "t": "办理统计", "route": "mcStatisticsHandle" },
         { "id": "mcTransactionDetails", "t": "办理明细", "route": "mcTransactionDetails" },
+        { "id": "mcRefundOrder", "t": "退款单", "route": "mcRefundOrder" },
         { "id": "mcRefundApply", "t": "退款申请", "route": "mcRefundApply" }
       ]
     },
@@ -43,8 +44,7 @@ window.UnifiedPages={
       "t": "财务管理",
       "ic": "money",
       "c": [
-        { "id": "walletMgmt", "t": "钱包管理", "route": "walletMgmt" },
-        { "id": "settleDetails", "t": "结算明细", "route": "settleDetails" },
+        { "id": "settleDetails", "t": "钱包明细", "route": "settleDetails" },
         { "id": "withdrawals", "t": "提现申请", "route": "withdrawals" },
         { "id": "bankAccounts", "t": "收款账户", "route": "bankAccounts" }
       ]
@@ -223,15 +223,15 @@ window.UnifiedPages={
       "readiness": "zxh-content-v1"
     },
     "walletMgmt": {
-      "title": "钱包管理",
-      "owner": "代理商德育点评卡与钱包（moral-card）",
-      "url": "moral-card/index.html",
+      "title": "钱包明细",
+      "owner": "代理商交易原型（agent-trade）",
+      "url": "agent-trade/index.html",
       "self": false,
-      "parameters": { "embed": "1", "target": "walletMgmt" },
+      "parameters": { "embed": "1", "target": "settle" },
       "readiness": "zxh-content-v1"
     },
     "settleDetails": {
-      "title": "结算明细",
+      "title": "钱包明细",
       "owner": "代理商交易原型（agent-trade）",
       "url": "agent-trade/index.html",
       "self": false,

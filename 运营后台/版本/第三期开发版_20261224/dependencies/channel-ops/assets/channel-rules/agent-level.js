@@ -4,8 +4,9 @@ export const INITIAL_AGENT_LEVELS = [
     name: 'A级代理',
     description: '重点区域代理',
     sortOrder: 10,
-    authorizedProductIds: ['product-k3', 'product-k5', 'product-s2', 'product-mc-rfid-1', 'product-mc-qr-1'],
+    authorizedProductIds: ['product-k3', 'product-k5', 'product-s2', 'product-mc-qr-1', 'product-mc-rfid-1'],
     supplyPriceCoefficient: 0.9,
+    moralCardCoefficient: 0.9,
     moralCardDiscountPct: 90,
     status: 'ENABLED',
     remark: '适用于重点推广渠道，开放智能校徽与德育点评卡全系型号',
@@ -21,8 +22,9 @@ export const INITIAL_AGENT_LEVELS = [
     name: 'B级代理',
     description: '常规渠道代理',
     sortOrder: 20,
-    authorizedProductIds: ['product-k3', 'product-s2', 'product-mc-rfid-1', 'product-mc-qr-1'],
+    authorizedProductIds: ['product-k3', 'product-s2', 'product-mc-qr-1', 'product-mc-rfid-1'],
     supplyPriceCoefficient: 1,
+    moralCardCoefficient: 1,
     moralCardDiscountPct: 100,
     status: 'ENABLED',
     remark: '适用于常规推广渠道，开放主力校徽与标准德育点评卡型号',
@@ -40,6 +42,7 @@ export const INITIAL_AGENT_LEVELS = [
     sortOrder: 30,
     authorizedProductIds: ['product-s2'],
     supplyPriceCoefficient: 1.05,
+    moralCardCoefficient: 1,
     moralCardDiscountPct: 100,
     status: 'DISABLED',
     remark: '试运营阶段，仅开放基础型号',
@@ -116,24 +119,35 @@ export const EMPTY_AGENT_LEVEL_DRAFT = {
   sortOrder: '10',
   authorizedProductIds: [],
   supplyPriceCoefficient: '1.00',
+  moralCardCoefficient: '1.00',
   moralCardDiscountPct: '100.00',
   status: 'ENABLED',
   remark: '',
   linkedAgentCount: 0,
 };
 
-export function deriveMoralDiscountPct(level) {
-  const explicit = Number(level?.moralCardDiscountPct);
-  if (Number.isFinite(explicit) && explicit >= 0.01 && explicit <= 100) {
-    return Number(explicit.toFixed(2));
+export function deriveMoralCardCoefficient(level) {
+  const c = Number(level?.moralCardCoefficient);
+  if (Number.isFinite(c) && c >= 0.10 && c <= 9.99) {
+    return Number(c.toFixed(2));
   }
-  const coeff = Number(level?.supplyPriceCoefficient);
-  if (!Number.isFinite(coeff) || coeff <= 0) return 100;
-  return coeff > 1 ? 100 : Math.max(0.01, Number((coeff * 100).toFixed(2)));
+  const pct = Number(level?.moralCardDiscountPct);
+  if (Number.isFinite(pct) && pct >= 10 && pct <= 999) {
+    return Number((pct / 100).toFixed(2));
+  }
+  const supply = Number(level?.supplyPriceCoefficient);
+  if (Number.isFinite(supply) && supply >= 0.10 && supply <= 9.99) {
+    return Number(supply.toFixed(2));
+  }
+  return 1.00;
+}
+
+export function deriveMoralDiscountPct(level) {
+  return Number((deriveMoralCardCoefficient(level) * 100).toFixed(2));
 }
 
 const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('zh-CN');
-const coefficientPattern = /^\d+(\.\d{1,2})?$/;
+const coefficientPattern = /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/;
 
 function isMoralCardProduct(p) {
   if (!p || p.deleted) return false;
@@ -148,7 +162,11 @@ export function validateAgentLevel(draft, levels, productModels, originalLevel =
   const remark = String(draft.remark ?? '').trim();
   const sortOrder = Number(draft.sortOrder);
   const coefficientText = String(draft.supplyPriceCoefficient ?? '').trim();
-  const discountText = String(draft.moralCardDiscountPct ?? '').trim();
+  const moralCoeffRaw = draft.moralCardCoefficient !== undefined && draft.moralCardCoefficient !== null && String(draft.moralCardCoefficient).trim() !== ''
+    ? String(draft.moralCardCoefficient).trim()
+    : (draft.moralCardDiscountPct !== undefined && draft.moralCardDiscountPct !== null && String(draft.moralCardDiscountPct).trim() !== ''
+      ? (Number(draft.moralCardDiscountPct) / 100).toFixed(2)
+      : '');
 
   if (!name) errors.name = '请输入等级名称';
   else if (name.length < 2 || name.length > 20) errors.name = '等级名称需为2–20个字符';
@@ -170,28 +188,34 @@ export function validateAgentLevel(draft, levels, productModels, originalLevel =
   }
 
   const coefficient = Number(coefficientText);
-  if (!coefficientText) errors.supplyPriceCoefficient = '请输入校徽拿货基准价系数';
-  else if (!coefficientPattern.test(coefficientText) || coefficient < 0.01 || coefficient > 9.99) {
-    errors.supplyPriceCoefficient = '请输入0.01–9.99且最多两位小数的数值';
+  if (!coefficientText) errors.supplyPriceCoefficient = '请输入校徽代理系数';
+  else if (!coefficientPattern.test(coefficientText) || coefficient < 0.10 || coefficient > 9.99) {
+    errors.supplyPriceCoefficient = '校徽代理系数须为 0.10～9.99 的数字（最多两位小数）';
   }
 
-  const discountPct = Number(discountText);
-  if (!discountText) {
-    errors.moralCardDiscountPct = '请输入点评卡等级折扣（%）';
-  } else if (!coefficientPattern.test(discountText) || discountPct < 0.01 || discountPct > 100) {
-    errors.moralCardDiscountPct = '请输入0.01–100.00且最多两位小数的折扣百分比';
+  const moralCoeff = Number(moralCoeffRaw);
+  if (!moralCoeffRaw) {
+    errors.moralCardCoefficient = '请输入点评卡代理系数';
+  } else if (!coefficientPattern.test(moralCoeffRaw) || moralCoeff < 0.10 || moralCoeff > 9.99) {
+    errors.moralCardCoefficient = '点评卡代理系数须为 0.10～9.99 的数字（最多两位小数）';
   } else {
     const selectedMoralModels = selectedIds
       .map((id) => productModels.find((item) => item.id === id))
       .filter(isMoralCardProduct);
-    const belowPenny = selectedMoralModels.filter((p) => {
+    const conflictIssues = [];
+    selectedMoralModels.forEach((p) => {
       const base = Number(p.supplyPrice);
-      if (!Number.isFinite(base)) return false;
-      const channelUnit = Number(((base * discountPct) / 100).toFixed(2));
-      return channelUnit < 0.01;
+      const maxP = Number(p.maxPrice);
+      if (!Number.isFinite(base)) return;
+      const channelUnit = Number((base * moralCoeff).toFixed(2));
+      if (channelUnit < 0.01) {
+        conflictIssues.push(`型号「${p.modelName}（${p.modelCode || p.id}）」折后渠道拿货价 ¥${channelUnit.toFixed(2)} 低于 ¥0.01 下限`);
+      } else if (Number.isFinite(maxP) && channelUnit > maxP) {
+        conflictIssues.push(`型号「${p.modelName}（${p.modelCode || p.id}）」折后渠道拿货价 ¥${channelUnit.toFixed(2)} 超出最高销售价 ¥${maxP.toFixed(2)}`);
+      }
     });
-    if (belowPenny.length) {
-      errors.moralCardDiscountPct = `所选德育点评卡型号（${belowPenny.map((p) => p.modelName).join('、')}）按该折扣折算渠道价低于 ¥0.01，请调高点评卡等级折扣`;
+    if (conflictIssues.length) {
+      errors.moralCardCoefficient = `点评卡代理系数价格越界：${conflictIssues.join('；')}，请调整系数或型号定价`;
     }
   }
 
@@ -218,8 +242,8 @@ export function calculateAgentLevelChangeImpact(currentLevel, nextLevel, linkedA
     description: '等级说明',
     sortOrder: '排序',
     authorizedProductIds: '默认产品授权',
-    supplyPriceCoefficient: '校徽拿货基准价系数',
-    moralCardDiscountPct: '点评卡等级折扣（%）',
+    supplyPriceCoefficient: '校徽代理系数',
+    moralCardCoefficient: '点评卡代理系数',
     status: '状态',
     remark: '备注',
   };
@@ -227,7 +251,9 @@ export function calculateAgentLevelChangeImpact(currentLevel, nextLevel, linkedA
   const changedFields = Object.entries(fieldLabels)
     .filter(([key]) => key === 'authorizedProductIds'
       ? !arrayEqual(currentLevel[key], nextLevel[key])
-      : String(currentLevel[key] ?? '') !== String(nextLevel[key] ?? ''))
+      : key === 'moralCardCoefficient'
+        ? deriveMoralCardCoefficient(currentLevel).toFixed(2) !== deriveMoralCardCoefficient(nextLevel).toFixed(2)
+        : String(currentLevel[key] ?? '') !== String(nextLevel[key] ?? ''))
     .map(([, label]) => label);
   const removedProductIds = currentLevel.authorizedProductIds.filter((id) => !nextLevel.authorizedProductIds.includes(id));
   const agents = linkedAgents.filter((agent) => agent.levelId === currentLevel.id);
@@ -246,6 +272,7 @@ export function syncLinkedAgentStrategies(linkedAgents, level) {
     ...agent,
     authorizedProductIds: agent.hasProductOverride ? [...agent.authorizedProductIds] : [...level.authorizedProductIds],
     supplyPriceCoefficient: Number(level.supplyPriceCoefficient),
+    moralCardCoefficient: deriveMoralCardCoefficient(level),
     moralCardDiscountPct: deriveMoralDiscountPct(level),
     hasProductOverride: !!agent.hasProductOverride,
     hasCoefficientOverride: false,

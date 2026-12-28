@@ -57,10 +57,10 @@ export function saveRole(agentId, userId, draft) {
   fail(name.length >= 2 && name.length <= 20, '角色名称需为2–20字');
   fail(description.length <= 100, '角色描述最多100字');
   fail(!S.agentRoles.some(x => !x.deleted && x !== old && x.agentId === agentId && x.name === name), '该角色名称已存在');
-  const ids = R.Contract.normalizeAgentPermissions(draft.featureIds || [], 3), features = effectiveFeatures(agentId, userId);
+  const ids = R.Contract.normalizeAgentPermissions(draft.featureIds || [], 6), features = effectiveFeatures(agentId, userId);
   fail(ids.includes('SCHOOL_VIEW'), '请保留查看合作学校及申请基础权限');
   fail(ids.every(id => features.includes(id)), '角色权限不能超出当前账号及公司合同授权');
-  const next = { id: old?.id || uid('agent-role'), agentId, name, description, featureIds: ids, permissionVersion: 3,
+  const next = { id: old?.id || uid('agent-role'), agentId, name, description, featureIds: ids, permissionVersion: 6,
     createdAt: old?.createdAt || stamp(), createdBy: old?.createdBy || member(agentId, userId).name, updatedAt: stamp() };
   if (old) Object.assign(old, next); else S.agentRoles.push(next);
   audit(agentId, userId, old ? '编辑代理角色' : '新增代理角色', name);
@@ -145,8 +145,8 @@ export function initializePortal() {
     if (agent) {
       const roleId = 'agent-role-hangzhou-service-demo';
       if (!S.agentRoles.some(x => x.id === roleId)) S.agentRoles.push({ id: roleId, agentId: agent.id, name: '学校服务专员', description: '学校资料、办理和设备只读查询',
-        featureIds: ['SCHOOL_VIEW', 'AGENT_PROFILE_VIEW', 'SCHOOL_ACCOUNT_VIEW', 'BADGE_STATS_VIEW', 'BADGE_RECORD_VIEW', 'REFUND_FLOW_VIEW', 'BADGE_DEVICE_VIEW', 'ATTENDANCE_DEVICE_VIEW', 'DEVICE_VIDEO_VIEW', 'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_ORDER_VIEW', 'MC_REFUND_VIEW', 'MC_REFUND_APPLY_VIEW', 'WALLET_VIEW'],
-        permissionVersion: 3, createdAt: stamp(), createdBy: agent.contactName });
+        featureIds: ['SCHOOL_VIEW', 'AGENT_PROFILE_VIEW', 'SCHOOL_ACCOUNT_VIEW', 'BADGE_STATS_VIEW', 'BADGE_RECORD_VIEW', 'REFUND_FLOW_VIEW', 'BADGE_DEVICE_VIEW', 'ATTENDANCE_DEVICE_VIEW', 'DEVICE_VIDEO_VIEW', 'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_ORDER_VIEW', 'MC_REFUND_VIEW', 'MC_REFUND_APPLY_VIEW', 'SETTLEMENT_VIEW'],
+        permissionVersion: 6, createdAt: stamp(), createdBy: agent.contactName });
       if (!S.agentUsers.some(x => x.id === 'agent-user-hangzhou-demo')) S.agentUsers.push({ id: 'agent-user-hangzhou-demo', agentId: agent.id,
         username: 'hz_service_demo', name: '陈服务', phone: '13800006688', roleId, status: 'ENABLED', createdAt: stamp(), createdBy: agent.contactName });
     }
@@ -157,8 +157,8 @@ export function initializePortal() {
     if (agent) {
       const svcRole = S.agentRoles.find(x => x.id === 'agent-role-hangzhou-service-demo' && !x.deleted);
       if (svcRole && (!svcRole.permissionVersion || svcRole.permissionVersion < 3)) {
-        svcRole.featureIds = ['SCHOOL_VIEW', 'AGENT_PROFILE_VIEW', 'SCHOOL_ACCOUNT_VIEW', 'BADGE_STATS_VIEW', 'BADGE_RECORD_VIEW', 'REFUND_FLOW_VIEW', 'BADGE_DEVICE_VIEW', 'ATTENDANCE_DEVICE_VIEW', 'DEVICE_VIDEO_VIEW', 'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_ORDER_VIEW', 'MC_REFUND_VIEW', 'MC_REFUND_APPLY_VIEW', 'WALLET_VIEW'];
-        svcRole.permissionVersion = 3;
+        svcRole.featureIds = ['SCHOOL_VIEW', 'AGENT_PROFILE_VIEW', 'SCHOOL_ACCOUNT_VIEW', 'BADGE_STATS_VIEW', 'BADGE_RECORD_VIEW', 'REFUND_FLOW_VIEW', 'BADGE_DEVICE_VIEW', 'ATTENDANCE_DEVICE_VIEW', 'DEVICE_VIDEO_VIEW', 'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_ORDER_VIEW', 'MC_REFUND_VIEW', 'MC_REFUND_APPLY_VIEW', 'SETTLEMENT_VIEW'];
+        svcRole.permissionVersion = 6;
       }
       const opsRoleId = 'agent-role-hangzhou-mc-ops';
       if (!S.agentRoles.some(x => x.id === opsRoleId)) {
@@ -171,14 +171,14 @@ export function initializePortal() {
             'SCHOOL_VIEW', 'AGENT_PROFILE_VIEW', 'AGENT_ADDRESS_MANAGE',
             'SCHOOL_ACCOUNT_VIEW', 'SCHOOL_MORAL_CARD_PKG',
             'MC_PRICE_VIEW',
-            'MC_STAT_VIEW', 'MC_STAT_ORDER', 'MC_STAT_EXPORT', 'MC_STAT_RECEIVE',
+            'MC_STAT_VIEW', 'MC_STAT_PAY', 'MC_STAT_CONFIRM', 'MC_STAT_CANCEL', 'MC_STAT_EXPORT',
             'MC_ORDER_VIEW', 'MC_ORDER_EXPORT', 'MC_ORDER_CANCEL', 'MC_REFUND_APPLY',
             'MC_REFUND_VIEW', 'MC_REFUND_EXPORT',
             'MC_REFUND_APPLY_VIEW', 'MC_REFUND_WITHDRAW', 'MC_REFUND_APPLY_EXPORT',
-            'WALLET_VIEW', 'WALLET_RECHARGE', 'WALLET_PAY_ORDER_OP', 'WALLET_OFFLINE_APP_OP',
-            'SETTLEMENT_VIEW', 'SETTLEMENT_EXPORT', 'OPERATION_LOG_VIEW',
+            'SETTLEMENT_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP', 'SETTLEMENT_EXPORT',
+            'OPERATION_LOG_VIEW',
           ],
-          permissionVersion: 3,
+          permissionVersion: 6,
           createdAt: stamp(),
           createdBy: agent.contactName,
         });
@@ -198,6 +198,81 @@ export function initializePortal() {
       }
     }
     S.portalMigrations.push('agent-v05-team-20261221');
+  }
+  if (!S.portalMigrations.includes('agent-v05-refund-order-20261226')) {
+    for (const contract of M.contract) {
+      const role = contract.permissions?.AGENT;
+      if (role && Array.isArray(role.featureIds) && (!role.permissionVersion || role.permissionVersion < 4)) {
+        role.featureIds = R.Contract.normalizeAgentPermissions(role.featureIds, role.permissionVersion || 1);
+        role.permissionVersion = 4;
+      }
+    }
+    for (const role of S.agentRoles) {
+      if (role && !role.deleted && Array.isArray(role.featureIds) && (!role.permissionVersion || role.permissionVersion < 4)) {
+        role.featureIds = R.Contract.normalizeAgentPermissions(role.featureIds, role.permissionVersion || 1);
+        role.permissionVersion = 4;
+      }
+    }
+    S.portalMigrations.push('agent-v05-refund-order-20261226');
+  }
+  if (!S.portalMigrations.includes('agent-v05-moral-contract-repair-20261228')) {
+    let repaired = false;
+    const defaultAdded = R.Contract.V05_DEFAULT_ADDED_PERMISSION_IDS || [];
+    for (const contract of M.contract) {
+      const role = contract.permissions?.AGENT;
+      if (String(contract.id).startsWith('contract-') && role && Array.isArray(role.featureIds) && role.featureIds.includes('SCHOOL_VIEW') && (!role.permissionVersion || role.permissionVersion < 5)) {
+        const merged = Array.from(new Set([...role.featureIds, ...defaultAdded]));
+        role.featureIds = R.Contract.normalizeAgentPermissions(merged, 5);
+        role.permissionVersion = 5;
+        repaired = true;
+      }
+    }
+    const svcRole = S.agentRoles.find(x => x.id === 'agent-role-hangzhou-service-demo' && !x.deleted);
+    if (svcRole && (!svcRole.permissionVersion || svcRole.permissionVersion < 5)) {
+      const svcRequired = ['SCHOOL_VIEW', 'AGENT_PROFILE_VIEW', 'SCHOOL_ACCOUNT_VIEW', 'BADGE_STATS_VIEW', 'BADGE_RECORD_VIEW', 'REFUND_FLOW_VIEW', 'BADGE_DEVICE_VIEW', 'ATTENDANCE_DEVICE_VIEW', 'DEVICE_VIDEO_VIEW', 'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_ORDER_VIEW', 'MC_REFUND_VIEW', 'MC_REFUND_APPLY_VIEW', 'SETTLEMENT_VIEW'];
+      svcRole.featureIds = R.Contract.normalizeAgentPermissions(Array.from(new Set([...(svcRole.featureIds || []), ...svcRequired])), 6);
+      svcRole.permissionVersion = 6;
+      repaired = true;
+    }
+    const opsRole = S.agentRoles.find(x => x.id === 'agent-role-hangzhou-mc-ops' && !x.deleted);
+    if (opsRole && (!opsRole.permissionVersion || opsRole.permissionVersion < 5)) {
+      const opsRequired = [
+        'SCHOOL_VIEW', 'AGENT_PROFILE_VIEW', 'AGENT_ADDRESS_MANAGE',
+        'SCHOOL_ACCOUNT_VIEW', 'SCHOOL_MORAL_CARD_PKG',
+        'MC_PRICE_VIEW',
+        'MC_STAT_VIEW', 'MC_STAT_PAY', 'MC_STAT_CONFIRM', 'MC_STAT_CANCEL', 'MC_STAT_EXPORT',
+        'MC_ORDER_VIEW', 'MC_ORDER_EXPORT', 'MC_ORDER_CANCEL', 'MC_REFUND_APPLY',
+        'MC_REFUND_VIEW', 'MC_REFUND_EXPORT',
+        'MC_REFUND_APPLY_VIEW', 'MC_REFUND_WITHDRAW', 'MC_REFUND_APPLY_EXPORT',
+        'SETTLEMENT_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP', 'SETTLEMENT_EXPORT',
+        'OPERATION_LOG_VIEW',
+      ];
+      opsRole.featureIds = R.Contract.normalizeAgentPermissions(Array.from(new Set([...(opsRole.featureIds || []), ...opsRequired])), 6);
+      opsRole.permissionVersion = 6;
+      repaired = true;
+    }
+    S.portalMigrations.push('agent-v05-moral-contract-repair-20261228');
+    if (repaired) C.persist?.();
+  }
+  if (!S.portalMigrations.includes('agent-v06-wallet-merge-20261228')) {
+    let changed = false;
+    for (const contract of M.contract) {
+      const role = contract.permissions?.AGENT;
+      if (role && Array.isArray(role.featureIds)) {
+        role.featureIds = R.Contract.normalizeAgentPermissions(role.featureIds, 6);
+        role.permissionVersion = 6;
+        changed = true;
+      }
+    }
+    for (const role of S.agentRoles) {
+      if (role && !role.deleted && Array.isArray(role.featureIds)) {
+        role.featureIds = R.Contract.normalizeAgentPermissions(role.featureIds, 6);
+        role.permissionVersion = 6;
+        changed = true;
+      }
+    }
+    S.portalMigrations.push('agent-v06-wallet-merge-20261228');
+    if (changed) C.persist?.();
   }
   C.syncAgentPermissionMirror?.();
 }

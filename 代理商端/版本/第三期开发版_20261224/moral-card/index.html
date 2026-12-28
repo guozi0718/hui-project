@@ -553,6 +553,18 @@ table.at-table td.empty {
 .card.flush table.mc-tbl tbody tr:hover td:last-child { background: #fafcff; }
 
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.mc-tbl th.amt,
+table.mc-tbl td.amt,
+table.at-table th.amt,
+table.at-table td.amt,
+.sub-table th.amt,
+.sub-table td.amt,
+th.amt,
+td.amt {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .sub2 { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; line-height: 1.45; white-space: normal; max-width: 280px; }
 .sub-muted { font-size: 11px; color: var(--color-text-muted); }
 
@@ -767,7 +779,7 @@ table.at-table td.empty {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, .45);
-  z-index: 1000;
+  z-index: 3000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -925,12 +937,12 @@ table.at-table td.empty {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, .38);
-  z-index: 1050;
+  z-index: 3050;
   display: flex;
   justify-content: flex-end;
 }
 .mc-drawer-mask.sub-level {
-  z-index: 1120;
+  z-index: 3120;
   background: rgba(15, 23, 42, .45);
 }
 .mc-drawer {
@@ -943,8 +955,176 @@ table.at-table td.empty {
   box-shadow: -10px 0 36px rgba(15, 23, 42, .22);
   animation: slideInRight .15s ease-out;
 }
-.mc-drawer.slim-drawer { width: 560px; }
-.mc-drawer.sub-drawer { width: 600px; }
+.mc-drawer.slim-drawer { width: 640px; }
+.mc-drawer.sub-drawer { width: 640px; }
+
+/* 1:1 对齐参考截图：待支付/待生产「取消办理 / 直接退款」部分或全部退卡弹窗 */
+.mc-dlg.drf-dlg { width: 680px; }
+.drf-head-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 2px 0 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px dashed #e6eaf2;
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+.drf-head-strip .drf-no {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: #1f2937;
+}
+.drf-head-strip .drf-paid {
+  margin-left: auto;
+  font-size: 13px;
+  color: #4b5563;
+  font-variant-numeric: tabular-nums;
+}
+.drf-head-strip .drf-paid b {
+  color: #1f2937;
+  font-weight: 700;
+}
+.drf-sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.drf-sec-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1f2937;
+}
+.drf-sec-hint {
+  font-size: 12px;
+  color: #8a93a2;
+}
+.drf-card-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #dfe5f0;
+  border-radius: 8px;
+  background: #fff;
+  transition: border-color .15s, background .15s;
+}
+.drf-card-box.checked {
+  border-color: #c5d6ff;
+  background: #fcfdff;
+}
+.drf-card-chk {
+  width: 16px;
+  height: 16px;
+  accent-color: #2f6bff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.drf-card-main {
+  flex: 1;
+  min-width: 0;
+}
+.drf-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1f2937;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.drf-card-sub {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 3px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.drf-card-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.drf-qty-lbl {
+  font-size: 12.5px;
+  color: #6b7280;
+  white-space: nowrap;
+}
+.drf-qty-ipt {
+  width: 82px;
+  height: 32px;
+  border: 1px solid #cfd7e6;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 13px;
+  color: #1f2937;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  background: #fff;
+}
+.drf-qty-ipt:focus {
+  border-color: #2f6bff;
+  box-shadow: 0 0 0 3px rgba(47, 107, 255, .12);
+}
+.drf-qty-ipt:disabled {
+  background: #f5f7fa;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+.drf-qty-max {
+  font-size: 12.5px;
+  color: #6b7280;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.drf-live-amt {
+  min-width: 82px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 700;
+  color: #2f6bff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.drf-note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+.drf-note-lbl {
+  flex-shrink: 0;
+  line-height: 34px;
+  font-size: 13px;
+  color: #374151;
+  white-space: nowrap;
+}
+.drf-note-lbl::before {
+  content: "* ";
+  color: #f5222d;
+}
+.drf-note-ctl {
+  flex: 1;
+  min-width: 0;
+}
+.drf-note-ipt {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #d5dce6;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #1f2937;
+  outline: none;
+  background: #fff;
+}
+.drf-note-ipt:focus {
+  border-color: #2f6bff;
+  box-shadow: 0 0 0 3px rgba(47, 107, 255, .12);
+}
 .dw-title-wrap { display: inline-flex; align-items: center; gap: 8px; }
 @keyframes slideInRight {
   from { transform: translateX(24px); }
@@ -1268,7 +1448,7 @@ table.at-table td.empty {
   top: 22px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 2400;
+  z-index: 3400;
   background: #1f2937;
   color: #fff;
   padding: 9px 18px;
@@ -1294,9 +1474,9 @@ table.at-table td.empty {
 <div id="mc-drawer-root"></div>
 <div id="mc-subdrawer-root"></div>
 
-<script src="../assets/moral-card-cross-hub.js?v=20261222v05"></script>
-<script src="../assets/demo-panel.js?v=20261222v05"></script>
-<script src="assets/mc-agent-data.js?v=20261222v05"></script>
-<script src="assets/mc-agent-app.js?v=20261222v05"></script>
+<script src="../assets/moral-card-cross-hub.js?v=20261228v06"></script>
+<script src="../assets/demo-panel.js?v=20261228v06"></script>
+<script src="assets/mc-agent-data.js?v=20261228v06"></script>
+<script src="assets/mc-agent-app.js?v=20261228v06"></script>
 </body>
 </html>

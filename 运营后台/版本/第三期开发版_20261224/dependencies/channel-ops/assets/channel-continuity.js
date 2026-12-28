@@ -93,7 +93,7 @@ export function saveSchoolMaster(draft, originalToken = '', confirmationToken = 
   });
 }
 export function levelToken(id) {
-  return JSON.stringify([find(S.levels, id), S.agents.filter(x => !x.deleted && x.levelId === id).map(x => [x.id, x.strategySource, x.policyOverrides, x.supplyPriceCoefficient, x.moralCardDiscountPct, x.authorizedProducts]), S.products.map(x => [x.id, x.supplyPrice, x.maxPrice, x.status])]);
+  return JSON.stringify([find(S.levels, id), S.agents.filter(x => !x.deleted && x.levelId === id).map(x => [x.id, x.strategySource, x.policyOverrides, x.supplyPriceCoefficient, x.moralCardCoefficient, x.moralCardDiscountPct, x.authorizedProducts]), S.products.map(x => [x.id, x.supplyPrice, x.maxPrice, x.status])]);
 }
 export function saveLevel(draft, token = '') {
   const d = structuredClone(draft);
@@ -139,20 +139,22 @@ export function saveProduct(draft, scope, originalToken = '', confirmationToken 
     const checkPricing = old && (priceChanges.length || scope === 'pricing');
     const impacts = checkPricing ? productPricingImpacts(old, d, S.levels, S.agents) : [];
     if (checkPricing) {
-      const isMoral = R.Product.inferProductType(d.category, d.productType) === '德育点评卡类';
       for (const impact of impacts) {
         requireThat(Number.isFinite(impact.newChannelPrice) && Number.isFinite(impact.newCoefficient)
-          && (isMoral ? (impact.newCoefficient >= 0.0001 && impact.newCoefficient <= 1) : (impact.newCoefficient >= 0.01 && impact.newCoefficient <= 9.99)),
-          `${impact.ownerType === 'LEVEL' ? '等级' : '代理商'}“${impact.ownerName}”的等级价格策略无效，请先完善等级再调价`);
-        if (isMoral) {
-          requireThat(impact.newChannelPrice >= 0.01, `${impact.ownerType === 'LEVEL' ? '等级' : '代理商'}“${impact.ownerName}”折后渠道价不足 ¥0.01，请调高基准价或等级折扣`);
+          && impact.newCoefficient >= 0.10 && impact.newCoefficient <= 9.99,
+          `${impact.ownerType === 'LEVEL' ? '等级' : '代理商'}“${impact.ownerName}”的代理系数无效（须为 0.10～9.99），请先完善等级策略再调价`);
+        if (Math.round(impact.newChannelPrice * 100) < 1) {
+          requireThat(false, `价格越界拦截：型号「${d.modelName}（${d.modelCode}）」在${impact.ownerType === 'LEVEL' ? '等级' : '代理商'}“${impact.ownerName}”（系数 ${impact.rateLabel}）下折后渠道拿货价为 ¥${impact.newChannelPrice.toFixed(2)}，低于 ¥0.01 下限，请调高代理拿货基准价或调整代理系数`);
+        }
+        if (Math.round(impact.newChannelPrice * 100) > Math.round(Number(d.maxPrice) * 100)) {
+          requireThat(false, `价格越界拦截：型号「${d.modelName}（${d.modelCode}）」在${impact.ownerType === 'LEVEL' ? '等级' : '代理商'}“${impact.ownerName}”（系数 ${impact.rateLabel}）下折后渠道拿货价为 ¥${impact.newChannelPrice.toFixed(2)}，高于该型号最高销售价 ¥${Number(d.maxPrice).toFixed(2)}，请调高最高销售价、调低基准拿货价或调整代理系数`);
         }
       }
-      const maximumPriceConflicts = impacts.filter(x => Math.round(x.newChannelPrice * 100) > Math.round(Number(d.maxPrice) * 100));
+      const maximumPriceConflicts = impacts.filter(x => Math.round(x.newChannelPrice * 100) > Math.round(Number(d.maxPrice) * 100) || Math.round(x.newChannelPrice * 100) < 1);
       if (!maximumPriceConflicts.length) requireThat(!priceRelationError, priceRelationError);
       const relevantLevels = S.levels.filter(x => !x.deleted && (x.authorizedProductIds.includes(d.id) || relevantAgents.some(a => a.levelId === x.id)));
       const token = JSON.stringify([JSON.stringify(old), priceKeys.map(k => Number(d[k])), impacts,
-        relevantLevels.map(x => [x.id, x.supplyPriceCoefficient, x.moralCardDiscountPct, x.authorizedProductIds]).sort(),
+        relevantLevels.map(x => [x.id, x.supplyPriceCoefficient, x.moralCardCoefficient, x.moralCardDiscountPct, x.authorizedProductIds]).sort(),
         relevantAgents.map(x => [x.id, x.levelId, x.authorizedProducts.map(a => a.productId)]).sort()]);
       if (maximumPriceConflicts.length || priceChanges.length && confirmationToken !== token) return { ok: false, requiresConfirmation: true,
         confirmationToken: token, impacts, priceChanges, maximumPriceConflicts, maxPrice: Number(d.maxPrice),

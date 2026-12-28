@@ -21,8 +21,9 @@ export const AGENT_PERMISSION_GROUPS = [
   ]],
   ['德育点评卡', [
     ['产品与价格', [['MC_PRICE_VIEW', '查看产品与价格']]],
-    ['办理统计', [['MC_STAT_VIEW', '查看办理统计及详情'], ['MC_STAT_ORDER', '支付／确认生产'], ['MC_STAT_EXPORT', '明细导出'], ['MC_STAT_SHIP', '发货']]],
-    ['办理明细', [['MC_ORDER_VIEW', '查看办理明细及详情'], ['MC_ORDER_EXPORT', '导出'], ['MC_ORDER_CANCEL', '取消办理'], ['MC_REFUND_APPLY', '申请退款']]],
+    ['办理统计', [['MC_STAT_VIEW', '查看办理统计及详情'], ['MC_STAT_PAY', '支付'], ['MC_STAT_CONFIRM', '确认生产'], ['MC_STAT_CANCEL', '取消／退款'], ['MC_STAT_EXPORT', '明细导出'], ['MC_STAT_SHIP', '发货']]],
+    ['办理明细', [['MC_ORDER_VIEW', '查看办理明细及详情'], ['MC_ORDER_EXPORT', '导出'], ['MC_ORDER_CANCEL', '待支付／待生产取消与部分退款'], ['MC_REFUND_APPLY', '申请退款']]],
+    ['退款单', [['MC_REFUND_VIEW', '查看'], ['MC_REFUND_EXPORT', '导出']]],
     ['退款申请', [['MC_REFUND_APPLY_VIEW', '查看退款申请及详情'], ['MC_REFUND_WITHDRAW', '撤回'], ['MC_REFUND_APPLY_EXPORT', '导出']]],
   ]],
   ['设备管理', [
@@ -30,12 +31,11 @@ export const AGENT_PERMISSION_GROUPS = [
     ['考勤设备', [['ATTENDANCE_DEVICE_VIEW', '查看设备'], ['DEVICE_CONFIG', '配置设备'], ['DEVICE_VIDEO_VIEW', '视频预览']]],
   ]],
   ['财务管理', [
-    ['钱包管理', [['WALLET_VIEW', '查看钱包管理'], ['WALLET_RECHARGE', '钱包充值'], ['WALLET_OFFLINE_APP_OP', '线下申请操作']]],
-    ['结算明细', [['SETTLEMENT_VIEW', '查看结算明细及关联单据'], ['SETTLEMENT_EXPORT', '导出结算明细']]],
+    ['钱包明细', [['SETTLEMENT_VIEW', '查看钱包明细及关联单据'], ['WALLET_RECHARGE', '钱包充值'], ['WALLET_OFFLINE_APP_OP', '线下充值撤回／重新申请'], ['SETTLEMENT_EXPORT', '导出钱包明细']]],
     ['提现申请', [['WITHDRAWAL_VIEW', '查看提现申请及详情'], ['WITHDRAWAL_CREATE', '申请提现'], ['WITHDRAWAL_WITHDRAW', '撤回提现申请'], ['WITHDRAWAL_EXPORT', '导出提现申请']]],
     ['收款账户', [['PAYEE_ACCOUNT_VIEW', '查看收款账户'], ['PAYEE_ACCOUNT_CREATE', '新增收款账户'], ['PAYEE_ACCOUNT_DELETE', '删除收款账户']]],
   ]],
-  ['系统管理', [
+  ['系统设置', [
     ['角色管理', [['TEAM_ROLE_VIEW', '查看角色及权限'], ['TEAM_ROLE_CREATE', '添加角色'], ['TEAM_ROLE_UPDATE', '设置角色权限'], ['TEAM_ROLE_DELETE', '删除角色']]],
     ['账号管理', [['TEAM_ACCOUNT_VIEW', '查看账号'], ['TEAM_ACCOUNT_CREATE', '添加账号'], ['TEAM_ACCOUNT_UPDATE', '编辑账号'], ['TEAM_ACCOUNT_PASSWORD', '重置密码'], ['TEAM_ACCOUNT_TOGGLE', '启用／停用'], ['TEAM_ACCOUNT_DELETE', '删除账号']]],
     ['操作日志', [['OPERATION_LOG_VIEW', '查看操作日志'], ['OPERATION_LOG_EXPORT', '导出操作日志']]],
@@ -49,10 +49,11 @@ export const AGENT_DEFAULT_PERMISSION_IDS = AGENT_CONTRACT_PERMISSIONS.map(item 
 export const V05_DEFAULT_ADDED_PERMISSION_IDS = [
   'AGENT_PROFILE_VIEW', 'AGENT_ADDRESS_MANAGE', 'SCHOOL_MORAL_CARD_PKG',
   'MC_PRICE_VIEW',
-  'MC_STAT_VIEW', 'MC_STAT_ORDER', 'MC_STAT_EXPORT',
+  'MC_STAT_VIEW', 'MC_STAT_PAY', 'MC_STAT_CONFIRM', 'MC_STAT_CANCEL', 'MC_STAT_EXPORT',
   'MC_ORDER_VIEW', 'MC_ORDER_EXPORT', 'MC_ORDER_CANCEL', 'MC_REFUND_APPLY',
+  'MC_REFUND_VIEW', 'MC_REFUND_EXPORT',
   'MC_REFUND_APPLY_VIEW', 'MC_REFUND_WITHDRAW', 'MC_REFUND_APPLY_EXPORT',
-  'WALLET_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP',
+  'SETTLEMENT_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP', 'SETTLEMENT_EXPORT',
 ];
 
 const legacy = {
@@ -67,6 +68,8 @@ const legacy = {
   TEAM_ACCOUNT_MANAGE: ['TEAM_ACCOUNT_VIEW', 'TEAM_ACCOUNT_CREATE', 'TEAM_ACCOUNT_UPDATE', 'TEAM_ACCOUNT_PASSWORD', 'TEAM_ACCOUNT_TOGGLE', 'TEAM_ACCOUNT_DELETE'],
   MORAL_PKG_VIEW: ['SCHOOL_MORAL_CARD_PKG'],
   MORAL_PKG_UPDATE: ['SCHOOL_MORAL_CARD_PKG'],
+  MC_STAT_ORDER: ['MC_STAT_PAY', 'MC_STAT_CONFIRM', 'MC_STAT_CANCEL'],
+  WALLET_VIEW: ['SETTLEMENT_VIEW'],
 };
 // 同事代理商端新增能力只进入目录，不扩展旧合并权限的映射。
 export const AGENT_PERMISSION_DEPENDENCIES = Object.fromEntries(AGENT_PERMISSION_GROUPS.flatMap(([, pages]) => pages.flatMap(([, leaves]) => leaves.slice(1).map(([id]) => [id, leaves[0][0]]))));
@@ -78,7 +81,7 @@ export function normalizeAgentPermissions(ids = [], version = 1) {
   const rawList = Array.isArray(ids) ? ids : [];
   const selected = new Set(
     rawList
-      .flatMap(id => ver >= 2 ? (legacy[id] || [id]) : (legacy[id] || [id]))
+      .flatMap(id => legacy[id] || [id])
       .filter(id => all.has(id) && (ver >= 2 || id !== 'BADGE_BATCH_SHIP') && (ver >= 3 || id !== 'MC_STAT_SHIP'))
   );
   // 兼容迁移：当 version < 3 时，在原有归一化结果上自动并入 v0.5 新增的默认开启 ID（不含 MC_STAT_SHIP）
@@ -86,6 +89,10 @@ export function normalizeAgentPermissions(ids = [], version = 1) {
     for (const defId of V05_DEFAULT_ADDED_PERMISSION_IDS) {
       if (all.has(defId)) selected.add(defId);
     }
+  } else if (ver === 3 && rawList.length > 0) {
+    // v3 -> v4：恢复「德育点评卡 › 退款单」权限点并拆分办理统计细粒度动作
+    if (selected.has('MC_ORDER_VIEW') || selected.has('MC_REFUND_APPLY_VIEW')) selected.add('MC_REFUND_VIEW');
+    if (selected.has('MC_ORDER_EXPORT') || selected.has('MC_REFUND_APPLY_EXPORT')) selected.add('MC_REFUND_EXPORT');
   }
   for (const id of [...selected]) { const required = AGENT_PERMISSION_DEPENDENCIES[id]; if (required) selected.add(required); }
   return AGENT_CONTRACT_PERMISSIONS.map(x => x.id).filter(id => selected.has(id));

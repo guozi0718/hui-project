@@ -172,6 +172,10 @@
       q = { ...q, page: 'statisticsHandle', statTab: 'all' };
       write(q, true);
     }
+    if (q.page === 'walletMgmt') {
+      q = { ...q, page: 'settleDetails' };
+      write(q, true);
+    }
     try {
       if (frame) carryNotes = !!frame.contentDocument?.querySelector('#demo-pop.show');
     } catch {}

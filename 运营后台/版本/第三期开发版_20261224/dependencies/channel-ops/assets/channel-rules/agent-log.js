@@ -1,5 +1,5 @@
 // PRD 代理账号10.4节的固定记录模板；只为新成功操作生成内容，不改写历史。
-import { channelPrice, agentPolicyOverrides } from './continuity.js?v=20261118-delete-school-only';
+import { productChannelPrice, deriveMoralCardCoefficient, agentPolicyOverrides } from './continuity.js?v=20261118-delete-school-only';
 
 const list = values => values.length ? values.join('、') : '无';
 const number = value => value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '无';
@@ -15,13 +15,15 @@ export function agentLogState(agent, { levels, products, customer, contract, acc
   return {
     name: agent.agentName, contact: agent.contactName, phone: agent.phone, username: agent.username,
     customer: customer?.name || '无', contract: contract?.code || contract?.id || '无',
-    levelId: agent.levelId, level: level?.name || '无', coefficient: Number(level?.supplyPriceCoefficient),
+    levelId: agent.levelId, level: level?.name || '无',
+    coefficient: Number(level?.supplyPriceCoefficient),
+    moralCoefficient: level ? deriveMoralCardCoefficient(level) : null,
     regions: [...(agent.actualRegions || [])].map(region),
     authorization: agentPolicyOverrides(agent, level).products ? '单独授权' : '等级默认授权',
     products: (agent.authorizedProducts || []).map(auth => {
       const p = products.find(p => p.id === auth.productId);
       return { id: auth.productId, name: `${p?.modelName || auth.productId}（${p?.modelCode || auth.productId}）`,
-        channel: p && level ? channelPrice(p.supplyPrice, level.supplyPriceCoefficient) : null,
+        channel: p && level ? productChannelPrice(p, level) : null,
         maximum: p ? Number(p.maxPrice) : null, base: p ? Number(p.supplyPrice) : null };
     }),
     status: accountState.canLogin ? '正常' : '停用', reasons: accountState.reasons.map(x => x.label),
@@ -77,7 +79,9 @@ export function fixedAgentLog(action, before, after, extra = {}) {
       added.length ? `新增区域：${list(added)}` : null,
       removed.length ? `移除区域：${list(removed)}` : null,
       changed('授权方式', before.authorization, a.authorization), ...authorizationChanges(before, a),
-      changed('等级系数', number(before.coefficient), number(a.coefficient)), priceChanges(before, a)]);
+      changed('校徽代理系数', number(before.coefficient), number(a.coefficient)),
+      changed('点评卡代理系数', number(before.moralCoefficient), number(a.moralCoefficient)),
+      priceChanges(before, a)]);
   }
   if (action === '调整产品授权') {
     if (before.authorization === a.authorization && same([...ids(before)].sort(), [...ids(a)].sort())) return null;
@@ -85,7 +89,9 @@ export function fixedAgentLog(action, before, after, extra = {}) {
   }
   if (action === '等级策略同步') {
     if (!effectiveChanged(before, a)) return null;
-    return lines([`来源等级：${a.level}`, changed('等级系数', number(before.coefficient), number(a.coefficient)),
+    return lines([`来源等级：${a.level}`,
+      changed('校徽代理系数', number(before.coefficient), number(a.coefficient)),
+      changed('点评卡代理系数', number(before.moralCoefficient), number(a.moralCoefficient)),
       changed('授权方式', before.authorization, a.authorization), ...authorizationChanges(before, a), priceChanges(before, a)]);
   }
   if (action === '产品定价调整') {

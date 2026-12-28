@@ -3,7 +3,7 @@
 
   // 代理商端 v0.5：德育点评卡 + 代理商档案收货地址 + 预充值对公钱包 + 五端跨端共享底座双向同源层
   const AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v4';
-  const SCHEMA_VER = 5;
+  const SCHEMA_VER = 6;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY_V3 = 'zxh_phase2_moral_card_packages_v3';
   const PKG_KEY_V2 = 'zxh_phase2_moral_card_packages_v2';
@@ -77,9 +77,10 @@
       phone: '13805718801',
       levelId: 'level-a',
       levelName: 'A级代理',
+      moralCardCoefficient: 0.90,
       moralCardDiscountPct: 90,
       regionText: '浙江省 / 杭州市',
-      authorizedProductIds: ['product-mc-rfid-1', 'product-mc-qr-1'],
+      authorizedProductIds: ['product-mc-qr-1', 'product-mc-rfid-1'],
     };
   }
 
@@ -305,50 +306,59 @@
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   }
 
-  // 读取当前代理商已授权的德育点评卡产品及折后渠道拿货单价（与 ZXHMoralCrossHub 完全同源）
+  // 读取当前代理商已授权的德育点评卡产品及按点评卡代理系数（0.10～9.99）折算的渠道拿货单价（固定二维码点评卡在前、RFID点评卡在后）
   function getAuthorizedMoralModels(explicitAgentId = '') {
     const prof = getActiveAgentProfile(explicitAgentId);
-    const discountPct = Number(prof.moralCardDiscountPct) || 100;
-    const discount = Number((discountPct / 100).toFixed(4));
+    const rawCoeff = Number.isFinite(Number(prof.moralCardCoefficient)) && Number(prof.moralCardCoefficient) >= 0.10 && Number(prof.moralCardCoefficient) <= 9.99
+      ? Number(prof.moralCardCoefficient)
+      : (Number.isFinite(Number(prof.moralCardDiscountPct)) && Number(prof.moralCardDiscountPct) > 0
+          ? Number((Number(prof.moralCardDiscountPct) / 100).toFixed(2))
+          : 0.90);
+    const coeff = Math.min(9.99, Math.max(0.10, Number(rawCoeff.toFixed(2))));
     const allModels = (window.ZXHMoralCrossHub && typeof window.ZXHMoralCrossHub.getMoralCatalogModels === 'function')
       ? window.ZXHMoralCrossHub.getMoralCatalogModels()
       : [
-          { id: 'product-mc-rfid-1', modelCode: 'MC-RFID-01', modelName: 'RFID标准点评卡', category: 'RFID点评卡', supplyPrice: 3.50, maxPrice: 10.00, status: '启用' },
           { id: 'product-mc-qr-1', modelCode: 'MC-QR-01', modelName: '二维码标准点评卡', category: '二维码点评卡', supplyPrice: 1.20, maxPrice: 5.00, status: '启用' },
+          { id: 'product-mc-rfid-1', modelCode: 'MC-RFID-01', modelName: 'RFID标准点评卡', category: 'RFID点评卡', supplyPrice: 3.50, maxPrice: 10.00, status: '启用' },
         ];
     const authSet = Array.isArray(prof.authorizedProductIds) ? new Set(prof.authorizedProductIds) : null;
     const list = authSet ? allModels.filter(m => authSet.has(m.id)) : allModels;
-    return list.map(m => {
-      const normCat = normalizeCategory(m.category);
-      const normName = normalizeMoralText(m.modelName);
-      const supply = Number(m.supplyPrice || 0);
-      return {
-        id: m.id,
-        productType: '德育点评卡类',
-        modelCode: m.modelCode || (normCat === 'RFID点评卡' ? 'MC-RFID-01' : 'MC-QR-01'),
-        modelName: normName,
-        category: normCat,
-        status: m.status || '启用',
-        supplyPrice: supply,
-        maxPrice: Number(m.maxPrice || 0),
-        channelPrice: Number(((supply * discountPct) / 100).toFixed(2)),
-        discountPct,
-        discount,
-      };
-    });
+    const catRank = c => c === '二维码点评卡' ? 0 : (c === 'RFID点评卡' ? 1 : 2);
+    return list
+      .map(m => {
+        const normCat = normalizeCategory(m.category);
+        const normName = normalizeMoralText(m.modelName);
+        const supply = Number(m.supplyPrice || 0);
+        const maxP = Number(m.maxPrice || 0);
+        const rawCh = Number((supply * coeff).toFixed(2));
+        const channelPrice = supply > 0
+          ? Math.max(0.01, maxP > 0 ? Math.min(maxP, rawCh) : rawCh)
+          : 0;
+        return {
+          id: m.id,
+          productType: '德育点评卡类',
+          modelCode: m.modelCode || (normCat === 'RFID点评卡' ? 'MC-RFID-01' : 'MC-QR-01'),
+          modelName: normName,
+          category: normCat,
+          status: m.status || '启用',
+          supplyPrice: supply,
+          maxPrice: maxP,
+          channelPrice,
+          moralCardCoefficient: coeff,
+        };
+      })
+      .sort((a, b) => (catRank(a.category) - catRank(b.category)) || String(a.modelCode || '').localeCompare(String(b.modelCode || '')));
   }
 
-  // 读取合作学校在「学校账号管理 › 德育点评卡套餐」中保存的终身赠送额度与款式配置
+  // 读取合作学校在「学校账号管理 › 德育点评卡套餐」中保存的起订数量与款式配置（无免费赠送额度，统一按付费执行）
   function getSchoolPkgConfig(school, explicitAgentId = '') {
     const models = getAuthorizedMoralModels(explicitAgentId);
     const scId = typeof school === 'string' ? school : (school?.id || '');
     const scName = typeof school === 'string' ? '' : (school?.name || '');
-    // 市实验一小历史已使用 200 张免费 RFID 卡，默认终身赠送上限设为 300 张，使待下单零元批次 MP2026121710351204（100 张）实时重核确为 100 张免费 ¥0.00
-    const defaultRfidFree = (scId === 'sc-sy1x' || scName === '市实验一小') ? 300 : 100;
     const defaultConfig = {
       enabled: true,
-      rfidFreeLimit: defaultRfidFree,
-      qrFreeLimit: 200,
+      rfidFreeLimit: 0,
+      qrFreeLimit: 0,
       paidDefault: 500,
       paidMin: 300,
       paidMax: 100000,
@@ -377,26 +387,19 @@
       || Object.values(store).find(v => v && ((scName && v.ownerName === scName) || (school?.accountId && v.ownerId === school.accountId)));
     if (!hit) return defaultConfig;
 
-    const rfidLim = Number.isInteger(Number(hit.rfidFreeLimit))
-      ? Number(hit.rfidFreeLimit)
-      : (Number.isInteger(Number(hit.freeLimit)) ? Math.floor(Number(hit.freeLimit) / 2) : defaultRfidFree);
-    const qrLim = Number.isInteger(Number(hit.qrFreeLimit))
-      ? Number(hit.qrFreeLimit)
-      : (Number.isInteger(Number(hit.freeLimit)) ? Math.floor(Number(hit.freeLimit) / 2) : 200);
-
     const pkgs = Array.isArray(hit.packages)
       ? hit.packages.map(p => ({
           ...p,
           category: normalizeCategory(p.category),
           modelName: normalizeMoralText(p.modelName),
           name: normalizeMoralText(p.name),
-        }))
+        })).sort((a, b) => (a.category === '二维码点评卡' ? 0 : 1) - (b.category === '二维码点评卡' ? 0 : 1))
       : defaultConfig.packages;
 
     return {
       enabled: hit.enabled !== false,
-      rfidFreeLimit: Math.max(0, rfidLim),
-      qrFreeLimit: Math.max(0, qrLim),
+      rfidFreeLimit: 0,
+      qrFreeLimit: 0,
       paidDefault: Math.max(1, Number(hit.paidDefault || 500)),
       paidMin: Math.max(1, Number(hit.paidMin || 300)),
       paidMax: Math.max(1, Number(hit.paidMax || 100000)),
@@ -406,42 +409,21 @@
     };
   }
 
-  // 计算学校按产品类别已使用与剩余的终身免费赠送额度（可选排除指定待下单批次 excludeMpNo 以便对该批次实时重核）
-  function getSchoolFreeQuotaInfo(st, school, excludeMpNo = '') {
-    const cfg = getSchoolPkgConfig(school, st?.agentId || '');
-    const canonicalTarget = window.ZXHMoralCrossHub
-      ? window.ZXHMoralCrossHub.resolveCanonicalSchoolId(school?.id || school?.name || '')
-      : (school?.id || '');
-    let rfidUsed = 0, qrUsed = 0;
-    (st?.orders || []).forEach(o => {
-      if (!o || o.excludedFromStats || (o.status === '已取消' && o.cancelActor !== 'OPS')) return;
-      if (excludeMpNo && o.payBatchNo === excludeMpNo) return;
-      const ordScId = window.ZXHMoralCrossHub
-        ? window.ZXHMoralCrossHub.resolveCanonicalSchoolId(o.schoolId || o.schoolName || '')
-        : o.schoolId;
-      if (ordScId !== canonicalTarget && o.schoolId !== school?.id && o.schoolName !== school?.name) return;
-      (o.items || []).forEach(it => {
-        const f = Math.max(0, Number(it.freeQty || 0));
-        const cat = normalizeCategory(it.category);
-        if (cat === 'RFID点评卡') rfidUsed += f;
-        else if (cat === '二维码点评卡') qrUsed += f;
-      });
-    });
+  // 全局无免费赠送额度，统一返回 0 赠送额度
+  function getSchoolFreeQuotaInfo() {
     return {
-      rfidLimit: cfg.rfidFreeLimit,
-      qrLimit: cfg.qrFreeLimit,
-      rfidUsed,
-      qrUsed,
-      rfidRemain: Math.max(0, cfg.rfidFreeLimit - rfidUsed),
-      qrRemain: Math.max(0, cfg.qrFreeLimit - qrUsed),
+      rfidLimit: 0,
+      qrLimit: 0,
+      rfidUsed: 0,
+      qrUsed: 0,
+      rfidRemain: 0,
+      qrRemain: 0,
     };
   }
 
-  function splitOrderFreeAndPaid(totalQty, remainFree) {
+  function splitOrderFreeAndPaid(totalQty) {
     const total = Math.max(0, Math.floor(Number(totalQty || 0)));
-    const free = Math.min(total, Math.max(0, Math.floor(Number(remainFree || 0))));
-    const paid = Math.max(0, total - free);
-    return { totalQty: total, freeQty: free, paidQty: paid };
+    return { totalQty: total, freeQty: 0, paidQty: total };
   }
 
   // 同步当前代理商名下合作学校（严格校验 mode === '代理' && agentId === st.agentId）
@@ -697,7 +679,7 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-106', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '文明守纪星卡', firstDimension: '德育', secondDimension: '文明礼仪', dimension: '德育-文明礼仪', evalItem: '校园问好仪态大方', growthScore: 2, freeQty: 100, paidQty: 400, refundQty: 0, unitPrice: 3.15 },
+          { itemId: 'it-106', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '文明守纪星卡', firstDimension: '德育', secondDimension: '文明礼仪', dimension: '德育-文明礼仪', evalItem: '校园问好仪态大方', growthScore: 2, freeQty: 0, paidQty: 500, refundQty: 0, unitPrice: 3.15 },
         ],
       },
       {
@@ -718,11 +700,11 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-107', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '晨读打卡星卡', firstDimension: '智育', secondDimension: '阅读', dimension: '智育-阅读', evalItem: '', growthScore: 1, freeQty: 100, paidQty: 200, refundQty: 0, unitPrice: 1.08 },
+          { itemId: 'it-107', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '晨读打卡星卡', firstDimension: '智育', secondDimension: '阅读', dimension: '智育-阅读', evalItem: '', growthScore: 1, freeQty: 0, paidQty: 300, refundQty: 0, unitPrice: 1.08 },
         ],
       },
 
-      // 待下单批次 4（合法零元批次：市实验一小 1 款 100 张终身免费额度全额抵扣 ¥0.00）
+      // 待下单批次 4（市实验一小 1 款 300 张单品批次）
       {
         orderNo: 'DK2026121710351201',
         payBatchNo: 'MP2026121710351204',
@@ -741,7 +723,7 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-108', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '文明礼仪先锋卡', firstDimension: '德育', secondDimension: '文明礼仪', dimension: '德育-文明礼仪', evalItem: '升旗仪式庄重守纪', growthScore: 2, freeQty: 100, paidQty: 0, refundQty: 0, unitPrice: 3.15 },
+          { itemId: 'it-108', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '文明礼仪先锋卡', firstDimension: '德育', secondDimension: '文明礼仪', dimension: '德育-文明礼仪', evalItem: '升旗仪式庄重守纪', growthScore: 2, freeQty: 0, paidQty: 300, refundQty: 0, unitPrice: 3.15 },
         ],
       },
 
@@ -821,11 +803,11 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-203', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '文明礼仪标兵', firstDimension: '荷美德育', secondDimension: '尚礼守信', dimension: '荷美德育-尚礼守信', evalItem: '荷美礼仪示范标兵', growthScore: 3, freeQty: 50, paidQty: 450, refundQty: 0, unitPrice: 3.15 },
+          { itemId: 'it-203', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '文明礼仪标兵', firstDimension: '荷美德育', secondDimension: '尚礼守信', dimension: '荷美德育-尚礼守信', evalItem: '荷美礼仪示范标兵', growthScore: 3, freeQty: 0, paidQty: 450, refundQty: 0, unitPrice: 3.15 },
         ],
       },
 
-      // 代理商提交生产前取消（曲水一中，已退回钱包 MCR，剔除统计并释放赠送额度）
+      // 代理商提交生产前取消（曲水一中，已退回钱包 MCR，剔除统计）
       {
         orderNo: 'DK2026121210201903',
         payBatchNo: 'MP2026121210201903',
@@ -847,7 +829,7 @@
         cancelReason: '学校德育处重新调整点评项分值，代理商在提交生产前自主取消并全额退回钱包',
         excludedFromStats: true,
         items: [
-          { itemId: 'it-204', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '晨读诵读标兵', firstDimension: '智慧学堂', secondDimension: '书香浸润', dimension: '智慧学堂-书香浸润', evalItem: '整本书阅读打卡满星', growthScore: 1, freeQty: 50, paidQty: 300, refundQty: 300, unitPrice: 1.08 },
+          { itemId: 'it-204', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '晨读诵读标兵', firstDimension: '智慧学堂', secondDimension: '书香浸润', dimension: '智慧学堂-书香浸润', evalItem: '整本书阅读打卡满星', growthScore: 1, freeQty: 0, paidQty: 300, refundQty: 300, unitPrice: 1.08 },
         ],
       },
 
@@ -895,7 +877,7 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-206', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '创意小画家', firstDimension: '美育', secondDimension: '美术', dimension: '美育-美术', evalItem: '创意绘画作品展评', growthScore: 2, freeQty: 100, paidQty: 500, refundQty: 0, unitPrice: 1.08 },
+          { itemId: 'it-206', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '创意小画家', firstDimension: '美育', secondDimension: '美术', dimension: '美育-美术', evalItem: '创意绘画作品展评', growthScore: 2, freeQty: 0, paidQty: 500, refundQty: 0, unitPrice: 1.08 },
         ],
       },
 
@@ -920,7 +902,7 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-207', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '荷声雅乐奖章', firstDimension: '荷雅美育', secondDimension: '雅乐合唱', dimension: '荷雅美育-雅乐合唱', evalItem: '荷声合唱艺术风采', growthScore: 3, freeQty: 50, paidQty: 450, refundQty: 0, unitPrice: 3.15 },
+          { itemId: 'it-207', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '荷声雅乐奖章', firstDimension: '荷雅美育', secondDimension: '雅乐合唱', dimension: '荷雅美育-雅乐合唱', evalItem: '荷声合唱艺术风采', growthScore: 3, freeQty: 0, paidQty: 450, refundQty: 0, unitPrice: 3.15 },
         ],
       },
       {
@@ -945,7 +927,7 @@
         cancelReason: '运营后台在收货前应学校与代理商协商取消追加项，货款退回代理商钱包',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-208', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '课堂思辨星卡', firstDimension: '荷韵智育', secondDimension: '乐学善思', dimension: '荷韵智育-乐学善思', evalItem: '课堂精彩思辨发言', growthScore: 2, freeQty: 100, paidQty: 300, refundQty: 300, unitPrice: 1.08, opsCancelled: true },
+          { itemId: 'it-208', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '课堂思辨星卡', firstDimension: '荷韵智育', secondDimension: '乐学善思', dimension: '荷韵智育-乐学善思', evalItem: '课堂精彩思辨发言', growthScore: 2, freeQty: 0, paidQty: 300, refundQty: 300, unitPrice: 1.08, opsCancelled: true },
         ],
       },
 
@@ -976,7 +958,7 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-209', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '友爱互助星卡', firstDimension: '阳光品格', secondDimension: '诚信友善', dimension: '阳光品格-诚信友善', evalItem: '友爱互助温暖同伴', growthScore: 2, freeQty: 100, paidQty: 500, refundQty: 0, unitPrice: 3.15 },
+          { itemId: 'it-209', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '友爱互助星卡', firstDimension: '阳光品格', secondDimension: '诚信友善', dimension: '阳光品格-诚信友善', evalItem: '友爱互助温暖同伴', growthScore: 2, freeQty: 0, paidQty: 500, refundQty: 0, unitPrice: 3.15 },
         ],
       },
       {
@@ -1005,7 +987,7 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-210', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '升旗礼仪示范卡', firstDimension: '阳光品格', secondDimension: '礼仪风范', dimension: '阳光品格-礼仪风范', evalItem: '集会升旗庄重肃立', growthScore: 2, freeQty: 100, paidQty: 400, refundQty: 0, unitPrice: 1.08 },
+          { itemId: 'it-210', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '升旗礼仪示范卡', firstDimension: '阳光品格', secondDimension: '礼仪风范', dimension: '阳光品格-礼仪风范', evalItem: '集会升旗庄重肃立', growthScore: 2, freeQty: 0, paidQty: 400, refundQty: 0, unitPrice: 1.08 },
         ],
       },
 
@@ -1034,7 +1016,7 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-211', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '音乐鉴赏达人', firstDimension: '美育', secondDimension: '音乐', dimension: '美育-音乐', evalItem: '音乐鉴赏认真专注', growthScore: 2, freeQty: 100, paidQty: 500, refundQty: 0, unitPrice: 3.15 },
+          { itemId: 'it-211', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '音乐鉴赏达人', firstDimension: '美育', secondDimension: '音乐', dimension: '美育-音乐', evalItem: '音乐鉴赏认真专注', growthScore: 2, freeQty: 0, paidQty: 500, refundQty: 0, unitPrice: 3.15 },
         ],
       },
       {
@@ -1090,7 +1072,7 @@
         cancelActor: '',
         excludedFromStats: false,
         items: [
-          { itemId: 'it-213', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '阳光跑操标兵', firstDimension: '体育', secondDimension: '阳光运动', dimension: '体育-阳光运动', evalItem: '阳光跑操整齐有力', growthScore: 2, freeQty: 100, paidQty: 300, refundQty: 0, unitPrice: 3.15 },
+          { itemId: 'it-213', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '阳光跑操标兵', firstDimension: '体育', secondDimension: '阳光运动', dimension: '体育-阳光运动', evalItem: '阳光跑操整齐有力', growthScore: 2, freeQty: 0, paidQty: 300, refundQty: 0, unitPrice: 3.15 },
         ],
       },
     ];
@@ -1381,6 +1363,35 @@
         remark: '秋季德育点评卡备货充值',
       },
       {
+        payOrderNo: 'WRA2026121316201804',
+        channelType: 'OFFLINE_AUDIT',
+        channelLabel: '线下打款后台审核',
+        subMethod: '公对公打款',
+        payTransferMode: 'CORP_TO_CORP',
+        amount: 3000.00,
+        agentId: prof.id,
+        agentName,
+        payerName: companyName,
+        payerBankName: '招商银行杭州高新支行',
+        payerBankAcc: '571908452710201',
+        payerBank: '招商银行杭州高新支行 · 571908452710201',
+        receiverAccount: `${PLATFORM_RECEIVER.companyName}（${PLATFORM_RECEIVER.bankNo}）`,
+        bankSerial: 'CMB2026121316150042',
+        arrivalDate: agoFull(2, '16:15:00').slice(0, 10),
+        status: '已驳回',
+        walletTxNo: '',
+        createdAt: agoFull(2, '16:20:18'),
+        finishedAt: agoFull(2, '17:05:40'),
+        applicantId: '__owner__',
+        applicantUser: 'ag_zhou',
+        applicantName: '周启航',
+        operator: '周启航（ag_zhou）',
+        auditor: '平台财务审核',
+        auditRemark: '上传的电子回单截图模糊，银行流水号后四位无法辨认，请重新上传清晰原件后重提',
+        voucherUrl: makeBankReceiptSvg(companyName, 3000.00, 'CMB2026121316150042', agoFull(2, '16:15:00')),
+        remark: '补充对公预充值，待核验银行回单',
+      },
+      {
         payOrderNo: 'WRA2026121408503003',
         channelType: 'OFFLINE_AUDIT',
         channelLabel: '线下打款后台审核',
@@ -1437,7 +1448,7 @@
         orderNo: 'DK2026051210001509',
         refNo: 'MP2026051210001509',
         schoolName: '市实验一小',
-        summary: '批次下单德育点评卡 · 市实验一小（阳光跑操标兵，免费100张，付费300张）',
+        summary: '批次下单德育点评卡 · 市实验一小（阳光跑操标兵 300张）',
         operator: '周启航（ag_zhou）',
       },
       {
@@ -1465,7 +1476,7 @@
         orderNo: 'DK2026120510083307',
         refNo: 'MP2026120510083307',
         schoolName: '曲水一中',
-        summary: '批次下单德育点评卡 · 曲水一中（2种卡共1,100张，付费900张，赠送200张）',
+        summary: '批次下单德育点评卡 · 曲水一中（2种卡共900张）',
         operator: '林佳怡（ag_lin）',
       },
       {
@@ -1480,7 +1491,7 @@
         orderNo: 'DK2026112810150008',
         refNo: 'MP2026112810150008',
         schoolName: '市实验一小',
-        summary: '批次下单德育点评卡 · 市实验一小（2种卡共1,000张，付费900张，赠送100张）',
+        summary: '批次下单德育点评卡 · 市实验一小（2种卡共900张）',
         operator: '周启航（ag_zhou）',
       },
       {
@@ -1508,7 +1519,7 @@
         orderNo: 'DK2026120811100005',
         refNo: 'MP2026120811100005',
         schoolName: '杭州市采荷第二小学',
-        summary: '批次下单德育点评卡 · 杭州市采荷第二小学（荷声雅乐奖章，免费50张，付费450张）',
+        summary: '批次下单德育点评卡 · 杭州市采荷第二小学（荷声雅乐奖章 450张）',
         operator: '林佳怡（ag_lin）',
       },
       {
@@ -1523,7 +1534,7 @@
         orderNo: 'DK2026120815301206',
         refNo: 'MP2026120815301206',
         schoolName: '杭州市采荷第二小学',
-        summary: '批次下单德育点评卡 · 杭州市采荷第二小学（课堂思辨星卡，免费100张，付费300张）',
+        summary: '批次下单德育点评卡 · 杭州市采荷第二小学（课堂思辨星卡 300张）',
         operator: '林佳怡（ag_lin）',
       },
       {
@@ -1538,7 +1549,7 @@
         orderNo: 'DK2026121014201004',
         refNo: 'MP2026121014201004',
         schoolName: '市实验一小',
-        summary: '批次下单德育点评卡 · 市实验一小（2种卡共1,200张，付费1,100张，赠送100张）',
+        summary: '批次下单德育点评卡 · 市实验一小（2种卡共1,100张）',
         operator: '林佳怡（ag_lin）',
       },
       {
@@ -1584,7 +1595,7 @@
         orderNo: 'DK2026121210201903',
         refNo: 'MP2026121210201903',
         schoolName: '曲水一中',
-        summary: '批次下单德育点评卡 · 曲水一中（晨读诵读标兵，免费50张，付费300张）',
+        summary: '批次下单德育点评卡 · 曲水一中（晨读诵读标兵 300张）',
         operator: '林佳怡（ag_lin）',
       },
       {
@@ -1613,7 +1624,7 @@
         orderNo: 'DK2026121416401102',
         refNo: 'MP2026121416401102',
         schoolName: '杭州市采荷第二小学',
-        summary: '批次下单德育点评卡 · 杭州市采荷第二小学（文明礼仪标兵，免费50张，付费450张）',
+        summary: '批次下单德育点评卡 · 杭州市采荷第二小学（文明礼仪标兵 450张）',
         operator: '林佳怡（ag_lin）',
       },
       {
@@ -1627,7 +1638,7 @@
         orderNo: 'DK2026121509152201',
         refNo: 'MP2026121509152201',
         schoolName: '市实验一小',
-        summary: '批次下单德育点评卡 · 市实验一小（2种卡共1,000张，付费1,000张）',
+        summary: '批次下单德育点评卡 · 市实验一小（2种卡共1,000张）',
         operator: '林佳怡（ag_lin）',
       },
     ];
@@ -1701,7 +1712,7 @@
           cancelActor: '',
           excludedFromStats: false,
           items: [
-            { itemId: 'it-nb-1', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '勤学善思奖卡', firstDimension: '智育', secondDimension: '课堂学习', dimension: '智育-课堂学习', evalItem: '课堂发言积极响亮', growthScore: 2, freeQty: 100, paidQty: 300, refundQty: 0, unitPrice: 3.50 },
+            { itemId: 'it-nb-1', category: 'RFID点评卡', modelId: 'product-mc-rfid-1', modelName: 'RFID标准点评卡', cardName: '勤学善思奖卡', firstDimension: '智育', secondDimension: '课堂学习', dimension: '智育-课堂学习', evalItem: '课堂发言积极响亮', growthScore: 2, freeQty: 0, paidQty: 400, refundQty: 0, unitPrice: 3.50 },
           ],
         },
       ];
@@ -1864,7 +1875,7 @@
     const normalizedOrders = [];
     (st.orders || []).forEach(o => {
       if (!o) return;
-      if (o.status === '待支付') o.status = '待下单';
+      if (o.status === '待支付' || o.status === '待确认') o.status = '待下单';
       if (!o.payBatchNo || String(o.payBatchNo).startsWith('MP-DK')) {
         o.payBatchNo = 'MP' + String(o.orderNo || '').replace(/^DK/, '');
       }
@@ -1888,6 +1899,19 @@
         it.category = normalizeCategory(it.category);
         it.modelName = normalizeMoralText(it.modelName);
         it.cardName = normalizeMoralText(it.cardName);
+        const gs = Math.round(Number(it.growthScore || 1));
+        it.growthScore = Number.isFinite(gs) ? Math.min(999, Math.max(1, gs)) : 1;
+        if (it.evalItem === '通用' || it.evalItem === '--') it.evalItem = '';
+        const oldFree = Math.max(0, Number(it.freeQty || 0));
+        const oldPaid = Math.max(0, Number(it.paidQty || 0));
+        if (oldFree > 0) {
+          if (!o.walletPaid || oldPaid === 0) {
+            it.paidQty = oldFree + oldPaid;
+          }
+          it.freeQty = 0;
+        } else {
+          it.freeQty = 0;
+        }
         if (idx === 0) {
           normalizedOrders.push({ ...o, agentId: prof.id, items: [it] });
         } else {
@@ -1941,6 +1965,40 @@
       t.summary = normalizeMoralText(t.summary);
     });
 
+    if (prof.id === 'agent-hangzhou-approved-demo' && Array.isArray(st.rechargeOrders)) {
+      if (!st.rechargeOrders.some(r => r && r.payOrderNo === 'WRA2026121316201804')) {
+        st.rechargeOrders.push({
+          payOrderNo: 'WRA2026121316201804',
+          channelType: 'OFFLINE_AUDIT',
+          channelLabel: '线下打款后台审核',
+          subMethod: '公对公打款',
+          payTransferMode: 'CORP_TO_CORP',
+          amount: 3000.00,
+          agentId: prof.id,
+          agentName: prof.agentName,
+          payerName: prof.companyName || prof.agentName,
+          payerBankName: '招商银行杭州高新支行',
+          payerBankAcc: '571908452710201',
+          payerBank: '招商银行杭州高新支行 · 571908452710201',
+          receiverAccount: `${PLATFORM_RECEIVER.companyName}（${PLATFORM_RECEIVER.bankNo}）`,
+          bankSerial: 'CMB2026121316150042',
+          arrivalDate: agoFull(2, '16:15:00').slice(0, 10),
+          status: '已驳回',
+          walletTxNo: '',
+          createdAt: agoFull(2, '16:20:18'),
+          finishedAt: agoFull(2, '17:05:40'),
+          applicantId: '__owner__',
+          applicantUser: 'ag_zhou',
+          applicantName: '周启航',
+          operator: '周启航（ag_zhou）',
+          auditor: '平台财务审核',
+          auditRemark: '上传的电子回单截图模糊，银行流水号后四位无法辨认，请重新上传清晰原件后重提',
+          voucherUrl: makeBankReceiptSvg(prof.companyName || prof.agentName, 3000.00, 'CMB2026121316150042', agoFull(2, '16:15:00')),
+          remark: '补充对公预充值，待核验银行回单',
+        });
+      }
+    }
+
     applyAutoReceive7Days(st);
     return st;
   }
@@ -1985,10 +2043,11 @@
         const pr = hub.resolveChannelUnitPrice(dk.modelId || cat, '代理', prof.id);
         const unitPrice = Number(dk.unitPrice) > 0 ? Number(dk.unitPrice) : (pr.ok ? pr.unitPrice : (isRfid ? 3.15 : 1.08));
         const totalQty = Math.max(0, Number(dk.qty || 0));
-        const freeQty = Math.min(totalQty, Math.max(0, Number(dk.giftQty || 0)));
-        const paidQty = Math.max(0, totalQty - freeQty);
+        const freeQty = 0;
+        const paidQty = totalQty;
         const dimText = dk.dimensionText || [dk.firstDimensionName, dk.secondDimensionName].filter(Boolean).join('-') || '德育-文明礼仪';
-        const dkSt = dk.status === '待支付' ? '待下单' : (dk.status || mp.status || '待下单');
+        const rawDkSt = dk.status || mp.status || '待下单';
+        const dkSt = (rawDkSt === '待支付' || rawDkSt === '待确认') ? '待下单' : rawDkSt;
 
         const existing = localByDk.get(dkNo);
         if (!existing) {
@@ -2073,8 +2132,11 @@
               if (mp.recvTime) existing.recvTime = mp.recvTime;
             }
           }
-          if (existing.items?.[0] && Number(dk.refundedQty || 0) > Number(existing.items[0].refundQty || 0)) {
-            existing.items[0].refundQty = Number(dk.refundedQty);
+          if (existing.items?.[0]) {
+            const postProdHubRef = Math.max(0, Number(dk.refundedQty || 0) - Number(existing.items[0].preProdRefundQty || dk.preProdRefundQty || 0));
+            if (['生产中', '已发货', '已收货'].includes(existing.status) && postProdHubRef > Number(existing.items[0].refundQty || 0)) {
+              existing.items[0].refundQty = postProdHubRef;
+            }
           }
         }
       });
@@ -2102,8 +2164,9 @@
         const it = o.items?.[0] || {};
         const fq = Number(it.freeQty || 0);
         const pq = Number(it.paidQty || 0);
-        const rq = Number(it.refundQty || 0);
+        const rq = Number(it.refundQty || 0) + Number(it.preProdRefundQty || 0);
         const up = Number(it.unitPrice || 0);
+        const rAmt = Number((Number(it.refundQty || 0) * up + Number(it.preProdRefundAmount || 0)).toFixed(2));
         return {
           dkNo: o.orderNo,
           seqNo: idx + 1,
@@ -2129,14 +2192,16 @@
           dimensionText: it.dimension || '',
           itemName: it.evalItem || '通用',
           isGeneralCard: !it.evalItem,
-          faceScore: Number(it.growthScore || 1),
+          faceScore: Math.min(999, Math.max(1, Math.round(Number(it.growthScore || 1)))),
           qty: fq + pq,
           giftQty: fq,
           paidQty: pq,
           unitPrice: up,
           paidAmount: Number((pq * up).toFixed(2)),
           refundedQty: rq,
-          refundedAmount: Number((rq * up).toFixed(2)),
+          refundedAmount: rAmt,
+          preProdRefundQty: Number(it.preProdRefundQty || 0),
+          preProdRefundAmount: Number(it.preProdRefundAmount || 0),
           status: o.status,
           cancelActor: o.cancelActor || '',
           cancelReason: o.cancelReason || '',
@@ -2228,7 +2293,11 @@
       const mappedSt = wra.status === '已通过' ? '已入账' : (wra.status || '待审核');
       const loc = localRcMap.get(no);
       if (loc) {
-        if (loc.status === '已撤回' && wra.status === '待审核') {
+          if (loc.reappliedToNo && !wra.reappliedToNo) { wra.reappliedToNo = loc.reappliedToNo; finDirty = true; }
+          if (wra.reappliedToNo && !loc.reappliedToNo) { loc.reappliedToNo = wra.reappliedToNo; }
+          if (loc.ignoredTodo && !wra.ignoredTodo) { wra.ignoredTodo = true; finDirty = true; }
+          if (wra.ignoredTodo && !loc.ignoredTodo) { loc.ignoredTodo = true; }
+          if (loc.status === '已撤回' && wra.status === '待审核') {
           wra.status = '已撤回';
           wra.finishedAt = loc.finishedAt || nowStr();
           finDirty = true;
@@ -2267,6 +2336,9 @@
           auditRemark: wra.auditRemark || wra.rejectReason || '',
           voucherUrl: wra.voucherUrl || '',
           remark: wra.remark || '',
+          reappliedToNo: wra.reappliedToNo || '',
+          reappliedFromNo: wra.reappliedFromNo || '',
+          ignoredTodo: Boolean(wra.ignoredTodo),
         };
         st.rechargeOrders.unshift(imported);
         localRcMap.set(no, imported);
@@ -2309,6 +2381,9 @@
           operator: r.operator || '',
           auditor: r.auditor || '',
           auditRemark: r.auditRemark || '',
+          reappliedToNo: r.reappliedToNo || '',
+          reappliedFromNo: r.reappliedFromNo || '',
+          ignoredTodo: Boolean(r.ignoredTodo),
           voucherUrl: r.voucherUrl || '',
           voucherName: r.voucherName || '',
           remark: r.remark || '',
@@ -2576,16 +2651,17 @@
       }
     });
 
-    // 幂等对齐 DK 订单已退款张数（按该 DK 关联全部已成功 MCR 汇总，杜绝重复累加）
-    const refundedByOrderNo = new Map();
+    // 幂等对齐已进入生产或已取消 DK 订单的售后退款张数（待生产阶段已做净额扣减的部分退卡计入 preProdRefundQty，不重复扣减有效生产张数）
+    const postProdRefundedByOrderNo = new Map();
     (st.refunds || []).forEach(r => {
-      if (!r || !r.orderNo) return;
-      refundedByOrderNo.set(r.orderNo, (refundedByOrderNo.get(r.orderNo) || 0) + Number(r.refundQty || 0));
+      if (!r || !r.orderNo || r.preProdDeducted) return;
+      postProdRefundedByOrderNo.set(r.orderNo, (postProdRefundedByOrderNo.get(r.orderNo) || 0) + Number(r.refundQty || 0));
     });
     (st.orders || []).forEach(o => {
       const it = o.items?.[0];
       if (!it) return;
-      const mcrSum = refundedByOrderNo.get(o.orderNo);
+      if (o.status === '待生产' || o.status === '待下单' || o.status === '待支付') return;
+      const mcrSum = postProdRefundedByOrderNo.get(o.orderNo);
       if (mcrSum != null) {
         it.refundQty = Math.min(Number(it.paidQty || 0), Math.max(Number(it.refundQty || 0), mcrSum));
       }
@@ -2880,9 +2956,11 @@
         } catch {}
       }
       const list = JSON.parse(localStorage.getItem(OPLOG_KEY) || '[]');
+      const tsNow = nowStr();
+      const normDet = normalizeMoralText(detail);
       list.unshift({
         id: 'oplog-mc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        time: nowStr(),
+        time: tsNow,
         agentId: prof.id,
         actorName,
         actorUser,
@@ -2892,10 +2970,25 @@
         target: obj,
         object: String(obj || '德育点评卡'),
         obj,
-        detail: normalizeMoralText(detail),
+        detail: normDet,
         ip: '115.236.18.42',
       });
       localStorage.setItem(OPLOG_KEY, JSON.stringify(list.slice(0, 300)));
+      try {
+        const agLogs = JSON.parse(localStorage.getItem('zxh_agent_oplog_v1') || '[]');
+        if (Array.isArray(agLogs)) {
+          agLogs.push({
+            t: tsNow,
+            actor: actorUser === 'ag_lin' ? 'ag_lin' : 'ag_zhou',
+            nm: actorName,
+            ip: actorUser === 'ag_lin' ? '115.236.18.57' : '115.236.18.42',
+            type,
+            target: String(obj || '德育点评卡'),
+            detail: normDet,
+          });
+          localStorage.setItem('zxh_agent_oplog_v1', JSON.stringify(agLogs.slice(-400)));
+        }
+      } catch {}
     } catch {}
   }
 

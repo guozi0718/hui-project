@@ -67,7 +67,7 @@ export function createAgentContractPermissions() {
           const con = current(captured.id, true);
           if (JSON.stringify([con.permissionScopes, con.permissions?.AGENT]) !== captured.base) return { ok: false, message: '合同权限已被更新，请重新打开后修改' };
           con.permissions ||= {};
-          con.permissions.AGENT = { ...con.permissions.AGENT, description: captured.draft.description, ...(captured.mode === 'description' ? {} : { featureIds: captured.draft.ids, permissionVersion: 3 }), updatedBy: window.ZxhServiceSettings?.personalName || '演示运营', updatedAt: stamp() };
+          con.permissions.AGENT = { ...con.permissions.AGENT, description: captured.draft.description, ...(captured.mode === 'description' ? {} : { featureIds: captured.draft.ids, permissionVersion: 6 }), updatedBy: window.ZxhServiceSettings?.personalName || '演示运营', updatedAt: stamp() };
           if (captured.mode !== 'description') {
             con.permissionScopes = [...(con.permissionScopes || ['SCHOOL']).filter(x => x !== 'AGENT'), ...(captured.draft.enabled ? ['AGENT'] : [])];
             S.agents.filter(a => !a.deleted && a.contractId === con.id).forEach(a => C.logAgent(a, '合同权限同步', C.agentState(a).label));

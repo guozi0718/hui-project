@@ -40,9 +40,33 @@ legacyStyles.forEach((name, index) => S.products.push({ ...Product.EMPTY_PRODUCT
 
 export function syncMoralCardCatalogMirror() {
   try {
+    const catRank = (cat) => {
+      const c = Product.normalizeMoralCategory ? Product.normalizeMoralCategory(cat) : String(cat || '');
+      if (c === '二维码点评卡') return 1;
+      if (c === 'RFID点评卡') return 2;
+      return 9;
+    };
+    const sortAuthIds = (ids = []) => [...ids].sort((a, b) => {
+      const pa = S.products.find(x => x.id === a);
+      const pb = S.products.find(x => x.id === b);
+      const ta = Product.inferProductType(pa?.category, pa?.productType);
+      const tb = Product.inferProductType(pb?.category, pb?.productType);
+      if (ta === '德育点评卡类' && tb === '德育点评卡类') {
+        return catRank(pa?.category) - catRank(pb?.category);
+      }
+      return 0;
+    });
+    const sortedProducts = [...S.products].sort((a, b) => {
+      const ta = Product.inferProductType(a?.category, a?.productType);
+      const tb = Product.inferProductType(b?.category, b?.productType);
+      if (ta === '德育点评卡类' && tb === '德育点评卡类') {
+        return catRank(a?.category) - catRank(b?.category);
+      }
+      return 0;
+    });
     const payload = {
       updatedAt: new Date().toISOString(),
-      products: S.products.map(p => ({
+      products: sortedProducts.map(p => ({
         id: p.id,
         productType: Product.inferProductType(p.category, p.productType),
         modelCode: p.modelCode,
@@ -57,9 +81,10 @@ export function syncMoralCardCatalogMirror() {
         id: l.id,
         name: l.name,
         supplyPriceCoefficient: Number(l.supplyPriceCoefficient),
+        moralCardCoefficient: Level.deriveMoralCardCoefficient(l),
         moralCardDiscountPct: Level.deriveMoralDiscountPct(l),
         status: l.status,
-        authorizedProductIds: [...(l.authorizedProductIds || [])],
+        authorizedProductIds: sortAuthIds(l.authorizedProductIds || []),
       })),
       agents: S.agents.filter(a => !a.deleted).map(a => {
         const lvl = S.levels.find(l => l.id === a.levelId);
@@ -72,9 +97,10 @@ export function syncMoralCardCatalogMirror() {
           phone: a.phone,
           levelId: a.levelId,
           supplyPriceCoefficient: Number(lvl?.supplyPriceCoefficient ?? a.supplyPriceCoefficient ?? 1),
+          moralCardCoefficient: Level.deriveMoralCardCoefficient(lvl || a),
           moralCardDiscountPct: Level.deriveMoralDiscountPct(lvl || a),
           actualRegions: [...(a.actualRegions || [])],
-          authorizedProductIds: (a.authorizedProducts || []).map(x => x.productId),
+          authorizedProductIds: sortAuthIds((a.authorizedProducts || []).map(x => x.productId)),
         };
       }),
     };
@@ -132,11 +158,27 @@ export function completeLegacyProductSamples() {
     changed = true;
   }
   const seedMap = {
-    'level-a': ['product-mc-rfid-1', 'product-mc-qr-1'],
-    'level-b': ['product-mc-rfid-1', 'product-mc-qr-1'],
+    'level-a': ['product-mc-qr-1', 'product-mc-rfid-1'],
+    'level-b': ['product-mc-qr-1', 'product-mc-rfid-1'],
+  };
+  const reorderMoralIds = (ids = []) => {
+    const qrIdx = ids.indexOf('product-mc-qr-1');
+    const rfidIdx = ids.indexOf('product-mc-rfid-1');
+    if (qrIdx > -1 && rfidIdx > -1 && qrIdx > rfidIdx) {
+      const next = [...ids];
+      next[rfidIdx] = 'product-mc-qr-1';
+      next[qrIdx] = 'product-mc-rfid-1';
+      return next;
+    }
+    return ids;
   };
   S.levels.forEach(lvl => {
+    const derivedCoeff = Level.deriveMoralCardCoefficient(lvl);
     const derivedPct = Level.deriveMoralDiscountPct(lvl);
+    if (lvl.moralCardCoefficient !== derivedCoeff) {
+      lvl.moralCardCoefficient = derivedCoeff;
+      changed = true;
+    }
     if (lvl.moralCardDiscountPct !== derivedPct) {
       lvl.moralCardDiscountPct = derivedPct;
       changed = true;
@@ -154,6 +196,11 @@ export function completeLegacyProductSamples() {
       lvl.__mcSeeded = true;
       changed = true;
     }
+    const reordered = reorderMoralIds(lvl.authorizedProductIds || []);
+    if (JSON.stringify(reordered) !== JSON.stringify(lvl.authorizedProductIds || [])) {
+      lvl.authorizedProductIds = reordered;
+      changed = true;
+    }
   });
   S.agents.forEach(ag => {
     if (!ag.__mcSeeded && ag.strategySource !== 'CUSTOM') {
@@ -164,6 +211,21 @@ export function completeLegacyProductSamples() {
         }
       });
       ag.__mcSeeded = true;
+      changed = true;
+    }
+    const curIds = (ag.authorizedProducts || []).map(x => x.productId);
+    const reordered = reorderMoralIds(curIds);
+    if (JSON.stringify(reordered) !== JSON.stringify(curIds)) {
+      ag.authorizedProducts = reordered.map(productId => (ag.authorizedProducts || []).find(x => x.productId === productId) || { productId });
+      changed = true;
+    }
+  });
+  (M.contract || []).forEach(contract => {
+    const role = contract?.permissions?.AGENT;
+    if (String(contract?.id || '').startsWith('contract-') && role && Array.isArray(role.featureIds) && role.featureIds.includes('SCHOOL_VIEW') && (!role.permissionVersion || role.permissionVersion < 6)) {
+      const merged = Array.from(new Set([...role.featureIds, ...(Contract.V05_DEFAULT_ADDED_PERMISSION_IDS || [])]));
+      role.featureIds = Contract.normalizeAgentPermissions(merged, 6);
+      role.permissionVersion = 6;
       changed = true;
     }
   });
@@ -323,8 +385,8 @@ export function applyLevel(agent, level, previousLevel = null, restore = false) 
 }
 export function levelImpact(old, draft) {
   const linked = S.agents.filter((item) => !item.deleted && item.levelId === old.id);
-  const normVal = (obj, key) => key === 'moralCardDiscountPct'
-    ? Level.deriveMoralDiscountPct(obj).toFixed(2)
+  const normVal = (obj, key) => key === 'moralCardCoefficient'
+    ? Level.deriveMoralCardCoefficient(obj).toFixed(2)
     : key === 'supplyPriceCoefficient'
       ? Number(obj[key]).toFixed(2)
       : JSON.stringify(obj[key]);
@@ -334,8 +396,8 @@ export function levelImpact(old, draft) {
     ['sortOrder', '排序'],
     ['status', '状态'],
     ['authorizedProductIds', '默认产品授权'],
-    ['supplyPriceCoefficient', '校徽拿货基准价系数'],
-    ['moralCardDiscountPct', '点评卡等级折扣（%）'],
+    ['supplyPriceCoefficient', '校徽代理系数'],
+    ['moralCardCoefficient', '点评卡代理系数'],
     ['remark', '备注'],
   ].filter(([key]) => normVal(old, key) !== normVal(draft, key)).map(([, text]) => text);
   return { linked, fields, removed: old.authorizedProductIds.filter((id) => !draft.authorizedProductIds.includes(id)), overrides: linked.filter((item) => item.policyOverrides?.products).length };
@@ -354,6 +416,7 @@ export function saveLevel(draft) {
     id: draft.id || uid('level'),
     sortOrder: Number(draft.sortOrder),
     supplyPriceCoefficient: Number(draft.supplyPriceCoefficient),
+    moralCardCoefficient: Level.deriveMoralCardCoefficient(draft),
     moralCardDiscountPct: Level.deriveMoralDiscountPct(draft),
     createdAt: old?.createdAt || stamp(),
     createdBy: old?.createdBy || '演示运营',

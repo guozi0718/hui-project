@@ -2,7 +2,7 @@ export const PRODUCT_TYPES = ['智能校徽类', '德育点评卡类'];
 
 export const CATEGORIES_BY_TYPE = {
   智能校徽类: ['有源', '无源'],
-  德育点评卡类: ['RFID点评卡', '二维码点评卡'],
+  德育点评卡类: ['二维码点评卡', 'RFID点评卡'],
 };
 
 const LEGACY_MORAL_CATEGORY_MAP = {
@@ -24,24 +24,16 @@ export function inferProductType(category, explicitType = '') {
   return '智能校徽类';
 }
 
+export function formatProductDisplayName(model) {
+  if (!model) return '';
+  const code = String(model.modelCode ?? '').trim();
+  const name = String(model.modelName ?? '').replace(/积分卡/g, '点评卡').trim();
+  if (!code) return name;
+  if (!name) return code;
+  return name.toUpperCase().startsWith(code.toUpperCase()) ? name : `${code} ${name}`;
+}
+
 export const INITIAL_MORAL_CARD_MODELS = [
-  {
-    id: 'product-mc-rfid-1',
-    productType: '德育点评卡类',
-    modelCode: 'MC-RFID-01',
-    modelName: 'RFID标准点评卡',
-    category: 'RFID点评卡',
-    versionSpec: '13.56MHz · CR80标准卡(85.5×54mm)',
-    supplyPrice: '3.50',
-    maxPrice: '10.00',
-    status: '启用',
-    remark: '高频RFID感应德育点评卡，支持电子班牌及读卡终端刷卡加分',
-    referenced: true,
-    createdAt: '2026-11-01 09:30',
-    createdBy: '范越',
-    updatedAt: '2026-12-01 10:15',
-    updatedBy: '范越',
-  },
   {
     id: 'product-mc-qr-1',
     productType: '德育点评卡类',
@@ -57,6 +49,23 @@ export const INITIAL_MORAL_CARD_MODELS = [
     createdAt: '2026-11-02 11:00',
     createdBy: '范越',
     updatedAt: '2026-12-02 14:10',
+    updatedBy: '范越',
+  },
+  {
+    id: 'product-mc-rfid-1',
+    productType: '德育点评卡类',
+    modelCode: 'MC-RFID-01',
+    modelName: 'RFID标准点评卡',
+    category: 'RFID点评卡',
+    versionSpec: '13.56MHz · CR80标准卡(85.5×54mm)',
+    supplyPrice: '3.50',
+    maxPrice: '10.00',
+    status: '启用',
+    remark: '高频RFID感应德育点评卡，支持电子班牌及读卡终端刷卡加分',
+    referenced: true,
+    createdAt: '2026-11-01 09:30',
+    createdBy: '范越',
+    updatedAt: '2026-12-01 10:15',
     updatedBy: '范越',
   },
 ];

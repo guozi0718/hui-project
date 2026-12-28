@@ -1,15 +1,42 @@
-/* 智小徽小程序第二期（v0.5 定稿升级版）：德育点评卡扫码登记、多卡批量清单、回收与跨端撤回/隐私同步模块（教师端 / 家长端同源共用） */
+/* 智小徽小程序第二期（v0.5 最终定稿版）：德育点评卡扫码登记、在读学籍与发卡老师必填校验、评语编辑/删除权限闭环及跨端日志联动（教师端 / 家长端同源共用） */
 (() => {
   'use strict';
   if (window.__ZXH_MORAL_CARD_REG_READY__) return;
   window.__ZXH_MORAL_CARD_REG_READY__ = true;
 
   const ROLE = window.ZXH_HELP_ROLE || (document.getElementById('home-rl') ? 'teacher' : 'parent');
+
+  /* 旧历史路径平滑重定向至素质评价页（无报错、无残留 UI） */
+  if (
+    window.ZXH_PAGE_ENTRY === 'cardrecycle.html' ||
+    location.pathname.endsWith('/cardrecycle.html') ||
+    location.hash === '#sc-cardrecycle' ||
+    location.hash.includes('route=cardrecycle.html')
+  ) {
+    try {
+      if (window.ZXH_PAGE_ENTRY === 'cardrecycle.html') window.ZXH_PAGE_ENTRY = 'eval.html';
+      if (location.pathname.endsWith('/cardrecycle.html')) {
+        location.replace('eval.html');
+        return;
+      }
+      if (location.hash === '#sc-cardrecycle') {
+        history.replaceState(null, '', 'eval.html');
+      }
+    } catch {}
+  }
+
   const CARDS_KEY = 'hui-project:miniapp:moral-cards:v5';
   const CARDS_KEY_COMPAT = 'hui-project:miniapp:moral-cards:v2';
   const EVALS_KEY = 'hui-project:miniapp:card-evals:v1';
-  const RECYCLE_LOGS_KEY = 'hui-project:miniapp:card-recycle-logs:v1';
+  const RESETS_KEY = 'hui-project:miniapp:card-resets:v1';
+  const RESET_SYNC_KEY = 'hui-project:miniapp:card-reset-sync:v1';
   const UNBOUND_KIDS_KEY = 'hui-project:miniapp:unbound-kids:v1';
+  const SCHOOL_OPLOG_V3_KEY = 'zxh-school-oplog-v3';
+  const SCHOOL_OPLOG_V2_KEY = 'zxh-school-oplog-v2';
+  const CROSS_OPLOG_V5_KEY = 'zxh_moral_cross_oplog_v5';
+  const OPS_OPLOG_KEY = 'zxh-unified-oplog-ops';
+
+  const CARD_TYPES_ORDER = ['二维码点评卡', 'RFID点评卡'];
   const DEFAULT_SCHOOL = '市实验一小';
   const DEMO_DATE = '2026-07-06';
   const DEFAULT_ACCOUNT_ID = '138****2233';
@@ -17,15 +44,85 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const readJson = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? fb : v; } catch { return fb; } };
   const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
   const resolveCanonicalSchoolId = (nameOrId) => {
     if (window.ZXHMoralCrossHub && typeof window.ZXHMoralCrossHub.resolveCanonicalSchoolId === 'function') {
       return window.ZXHMoralCrossHub.resolveCanonicalSchoolId(nameOrId);
     }
-    const map = { '曲水一中': '2094347208544206848', '市实验一小': 'sc-sy1x', '市实验二小': 'sc-sy2x', '红旗小学': 'sc-hqxx', '第三实验小学': 'sc-sy3x' };
+    const map = {
+      '曲水一中': '2094347208544206848',
+      '市实验一小': 'sc-sy1x',
+      '市实验二小': 'sc-sy2x',
+      '红旗小学': 'sc-hqxx',
+      '第三实验小学': 'sc-sy3x'
+    };
     return map[String(nameOrId || '').trim()] || String(nameOrId || 'sc-sy1x').trim();
   };
 
-  /* ---------- 一级维度 + 二级维度及预设二级维度级通用表扬项字典 ---------- */
+  function nowFullStr() {
+    if (window.ZXHMoralCrossHub && typeof window.ZXHMoralCrossHub.nowStr === 'function') {
+      return window.ZXHMoralCrossHub.nowStr();
+    }
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  /* 面值校验与标准化：严格支持 1～999 正整数 */
+  function validateFaceScore(rawVal) {
+    if (window.ZXHMoralCrossHub && typeof window.ZXHMoralCrossHub.validateRawPositiveInt === 'function') {
+      return window.ZXHMoralCrossHub.validateRawPositiveInt(rawVal, 1, 999, '面值');
+    }
+    const s = String(rawVal == null ? '' : rawVal).trim();
+    if (!/^[1-9]\d*$/.test(s)) return { ok: false, value: NaN, error: '面值须为 1～999 的正整数' };
+    const n = Number(s);
+    if (!Number.isSafeInteger(n) || n < 1 || n > 999) return { ok: false, value: NaN, error: '面值须为 1～999 的正整数' };
+    return { ok: true, value: n, error: '' };
+  }
+
+  function normalizeFaceScore(val, fallback = 5) {
+    const res = validateFaceScore(val);
+    if (res.ok) return res.value;
+    const n = Math.round(Number(val) || fallback);
+    return Math.min(999, Math.max(1, n));
+  }
+
+  /* 三态卡状态标准化：待使用(unused) / 已使用(used) / 已停用(disabled)；保留未制作完成(inactive)用于核验拦截 */
+  function normalizeCardStatus(st) {
+    const s = String(st || '').trim().toLowerCase();
+    if (s === 'used') return 'used';
+    if (s === 'disabled' || s === 'void' || s === 'stopped') return 'disabled';
+    if (s === 'inactive') return 'inactive';
+    return 'unused';
+  }
+
+  function cardStatusCn(st) {
+    const norm = normalizeCardStatus(st);
+    if (norm === 'unused') return '待使用';
+    if (norm === 'used') return '已使用';
+    if (norm === 'disabled') return '已停用';
+    return '暂不可用';
+  }
+
+  function normalizeCardType(tp, cardNo) {
+    const s = String(tp || '').trim();
+    if (/RFID/i.test(s)) return 'RFID点评卡';
+    if (/二维码/.test(s)) return '二维码点评卡';
+    /* 18 位卡号第 13 位（索引 12）：2=二维码点评卡，1=RFID点评卡 */
+    const no = String(cardNo || '');
+    if (no.length === 18 && no[12] === '1') return 'RFID点评卡';
+    return '二维码点评卡';
+  }
+
+  function sortCardsQrFirst(arr) {
+    return arr.sort((a, b) => {
+      const ra = CARD_TYPES_ORDER.indexOf(normalizeCardType(a.cardType, a.cardNo));
+      const rb = CARD_TYPES_ORDER.indexOf(normalizeCardType(b.cardType, b.cardNo));
+      return (ra === -1 ? 9 : ra) - (rb === -1 ? 9 : rb);
+    });
+  }
+
+  /* ---------- 一级维度 + 二级维度字典 ---------- */
   const DIM_META = {
     moral: {
       t: '德育',
@@ -54,50 +151,25 @@
     }
   };
 
-  /* 二级维度预设通用表扬项（通用卡自动只读绑定所属二级维度的预设通用表扬项；未配置/已删则行内标红不可计分） */
-  const SECOND_DIM_GENERIC_MAP = {
-    '公民道德与志愿服务实践素养': '热心公益志愿服务',
-    '日常品行与纪律规范': '遵守纪律',
-    '团结友爱与互助品行': '乐于助人',
-    '文明礼仪与行为习惯': '文明礼貌',
-    '日常品行与诚实守信': '诚实守信表现优秀',
-    '课堂学习与作业表现': '课堂与作业表现优秀',
-    '阳光体育与体能锻炼': '积极参与阳光体育锻炼',
-    '艺术审美与舞台展演': '艺术审美表现优秀',
-    '校园日常劳动与值日': '值日认真'
-    /* 注：'校园文化创意实践' 故意不配置通用表扬项，用于验证「当前维度未配置通用表扬项」行内标红拦截 */
-  };
-
-  /* 演示基准日 2026-07-06 起算毕业/离校自然日差值（0 <= diffDays <= 30 为补登宽限期；> 30 置灰不可选） */
-  const KID_GRAD_META = {
-    '林晓晴': { statusType: '毕业', changeDate: '2026-06-30', archiveYear: '2025-2026学年', origCls: '6年级-1班', origClsKey: 'c61' },
-    '林晓帆': { statusType: '离校', changeDate: '2025-11-15', archiveYear: '2025-2026学年', origCls: '4年级-4班', origClsKey: 'c44' }
-  };
-
-  /* 教师端内置毕业 / 离校学生样例（兼顾 ≤30天补登期 与 >30天超期置灰拦截） */
-  const TEACHER_BUILTIN_GONE_SAMPLES = [
-    { name: '陈思远', girl: false, clsKey: 'c32', clsName: '3年级-2班', statusType: '离校', changeDate: '2026-06-25', archiveYear: '2025-2026学年' },
-    { name: '林晓晴', girl: true, clsKey: 'c32', clsName: '3年级-2班', origDisplayCls: '6年级-1班', statusType: '毕业', changeDate: '2026-06-30', archiveYear: '2025-2026学年', onlyWhenGradSample: true },
-    { name: '张浩然', girl: false, clsKey: 'c32', clsName: '3年级-2班', statusType: '离校', changeDate: '2026-05-20', archiveYear: '2025-2026学年' },
-    { name: '苏明哲', girl: false, clsKey: 'c31', clsName: '3年级-1班', statusType: '离校', changeDate: '2026-05-10', archiveYear: '2025-2026学年' }
-  ];
-
-  function parseYmdUtc(ymd) {
-    const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) return null;
-    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  }
-
-  function calcStatusDiffDays(changeDateStr, refDateStr) {
-    const refMs = parseYmdUtc(refDateStr || DEMO_DATE);
-    const chgMs = parseYmdUtc(changeDateStr);
-    if (refMs == null || chgMs == null) return 0;
-    return Math.floor((refMs - chgMs) / 86400000);
-  }
-
-  /* ---------- 种子点评卡库（全覆盖 8 类核验、通用卡缺失项、回收未重置待使用卡、本人/他人已使用卡） ---------- */
+  /* ---------- 种子点评卡库（二维码点评卡排前、RFID点评卡排后；三态模型；支持未指定点评项 -- 与 1～999 面值） ---------- */
   function seedCards() {
     return [
+      /* 1. 二维码点评卡（排首位） */
+      {
+        cardNo: 'DP2612101001200029',
+        cardUid: 'UID-9F2A81C0E4120029',
+        secToken: 'SEC-V1-C1-29A8F2',
+        cardType: '二维码点评卡',
+        cardName: '志愿服务表扬卡',
+        school: '市实验一小',
+        dimKey: 'moral',
+        dimName: '德育',
+        secondDimName: '公民道德与志愿服务实践素养',
+        fixedItem: '积极参与志愿服务',
+        score: 5,
+        status: 'unused',
+        cycleCount: 1
+      },
       {
         cardNo: 'DP2612101001100029',
         cardUid: 'UID-9F2A81C0E4110029',
@@ -111,23 +183,6 @@
         fixedItem: '积极参与志愿服务',
         score: 5,
         status: 'unused',
-        recycledPendingReset: false,
-        cycleCount: 1
-      },
-      {
-        cardNo: 'DP2612101001200030',
-        cardUid: 'UID-9F2A81C0E4110030',
-        secToken: 'SEC-V1-C1-30B7C2',
-        cardType: 'RFID 点评卡',
-        cardName: '德育通用表扬卡',
-        school: '市实验一小',
-        dimKey: 'moral',
-        dimName: '德育',
-        secondDimName: '日常品行与纪律规范',
-        fixedItem: '',
-        score: 3,
-        status: 'unused',
-        recycledPendingReset: false,
         cycleCount: 1
       },
       {
@@ -143,23 +198,6 @@
         fixedItem: '作业优秀',
         score: 2,
         status: 'unused',
-        recycledPendingReset: false,
-        cycleCount: 1
-      },
-      {
-        cardNo: 'DP2612101001100032',
-        cardUid: 'UID-9F2A81C0E4110032',
-        secToken: 'SEC-V1-C1-32E5A3',
-        cardType: 'RFID 点评卡',
-        cardName: '阳光体育表扬卡',
-        school: '市实验一小',
-        dimKey: 'sport',
-        dimName: '体育',
-        secondDimName: '阳光体育与体能锻炼',
-        fixedItem: '跳绳测试满分',
-        score: 2,
-        status: 'unused',
-        recycledPendingReset: false,
         cycleCount: 1
       },
       {
@@ -172,10 +210,9 @@
         dimKey: 'labor',
         dimName: '劳育',
         secondDimName: '校园日常劳动与值日',
-        fixedItem: '',
+        fixedItem: '', /* 未指定具体点评项：固定展示 -- 且正常扫码登记计分 */
         score: 2,
         status: 'unused',
-        recycledPendingReset: false,
         cycleCount: 1
       },
       {
@@ -183,80 +220,32 @@
         cardUid: 'UID-9F2A81C0E4110034',
         secToken: 'SEC-V1-C1-34C9D4',
         cardType: '二维码点评卡',
-        cardName: '文创实践通用点评卡',
+        cardName: '文创实践点评卡',
         school: '市实验一小',
         dimKey: 'art',
         dimName: '美育',
         secondDimName: '校园文化创意实践',
-        fixedItem: '',
-        genericItemMissing: true,
+        fixedItem: '', /* 未指定具体点评项：固定展示 -- 且正常扫码登记计分 */
         score: 3,
         status: 'unused',
-        recycledPendingReset: false,
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001100035',
-        cardUid: 'UID-9F2A81C0E4110035',
-        secToken: 'SEC-V1-C1-35E2A7',
+        cardNo: 'DP2612101001200037',
+        cardUid: 'UID-9F2A81C0E4120037',
+        secToken: 'SEC-V1-C1-37B5C3',
         cardType: '二维码点评卡',
-        cardName: '互助友爱点评卡',
+        cardName: '感恩美德表扬卡',
         school: '市实验一小',
         dimKey: 'moral',
         dimName: '德育',
-        secondDimName: '团结友爱与互助品行',
-        fixedItem: '乐于助人',
-        score: 4,
-        status: 'unused',
-        recycledPendingReset: true,
-        recycledBy: '王瑶',
-        recycledAt: '今天 13:40',
-        cycleCount: 1
-      },
-      {
-        cardNo: 'DP2612101001100036',
-        cardUid: 'UID-9F2A81C0E4110036',
-        secToken: 'SEC-V1-C1-36A4B2',
-        cardType: '二维码点评卡',
-        cardName: '传统美德表扬卡',
-        school: '市实验一小',
-        dimKey: 'moral',
-        dimName: '德育',
-        secondDimName: '传统美德专项素养',
+        secondDimName: '传统美德与感恩教育',
         fixedItem: '孝亲敬长',
-        contentDeleted: true,
-        score: 5,
+        itemDeleted: true, /* 仅建卡指定的具体点评项被删：仍可正常扫码登记，点评项目显示 -- */
+        dimDeleted: false,
+        score: 3,
         status: 'unused',
-        recycledPendingReset: false,
         cycleCount: 1
-      },
-      {
-        cardNo: 'DP2612051001100351',
-        cardUid: 'UID-9F2A81C0E4138351',
-        secToken: 'SEC-V1-C1-38351A',
-        cardType: '二维码点评卡',
-        cardName: '拾金不昧表扬卡',
-        school: '市实验一小',
-        dimKey: 'moral',
-        dimName: '德育',
-        secondDimName: '日常品行与诚实守信',
-        fixedItem: '拾金不昧',
-        score: 5,
-        status: 'used',
-        recycledPendingReset: false,
-        cycleCount: 1,
-        usedInfo: {
-          studentName: '王梓豪',
-          clsKey: 'c32',
-          clsName: '3年级-2班',
-          teacherName: '冯磊',
-          dimFullText: '德育-日常品行与诚实守信',
-          itemName: '拾金不昧',
-          registrantRole: 'parent',
-          cycleCount: 1,
-          revoked: false,
-          usedAt: '今天 14:20'
-        }
       },
       {
         cardNo: 'DP2612051001200352',
@@ -271,7 +260,6 @@
         fixedItem: '朗读流利',
         score: 3,
         status: 'used',
-        recycledPendingReset: false,
         cycleCount: 1,
         usedInfo: {
           studentName: '林晓乐',
@@ -287,6 +275,23 @@
         }
       },
       {
+        cardNo: 'DP2612051001200307',
+        cardUid: 'UID-9F2A81C0E4120307',
+        secToken: 'SEC-V1-C1-20307D',
+        cardType: '二维码点评卡',
+        cardName: '文明礼仪点评卡',
+        school: '市实验一小',
+        dimKey: 'moral',
+        dimName: '德育',
+        secondDimName: '文明礼仪与行为习惯',
+        fixedItem: '文明礼貌',
+        score: 5,
+        status: 'disabled',
+        preDisableStatus: 'unused',
+        disableReason: '学校后台停用冻结',
+        cycleCount: 1
+      },
+      {
         cardNo: 'DP2612051001100307',
         cardUid: 'UID-9F2A81C0E4138307',
         secToken: 'SEC-V1-C1-38307V',
@@ -298,29 +303,57 @@
         secondDimName: '文明礼仪与行为习惯',
         fixedItem: '文明礼貌',
         score: 5,
-        status: 'void',
-        voidReason: '学校后台加作废冻结锁',
-        recycledPendingReset: false,
+        status: 'disabled',
+        preDisableStatus: 'unused',
+        disableReason: '学校后台停用冻结',
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612141001100399',
-        cardUid: 'UID-9F2A81C0E4138399',
-        secToken: 'SEC-V1-C1-38399P',
-        cardType: 'RFID 点评卡',
-        cardName: '德育模范点评卡',
+        cardNo: 'DP2612101001200036',
+        cardUid: 'UID-9F2A81C0E4120036',
+        secToken: 'SEC-V1-C1-36A4B2',
+        cardType: '二维码点评卡',
+        cardName: '传统美德表扬卡',
         school: '市实验一小',
         dimKey: 'moral',
         dimName: '德育',
-        secondDimName: '团结友爱与互助品行',
-        fixedItem: '乐于助人',
+        secondDimName: '传统美德专项素养',
+        fixedItem: '孝亲敬长',
+        dimDeleted: true,
+        contentDeleted: true,
         score: 5,
-        status: 'inactive',
-        recycledPendingReset: false,
-        cycleCount: 0
+        status: 'unused',
+        cycleCount: 1
       },
       {
-        cardNo: 'DP2612101007100018',
+        cardNo: 'DP2612051001200358',
+        cardUid: 'UID-9F2A81C0E4120358',
+        secToken: 'SEC-V1-C1-20358R',
+        cardType: '二维码点评卡',
+        cardName: '五年级阅读之星卡',
+        school: '市实验一小',
+        dimKey: 'intel',
+        dimName: '智育',
+        secondDimName: '课外阅读与人文素养',
+        fixedItem: '阅读打卡满勤',
+        score: 5,
+        status: 'used',
+        cycleCount: 1,
+        usedInfo: {
+          studentName: '周子轩',
+          clsKey: 'c51',
+          clsName: '5年级-1班',
+          teacherName: '郑凯',
+          dimFullText: '智育-课外阅读与人文素养',
+          itemName: '阅读打卡满勤',
+          registrantRole: 'teacher',
+          cycleCount: 1,
+          revoked: false,
+          usedAt: '今天 10:05'
+        }
+      },
+      {
+        cardNo: 'DP2612101007200018',
         cardUid: 'UID-8B1C220000000018',
         secToken: 'SEC-V1-C1-200218',
         cardType: '二维码点评卡',
@@ -332,11 +365,10 @@
         fixedItem: '乐于助人',
         score: 5,
         status: 'unused',
-        recycledPendingReset: false,
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101008100012',
+        cardNo: 'DP2612101008200012',
         cardUid: 'UID-7C3D330000000012',
         secToken: 'SEC-V1-C1-300312',
         cardType: '二维码点评卡',
@@ -348,11 +380,10 @@
         fixedItem: '遵守纪律',
         score: 5,
         status: 'unused',
-        recycledPendingReset: false,
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612109009100088',
+        cardNo: 'DP2612109009200088',
         cardUid: 'UID-6E9F990000000088',
         secToken: 'SEC-V1-C1-900988',
         cardType: '二维码点评卡',
@@ -364,8 +395,95 @@
         fixedItem: '乐于助人',
         score: 5,
         status: 'unused',
-        recycledPendingReset: false,
         cycleCount: 1
+      },
+      /* 2. RFID点评卡（排在二维码点评卡之后） */
+      {
+        cardNo: 'DP2612101001200030',
+        cardUid: 'UID-9F2A81C0E4110030',
+        secToken: 'SEC-V1-C1-30B7C2',
+        cardType: 'RFID点评卡',
+        cardName: '德育品行点评卡',
+        school: '市实验一小',
+        dimKey: 'moral',
+        dimName: '德育',
+        secondDimName: '日常品行与纪律规范',
+        fixedItem: '', /* 未指定具体点评项：展示 -- */
+        score: 3,
+        status: 'unused',
+        cycleCount: 1
+      },
+      {
+        cardNo: 'DP2612101001100032',
+        cardUid: 'UID-9F2A81C0E4110032',
+        secToken: 'SEC-V1-C1-32E5A3',
+        cardType: 'RFID点评卡',
+        cardName: '阳光体育表扬卡',
+        school: '市实验一小',
+        dimKey: 'sport',
+        dimName: '体育',
+        secondDimName: '阳光体育与体能锻炼',
+        fixedItem: '跳绳测试满分',
+        score: 15, /* 面值 1～999 正整数示例 */
+        status: 'unused',
+        cycleCount: 1
+      },
+      {
+        cardNo: 'DP2612101001100035',
+        cardUid: 'UID-9F2A81C0E4110035',
+        secToken: 'SEC-V1-C1-35E2A7',
+        cardType: 'RFID点评卡',
+        cardName: '互助友爱模范卡',
+        school: '市实验一小',
+        dimKey: 'moral',
+        dimName: '德育',
+        secondDimName: '团结友爱与互助品行',
+        fixedItem: '乐于助人',
+        score: 120, /* 面值 1～999 高分值正整数示例 */
+        status: 'unused',
+        cycleCount: 1
+      },
+      {
+        cardNo: 'DP2612051001100351',
+        cardUid: 'UID-9F2A81C0E4138351',
+        secToken: 'SEC-V1-C1-38351A',
+        cardType: 'RFID点评卡',
+        cardName: '拾金不昧表扬卡',
+        school: '市实验一小',
+        dimKey: 'moral',
+        dimName: '德育',
+        secondDimName: '日常品行与诚实守信',
+        fixedItem: '拾金不昧',
+        score: 5,
+        status: 'used',
+        cycleCount: 1,
+        usedInfo: {
+          studentName: '王梓豪',
+          clsKey: 'c32',
+          clsName: '3年级-2班',
+          teacherName: '冯磊',
+          dimFullText: '德育-日常品行与诚实守信',
+          itemName: '拾金不昧',
+          registrantRole: 'parent',
+          cycleCount: 1,
+          revoked: false,
+          usedAt: '今天 14:20'
+        }
+      },
+      {
+        cardNo: 'DP2612141001100399',
+        cardUid: 'UID-9F2A81C0E4138399',
+        secToken: 'SEC-V1-C1-38399P',
+        cardType: 'RFID点评卡',
+        cardName: '德育模范点评卡',
+        school: '市实验一小',
+        dimKey: 'moral',
+        dimName: '德育',
+        secondDimName: '团结友爱与互助品行',
+        fixedItem: '乐于助人',
+        score: 5,
+        status: 'inactive',
+        cycleCount: 0
       }
     ];
   }
@@ -379,7 +497,7 @@
     } else {
       const seeds = seedCards();
       seeds.forEach(sc => {
-        const hit = list.find(x => x.cardNo === sc.cardNo);
+        const hit = list.find(x => x && x.cardNo === sc.cardNo);
         if (!hit) {
           list.push(sc);
           changed = true;
@@ -387,11 +505,49 @@
       });
     }
     list.forEach(c => {
-      if (c && !c.schoolId) {
+      if (!c) return;
+      const normSt = normalizeCardStatus(c.status);
+      if (c.status !== normSt) {
+        c.status = normSt;
+        changed = true;
+      }
+      const normTp = normalizeCardType(c.cardType, c.cardNo);
+      if (c.cardType !== normTp) {
+        c.cardType = normTp;
+        changed = true;
+      }
+      const normScore = normalizeFaceScore(c.score, 5);
+      if (c.score !== normScore) {
+        c.score = normScore;
+        changed = true;
+      }
+      if ('genericItemMissing' in c) {
+        delete c.genericItemMissing;
+        changed = true;
+      }
+      if ('recycledPendingReset' in c) {
+        delete c.recycledPendingReset;
+        changed = true;
+      }
+      if (!c.schoolId) {
         c.schoolId = resolveCanonicalSchoolId(c.school || DEFAULT_SCHOOL);
         changed = true;
       }
+      if (c.cardNo === 'DP2612101001200036' && (!c.dimDeleted || !c.contentDeleted || !c.secToken)) {
+        c.dimDeleted = true;
+        c.contentDeleted = true;
+        c.secToken = c.secToken || 'SEC-V1-C1-36A4B2';
+        changed = true;
+      }
+      if (c.cardNo === 'DP2612101001200037' && (!c.itemDeleted || !c.secToken)) {
+        c.itemDeleted = true;
+        c.dimDeleted = false;
+        c.contentDeleted = false;
+        c.secToken = c.secToken || 'SEC-V1-C1-37B5C3';
+        changed = true;
+      }
     });
+    sortCardsQrFirst(list);
     if (changed) {
       writeJson(CARDS_KEY, list);
       writeJson(CARDS_KEY_COMPAT, list);
@@ -400,6 +556,7 @@
   }
 
   function saveCards(list) {
+    sortCardsQrFirst(list);
     writeJson(CARDS_KEY, list);
     writeJson(CARDS_KEY_COMPAT, list);
   }
@@ -415,8 +572,25 @@
     if (!Array.isArray(arr)) return [];
     let changed = false;
     arr.forEach(ev => {
-      if (ev && !ev.schoolId) {
+      if (!ev) return;
+      if (!ev.schoolId) {
         ev.schoolId = resolveCanonicalSchoolId(ev.school || DEFAULT_SCHOOL);
+        changed = true;
+      }
+      if (!ev.sourceType) {
+        ev.sourceType = '点评卡手机充值';
+        changed = true;
+      }
+      if (!ev.itemName || ev.itemName === '通用表扬') {
+        ev.itemName = '--';
+        changed = true;
+      }
+      if (ev.comment == null) {
+        ev.comment = ev.teacherComment ? String(ev.teacherComment) : '';
+        changed = true;
+      }
+      if (!ev.registrarRole) {
+        ev.registrarRole = ev.registrantRole === 'parent' ? '家长' : '教师';
         changed = true;
       }
     });
@@ -426,6 +600,184 @@
 
   function saveCardEvals(arr) {
     writeJson(EVALS_KEY, arr);
+  }
+
+  function seedCardResets() {
+    const sid = resolveCanonicalSchoolId(DEFAULT_SCHOOL);
+    return [
+      {
+        id: 'rst-seed-1',
+        resetBatchNo: 'RS20261226001',
+        cardNo: 'DP2612101001200029',
+        cardName: '志愿服务表扬卡',
+        cardTemplateName: '志愿服务表扬卡',
+        cardType: '二维码点评卡',
+        schoolId: sid,
+        school: DEFAULT_SCHOOL,
+        schoolName: DEFAULT_SCHOOL,
+        dimKey: 'moral',
+        dimName: '德育',
+        secondDimName: '公民道德与志愿服务实践素养',
+        dimFullText: '德育-公民道德与志愿服务实践素养',
+        itemName: '积极参与志愿服务',
+        score: 5,
+        beforeStatus: 'USED',
+        beforeStatusName: '已使用',
+        afterStatus: 'UNUSED',
+        afterStatusName: '待使用',
+        prevCycleNo: 1,
+        nextCycleNo: 2,
+        operatorName: '王瑶',
+        operatorRole: '教师',
+        sourceEnd: '教师端',
+        clsKey: 'c32',
+        clsName: '3年级-2班',
+        resetTime: '2026-12-26 16:20:15',
+        createdAt: 1798273215000
+      },
+      {
+        id: 'rst-seed-2',
+        resetBatchNo: 'RS20261225001',
+        cardNo: 'DP2612101001200033',
+        cardName: '劳动小能手卡',
+        cardTemplateName: '劳动小能手卡',
+        cardType: '二维码点评卡',
+        schoolId: sid,
+        school: DEFAULT_SCHOOL,
+        schoolName: DEFAULT_SCHOOL,
+        dimKey: 'labor',
+        dimName: '劳育',
+        secondDimName: '校园日常劳动与值日',
+        dimFullText: '劳育-校园日常劳动与值日',
+        itemName: '--',
+        score: 2,
+        beforeStatus: 'DISABLED',
+        beforeStatusName: '已停用',
+        afterStatus: 'UNUSED',
+        afterStatusName: '待使用',
+        prevCycleNo: 1,
+        nextCycleNo: 2,
+        operatorName: '王瑶',
+        operatorRole: '教师',
+        sourceEnd: '教师端',
+        clsKey: '',
+        clsName: '',
+        resetTime: '2026-12-25 10:08:42',
+        createdAt: 1798164522000
+      }
+    ];
+  }
+
+  function loadCardResets() {
+    let arr = readJson(RESETS_KEY, null);
+    if (!Array.isArray(arr)) {
+      arr = seedCardResets();
+      writeJson(RESETS_KEY, arr);
+    }
+    return arr.slice().sort((a, b) => {
+      const ta = String(a && a.resetTime || '');
+      const tb = String(b && b.resetTime || '');
+      if (ta !== tb) return tb.localeCompare(ta);
+      return (Number(b && b.createdAt) || 0) - (Number(a && a.createdAt) || 0);
+    });
+  }
+
+  function saveCardResets(arr) {
+    writeJson(RESETS_KEY, arr);
+  }
+
+  /* ---------- 跨端操作日志实时联动（学校端 OL-01/OL-02 + 运营后台全局操作日志 + 小程序留痕） ---------- */
+  function appendCrossEndOperationLog(payload) {
+    /* payload: { schoolName, schoolId, actorName, endName, type, legacyType, target, bizNo, detail, beforeVal, afterVal } */
+    try {
+      const ts = nowFullStr();
+      const sName = payload.schoolName || activeSchoolName() || DEFAULT_SCHOOL;
+      const sId = payload.schoolId || resolveCanonicalSchoolId(sName);
+      const endName = payload.endName || (ROLE === 'teacher' ? '教师端' : '家长端');
+      const actorName = String(payload.actorName || (ROLE === 'teacher' ? getCurrentLoginTeacherName() : getCurrentParentName())).trim();
+      const ip = endName === '教师端' ? '115.236.18.66' : '115.236.18.88';
+      const logId = 'LOG-MP-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
+
+      const entryV3 = {
+        id: logId,
+        schoolId: sId,
+        schoolName: sName,
+        orgName: sName,
+        t: ts,
+        time: ts,
+        actor: (endName === '教师端' ? 'tea_' : 'par_') + actorName,
+        actorName: actorName,
+        actorSub: `${endName} ${sName}`,
+        opsActorSub: `${endName} · ${sName}`,
+        end: endName,
+        sourceEnd: endName,
+        type: payload.type,
+        legacyType: payload.legacyType || '德育点评卡',
+        target: payload.target,
+        object: payload.target,
+        bizNo: payload.bizNo || '--',
+        cardNo: payload.bizNo || '',
+        detail: payload.detail,
+        beforeValue: payload.beforeVal || '',
+        afterValue: payload.afterVal || '',
+        ip: ip
+      };
+
+      const v3List = readJson(SCHOOL_OPLOG_V3_KEY, []);
+      if (Array.isArray(v3List)) {
+        v3List.unshift(entryV3);
+        writeJson(SCHOOL_OPLOG_V3_KEY, v3List.slice(0, 500));
+      }
+
+      const v2List = readJson(SCHOOL_OPLOG_V2_KEY, []);
+      if (Array.isArray(v2List)) {
+        v2List.unshift({
+          id: logId,
+          schoolId: sId,
+          schoolName: sName,
+          time: ts,
+          actor: `${actorName}（${endName}）`,
+          actorName: actorName,
+          end: endName,
+          type: payload.type,
+          object: payload.target,
+          bizNo: payload.bizNo || '--',
+          detail: payload.detail,
+          ip: ip,
+          source: endName === '教师端' ? 'teacher-miniapp' : 'parent-miniapp'
+        });
+        writeJson(SCHOOL_OPLOG_V2_KEY, v2List.slice(0, 500));
+      }
+
+      const crossList = readJson(CROSS_OPLOG_V5_KEY, []);
+      if (Array.isArray(crossList)) {
+        crossList.unshift(entryV3);
+        writeJson(CROSS_OPLOG_V5_KEY, crossList.slice(0, 500));
+      }
+
+      const opsList = readJson(OPS_OPLOG_KEY, []);
+      if (Array.isArray(opsList)) {
+        opsList.unshift({
+          id: logId,
+          time: ts,
+          actorName: actorName,
+          actorSub: `${endName} · ${sName}`,
+          end: endName,
+          schoolId: sId,
+          schoolName: sName,
+          type: payload.type,
+          object: payload.target,
+          bizNo: payload.bizNo || '--',
+          detail: payload.detail,
+          ip: ip
+        });
+        writeJson(OPS_OPLOG_KEY, opsList.slice(0, 500));
+      }
+
+      try {
+        window.dispatchEvent(new CustomEvent('zxh-oplog-updated'));
+      } catch {}
+    } catch {}
   }
 
   function loadUnboundKids() {
@@ -451,154 +803,181 @@
     return ['林晓乐', '林晓阳', '林晓宁', '林晓晴', '林晓帆'].includes(stuName);
   }
 
+  /* ---------- 当前登录教师与家长姓名解析 ---------- */
+  function getCurrentLoginTeacherName() {
+    try {
+      if (typeof window.epMe === 'function') {
+        const nm = String(window.epMe() || '').trim();
+        if (nm) return nm;
+      }
+      if (typeof pfData !== 'undefined' && pfData && pfData.name) {
+        return String(pfData.name).trim();
+      }
+    } catch {}
+    return '王瑶';
+  }
+
+  function getCurrentParentName() {
+    return regState.parentName || '林妈妈';
+  }
+
   /* ---------- 页面核心状态 ---------- */
   const regState = {
     accountId: DEFAULT_ACCOUNT_ID,
+    parentName: '林妈妈',
     from: 'sc-eval',
     listSchool: DEFAULT_SCHOOL,
-    cardList: [], // [{ cardNo, scannedCycle, teacherName, inlineError }]
-    landingError: '', // '' | 'forged' | 'inactive' | 'no-perm' | 'void' | 'content-deleted' | 'used'
+    cardList: [], // [{ cardNo, scannedCycle, teacherId, teacherName, inlineError, missingTeacher }]
+    landingError: '',
     landingErrorMsg: '',
     landingCardNo: '',
-    usedLandingCard: null,
     appendNotice: '',
     studentWarning: '',
-    submitResult: null, // { studentName, clsName, isMakeup, succeeded: [], failed: [] }
+    submitResult: null, // { studentName, clsName, succeeded: [], failed: [] }
     activeTeacherSchool: DEFAULT_SCHOOL,
     forceNonSchool: false,
-    metaSim: '', // '' | 'content-deleted' | 'no-generic-item' | 'renamed'
+    metaSim: '', // '' | 'content-deleted' | 'renamed'
     simPendingStu: false,
     simNoRegPerm: false,
     simNoScopedClass: false,
-    simNoRecyclePerm: false,
+    simNoEnrolledKids: false,
+    simSameNameStudents: false,
     simRevokePermOnSubmit: false,
-    simExpireMakeupOnSubmit: false,
     simUnbindBeforeSubmit: false,
-    simStuChangedBeforeSubmit: false,
+    simNonEnrolledOnSubmit: false,
+    simClassTransferOnSubmit: false,
+    simClassPermRevokedOnSubmit: false,
+    simDisableCardBeforeSubmit: false,
+    simResetCardBeforeSubmit: false,
     simArchivedCycle: false,
-    includeTeacherGradSample: false,
+    simDutyClassManagePerm: false, // 后台职务开启「编辑/删除班级点评」权限
+    simDeletePermRevoked: false,
+    simEditPermRevoked: false,
+    simScoreLedgerMismatch: false,
+    nonEnrolledStudents: [], // 实时变更为非在读的学生名单
     cameraAuth: 'granted', // 'granted' | 'denied'
     cameraRecheckPass: true,
-    resignedTeachers: [], // 提交瞬间已离职的发卡老师姓名列表
+    resignedTeachers: [], // 提交瞬间已不在职/停用的发卡老师姓名列表
     extraScopeGrades: [],
     identity: ROLE === 'teacher' ? 'teacher' : 'parent',
+    studentId: '',
     studentName: '',
     studentGirl: false,
-    studentStatus: 0, // 0=在读, 1=已毕业(补登期), 2=已离校(补登期)
-    studentStatusLabel: '',
-    studentDiffDays: 0,
     clsKey: '',
     clsName: '',
     editingTchCardNo: '',
-    treeFold: {},
+    editingCommentEvalId: '',
+    pickerGrade: 'all',
+    pickerCls: 'all',
     pickerStuQ: '',
     pickerTchQ: '',
+    treeFold: {},
     dirty: false,
     submitting: false,
     pendingColdStart: null // { cardNo, opts, accountId }
   };
 
+  /* 教师端独有：点评卡重置运行态（家长端不挂载不暴露） */
+  const resetState = {
+    from: 'sc-eval',
+    viewMode: 'records', // 'records' | 'pending'
+    pendingList: [], // [{ cardNo, scannedStatus, scannedCycle }]
+    simNoResetPerm: false,
+    simResetRevokePermOnSubmit: false,
+    simResetOutScopeOnSubmit: false,
+    submitting: false
+  };
+
   let cardScanMode = false;
   let cardScanAppend = false;
   let cardScanReturn = 'sc-eval';
-  let recycleScanMode = false;
-  let recycleEmptyPreview = false;
-  let recycleQueue = [];
+  let resetScanMode = false;
   let baseHomeScanDemo = null;
   let evalDetailReturnScreen = 'sc-eval';
+  let activeParentDetailEvalId = '';
 
   function getAccountId() {
     return regState.accountId || DEFAULT_ACCOUNT_ID;
   }
 
-  function guideSeenKey() {
-    return 'hui-project:miniapp:cardreg-guide-seen:v2:' + getAccountId() + ':' + ROLE;
-  }
-
-  function hasSeenScanGuide() {
-    return !!readJson(guideSeenKey(), false);
-  }
-
-  function markScanGuideSeen() {
-    writeJson(guideSeenKey(), true);
-  }
-
-  /* 清空未提交待登记清单与学生选择（用于退出登录、换号、手动切换教师/家长身份） */
+  /* 清空未提交待登记清单与学生选择（退出登录、换号、手动切换教师/家长身份时调用） */
   function clearUncommittedDraft(clearColdStart) {
     regState.cardList = [];
     regState.landingError = '';
     regState.landingErrorMsg = '';
     regState.landingCardNo = '';
-    regState.usedLandingCard = null;
     regState.appendNotice = '';
     regState.studentWarning = '';
     regState.submitResult = null;
+    regState.studentId = '';
     regState.studentName = '';
     regState.studentGirl = false;
-    regState.studentStatus = 0;
-    regState.studentStatusLabel = '';
-    regState.studentDiffDays = 0;
     regState.clsKey = '';
     regState.clsName = '';
     regState.editingTchCardNo = '';
     regState.dirty = false;
+    resetState.pendingList = [];
+    resetState.viewMode = 'records';
+    resetScanMode = false;
     if (clearColdStart) regState.pendingColdStart = null;
   }
 
-  /* ---------- 格式化与评价项解析 ---------- */
-  function formatFullDimension(card) {
-    if (!card) return '--';
+  /* ---------- 格式化与点评项解析（未指定具体点评项固定显示 -- 且照常登记计分） ---------- */
+  function getDimensionPair(card) {
+    if (!card) return { d1: '德育', d2: '日常品行与纪律规范' };
     let d1 = card.dimName || (DIM_META[card.dimKey] && DIM_META[card.dimKey].t) || '德育';
-    let d2 = card.secondDimName || (DIM_META[card.dimKey] && DIM_META[card.dimKey].defaultSecond) || '默认分组';
+    let d2 = card.secondDimName || (DIM_META[card.dimKey] && DIM_META[card.dimKey].defaultSecond) || '日常品行与纪律规范';
     if (regState.metaSim === 'renamed') {
       if (d1 === '德育') d1 = '德育素养';
       if (d2 === '公民道德与志愿服务实践素养') d2 = '公益实践与志愿服务（已更名）';
       else if (d2 === '日常品行与纪律规范') d2 = '文明礼仪与行为规范（已更名）';
       else d2 = d2 + '（已更名）';
     }
+    return { d1, d2 };
+  }
+
+  function formatFullDimension(card) {
+    if (!card) return '--';
+    const { d1, d2 } = getDimensionPair(card);
     return `${d1}-${d2}`;
   }
 
   function resolveLatestItemName(rawName) {
-    if (!rawName) return '';
+    const s = String(rawName || '').trim();
+    if (!s || s === '--') return '--';
     if (regState.metaSim === 'renamed') {
       const map = {
         '积极参与志愿服务': '积极参与校园志愿服务（已更名）',
         '乐于助人': '热心助人（已更名）',
         '遵守纪律': '遵守校园纪律（已更名）',
         '拾金不昧': '诚实守信与拾金不昧（已更名）',
-        '文明礼貌': '文明有礼（已更名）',
-        '热心公益志愿服务': '热心校园公益志愿（已更名）'
+        '文明礼貌': '文明有礼（已更名）'
       };
-      return map[rawName] || (rawName + '（已更名）');
+      return map[s] || (s + '（已更名）');
     }
-    return rawName;
+    return s;
   }
 
-  /* 解析单张卡的表扬项：指定卡取 fixedItem；通用卡严格只读所属二级维度预设通用表扬项（缺失返回 ''） */
+  /* 解析单张卡的点评项：有指定具体点评项且未被删则展示该项名称；未指定或具体点评项已删均统一返回 '--' 并照常登记计分 */
   function resolveCardPraiseItem(card) {
-    if (!card) return '';
-    if (card.fixedItem) return resolveLatestItemName(card.fixedItem);
-    if (card.genericItemMissing || regState.metaSim === 'no-generic-item') return '';
-    const preset = SECOND_DIM_GENERIC_MAP[card.secondDimName || ''] || '';
-    return preset ? resolveLatestItemName(preset) : '';
+    if (!card) return '--';
+    if (card.itemDeleted || regState.metaSim === 'item-deleted') return '--';
+    const raw = String(card.fixedItem || '').trim();
+    if (!raw || raw === '--' || raw === '通用表扬') return '--';
+    return resolveLatestItemName(raw);
   }
 
+  /* 仅当关联的一级或二级指标维度被删除时才拦截扫码登记；具体点评项被删允许正常登记 */
   function isCardEvalContentDeleted(card, opts) {
     if (!card) return true;
+    if (card.itemDeleted && !card.dimDeleted && !card.contentDeleted && !(opts && opts.contentDeleted) && regState.metaSim !== 'content-deleted') {
+      return false;
+    }
     if (opts && opts.contentDeleted) return true;
-    if (card.contentDeleted) return true;
+    if (card.dimDeleted || card.contentDeleted) return true;
     if (!DIM_META[card.dimKey]) return true;
     if (regState.metaSim === 'content-deleted') return true;
     return false;
-  }
-
-  function isUsedCardRevoked(card) {
-    if (!card || !card.usedInfo) return false;
-    if (card.usedInfo.revoked) return true;
-    const cyc = card.cycleCount || 1;
-    const hit = loadCardEvals().find(r => r.cardNo === card.cardNo && (r.cardCycle || 1) === cyc);
-    return !!(hit && hit.revoked);
   }
 
   function activeSchoolName() {
@@ -612,8 +991,8 @@
     const sch = schoolName || activeSchoolName() || DEFAULT_SCHOOL;
     const queued = new Set(regState.cardList.map(x => x.cardNo));
     const list = loadCards();
-    return list.find(c => c.school === sch && c.status === 'unused' && !c.contentDeleted && !c.genericItemMissing && !queued.has(c.cardNo))
-      || list.find(c => c.school === sch && c.status === 'unused' && !c.contentDeleted && !c.genericItemMissing)
+    return list.find(c => c.school === sch && c.status === 'unused' && !isCardEvalContentDeleted(c) && !queued.has(c.cardNo))
+      || list.find(c => c.school === sch && c.status === 'unused' && !isCardEvalContentDeleted(c))
       || list[0];
   }
 
@@ -624,9 +1003,10 @@
     return true;
   }
 
-  function hasCardRecycleFeaturePerm() {
+  function hasCardResetFeaturePerm() {
     if (ROLE !== 'teacher') return false;
-    return !regState.simNoRecyclePerm;
+    if (resetState.simNoResetPerm) return false;
+    return true;
   }
 
   function syncFeaturePermButtons() {
@@ -636,11 +1016,13 @@
       regBtn.classList.toggle('cr-entry-disabled', !ok);
       regBtn.setAttribute('aria-disabled', ok ? 'false' : 'true');
     }
-    const rcyBtn = document.getElementById('eval-cardrecycle-btn');
-    if (rcyBtn) {
-      const ok = hasCardRecycleFeaturePerm();
-      rcyBtn.classList.toggle('cr-entry-disabled', !ok);
-      rcyBtn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+    if (ROLE === 'teacher') {
+      const rstBtn = document.getElementById('eval-cardreset-btn');
+      if (rstBtn) {
+        const okRst = hasCardResetFeaturePerm();
+        rstBtn.classList.toggle('cr-entry-disabled', !okRst);
+        rstBtn.setAttribute('aria-disabled', okRst ? 'false' : 'true');
+      }
     }
   }
 
@@ -649,7 +1031,7 @@
     return m ? `c${m[1]}${m[2]}` : 'c32';
   }
 
-  /* 当前单一身份在指定卡片学校是否有登记权（绝不跨端回退另一身份！） */
+  /* 当前单一身份在指定卡片学校是否有登记权（绝不跨身份回退！） */
   function checkSingleRoleSchoolAccess(schoolName, opts) {
     if ((opts && opts.nonSchool) || regState.forceNonSchool) {
       return { allowed: false, kids: [] };
@@ -658,175 +1040,135 @@
       return { allowed: false, kids: [] };
     }
     if (ROLE === 'teacher') {
-      /* 教师端：仅核验当前登录教师在当前激活学校（市实验一小）的在职教师身份与可点评班级 */
       const curTchSchool = regState.activeTeacherSchool || DEFAULT_SCHOOL;
       const isActiveTchHere = (schoolName === curTchSchool) && (schoolName === '市实验一小' || schoolName === '红旗小学');
       const hasClasses = getTeacherScopedClasses().length > 0;
       return { allowed: isActiveTchHere && hasClasses, kids: [] };
     }
-    /* 家长端：仅核验当前家长账号在该校已正式绑定成功且未解绑的孩子（不含教师身份名册） */
+    /* 家长端：严格仅核验当前家长账号在该校已正式绑定且当前学籍为「在读」的孩子 */
     const kids = getParentBoundKidsAtSchool(schoolName);
     return { allowed: kids.length > 0, kids };
   }
 
+  /* 家长端可选孩子：仅限本校已正式绑定且当前「在读」(statusFlag === 0) 的孩子 */
   function getParentBoundKidsAtSchool(schoolName) {
+    if (regState.simNoEnrolledKids) return [];
     const rawList = [];
     if (typeof kidInfo !== 'undefined' && kidInfo) {
       Object.entries(kidInfo).forEach(([name, info]) => {
         if (!isKidCurrentlyBound(name)) return;
         const sch = info[4] || DEFAULT_SCHOOL;
         if (sch !== schoolName) return;
+        const statusFlag = Number(info[2]) || 0;
+        /* 严格仅允许在读学生（statusFlag === 0），毕业/离校等非在读学生一律过滤不展示 */
+        if (statusFlag !== 0) return;
+        if (regState.nonEnrolledStudents.includes(name)) return;
         rawList.push({
+          studentId: `stu-${sch}-${name}`,
           name,
-          rawCls: String(info[1] || ''),
-          statusFlag: Number(info[2]) || 0,
+          rawCls: String(info[1] || '3年级-2班'),
           girl: String(info[3] || '').includes('girl')
         });
       });
     } else if (schoolName === '市实验一小') {
       [
-        { name: '林晓乐', rawCls: '3年级-2班', statusFlag: 0, girl: false },
-        { name: '林晓阳', rawCls: '1年级-1班', statusFlag: 0, girl: false },
-        { name: '林晓晴', rawCls: '6年级-1班 · 2026年6月毕业', statusFlag: 1, girl: true },
-        { name: '林晓帆', rawCls: '4年级-4班 · 2025年11月离校', statusFlag: 2, girl: false }
-      ].forEach(k => { if (isKidCurrentlyBound(k.name)) rawList.push(k); });
+        { name: '林晓乐', rawCls: '3年级-2班', girl: false },
+        { name: '林晓阳', rawCls: '1年级-1班', girl: false }
+      ].forEach(k => {
+        if (isKidCurrentlyBound(k.name) && !regState.nonEnrolledStudents.includes(k.name)) {
+          rawList.push({ studentId: `stu-${schoolName}-${k.name}`, ...k });
+        }
+      });
     } else if (schoolName === '市实验二小') {
-      if (isKidCurrentlyBound('林晓宁')) {
-        rawList.push({ name: '林晓宁', rawCls: '2年级-3班', statusFlag: 0, girl: true });
+      if (isKidCurrentlyBound('林晓宁') && !regState.nonEnrolledStudents.includes('林晓宁')) {
+        rawList.push({ studentId: `stu-${schoolName}-林晓宁`, name: '林晓宁', rawCls: '2年级-3班', girl: true });
       }
     }
 
     return rawList.map(k => {
       const baseCls = k.rawCls.split(' · ')[0] || '3年级-2班';
-      const meta = KID_GRAD_META[k.name];
-      let diffDays = 0;
-      let statusLabel = '在读';
-      let expiredMakeup = false;
-      let isMakeup = false;
-      if (k.statusFlag === 1 || k.statusFlag === 2) {
-        const stType = meta ? meta.statusType : (k.statusFlag === 1 ? '毕业' : '离校');
-        const chgDate = meta ? meta.changeDate : (k.statusFlag === 1 ? '2026-06-30' : '2025-11-15');
-        diffDays = calcStatusDiffDays(chgDate);
-        if (diffDays >= 0 && diffDays <= 30) {
-          isMakeup = true;
-          statusLabel = stType === '毕业' ? '已毕业（补登期）' : '已离校（补登期）';
-        } else {
-          expiredMakeup = true;
-          statusLabel = '已毕业/离校超 30 天补登期，不可继续登记';
-        }
-      }
       return {
+        studentId: k.studentId,
         name: k.name,
-        clsName: meta ? meta.origCls : baseCls,
-        clsKey: meta ? meta.origClsKey : clsKeyOfName(baseCls),
-        statusFlag: k.statusFlag,
-        statusLabel,
-        diffDays,
-        isMakeup,
-        expiredMakeup,
+        clsName: baseCls,
+        clsKey: clsKeyOfName(baseCls),
         girl: k.girl
       };
     });
   }
 
-  /* ---------- 样式注入（100% 运行于 .phone 390×844 原生容器内，绝不改动壳层尺寸） ---------- */
+  /* ---------- 样式注入（100% 运行于 .phone 390×844 原生容器内，贴底栏 0px 贴底、全宽 390px） ---------- */
   function injectStyles() {
     if (document.getElementById('zxh-cardreg-style')) return;
     const st = document.createElement('style');
     st.id = 'zxh-cardreg-style';
     st.textContent = `
       .cr-entry-disabled{opacity:.42!important;filter:grayscale(.85)}
-      #sc-cardreg.show{display:flex!important;flex-direction:column!important;height:100%!important;overflow:hidden!important}
-      #sc-cardreg .body,#sc-cardreg .scr{flex:1!important;min-height:0!important;overflow:hidden!important;padding:0!important;display:flex!important;flex-direction:column!important}
-      #sc-cardreg #cardreg-root{flex:1!important;min-height:0!important;padding:0!important;margin:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
-      #sc-cardreg .cr-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:12px 14px 16px}
-      #sc-cardreg .cr-scroll::-webkit-scrollbar{display:none}
-      #sc-cardreg .cr-foot{flex:none;background:#fff;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 #EAEDF2}
-      #sc-cardreg .cr-foot-meta{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ink-2);margin-bottom:8px}
-      #sc-cardreg .cr-foot-btn{width:100%;height:42px;border-radius:21px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}
-      #sc-cardreg .cr-card{padding:2px 15px;margin-bottom:11px}
-      #sc-cardreg .cr-row{display:flex;align-items:center;min-height:45px;padding:9px 0;border-bottom:1px solid #F0F3F7;font-size:13.5px;line-height:1.45}
-      #sc-cardreg .cr-row.multiline{align-items:flex-start}
-      #sc-cardreg .cr-row:last-child{border-bottom:none}
-      #sc-cardreg .cr-row.tap{cursor:pointer}
-      #sc-cardreg .cr-row.tap:active{opacity:.72}
-      #sc-cardreg .cr-lb{width:80px;color:var(--ink-2);flex-shrink:0;font-weight:500}
-      #sc-cardreg .cr-val{flex:1;min-width:0;color:var(--ink);font-weight:500;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-      #sc-cardreg .cr-val.wrap{display:block;white-space:normal;word-break:break-word;line-height:1.5}
-      #sc-cardreg .cr-val.ph{color:var(--ink-3);font-weight:400}
-      #sc-cardreg .cr-arr{margin-left:auto;color:#B6C0CE;font-size:17px;line-height:1;padding-left:4px;flex-shrink:0}
-      #sc-cardreg .cr-warn-banner{display:flex;align-items:center;gap:8px;padding:10px 13px;margin-bottom:10px;border-radius:12px;background:#FFF4F0;border:1px solid #FFD8CC;color:#D94826;font-size:12.5px;font-weight:600;line-height:1.45}
-      #sc-cardreg .cr-warn-ic{width:18px;height:18px;border-radius:50%;background:#E85A34;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;flex-shrink:0}
-      #sc-cardreg .cr-sec-bar{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 8px;font-size:13px;color:var(--ink-2);font-weight:600}
-      #sc-cardreg .cr-add-btn{border:1px solid var(--navy);background:#EFF5FF;color:var(--navy);border-radius:14px;padding:4px 11px;font-size:12px;font-weight:600;cursor:pointer}
-      #sc-cardreg .cr-item-card{padding:12px 14px;margin-bottom:10px;border:1px solid transparent}
-      #sc-cardreg .cr-item-card.has-err{border-color:#F5A396;background:#FFFCFB}
-      #sc-cardreg .cr-item-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px dashed #EBF0F6}
-      #sc-cardreg .cr-item-nm{font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-      #sc-cardreg .cr-item-rm{border:none;background:#F4F6FA;color:var(--ink-2);border-radius:10px;padding:3px 9px;font-size:11.5px;cursor:pointer;flex-shrink:0}
-      #sc-cardreg .cr-item-kv{display:flex;align-items:flex-start;padding:5px 0;font-size:12.5px;line-height:1.45}
-      #sc-cardreg .cr-item-kv .k{width:68px;color:var(--ink-3);flex-shrink:0}
-      #sc-cardreg .cr-item-kv .v{flex:1;min-width:0;color:var(--ink);font-weight:500;word-break:break-word}
-      #sc-cardreg .cr-inline-err{margin-top:7px;padding:6px 10px;border-radius:8px;background:#FFF1EE;color:#D9381E;font-size:12px;font-weight:600}
-      #sc-cardreg .cr-sum-box{background:#fff;border-radius:14px;padding:12px 14px;margin-top:12px;box-shadow:0 2px 10px rgba(24,52,98,.06)}
-      #sc-cardreg .cr-empty-wrap{padding:56px 16px 28px;text-align:center}
-      #sc-cardreg .cr-empty-ic{width:64px;height:64px;border-radius:20px;background:#EAF2FD;color:var(--navy);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
-      .cr-sheet-search{width:100%;height:36px;border-radius:18px;border:1px solid #E3E8F0;background:#fff;padding:0 14px;font-size:13px;outline:none;margin:0}
+      #sc-cardreg.show,#sc-cardreset.show{display:flex!important;flex-direction:column!important;height:100%!important;overflow:hidden!important}
+      #sc-cardreg .body,#sc-cardreg .scr,#sc-cardreset .body,#sc-cardreset .scr{flex:1!important;min-height:0!important;overflow:hidden!important;padding:0!important;display:flex!important;flex-direction:column!important}
+      #sc-cardreg #cardreg-root,#sc-cardreset #cardreset-root{flex:1!important;min-height:0!important;padding:0!important;margin:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+      #sc-cardreg .cr-scroll,#sc-cardreset .cr-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:12px 14px 16px}
+      #sc-cardreg .cr-scroll::-webkit-scrollbar,#sc-cardreset .cr-scroll::-webkit-scrollbar{display:none}
+      #sc-cardreg .cr-foot,#sc-cardreset .cr-foot{flex:none;width:100%;box-sizing:border-box;margin:0;background:#fff;padding:10px 14px 14px;box-shadow:0 -1px 0 #EAEDF2}
+      #sc-cardreg .cr-foot-meta,#sc-cardreset .cr-foot-meta{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ink-2);margin-bottom:8px}
+      #sc-cardreg .cr-foot-btn,#sc-cardreset .cr-foot-btn{width:100%;height:42px;border-radius:21px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}
+      #sc-cardreg .cr-card,#sc-cardreset .cr-card{padding:2px 15px;margin-bottom:11px}
+      #sc-cardreg .cr-row,#sc-cardreset .cr-row{display:flex;align-items:center;min-height:45px;padding:9px 0;border-bottom:1px solid #F0F3F7;font-size:13.5px;line-height:1.45}
+      #sc-cardreg .cr-row.multiline,#sc-cardreset .cr-row.multiline{align-items:flex-start}
+      #sc-cardreg .cr-row:last-child,#sc-cardreset .cr-row:last-child{border-bottom:none}
+      #sc-cardreg .cr-row.tap,#sc-cardreset .cr-row.tap{cursor:pointer}
+      #sc-cardreg .cr-row.tap:active,#sc-cardreset .cr-row.tap:active{opacity:.72}
+      #sc-cardreg .cr-lb,#sc-cardreset .cr-lb{width:80px;color:var(--ink-2);flex-shrink:0;font-weight:500}
+      #sc-cardreg .cr-val,#sc-cardreset .cr-val{flex:1;min-width:0;color:var(--ink);font-weight:500;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      #sc-cardreg .cr-val.wrap,#sc-cardreset .cr-val.wrap{display:block;white-space:normal;word-break:break-word;line-height:1.5}
+      #sc-cardreg .cr-val.ph,#sc-cardreset .cr-val.ph{color:var(--ink-3);font-weight:400}
+      #sc-cardreg .cr-arr,#sc-cardreset .cr-arr{margin-left:auto;color:#B6C0CE;font-size:17px;line-height:1;padding-left:4px;flex-shrink:0}
+      #sc-cardreg .cr-warn-banner,#sc-cardreset .cr-warn-banner{display:flex;align-items:center;gap:8px;padding:10px 13px;margin-bottom:10px;border-radius:12px;background:#FFF4F0;border:1px solid #FFD8CC;color:#D94826;font-size:12.5px;font-weight:600;line-height:1.45}
+      #sc-cardreg .cr-warn-ic,#sc-cardreset .cr-warn-ic{width:18px;height:18px;border-radius:50%;background:#E85A34;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;flex-shrink:0}
+      #sc-cardreg .cr-sec-bar,#sc-cardreset .cr-sec-bar{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 8px;font-size:13px;color:var(--ink-2);font-weight:600}
+      #sc-cardreg .cr-add-btn,#sc-cardreset .cr-add-btn{border:1px solid var(--navy);background:#EFF5FF;color:var(--navy);border-radius:14px;padding:4px 11px;font-size:12px;font-weight:600;cursor:pointer}
+      #sc-cardreg .cr-item-card,#sc-cardreset .cr-item-card{padding:12px 14px;margin-bottom:10px;border:1.5px solid transparent;transition:border-color .18s ease,box-shadow .18s ease}
+      #sc-cardreg .cr-item-card.has-err,#sc-cardreset .cr-item-card.has-err{border-color:#F05542;background:#FFFCFB;box-shadow:0 0 0 3px rgba(240,85,66,.12)}
+      #sc-cardreg .cr-item-hd,#sc-cardreset .cr-item-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:4px;border-bottom:1px dashed #EBF0F6}
+      #sc-cardreg .cr-item-nm,#sc-cardreset .cr-item-nm{font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+      #sc-cardreg .cr-item-rm,#sc-cardreset .cr-item-rm{border:none;background:#F4F6FA;color:var(--ink-2);border-radius:10px;padding:3px 9px;font-size:11.5px;cursor:pointer;flex-shrink:0}
+      #sc-cardreg .cr-item-kv,#sc-cardreset .cr-item-kv{display:flex;align-items:flex-start;padding:4.5px 0;font-size:12.5px;line-height:1.45}
+      #sc-cardreg .cr-item-kv .k,#sc-cardreset .cr-item-kv .k{width:76px;text-align:right;margin-right:10px;color:var(--ink-3);flex-shrink:0}
+      #sc-cardreg .cr-item-kv .v,#sc-cardreset .cr-item-kv .v{flex:1;min-width:0;text-align:left;color:var(--ink);font-weight:500;word-break:break-word}
+      #sc-cardreg .cr-res-card{padding:11px 16px;margin-bottom:8px;border:1px solid rgba(0,0,0,.04)}
+      #sc-cardreg .cr-res-card.has-err{border:1px solid #F05542;background:#FFFCFB;box-shadow:0 0 0 3px rgba(240,85,66,.12)}
+      #sc-cardreg .cr-res-card .cr-item-kv .k{width:54px;text-align:left;margin-right:10px}
+      #sc-cardreg .cr-inline-err,#sc-cardreset .cr-inline-err{margin-top:7px;padding:6px 10px;border-radius:8px;background:#FFF1EE;color:#D9381E;font-size:12px;font-weight:600}
+      #sc-cardreg .cr-empty-wrap,#sc-cardreset .cr-empty-wrap{flex:1;padding:56px 16px 28px;text-align:center}
+      #sc-cardreg .cr-empty-ic,#sc-cardreset .cr-empty-ic{width:64px;height:64px;border-radius:20px;background:#EAF2FD;color:var(--navy);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+      .cr-sheet-search{width:100%;height:36px;border-radius:18px;border:1px solid #E3E8F0;background:#fff;padding:0 14px;font-size:13px;outline:none;margin:0;box-sizing:border-box}
       .cr-sheet-search:focus{border-color:var(--navy)}
       .cr-pick-list{max-height:46vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
       .cr-pick-row{display:flex;align-items:center;gap:11px;padding:11px 6px;border-bottom:1px solid #F1F4F8;cursor:pointer}
       .cr-pick-row:last-child{border-bottom:none}
       .cr-pick-row:active{background:#F7FAFF}
-      .cr-pick-row.disabled{opacity:.46;cursor:not-allowed;background:#FAFBFD}
       .cr-pick-av{width:36px;height:36px;border-radius:50%;background:#EAF3FF;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13.5px;flex-shrink:0}
       .cr-pick-av.girl{background:#FFEFF4;color:#E85B88}
       .cr-pick-chk{margin-left:auto;color:var(--navy);font-weight:700;font-size:15px}
-      .cr-sm-wrap{background:#F4F6FA;border-radius:14px;padding:10px;max-height:50vh;overflow-y:auto;margin-top:10px}
-      .cr-sm-wrap .sm-grade{background:#fff;border-radius:14px;margin-bottom:10px;overflow:hidden;box-shadow:0 1px 4px rgba(30,70,130,.05)}
-      .cr-sm-wrap .sm-grade:last-child{margin-bottom:0}
-      .cr-sm-wrap .sm-grade-hd{display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer;user-select:none}
-      .cr-sm-wrap .sm-grade-hd .arr{color:var(--ink-3);transition:transform .24s ease;font-size:10px;margin-left:auto}
-      .cr-sm-wrap .sm-grade-hd .cnt{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
-      .cr-sm-wrap .sm-grade.collapsed .sm-grade-hd .arr{transform:rotate(-90deg)}
-      .cr-sm-wrap .sm-grade.collapsed .sm-grade-bd{display:none}
-      .cr-sm-wrap .sm-cls-hd{display:flex;align-items:center;gap:8px;padding:10px 14px 10px 26px;cursor:pointer;user-select:none;border-top:1px solid #F5F6FA}
-      .cr-sm-wrap .sm-cls-hd .arr{color:var(--ink-3);transition:transform .24s ease;font-size:10px;margin-left:auto}
-      .cr-sm-wrap .sm-cls-hd .cnt{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
-      .cr-sm-wrap .sm-cls.collapsed .sm-cls-hd .arr{transform:rotate(-90deg)}
-      .cr-sm-wrap .sm-cls.collapsed .sm-cls-bd{display:none}
-      .cr-sm-wrap .stu{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 36px;border-top:1px solid #F5F6FA;cursor:pointer}
-      .cr-sm-wrap .stu:active{background:#F7FAFF}
-      .cr-sm-wrap .stu.disabled{opacity:.46;cursor:not-allowed;background:#FAFBFD}
-      .cr-sm-wrap .sm-gen{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;color:#fff;font-size:9px;font-weight:600;margin-left:5px;vertical-align:middle;line-height:1}
-      .cr-sm-wrap .sm-gen.male{background:#4A90D9}
-      .cr-sm-wrap .sm-gen.female{background:#F06292}
-      #sc-cardrecycle .rcy-card{padding:14px 15px 12px;margin-bottom:11px}
-      #sc-cardrecycle .rcy-hd{display:flex;align-items:center;gap:10px}
-      #sc-cardrecycle .rcy-ic{width:36px;height:36px;border-radius:11px;background:linear-gradient(150deg,#EEF5FF,#E1EEFF);color:var(--navy);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-      #sc-cardrecycle .rcy-meta{flex:1;min-width:0}
-      #sc-cardrecycle .rcy-title{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.35}
-      #sc-cardrecycle .rcy-no{font-size:12px;color:var(--ink-3);margin-top:3px;font-variant-numeric:tabular-nums}
-      #sc-cardrecycle .rcy-badge{flex-shrink:0;padding:4px 10px;border-radius:999px;background:#FFF5E6;color:#D47A08;font-size:11.5px;font-weight:600;line-height:1.2}
-      #sc-cardrecycle .rcy-badge.done{background:#EBF8F5;color:var(--teal)}
-      #sc-cardrecycle .rcy-box{background:#F6F8FC;border-radius:10px;padding:9px 12px;margin-top:10px}
-      #sc-cardrecycle .rcy-box .kv{padding:4px 0;font-size:12.5px;line-height:1.45}
-      #sc-cardrecycle .rcy-box .kv .k{width:76px;color:var(--ink-3)}
-      #sc-cardrecycle .rcy-box .kv .v{color:var(--ink);font-weight:500}
-      #sc-cardrecycle .rcy-ft{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #F0F3F7;font-size:12px}
-      #sc-cardrecycle .rcy-op{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:500}
-      #sc-cardrecycle .rcy-av{width:21px;height:21px;border-radius:50%;background:#EAF3FF;color:var(--navy);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
-      #sc-cardrecycle .rcy-tm{display:inline-flex;align-items:center;gap:4px;color:var(--ink-3);font-variant-numeric:tabular-nums}
-      #rcy-scan-tray{position:absolute;left:12px;right:12px;bottom:16px;z-index:12;background:rgba(255,255,255,.97);border-radius:16px;padding:12px 14px;box-shadow:0 10px 28px rgba(14,24,42,.28);backdrop-filter:blur(8px);display:none;color:var(--ink)}
-      #rcy-scan-tray.show{display:block}
-      #rcy-scan-tray .rt-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-      #rcy-scan-tray .rt-hd b{font-size:13.5px;color:var(--ink)}
-      #rcy-scan-tray .rt-hd span{font-size:11.5px;color:var(--ink-3)}
-      #rcy-scan-tray .rt-list{max-height:124px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
-      #rcy-scan-tray .rt-item{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:10px;background:#F4F7FC;font-size:12px}
-      #rcy-scan-tray .rt-item .no{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-      #rcy-scan-tray .rt-item .nm{color:var(--ink-2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      #rcy-scan-tray .rt-rm{border:none;background:none;color:var(--ink-3);font-size:14px;cursor:pointer;padding:0 2px;line-height:1}
-      #rcy-scan-tray .rt-btns{display:flex;gap:8px}
+      .cr-tree-wrap{background:#F4F6FA;border-radius:14px;padding:8px 10px;max-height:46vh;overflow-y:auto;margin-top:10px}
+      .cr-tree-grade{background:#fff;border-radius:12px;margin-bottom:8px;overflow:hidden;box-shadow:0 1px 3px rgba(30,70,130,.04)}
+      .cr-tree-grade:last-child{margin-bottom:0}
+      .cr-tree-grade-hd{display:flex;align-items:center;gap:7px;padding:10px 12px;cursor:pointer;font-size:13.5px;font-weight:700;color:var(--ink);user-select:none}
+      .cr-tree-grade-hd:active{background:#F6F9FF}
+      .cr-tree-cls-list{border-top:1px solid #F1F4F8;padding:4px 8px 6px 14px;background:#FAFBFD}
+      .cr-tree-cls{background:#fff;border:1px solid #EDF1F7;border-radius:10px;margin:5px 0;overflow:hidden}
+      .cr-tree-cls-hd{display:flex;align-items:center;gap:6px;padding:8.5px 10px;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink);user-select:none}
+      .cr-tree-cls-hd:active{background:#F5F8FE}
+      .cr-tree-caret{display:inline-block;width:12px;text-align:center;color:var(--navy);font-size:11px;transition:transform .16s ease;flex-shrink:0}
+      .cr-tree-stu-list{border-top:1px dashed #EEF2F7;padding:4px 8px 4px 12px;background:#fff}
+      .cr-tree-stu{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid #F4F6FA;cursor:pointer}
+      .cr-tree-stu:last-child{border-bottom:none}
+      .cr-tree-stu:active{background:#F4F8FF;border-radius:8px}
+      .cr-gen{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;color:#fff;font-size:9px;font-weight:600;margin-left:5px;vertical-align:middle;line-height:1}
+      .cr-gen.male{background:#4A90D9}
+      .cr-gen.female{background:#F06292}
+      .cr-phrase-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+      .cr-phrase-chip{border:1px solid #DCE5F2;background:#F4F8FF;color:var(--navy);border-radius:12px;padding:4px 10px;font-size:11.5px;cursor:pointer}
     `;
     document.head.appendChild(st);
   }
@@ -850,7 +1192,6 @@
     if (typeof window.toast === 'function') window.toast(msg);
   }
 
-  /* 统一左对齐加粗标题弹窗（挂载在 .phone 内） */
   function confirmDialog(title, bodyText, onOk, okText, cancelText, onCancel) {
     const host = document.querySelector('.phone') || document.body;
     host.querySelectorAll('.modal-mask.cr-modal').forEach(x => x.remove());
@@ -875,7 +1216,6 @@
     m.querySelector('.m-ok').onclick = () => close(onOk);
   }
 
-  /* 相机未授权引导弹窗：提供「返回」与「去设置」（点去设置复查通过自动进入扫码页；复查未开或点返回退回原入口页） */
   function ensureCameraAuthorized(originScreen, onAuthorized) {
     const backTarget = originScreen || (typeof curScreen !== 'undefined' ? curScreen : 'sc-home');
     if (regState.cameraAuth !== 'denied') {
@@ -886,7 +1226,6 @@
       '相机权限未开启',
       '请允许使用相机后扫码',
       () => {
-        /* 模拟前往系统/微信设置返回后自动复查相机授权 */
         if (regState.cameraRecheckPass) {
           regState.cameraAuth = 'granted';
           showToast('已开启相机权限，正在进入扫码');
@@ -909,7 +1248,7 @@
     return false;
   }
 
-  /* ---------- 教师职务范围与班级学生树（含毕业/离校 ≤30天补登期 与 >30天置灰） ---------- */
+  /* ---------- 教师职务范围、在读学生名册与在职教师唯一主职务 ---------- */
   function getTeacherScopedClasses() {
     if (regState.simNoScopedClass || regState.simNoRegPerm) return [];
     const map = new Map();
@@ -935,738 +1274,223 @@
     return [...map.values()].sort((a, b) => (a.g - b.g) || (a.n - b.n));
   }
 
+  /* 判断某班级是否属于当前登录教师本人的任教班级或担任班主任班级 */
+  function isMyTeachingOrHomeroomClass(clsKey, clsFull) {
+    const meName = getCurrentLoginTeacherName();
+    try {
+      if (typeof DS !== 'undefined' && DS && Array.isArray(DS.teachers) && Array.isArray(DS.classes)) {
+        const me = DS.teachers.find(t => t.n === meName && t.st === 'on');
+        if (me) {
+          const targetFull = clsFull || (typeof schoolClsName === 'function' ? schoolClsName(clsKey) : '');
+          const hit = DS.classes.find(c => c.c === targetFull);
+          if (hit) {
+            return hit.head === me.id || (Array.isArray(hit.dep) && hit.dep.includes(me.id)) || (Array.isArray(hit.sub) && hit.sub.includes(me.id));
+          }
+        }
+      }
+      if (typeof epClsAll === 'function') {
+        return epClsAll().some(c => c.k === clsKey || (clsFull && c.full === clsFull));
+      }
+    } catch {}
+    return ['c31', 'c32', 'c33'].includes(clsKey) || ['3年级-1班', '3年级-2班', '3年级-3班'].includes(clsFull);
+  }
+
   function describeTeacherDutyScope() {
     const cls = getTeacherScopedClasses();
     if (!cls.length) return '当前职务无可点评班级';
     if (regState.extraScopeGrades.includes(2)) {
-      return `班主任 + 任课老师 + 2年级组长并集（共 ${cls.length} 个班）`;
+      return `班主任 + 任课教师 + 2年级组长并集（仅列在读学生，共 ${cls.length} 个班）`;
     }
-    return `班主任班级 + 任教班级并集（共 ${cls.length} 个班）`;
+    return `班主任班级 + 任教班级并集（仅列在读学生，共 ${cls.length} 个班）`;
   }
 
-  function buildTeacherStudentRecord(name, girl, clsKey, clsName, statusType, changeDate) {
-    if (!statusType) {
-      return {
-        name,
-        girl: !!girl,
-        clsKey,
-        clsName,
-        statusFlag: 0,
-        statusLabel: '',
-        diffDays: 0,
-        isMakeup: false,
-        expiredMakeup: false
-      };
-    }
-    const diffDays = calcStatusDiffDays(changeDate || DEMO_DATE);
-    const flag = statusType === '毕业' ? 1 : 2;
-    if (diffDays >= 0 && diffDays <= 30) {
-      return {
-        name,
-        girl: !!girl,
-        clsKey,
-        clsName,
-        statusFlag: flag,
-        statusLabel: statusType === '毕业' ? '已毕业（补登期）' : '已离校（补登期）',
-        diffDays,
-        isMakeup: true,
-        expiredMakeup: false
-      };
-    }
-    return {
-      name,
-      girl: !!girl,
-      clsKey,
-      clsName,
-      statusFlag: flag,
-      statusLabel: '已毕业/离校超 30 天补登期，不可继续登记',
-      diffDays,
-      isMakeup: false,
-      expiredMakeup: true
-    };
-  }
-
-  function getRosterStudentsOfClass(clsKey, clsFull) {
+  /* 严格仅列本校已正式入册且当前学籍状态为「在读」的学生，并按后端学生 ID (studentId) 升序排列 */
+  function getEnrolledStudentsOfClass(clsKey, clsFull) {
     const out = [];
-    const seen = new Set();
+    const seenIds = new Set();
+    const mCls = String(clsKey || '').match(/^c(\d)(\d+)$/) || String(clsFull || '').match(/^(\d+)年级-(\d+)班$/);
+    const gCode = mCls ? Number(mCls[1]) : 3;
+    const cCode = mCls ? Number(mCls[2]) : 2;
+    const makeStuId = (rawId, idx) => {
+      if (rawId !== undefined && rawId !== null && String(rawId).trim() !== '') return String(rawId).trim();
+      return `2026${String(gCode).padStart(2, '0')}${String(cCode).padStart(2, '0')}${String(idx).padStart(2, '0')}`;
+    };
+
     try {
       if (typeof attcGenStudents === 'function') {
         const raw = attcGenStudents(clsFull) || [];
-        raw.forEach(s => {
+        raw.forEach((s, idx) => {
           const gone = (typeof STU_GONE !== 'undefined' && STU_GONE) ? STU_GONE[s.n] : null;
-          if (gone && gone.t === '删除') return;
-          seen.add(s.n);
-          if (gone && (gone.t === '毕业' || gone.t === '离校')) {
-            const chg = gone.from || (/^\d{4}-\d{2}-\d{2}$/.test(String(gone.v || '')) ? gone.v : DEMO_DATE);
-            out.push(buildTeacherStudentRecord(s.n, s.gen === 'girl', clsKey, clsFull, gone.t, chg));
-          } else {
-            out.push(buildTeacherStudentRecord(s.n, s.gen === 'girl', clsKey, clsFull, '', ''));
-          }
-        });
-      }
-      if (typeof STU_GONE !== 'undefined' && STU_GONE) {
-        Object.entries(STU_GONE).forEach(([nm, info]) => {
-          if (!seen.has(nm) && info && info.cls === clsFull && (info.t === '毕业' || info.t === '离校')) {
-            seen.add(nm);
-            const girl = typeof window.tevGirl === 'function' ? window.tevGirl(nm) : false;
-            const chg = info.from || (/^\d{4}-\d{2}-\d{2}$/.test(String(info.v || '')) ? info.v : DEMO_DATE);
-            out.push(buildTeacherStudentRecord(nm, girl, clsKey, clsFull, info.t, chg));
-          }
+          /* 严格过滤毕业、离校、档案已删除及变更为非在读的学生 */
+          if (gone && (gone.t === '删除' || gone.t === '毕业' || gone.t === '离校')) return;
+          if (isPendingAuditStudent(s.n, clsFull)) return;
+          const stuId = makeStuId(s.studentId || s.id, idx + 1);
+          const legacyKey = `${clsKey}:${s.n}`;
+          if (regState.nonEnrolledStudents.includes(stuId) || regState.nonEnrolledStudents.includes(legacyKey) || regState.nonEnrolledStudents.includes(s.n)) return;
+          if (seenIds.has(stuId)) return;
+          seenIds.add(stuId);
+          out.push({
+            studentId: stuId,
+            name: s.n,
+            girl: s.gen === 'girl',
+            clsKey,
+            clsName: clsFull
+          });
         });
       }
     } catch {}
+
     if (!out.length) {
       [
-        ['高子墨', false], ['李沐宸', false], ['林晓乐', false], ['王一彤', true],
-        ['王梓豪', false], ['吴一诺', true], ['徐若曦', true], ['杨梓冉', true]
-      ].forEach(([nm, girl]) => {
-        seen.add(nm);
-        out.push(buildTeacherStudentRecord(nm, girl, clsKey, clsFull, '', ''));
+        ['林晓乐', false], ['王梓豪', false], ['吴一诺', true], ['高子墨', false],
+        ['李沐宸', false], ['王一彤', true], ['徐若曦', true], ['杨梓冉', true]
+      ].forEach(([nm, girl], idx) => {
+        const stuId = makeStuId('', idx + 1);
+        const legacyKey = `${clsKey}:${nm}`;
+        if (regState.nonEnrolledStudents.includes(stuId) || regState.nonEnrolledStudents.includes(legacyKey) || regState.nonEnrolledStudents.includes(nm)) return;
+        seenIds.add(stuId);
+        out.push({ studentId: stuId, name: nm, girl, clsKey, clsName: clsFull });
       });
     }
-    /* 注入内置毕业 / 离校补登期与超 30 天拦截样例，无需先去学生管理改数据即可直接体验 */
-    TEACHER_BUILTIN_GONE_SAMPLES.forEach(sp => {
-      if (sp.onlyWhenGradSample && !regState.includeTeacherGradSample) return;
-      if (sp.clsKey === clsKey && !seen.has(sp.name)) {
-        seen.add(sp.name);
-        out.push(buildTeacherStudentRecord(sp.name, sp.girl, sp.clsKey, sp.origDisplayCls || sp.clsName, sp.statusType, sp.changeDate));
-      }
-    });
 
-    const coll = (typeof stuColl !== 'undefined' && stuColl) ? stuColl : new Intl.Collator('zh-Hans-CN');
-    /* 在读与补登期内排前，超30天置灰沉底 */
-    out.sort((a, b) => (Number(a.expiredMakeup) - Number(b.expiredMakeup)) || coll.compare(a.name, b.name));
+    /* 同名学生演示样例：3年级-1班与3年级-2班各有一名在读「张明轩」，按唯一学生ID去重并同时展示姓名+班级区分 */
+    if (regState.simSameNameStudents && (clsKey === 'c31' || clsKey === 'c32')) {
+      const sameId = makeStuId('', 0);
+      const legacyKey = `${clsKey}:张明轩`;
+      if (!seenIds.has(sameId) && !regState.nonEnrolledStudents.includes(sameId) && !regState.nonEnrolledStudents.includes(legacyKey) && !regState.nonEnrolledStudents.includes('张明轩')) {
+        seenIds.add(sameId);
+        out.push({
+          studentId: sameId,
+          name: '张明轩',
+          girl: false,
+          clsKey,
+          clsName: clsFull
+        });
+      }
+    }
+
+    out.sort((a, b) => String(a.studentId).localeCompare(String(b.studentId), undefined, { numeric: true }));
     return out;
   }
 
+  /* 解析教师唯一主职务（严禁拼接班级前缀，仅展示如 班主任 / 任课教师 / 德育主任 / 校长 / 年段长） */
+  function resolveUniqueMainPosition(teacherObj) {
+    if (!teacherObj) return '任课教师';
+    try {
+      if (typeof DS !== 'undefined' && DS && Array.isArray(DS.duties) && Array.isArray(teacherObj.ds)) {
+        const mainRef = teacherObj.ds.find(r => r && r.main && DS.duties.some(d => d.id === r.d && d.on));
+        if (mainRef) {
+          const duty = DS.duties.find(d => d.id === mainRef.d);
+          if (duty && duty.n) {
+            return String(duty.n).replace(/\(.*\)|（.*）/g, '').trim() || '任课教师';
+          }
+        }
+      }
+      if (typeof DS !== 'undefined' && DS && Array.isArray(DS.classes)) {
+        const isHr = DS.classes.some(c => c.head === teacherObj.id || (Array.isArray(c.dep) && c.dep.includes(teacherObj.id)));
+        if (isHr) return '班主任';
+      }
+    } catch {}
+    const rawPos = String(teacherObj.mainPosition || teacherObj.pos || '').trim();
+    if (rawPos) {
+      return rawPos.replace(/^\d+年级-?\d*班\s*/, '').split(/[、/·\s]/)[0] || '任课教师';
+    }
+    return '任课教师';
+  }
+
   function getActiveTeachers(schoolName) {
+    const meName = getCurrentLoginTeacherName();
     let list = [];
     if (schoolName === '市实验二小') {
       list = [
-        { id: 'ex1', name: '赵慧敏', gender: '女', isMe: false, tag: '班主任' },
-        { id: 'ex2', name: '周建华', gender: '男', isMe: false, tag: '任课教师' },
-        { id: 'ex3', name: '孙晓雯', gender: '女', isMe: false, tag: '德育主任' }
+        { id: 'ex1', name: '赵慧敏', gender: '女', isMe: false, mainDuty: '班主任' },
+        { id: 'ex2', name: '周建华', gender: '男', isMe: false, mainDuty: '任课教师' },
+        { id: 'ex3', name: '孙晓雯', gender: '女', isMe: false, mainDuty: '德育主任' }
       ];
     } else if (schoolName === '红旗小学') {
       list = [
-        { id: 'hq1', name: '王瑶', gender: '女', isMe: true, tag: '班主任' },
-        { id: 'hq2', name: '陈明远', gender: '男', isMe: false, tag: '任课教师' },
-        { id: 'hq3', name: '林芳', gender: '女', isMe: false, tag: '班主任' }
+        { id: 'hq1', name: meName, gender: '女', isMe: true, mainDuty: '班主任' },
+        { id: 'hq2', name: '陈明远', gender: '男', isMe: false, mainDuty: '任课教师' },
+        { id: 'hq3', name: '林芳', gender: '女', isMe: false, mainDuty: '班主任' }
       ];
     } else {
       try {
         if (typeof DS !== 'undefined' && DS && Array.isArray(DS.teachers)) {
-          list = DS.teachers.filter(t => t.st === 'on').map(t => {
-            const hrCls = (DS.classes || []).filter(c => c.head === t.id || (c.dep || []).includes(t.id)).map(c => c.c);
-            const subCls = (DS.classes || []).filter(c => (c.sub || []).includes(t.id) && !hrCls.includes(c.c)).map(c => c.c);
-            const tag = t.mainPosition || t.pos || (hrCls.length ? '班主任' : (subCls.length ? '任课教师' : '本校教师'));
-            return { id: t.id, name: t.n, gender: t.g, isMe: t.n === '王瑶', tag };
-          });
+          list = DS.teachers.filter(t => t && t.st === 'on').map(t => ({
+            id: t.id,
+            name: t.n,
+            gender: t.g,
+            isMe: t.n === meName,
+            mainDuty: resolveUniqueMainPosition(t)
+          }));
         }
       } catch {}
       if (!list.length) {
         list = [
-          { id: 't26', name: '王瑶', gender: '女', isMe: true, tag: '班主任' },
-          { id: 't10', name: '冯磊', gender: '男', isMe: false, tag: '任课教师' },
-          { id: 't6', name: '王丽', gender: '女', isMe: false, tag: '任课教师' },
-          { id: 't18', name: '李航', gender: '男', isMe: false, tag: '班主任' },
-          { id: 't8', name: '郑凯', gender: '男', isMe: false, tag: '班主任' },
-          { id: 't5', name: '孙海', gender: '男', isMe: false, tag: '班主任' }
+          { id: 't26', name: '王瑶', gender: '女', isMe: meName === '王瑶', mainDuty: '班主任' },
+          { id: 't27', name: '周文', gender: '男', isMe: meName === '周文', mainDuty: '德育主任' },
+          { id: 't10', name: '冯磊', gender: '男', isMe: meName === '冯磊', mainDuty: '任课教师' },
+          { id: 't6', name: '王丽', gender: '女', isMe: meName === '王丽', mainDuty: '任课教师' },
+          { id: 't18', name: '李航', gender: '男', isMe: meName === '李航', mainDuty: '班主任' },
+          { id: 't8', name: '郑凯', gender: '男', isMe: meName === '郑凯', mainDuty: '班主任' }
         ];
+      } else if (!list.some(t => t.name === '周文')) {
+        list.push({ id: 't-zhouwen', name: '周文', gender: '男', isMe: meName === '周文', mainDuty: '德育主任' });
       }
     }
-    /* 过滤已离职老师；教师端固定将当前登录教师置顶并标「本人」 */
+    /* 过滤已离职/停用老师；教师端固定将当前登录教师本人置顶并标记「本人」 */
     list = list.filter(t => !regState.resignedTeachers.includes(t.name));
-    list.sort((a, b) => ((ROLE === 'teacher' ? (b.isMe - a.isMe) : 0)) || a.name.localeCompare(b.name, 'zh-CN'));
+    list.sort((a, b) => ((ROLE === 'teacher' ? (Number(b.isMe) - Number(a.isMe)) : 0)) || a.name.localeCompare(b.name, 'zh-CN'));
     return list;
   }
 
+  function getDefaultIssuerTeacherForRole(schoolName) {
+    if (ROLE !== 'teacher') return { teacherId: '', teacherName: '' };
+    const activeList = getActiveTeachers(schoolName);
+    const me = activeList.find(t => t.isMe) || activeList.find(t => t.name === getCurrentLoginTeacherName());
+    if (me) return { teacherId: me.id, teacherName: me.name };
+    return { teacherId: 't26', teacherName: getCurrentLoginTeacherName() };
+  }
+
   function isTeacherCurrentlyActive(tchName, schoolName) {
-    if (!tchName || tchName === '--') return true;
-    if (regState.resignedTeachers.includes(tchName)) return false;
-    return getActiveTeachers(schoolName).some(t => t.name === tchName);
+    const clean = String(tchName || '').trim();
+    if (!clean || clean === '--') return false;
+    if (regState.resignedTeachers.includes(clean)) return false;
+    return getActiveTeachers(schoolName).some(t => t.name === clean);
   }
 
-  /* ---------- 点评卡回收（教师端 v0.5：三态可回收 + 严禁改状态/清积分/加轮次 + 待学校清点重置） ---------- */
-  function seedRecycleLogs() {
-    return [
-      {
-        id: 'rcy-seed-0',
-        schoolId: 'sc-sy1x',
-        school: '市实验一小',
-        cardNo: 'DP2612101001100035',
-        cardName: '互助友爱点评卡',
-        cardType: '二维码点评卡',
-        dimFullText: '德育-团结友爱与互助品行',
-        itemName: '乐于助人',
-        score: 4,
-        snapshotCardStatus: '待使用',
-        resetDone: false,
-        resetStatus: 'PENDING_RESET',
-        statusText: '待学校清点重置',
-        cycleCount: 1,
-        operator: '王瑶',
-        timeText: '今天 13:40'
-      },
-      {
-        id: 'rcy-seed-1',
-        schoolId: 'sc-sy1x',
-        school: '市实验一小',
-        cardNo: 'DP2612051001100210',
-        cardName: '志愿服务表扬卡',
-        cardType: '二维码点评卡',
-        dimFullText: '德育-公民道德与志愿服务实践素养',
-        itemName: '积极参与志愿服务',
-        score: 5,
-        snapshotCardStatus: '已使用',
-        resetDone: false,
-        resetStatus: 'PENDING_RESET',
-        statusText: '待学校清点重置',
-        cycleCount: 1,
-        operator: '王瑶',
-        timeText: '今天 10:20'
-      },
-      {
-        id: 'rcy-seed-2',
-        schoolId: 'sc-sy1x',
-        school: '市实验一小',
-        cardNo: 'DP2612051001100196',
-        cardName: '德育通用表扬卡',
-        cardType: 'RFID 点评卡',
-        dimFullText: '德育-日常品行与纪律规范',
-        itemName: '遵守纪律',
-        score: 3,
-        snapshotCardStatus: '已使用',
-        resetDone: true,
-        resetStatus: 'RESET_DONE',
-        statusText: '学校已清点重置',
-        cycleCount: 1,
-        operator: '周文',
-        timeText: '7月5日 16:45'
-      }
-    ];
-  }
-
-  function loadRecycleLogs() {
-    let arr = readJson(RECYCLE_LOGS_KEY, null);
-    let changed = false;
-    if (!Array.isArray(arr)) {
-      arr = seedRecycleLogs();
-      changed = true;
-    } else {
-      arr.forEach(it => {
-        if (!it) return;
-        if (!it.schoolId) {
-          it.schoolId = resolveCanonicalSchoolId(it.school || DEFAULT_SCHOOL);
-          it.school = it.school || DEFAULT_SCHOOL;
-          changed = true;
-        }
-        if (it.cardNo === 'DP2612051001100196' && it.id === 'rcy-seed-2' && !it.resetDone) {
-          it.resetDone = true;
-          it.resetStatus = 'RESET_DONE';
-          it.statusText = '学校已清点重置';
-          changed = true;
-        }
-        if ((it.resetDone || it.resetStatus === 'RESET_DONE') && it.statusText !== '学校已清点重置') {
-          it.statusText = '学校已清点重置';
-          it.resetDone = true;
-          it.resetStatus = 'RESET_DONE';
-          changed = true;
-        }
-      });
-    }
-    if (changed) writeJson(RECYCLE_LOGS_KEY, arr);
-    return arr;
-  }
-
-  function saveRecycleLogs(arr) {
-    writeJson(RECYCLE_LOGS_KEY, arr);
-  }
-
-  function cardStatusCn(st) {
-    if (st === 'unused') return '待使用';
-    if (st === 'used') return '已使用';
-    if (st === 'void') return '已作废';
-    return '暂不可用';
-  }
-
-  function renderCardRecycle() {
-    const root = document.getElementById('cardrecycle-root');
-    if (!root) return;
-    syncFeaturePermButtons();
-
-    if (!hasCardRecycleFeaturePerm()) {
-      root.innerHTML = `<div class="nocls-empty">
-        <div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-        <b>暂无访问权限</b>
-        <p>当前教师账号暂无点评卡回收权限</p>
-        <button type="button" class="btn ghost" style="margin-top:14px;padding:8px 26px;border-radius:18px" onclick="go('sc-eval')">返回</button>
-      </div>`;
-      return;
-    }
-
-    const curSchId = resolveCanonicalSchoolId(activeSchoolName() || DEFAULT_SCHOOL);
-    const logs = recycleEmptyPreview
-      ? []
-      : loadRecycleLogs().filter(it => {
-          if (it.schoolId && resolveCanonicalSchoolId(it.schoolId) !== curSchId) return false;
-          const isDone = Boolean(it.resetDone || it.resetStatus === 'RESET_DONE' || String(it.statusText || '').includes('已清点'));
-          return !isDone;
-        });
-    if (!logs.length) {
-      root.innerHTML = `<div class="nocls-empty">
-        <div class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></div>
-        <b>暂无点评卡回收记录</b>
-        <p>点击下方「扫码回收」扫描本校待使用、已使用或已作废点评卡完成回收登记</p>
-      </div>`;
-      return;
-    }
-    const cardSvg = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="M7 9.5h4.5M7 13.5h3"/><path d="M15.8 9l.7 1.4 1.5.2-1.1 1.1.3 1.5-1.4-.7-1.4.7.3-1.5-1.1-1.1 1.5-.2z"/></svg>';
-    const clockSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
-    root.innerHTML = logs.map(it => {
-      const op = it.operator || '王瑶';
-      const isDone = Boolean(it.resetDone || it.resetStatus === 'RESET_DONE' || String(it.statusText || '').includes('已清点'));
-      const stTxt = isDone ? '学校已清点重置' : (it.statusText || '待学校清点重置');
-      const snapSt = it.snapshotCardStatus || '已使用';
-      return `
-      <div class="card rcy-card">
-        <div class="rcy-hd">
-          <div class="rcy-ic">${cardSvg}</div>
-          <div class="rcy-meta">
-            <div class="rcy-title">${esc(it.cardName || '德育点评卡')}</div>
-            <div class="rcy-no">卡号 ${esc(it.cardNo)}</div>
-          </div>
-          <span class="rcy-badge${isDone ? ' done' : ''}">${esc(stTxt)}</span>
-        </div>
-        <div class="rcy-box">
-          <div class="kv"><span class="k">回收时状态</span><span class="v">${esc(snapSt)}</span></div>
-          <div class="kv"><span class="k">指标维度</span><span class="v" style="white-space:normal;word-break:break-word">${esc(it.dimFullText || '--')}</span></div>
-          <div class="kv"><span class="k">点评项目</span><span class="v">${esc(it.itemName || '--')}</span></div>
-          <div class="kv"><span class="k">面值</span><span class="v"><b style="color:#F79A2E">+${esc(it.score)}</b> <span style="color:#FFC53D">★</span></span></div>
-        </div>
-        <div class="rcy-ft">
-          <span class="rcy-op"><span class="rcy-av">${esc(op.slice(0, 1))}</span>回收人：${esc(op)}</span>
-          <span class="rcy-tm">${clockSvg}<span>${esc(it.timeText)}</span></span>
-        </div>
-      </div>`;
-    }).join('');
-  }
-
-  function ensureRecycleScanTray() {
-    const scScan = document.getElementById('sc-scan');
-    if (!scScan) return null;
-    let tray = document.getElementById('rcy-scan-tray');
-    if (!tray) {
-      tray = document.createElement('div');
-      tray.id = 'rcy-scan-tray';
-      tray.addEventListener('click', e => e.stopPropagation());
-      scScan.appendChild(tray);
-    }
-    return tray;
-  }
-
-  function hideRecycleScanTray() {
-    const tray = document.getElementById('rcy-scan-tray');
-    if (tray) tray.classList.remove('show');
-  }
-
-  function renderRecycleScanTray() {
-    const tray = ensureRecycleScanTray();
-    if (!tray) return;
-    if (!recycleScanMode) {
-      tray.classList.remove('show');
-      return;
-    }
-    tray.classList.add('show');
-    const n = recycleQueue.length;
-    const listHtml = n
-      ? `<div class="rt-list">${recycleQueue.map(c => `
-          <div class="rt-item">
-            <span class="no">${esc(c.cardNo)}</span>
-            <span class="nm">${esc(c.cardName)}</span>
-            <span class="chip gray plain" style="font-size:10.5px;padding:1px 6px">${esc(cardStatusCn(c.status))}</span>
-            <span style="color:#F79A2E;font-weight:700">+${esc(c.score)}★</span>
-            <button type="button" class="rt-rm" aria-label="移除" onclick="removeRecycleQueueItem('${esc(c.cardNo)}')">✕</button>
-          </div>
-        `).join('')}</div>`
-      : '<div style="font-size:12px;color:var(--ink-3);padding:4px 0 10px">点击取景框继续扫描本校点评卡（待使用 / 已使用 / 已作废三态均可回收）</div>';
-
-    tray.innerHTML = `
-      <div class="rt-hd">
-        <b>待回收清单（已扫 ${n} 张）</b>
-        <span>${n ? '可继续连扫' : '三态可回收'}</span>
-      </div>
-      ${listHtml}
-      <div class="rt-btns">
-        <button type="button" class="btn ghost" style="flex:1;padding:9px 10px;border-radius:20px;font-size:13px" onclick="cancelRecycleScan()">取消</button>
-        <button type="button" class="btn pri" style="flex:2;padding:9px 10px;border-radius:20px;font-size:13px;${n ? '' : 'opacity:.45'}" onclick="confirmRecycleQueue()">${n ? `确认回收（${n}张）` : '请先扫码'}</button>
-      </div>
-    `;
-  }
-
-  window.removeRecycleQueueItem = function (cardNo) {
-    recycleQueue = recycleQueue.filter(c => c.cardNo !== cardNo);
-    renderRecycleScanTray();
-  };
-
-  window.cancelRecycleScan = function () {
-    recycleScanMode = false;
-    recycleQueue = [];
-    hideRecycleScanTray();
-    syncScanDemoByMode('home');
-    renderCardRecycle();
-    window.go('sc-cardrecycle');
-  };
-
+  /* 兼容旧入口调用：平滑回到素质评价页 */
   window.openCardRecycle = function () {
-    if (!hasCardRecycleFeaturePerm()) {
-      showToast('暂无点评卡回收权限');
-      return;
-    }
-    recycleScanMode = false;
-    hideRecycleScanTray();
-    renderCardRecycle();
-    window.go('sc-cardrecycle');
+    window.go('sc-eval');
   };
 
-  window.startCardRecycleScan = function () {
-    if (!hasCardRecycleFeaturePerm()) {
-      showToast('暂无点评卡回收权限');
-      return;
-    }
-    ensureCameraAuthorized('sc-cardrecycle', () => {
-      cardScanMode = false;
-      recycleScanMode = true;
-      recycleQueue = [];
-      syncScanDemoByMode('recycle');
-      window.go('sc-scan');
-      renderRecycleScanTray();
-    });
-  };
-
-  function nextRecyclableCardNotInQueue() {
-    const sch = activeSchoolName() || DEFAULT_SCHOOL;
-    const queuedNos = new Set(recycleQueue.map(x => x.cardNo));
-    const list = loadCards();
-    return list.find(c => c.school === sch && ['used', 'unused', 'void'].includes(c.status) && !c.recycledPendingReset && !queuedNos.has(c.cardNo)) || null;
-  }
-
-  /* v0.5 回收扫码校验：放开 unused / used / void 三态可回收（含关联评价项已删卡），拦截非点评卡码、防伪失败、inactive、外校、重复与待清点未重置卡 */
-  function validateRecyclableCard(card, opts) {
-    opts = opts || {};
-    if (!hasCardRecycleFeaturePerm()) return '暂无点评卡回收权限';
-    if (opts.otherQr) return '请扫描点评卡二维码';
-    if (opts.forged || !card || !card.secToken) return '二维码防伪校验未通过';
-    if (card.status === 'inactive') return '该点评卡暂不可用';
-    const curSchool = activeSchoolName() || DEFAULT_SCHOOL;
-    if ((card.school || DEFAULT_SCHOOL) !== curSchool) return '非本校点评卡，无法回收';
-    if (recycleQueue.some(x => x.cardNo === card.cardNo)) return '该卡已在清单中';
-    if (card.recycledPendingReset) return '该卡已在回收清点池中，无需重复回收';
-    return '';
-  }
-
-  window.scanCardIntoRecycleQueue = function (cardNo, opts) {
-    opts = opts || {};
-    if (opts.otherQr || opts.forged) {
-      showToast(validateRecyclableCard(getCard(cardNo), opts));
-      return;
-    }
-    const card = cardNo ? getCard(cardNo) : nextRecyclableCardNotInQueue();
-    if (!card && !cardNo) {
-      showToast('本校当前未回收的示例卡已全部在待回收清单中');
-      return;
-    }
-    const err = validateRecyclableCard(card, opts);
-    if (err) {
-      showToast(err);
-      return;
-    }
-    recycleQueue.push({
-      cardNo: card.cardNo,
-      cardName: card.cardName || '德育点评卡',
-      score: Number(card.score) || 5,
-      status: card.status,
-      scannedCycle: card.cycleCount || 1
-    });
-    if (typeof curScreen === 'undefined' || curScreen !== 'sc-scan') {
-      recycleScanMode = true;
-      syncScanDemoByMode('recycle');
-      window.go('sc-scan');
-    }
-    renderRecycleScanTray();
-    showToast(`已扫入 ${card.cardNo}（${cardStatusCn(card.status)} · 共 ${recycleQueue.length} 张）`);
-  };
-
-  window.scanMultiCardsIntoRecycleDemo = function () {
-    const sch = activeSchoolName() || DEFAULT_SCHOOL;
-    /* 一次性选出「已使用 + 待使用 + 已作废」三态卡片，直观验证三态全兼容回收 */
-    const all = loadCards().filter(c => c.school === sch && !c.recycledPendingReset && ['used', 'unused', 'void'].includes(c.status));
-    const pickUsed = all.find(c => c.status === 'used');
-    const pickUnused = all.find(c => c.status === 'unused');
-    const pickVoid = all.find(c => c.status === 'void');
-    const candidates = [pickUsed, pickUnused, pickVoid].filter(Boolean);
-    if (!candidates.length) {
-      showToast('当前无可回收卡片，请先模拟学校清点重置或重置演示数据');
-      return;
-    }
-    recycleScanMode = true;
-    recycleQueue = candidates.map(c => ({
-      cardNo: c.cardNo,
-      cardName: c.cardName || '德育点评卡',
-      score: Number(c.score) || 5,
-      status: c.status,
-      scannedCycle: c.cycleCount || 1
-    }));
-    syncScanDemoByMode('recycle');
-    if (typeof closeDemo === 'function') closeDemo();
-    window.go('sc-scan');
-    renderRecycleScanTray();
-    showToast(`已扫入 ${recycleQueue.length} 张卡（含已使用/待使用/已作废三态）`);
-  };
-
-  /* v0.5 确认提交回收：严禁修改 card.status、严禁删除 card.usedInfo、严禁自增 cycleCount！仅置 card.recycledPendingReset = true */
-  window.confirmRecycleQueue = function (opts) {
-    opts = opts || {};
-    if (!recycleQueue.length) {
-      showToast('请先扫描需要回收的点评卡');
-      return;
-    }
-    if (!hasCardRecycleFeaturePerm()) {
-      showToast('权限已变更，请重新查看');
-      return;
-    }
-    const batch = recycleQueue.slice();
-    if (!opts.stayBeforeConfirm) {
-      recycleScanMode = false;
-      hideRecycleScanTray();
-      syncScanDemoByMode('home');
-      renderCardRecycle();
-      window.go('sc-cardrecycle');
-    }
-
-    confirmDialog(
-      '回收确认',
-      `确认回收这 ${batch.length} 张点评卡吗？确认后将进入学校回收池。`,
-      () => {
-        if (!hasCardRecycleFeaturePerm()) {
-          showToast('权限已变更，请重新查看');
-          renderCardRecycle();
-          return;
-        }
-        recycleScanMode = false;
-        hideRecycleScanTray();
-        syncScanDemoByMode('home');
-        const cards = loadCards();
-        const logs = loadRecycleLogs();
-        const timeText = nextEvalTimeText();
-        const recycledNos = [];
-        const skippedReasons = [];
-
-        batch.forEach(item => {
-          const target = cards.find(c => c.cardNo === item.cardNo);
-          if (!target || target.status === 'inactive') return;
-          if ((target.cycleCount || 1) !== (item.scannedCycle || 1)) {
-            skippedReasons.push(`${target.cardNo}：卡片已更新，请重新扫码`);
-            return;
-          }
-          if (target.recycledPendingReset) {
-            skippedReasons.push(`${target.cardNo}：该卡已在回收清点池中，无需重复回收`);
-            return;
-          }
-          const dimFullText = formatFullDimension(target);
-          const itemLabel = (target.usedInfo && target.usedInfo.itemName) || resolveCardPraiseItem(target) || (target.fixedItem || '--');
-          const snapStatus = cardStatusCn(target.status);
-
-          /* 核心红线：绝对不改 target.status，不删 target.usedInfo，不加 target.cycleCount！ */
-          target.recycledPendingReset = true;
-          target.recycledBy = '王瑶';
-          target.recycledAt = timeText;
-
-          recycledNos.push(target.cardNo);
-          logs.unshift({
-            id: 'rcy-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
-            schoolId: resolveCanonicalSchoolId(target.schoolId || target.school || activeSchoolName() || DEFAULT_SCHOOL),
-            school: target.school || activeSchoolName() || DEFAULT_SCHOOL,
-            cardNo: target.cardNo,
-            cardName: target.cardName || '德育点评卡',
-            cardType: target.cardType || '二维码点评卡',
-            dimFullText,
-            itemName: itemLabel,
-            score: Number(target.score) || 5,
-            snapshotCardStatus: snapStatus,
-            resetDone: false,
-            resetStatus: 'PENDING_RESET',
-            statusText: '待学校清点重置',
-            cycleCount: target.cycleCount || 1,
-            operator: '王瑶',
-            timeText
-          });
-        });
-
-        saveCards(cards);
-        saveRecycleLogs(logs);
-        recycleQueue = [];
-        recycleEmptyPreview = false;
-
-        try {
-          if (recycledNos.length) {
-            window.MiniappStateHub?.log(
-              '素质评价',
-              '点评卡回收（待清点）',
-              `提交回收 ${recycledNos.length} 张（${recycledNos.join('、')}），生成待学校清点重置记录，原卡片状态保持不变`
-            );
-          }
-        } catch {}
-
-        renderCardRecycle();
-        window.go('sc-cardrecycle');
-        if (recycledNos.length && !skippedReasons.length) {
-          showToast(`回收成功（共 ${recycledNos.length} 张），已生成待学校清点重置记录`);
-        } else if (recycledNos.length && skippedReasons.length) {
-          showToast(`成功回收 ${recycledNos.length} 张；${skippedReasons[0]}`);
-        } else if (skippedReasons.length) {
-          showToast(skippedReasons[0]);
-        }
-      },
-      '确认'
-    );
-  };
-
-  window.scanCardForRecycle = function (cardNo, opts) {
-    opts = opts || {};
-    const card = cardNo ? getCard(cardNo) : nextRecyclableCardNotInQueue();
-    const err = validateRecyclableCard(card, opts);
-    if (err) {
-      showToast(err);
-      return;
-    }
-    if (typeof curScreen !== 'undefined' && curScreen === 'sc-scan' && recycleScanMode) {
-      window.scanCardIntoRecycleQueue(card.cardNo);
-      return;
-    }
-    recycleQueue = [{
-      cardNo: card.cardNo,
-      cardName: card.cardName || '德育点评卡',
-      score: Number(card.score) || 5,
-      status: card.status,
-      scannedCycle: card.cycleCount || 1
-    }];
-    window.confirmRecycleQueue();
-  };
-
-  window.cardRecycleEmptyToggle = function () {
-    recycleEmptyPreview = !recycleEmptyPreview;
-    if (typeof closeDemo === 'function') closeDemo();
-    renderCardRecycle();
-  };
-
-  /* 模拟学校管理后台完成清点重置（cycleCount + 1，恢复 status = 'unused'，开启新一轮使用） */
-  window.simulateSchoolResetRecycledCardsDemo = function (specificCardNo) {
-    const cards = loadCards();
-    const logs = loadRecycleLogs();
-    const resetNos = [];
-    cards.forEach(c => {
-      const hit = specificCardNo ? (c.cardNo === specificCardNo) : !!c.recycledPendingReset;
-      if (!hit) return;
-      c.historyCycles = Array.isArray(c.historyCycles) ? c.historyCycles : [];
-      if (c.usedInfo) {
-        c.historyCycles.push({ cycleCount: c.cycleCount || 1, ...c.usedInfo });
-      }
-      c.cycleCount = (c.cycleCount || 1) + 1;
-      c.status = 'unused';
-      c.recycledPendingReset = false;
-      delete c.usedInfo;
-      resetNos.push(`${c.cardNo}(第${c.cycleCount}轮)`);
-    });
-    if (!resetNos.length) {
-      if (typeof closeDemo === 'function') closeDemo();
-      showToast('当前暂无处于「待学校清点重置」状态的点评卡，请先扫码回收');
-      return;
-    }
-    logs.forEach(lg => {
-      if ((!specificCardNo || lg.cardNo === specificCardNo) && (lg.statusText === '待学校清点重置' || !lg.resetDone)) {
-        lg.statusText = '学校已清点重置';
-        lg.resetDone = true;
-        lg.resetStatus = 'RESET_DONE';
-      }
-    });
-    saveCards(cards);
-    saveRecycleLogs(logs);
-    if (typeof closeDemo === 'function') closeDemo();
-    renderCardRecycle();
-    renderCardReg();
-    showToast(`学校后台已完成清点重置：${resetNos.join('、')} 恢复待使用`);
-  };
-
-  /* ---------- 教师端登记成功结果态专属：「立即回收」（严格仅带入本次成功核销的卡片，绝不夹带失败卡！） ---------- */
-  window.cardRegImmediateRecycle = function () {
-    if (ROLE !== 'teacher') return;
-    if (!hasCardRecycleFeaturePerm()) {
-      showToast('权限已变更，请重新查看');
-      renderCardReg();
-      return;
-    }
-    const res = regState.submitResult;
-    if (!res || !Array.isArray(res.succeeded) || !res.succeeded.length) {
-      showToast('本次无登记成功的点评卡可回收');
-      return;
-    }
-    const cards = loadCards();
-    const validForRecycle = [];
-    let skippedAlreadyRecycled = 0;
-    /* 严格只遍历 res.succeeded，绝不触碰 res.failed！ */
-    res.succeeded.forEach(sc => {
-      const live = cards.find(c => c.cardNo === sc.cardNo);
-      if (!live || live.status === 'inactive') return;
-      if (live.recycledPendingReset) {
-        skippedAlreadyRecycled++;
-        return;
-      }
-      validForRecycle.push({
-        cardNo: live.cardNo,
-        cardName: live.cardName || '德育点评卡',
-        score: Number(live.score) || 5,
-        status: live.status,
-        scannedCycle: live.cycleCount || 1
-      });
-    });
-    if (!validForRecycle.length) {
-      showToast(skippedAlreadyRecycled ? '所选卡已回收' : '当前无满足条件的待回收卡片');
-      return;
-    }
-    recycleQueue = validForRecycle;
-    window.confirmRecycleQueue({ stayBeforeConfirm: true });
-  };
-
-  /* ---------- 扫码前置核验（严格遵守 v0.5 8 条核验顺序与标准文案） ---------- */
+  /* ---------- 扫码前置核验（严格遵守 v0.5 核验顺序与标准文案） ---------- */
   function verifyScannedCard(cardNo, opts) {
     opts = opts || {};
-    /* ① 非点评卡二维码 */
+    /* ① 非点评卡的其他业务二维码 */
     if (opts.otherQr || cardNo === 'OTHER_QR') {
       return { ok: false, code: 'other-qr', stayInCamera: true, msg: '请扫描点评卡二维码' };
     }
 
     const card = getCard(cardNo);
 
-    /* ② 二维码防伪签名校验失败（必须在解析卡码后、查业务状态与学校归属前优先核验！） */
+    /* ② 二维码防伪凭证与实卡存在性核验 */
     if (opts.forged || opts.plainNoOnly || !card || !card.secToken || (opts.secToken && opts.secToken !== card.secToken)) {
       return { ok: false, code: 'forged', msg: '二维码防伪校验未通过', hideCardNo: true };
     }
 
-    /* ③ 卡片尚未制作完成 (inactive) */
+    /* ③ 实卡尚未制作完成或生产前已取消 (inactive) */
     if (card.status === 'inactive') {
       return { ok: false, code: 'inactive', msg: '该点评卡暂不可用', card };
     }
 
-    /* ④ 非本校卡或当前单一身份在本校无登记权限/无正式绑定孩子（双身份严格隔离，绝不跨端自动切身份） */
+    /* ④ 发卡学校归属与当前单一身份在职/在读绑定权限核验 */
     const cardSchool = card.school || DEFAULT_SCHOOL;
-    if (opts.append && regState.cardList.length > 0 && regState.listSchool && cardSchool !== regState.listSchool) {
-      /* 追加模式下先核验当前身份对该校是否有权：无权统一提示无权登记本校点评卡；有权但跨校提示请扫描同一学校的点评卡 */
-      const accOther = checkSingleRoleSchoolAccess(cardSchool, opts);
+    if (regState.cardList.length > 0 && regState.listSchool && cardSchool !== regState.listSchool) {
       return {
         ok: false,
-        code: 'no-perm',
-        msg: accOther.allowed ? '请扫描同一学校的点评卡' : '无权登记本校点评卡',
+        code: 'cross-school',
+        msg: '请扫描同一学校的点评卡',
         hideCardNo: true
       };
     }
@@ -1675,22 +1499,29 @@
       return { ok: false, code: 'no-perm', msg: '无权登记本校点评卡', hideCardNo: true };
     }
 
-    /* ⑤ 卡片状态为 used（已登记使用） */
-    if (card.status === 'used') {
+    /* ⑤ 同卡重复扫入与单次连扫 20 张上限核验 */
+    if (regState.cardList.some(x => x.cardNo === card.cardNo)) {
+      return { ok: false, code: 'dup', msg: '该卡已在清单中', card };
+    }
+    if (regState.cardList.length >= 20) {
+      return { ok: false, code: 'limit-20', msg: '单次最多登记 20 张点评卡，请先提交当前清单', card };
+    }
+
+    /* ⑥ 卡片当前状态核验（待使用 / 已使用 / 已停用） */
+    const normStatus = normalizeCardStatus(card.status);
+    if (normStatus === 'used') {
       return { ok: false, code: 'used', msg: '该点评卡已登记使用', card };
     }
-
-    /* ⑥ 卡片状态为 void（已作废冻结锁） */
-    if (card.status === 'void') {
-      return { ok: false, code: 'void', msg: '该点评卡已作废', card };
+    if (normStatus === 'disabled') {
+      return { ok: false, code: 'disabled', msg: '该点评卡已停用', card };
     }
 
-    /* ⑦ 卡片关联的一级维度、二级维度或指定表扬项在学校后台已被删除 */
+    /* ⑦ 关联的一级或二级指标维度已被删除（建卡指定的具体点评项被删不拦截，允许正常登记并显示 --） */
     if (isCardEvalContentDeleted(card, opts)) {
-      return { ok: false, code: 'content-deleted', msg: '关联的指标维度/点评项已删除', card };
+      return { ok: false, code: 'content-deleted', msg: '关联的指标维度已删除', card };
     }
 
-    /* ⑧ 回收未重置卡（recycledPendingReset: true 且 status === 'unused'）与正常待使用卡一并放行！ */
+    /* ⑧ 有效待使用卡（含已指定具体点评项与未指定具体点评项显示 -- 的卡）正常放行 */
     return { ok: true, card, school: cardSchool };
   }
 
@@ -1698,22 +1529,22 @@
   window.scanMoralCard = function (cardNo, opts) {
     opts = opts || {};
     const fromCardRegFramework = !!(
+      opts.framework ||
       opts.append ||
       cardScanAppend ||
       opts.from === 'sc-cardreg' ||
       cardScanReturn === 'sc-cardreg' ||
       (typeof curScreen !== 'undefined' && curScreen === 'sc-cardreg')
     );
-    const isAppend = fromCardRegFramework && regState.cardList.length > 0;
     const backTo = (opts.from === 'sc-cardreg' || fromCardRegFramework)
       ? (regState.from || 'sc-eval')
       : (opts.from || cardScanReturn || 'sc-home');
 
-    /* 未登录拦截暂存（同账号登录返回后重验，换号丢弃） */
+    /* 未登录拦截暂存（同账号登录返回后重验不自动提交，换号丢弃） */
     if (opts.unlogged) {
       cardScanMode = false;
       regState.pendingColdStart = {
-        cardNo: cardNo || 'DP2612101001100029',
+        cardNo: cardNo || 'DP2612101001200029',
         opts: { ...opts, unlogged: false, from: backTo },
         accountId: getAccountId()
       };
@@ -1722,7 +1553,7 @@
       return;
     }
 
-    const v = verifyScannedCard(cardNo, { ...opts, append: isAppend });
+    const v = verifyScannedCard(cardNo, opts);
 
     /* ① 非点评卡二维码：留在扫码相机页短提示「请扫描点评卡二维码」，原清单不变 */
     if (v.stayInCamera) {
@@ -1740,137 +1571,53 @@
     cardScanMode = false;
     cardScanAppend = false;
 
-    /* 框架页内发起扫码遇到任何异常（含清单为空时首次扫码 & 已有清单时继续扫码）：
-       绝不跳转全屏异常落地页，自动返回框架页保留已选学生与清单，并以 Toast 轻提示具体原因 */
-    if (fromCardRegFramework && !v.ok) {
+    /* 扫码异常统一规则：留在/返回登记框架页（完整保留已选学生与既有待登记清单），不再跳全屏异常落地页，通过 Toast 轻提示原因 */
+    if (!v.ok) {
       regState.landingError = '';
       regState.landingErrorMsg = '';
-      regState.usedLandingCard = null;
       regState.appendNotice = '';
+      if (!fromCardRegFramework && regState.cardList.length === 0 && !regState.studentName) {
+        regState.from = backTo;
+        regState.listSchool = activeSchoolName() || DEFAULT_SCHOOL;
+      }
       renderCardReg();
       window.go('sc-cardreg');
       showToast(v.msg);
       return;
     }
 
-    /* 首页扫一扫等外部入口首次扫码遇到异常：进入对应标准文案结果页（不渲染空表单） */
-    if (!v.ok) {
-      clearUncommittedDraft(false);
-      regState.from = backTo;
-      regState.landingError = v.code;
-      regState.landingErrorMsg = v.msg;
-      regState.landingCardNo = v.hideCardNo ? '' : ((v.card && v.card.cardNo) || String(cardNo || ''));
-      regState.usedLandingCard = v.code === 'used' ? v.card : null;
-      renderCardReg();
-      window.go('sc-cardreg');
-      return;
-    }
-
-    /* 有效待使用卡（含回收未重置待使用卡）：加入待登记清单 */
+    /* 有效待使用卡：加入待登记清单 */
     const card = v.card;
     regState.submitResult = null;
     regState.landingError = '';
     regState.landingErrorMsg = '';
-    regState.usedLandingCard = null;
+    regState.appendNotice = '';
 
-    if (!isAppend) {
-      if (fromCardRegFramework) {
-        /* 保留框架页内已提前选好的点评学生与班级，仅设置发卡学校 */
-        regState.listSchool = v.school;
-        regState.appendNotice = '';
-      } else {
+    if (regState.cardList.length === 0) {
+      if (!fromCardRegFramework) {
         clearUncommittedDraft(false);
         regState.from = backTo;
-        regState.listSchool = v.school;
       }
-    } else {
-      if (regState.cardList.some(x => x.cardNo === card.cardNo)) {
-        regState.appendNotice = '';
-        renderCardReg();
-        window.go('sc-cardreg');
-        showToast('该卡已在清单中');
-        return;
-      }
-      if (regState.cardList.length >= 20) {
-        regState.appendNotice = '';
-        renderCardReg();
-        window.go('sc-cardreg');
-        showToast('单次最多登记 20 张点评卡，请先提交当前清单');
-        return;
-      }
-      regState.appendNotice = '';
+      regState.listSchool = v.school;
     }
 
+    const defTch = getDefaultIssuerTeacherForRole(v.school);
     regState.identity = ROLE === 'teacher' ? 'teacher' : 'parent';
     regState.cardList.push({
       cardNo: card.cardNo,
       scannedCycle: card.cycleCount || 1,
-      teacherName: '', // 默认未选（选填），未选提交记为 --
-      inlineError: ''
+      teacherId: defTch.teacherId,
+      teacherName: defTch.teacherName,
+      inlineError: '',
+      missingTeacher: false
     });
     regState.dirty = true;
     renderCardReg();
     window.go('sc-cardreg');
-    if (fromCardRegFramework) {
-      showToast('已添加 1 张点评卡');
-    }
+    showToast('已添加 1 张点评卡');
   };
 
-  /* ---------- 渲染 #sc-cardreg（异常结果页 / 已使用隐私脱敏页 / 多卡待登记清单 / 批量结算结果页） ---------- */
-  function canTeacherViewStudentUsedDetail(u) {
-    if (!u) return false;
-    if (!hasCardRegFeaturePerm()) return false;
-    const scoped = getTeacherScopedClasses();
-    return scoped.some(c => c.k === u.clsKey || c.full === u.clsName);
-  }
-
-  function canParentViewStudentUsedDetail(card) {
-    if (!card || !card.usedInfo) return false;
-    const u = card.usedInfo;
-    /* 家长端隐私保护铁律：仅当当前家长账号仍有效绑定该受评孩子、且该条点评未被老师撤回时才展示详情！
-       若受评学生是他人孩子、已解绑孩子、或该条点评已被老师撤回，严禁泄露任何学生姓名/班级/老师详情！ */
-    if (!isKidCurrentlyBound(u.studentName)) return false;
-    if (isUsedCardRevoked(card)) return false;
-    return true;
-  }
-
-  function renderUsedCardLanding(card) {
-    const u = (card && card.usedInfo) || {};
-    const revoked = isUsedCardRevoked(card);
-    const showDetail = ROLE === 'parent'
-      ? canParentViewStudentUsedDetail(card)
-      : canTeacherViewStudentUsedDetail(u);
-
-    if (!showDetail) {
-      /* 严格隐私脱敏态：仅展示「该点评卡已登记使用」，绝不渲染学生姓名、班级、发卡老师等任何敏感字段 */
-      return renderInvalidLanding('该点评卡已登记使用', '');
-    }
-
-    const fullDim = u.dimFullText || formatFullDimension(card);
-    return `
-      <div class="cr-warn-banner" style="justify-content:center;font-size:14px;padding:12px 15px">
-        <span class="cr-warn-ic">!</span>
-        <span>该点评卡已登记使用</span>
-        ${ROLE === 'teacher' && revoked ? '<span class="chip gray plain" style="margin-left:4px">该点评已撤回</span>' : ''}
-      </div>
-      <div class="card cr-card">
-        <div class="cr-row"><span class="cr-lb">点评学生：</span><span class="cr-val">${esc(u.studentName || '--')}</span></div>
-        <div class="cr-row"><span class="cr-lb">就读班级：</span><span class="cr-val">${esc(u.clsName || '--')}</span></div>
-      </div>
-      <div class="card cr-card">
-        <div class="cr-row"><span class="cr-lb">点评卡号：</span><span class="cr-val" style="font-variant-numeric:tabular-nums">${esc(card.cardNo)}</span></div>
-        <div class="cr-row"><span class="cr-lb">发卡老师：</span><span class="cr-val">${esc(u.teacherName || '--')}</span></div>
-        <div class="cr-row"><span class="cr-lb">点评类型：</span><span class="cr-val" style="color:var(--teal);font-weight:600">表扬</span></div>
-        <div class="cr-row"><span class="cr-lb">奖励值：</span><span class="cr-val"><b style="color:#F79A2E;font-size:14.5px">+${esc(card.score)}</b> <span style="color:#FFC53D;font-size:15px">★</span></span></div>
-        <div class="cr-row multiline"><span class="cr-lb">指标维度：</span><span class="cr-val wrap">${esc(fullDim)}</span></div>
-        <div class="cr-row multiline"><span class="cr-lb">点评项目：</span><span class="cr-val wrap">${esc(u.itemName || resolveCardPraiseItem(card) || '--')}</span></div>
-        ${u.usedAt ? `<div class="cr-row"><span class="cr-lb">登记时间：</span><span class="cr-val">${esc(u.usedAt)}</span></div>` : ''}
-      </div>
-      <button type="button" class="btn pri blk" style="margin-top:14px;border-radius:22px;padding:12px;font-size:14.5px" onclick="cardRegRescan()">继续扫码登记</button>
-      <button type="button" class="btn ghost blk" style="margin-top:9px;border-radius:22px;padding:11px;font-size:14px" onclick="cardRegBack()">返回</button>
-    `;
-  }
-
+  /* ---------- 渲染 #sc-cardreg（登记框架页 & 登记结果页） ---------- */
   function renderSubmitResultView(res) {
     const succCnt = res.succeeded.length;
     const failCnt = res.failed.length;
@@ -1880,56 +1627,66 @@
     const partOk = succCnt > 0 && failCnt > 0;
 
     let headTitle = '本次未登记成功';
-    let headSub = `成功 0 张 · 失败 ${failCnt} 张（获得 0 ★）`;
+    let headSub = `成功 0 张 · 失败 ${failCnt} 张（0 分）`;
     let headBg = '#FFF3F0';
     let headColor = '#D9381E';
     if (allOk) {
       headTitle = `登记成功（共 ${succCnt} 张，+${earned} ★）`;
-      headSub = `${res.studentName} · ${res.clsName}${res.isMakeup ? ' · 补登归档（不计入在读实时排行）' : ''}`;
+      headSub = `${res.studentName} · ${res.clsName}`;
       headBg = '#EBF9F5';
       headColor = '#0E8F76';
     } else if (partOk) {
       headTitle = `部分登记成功：成功 ${succCnt} 张 / 失败 ${failCnt} 张`;
-      headSub = `${res.studentName}（${res.clsName}）实际入账 +${earned} ★`;
+      headSub = `${res.studentName}（${res.clsName}）实际获得 +${earned} ★`;
       headBg = '#FFF7E8';
       headColor = '#C97208';
     }
 
+    /* 成功卡项三行结构（每行首字与顶部「登记成功」左对齐）：第1行 点评卡号 + 右侧 +N ★；第2行 指标维度；第3行 点评项目 */
     const succHtml = succCnt
       ? `<div class="cr-sec-bar"><span>已成功入账（${succCnt} 张）</span><span style="color:var(--teal)">+${earned} ★</span></div>`
         + res.succeeded.map(s => `
-          <div class="card cr-item-card" style="padding:10px 13px;margin-bottom:8px">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-              <b style="font-size:13.5px;color:var(--ink);font-variant-numeric:tabular-nums">${esc(s.cardNo)}</b>
-              <span style="color:#0E8F76;font-size:13px;font-weight:700">+${esc(s.score)} ★</span>
+          <div class="card cr-item-card cr-res-card">
+            <div class="cr-item-kv" style="align-items:center">
+              <span class="k">点评卡号</span>
+              <span class="v" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <b style="font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums">${esc(s.cardNo)}</b>
+                <span style="color:#0E8F76;font-size:13px;font-weight:700;flex-shrink:0">+${esc(s.score)} ★</span>
+              </span>
             </div>
-            <div class="muted" style="margin-top:4px;font-size:12px;line-height:1.45">${esc(s.dimFullText || (s.rec && s.rec.dimFullText) || '--')} · ${esc(s.itemName)}</div>
+            <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(s.dimFullText || '--')}</span></div>
+            <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(s.itemName || '--')}</span></div>
           </div>
         `).join('')
       : '';
 
+    /* 无法入账卡四行结构（参考成功卡片并对齐首字，末行增加「失败原因」完整展示对应 toast 提示文字） */
     const failHtml = failCnt
-      ? `<div class="cr-sec-bar" style="margin-top:10px"><span style="color:#D9381E">未成功卡片（${failCnt} 张）</span></div>`
+      ? `<div class="cr-sec-bar" style="margin-top:10px"><span style="color:#D9381E">无法入账卡（${failCnt} 张）</span></div>`
         + res.failed.map(f => `
-          <div class="card cr-item-card has-err" style="padding:10px 13px;margin-bottom:8px">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-              <b style="font-size:13.5px;color:var(--ink)">${esc(f.cardName || '德育点评卡')}</b>
-              <span class="chip red plain" style="font-size:11px">未入账</span>
+          <div class="card cr-item-card cr-res-card has-err">
+            <div class="cr-item-kv" style="align-items:center">
+              <span class="k">点评卡号</span>
+              <span class="v" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <b style="font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums">${esc(f.cardNo)}</b>
+                ${Number(f.score) > 0 ? `<span style="color:var(--ink-3);font-size:13px;font-weight:700;flex-shrink:0">+${esc(f.score)} ★</span>` : ''}
+              </span>
             </div>
-            <div class="muted" style="margin-top:3px;font-size:12px;font-variant-numeric:tabular-nums">${esc(f.cardNo)}</div>
-            <div class="cr-inline-err">${esc(f.reason)}</div>
+            <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(f.dimFullText || '--')}</span></div>
+            <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(f.itemName || '--')}</span></div>
+            <div class="cr-item-kv"><span class="k">失败原因</span><span class="v" style="color:#D9381E;font-weight:600;white-space:normal;word-break:break-word">${esc(f.reason || '--')}</span></div>
           </div>
         `).join('')
       : '';
 
-    const canRecycle = hasCardRecycleFeaturePerm();
-    const teacherRecycleBtn = (ROLE === 'teacher' && succCnt > 0)
-      ? `<button type="button" class="btn pri blk${canRecycle ? '' : ' cr-entry-disabled'}" style="margin-top:12px;border-radius:22px;padding:11.5px;font-size:14.5px;background:linear-gradient(135deg,#5A6BF2,#3F51DF)" onclick="cardRegImmediateRecycle()">立即回收（仅本次成功 ${succCnt} 张）</button>`
-      : '';
-
-    const fixBtn = fixableCnt > 0
-      ? `<button type="button" class="btn ghost blk" style="margin-top:9px;border-radius:22px;padding:11px;font-size:14px;border-color:var(--navy);color:var(--navy)" onclick="cardRegHandleFixableFailed()">处理失败卡（${fixableCnt}张）</button>`
-      : '';
+    let fixBtn = '';
+    if (failCnt > 0) {
+      if (fixableCnt > 0) {
+        fixBtn = `<button type="button" class="btn ghost blk" style="margin-top:10px;border-radius:22px;padding:11px;font-size:14px;border-color:var(--navy);color:var(--navy)" onclick="cardRegHandleFixableFailed()">处理失败卡（${fixableCnt}张）</button>`;
+      } else if (succCnt === 0) {
+        fixBtn = `<button type="button" class="btn ghost blk cr-entry-disabled" style="margin-top:10px;border-radius:22px;padding:11px;font-size:14px" disabled>处理失败卡</button>`;
+      }
+    }
 
     return `
       <div class="cr-scroll">
@@ -1939,12 +1696,25 @@
         </div>
         ${succHtml}
         ${failHtml}
-        ${teacherRecycleBtn}
         ${fixBtn}
-        <button type="button" class="btn ${ROLE === 'teacher' && succCnt > 0 ? 'ghost' : 'pri'} blk" style="margin-top:9px;border-radius:22px;padding:11.5px;font-size:14.5px" onclick="cardRegRescan()">继续扫码登记</button>
+        <button type="button" class="btn ghost blk" style="margin-top:10px;border-radius:22px;padding:11.5px;font-size:14px" onclick="cardRegRescan()">继续扫码登记</button>
       </div>
       <div class="cr-foot">
         <button type="button" class="btn pri cr-foot-btn" onclick="cardRegFinishResult()">${succCnt > 0 ? '完成（查看点评记录）' : '返回'}</button>
+      </div>
+    `;
+  }
+
+  function renderNoPermLanding() {
+    return `
+      <div class="cr-empty-wrap">
+        <div class="cr-empty-ic">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+        </div>
+        <div style="font-size:15px;font-weight:700;color:var(--ink);line-height:1.6;max-width:276px;margin:0 auto">暂无访问权限</div>
+        <div style="margin-top:22px"><button type="button" class="btn ghost" style="padding:9px 38px;border-radius:20px;font-size:13.5px" onclick="go('sc-eval')">返回</button></div>
       </div>
     `;
   }
@@ -1955,92 +1725,79 @@
     const root = document.getElementById('cardreg-root');
     if (!root) return;
 
-    /* 0. 直达无登记权限（教师无权限/无可点评班级，或强制非本校无权限）统一拦截提示「暂无访问权限」并隐藏继续扫码按钮 */
+    /* 0. 直达无权访问登记页：显示「暂无访问权限」及「返回」（回素质评价） */
     if (!hasCardRegFeaturePerm() || regState.forceNonSchool) {
-      root.innerHTML = renderInvalidLanding('暂无访问权限', '', { hideRescan: true });
+      root.innerHTML = renderNoPermLanding();
       return;
     }
 
-    /* 1. 提交结算结果反馈态（全部成功 / 部分成功 / 全部失败 + 教师端专属立即回收） */
+    /* 1. 提交结算结果页（全部成功 / 部分成功 / 全部失败，贴底栏 0px 全宽 390px） */
     if (regState.submitResult) {
       root.innerHTML = renderSubmitResultView(regState.submitResult);
       return;
     }
 
-    /* 2. 首次扫码核验异常落地页 */
-    if (regState.landingError) {
-      if (regState.landingError === 'used' && regState.usedLandingCard) {
-        root.innerHTML = renderUsedCardLanding(regState.usedLandingCard);
-        return;
-      }
-      root.innerHTML = renderInvalidLanding(regState.landingErrorMsg || '无权登记本校点评卡', regState.landingCardNo);
-      return;
-    }
-
-    /* 3. 点评卡登记框架页（空清单与有卡清单统一框架，不跳转割裂页） */
+    /* 2. 点评卡登记框架页（空清单与有卡清单统一框架） */
     const isParentRole = ROLE === 'parent';
     const roleText = isParentRole ? '家长' : '教师';
     const hasStu = !!regState.studentName;
     const schoolName = regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL;
 
     let validCount = 0;
-    let invalidCount = 0;
-    let expectedScore = 0;
+    let totalScore = 0;
 
     const cardsHtml = regState.cardList.map(entry => {
       const card = getCard(entry.cardNo);
       if (!card) return '';
       const fullDim = formatFullDimension(card);
       const praiseItem = resolveCardPraiseItem(card);
-      const itemValid = !isCardEvalContentDeleted(card) && card.status === 'unused';
+      const faceScore = normalizeFaceScore(card.score, 5);
+      const itemValid = !isCardEvalContentDeleted(card) && normalizeCardStatus(card.status) === 'unused';
       if (itemValid) {
         validCount++;
-        expectedScore += Number(card.score) || 0;
-      } else {
-        invalidCount++;
+        totalScore += faceScore;
       }
 
-      const itemDisplayHtml = praiseItem
-        ? `<span>${esc(praiseItem)}</span>${card.fixedItem ? '<span class="chip gray plain" style="margin-left:5px;font-size:10.5px;padding:1px 6px">指定项</span>' : '<span class="chip teal plain" style="margin-left:5px;font-size:10.5px;padding:1px 6px">维度通用项</span>'}`
-        : `<span>通用表扬</span><span class="chip teal plain" style="margin-left:5px;font-size:10.5px;padding:1px 6px">维度通用项</span>`;
-
-      const hasTch = !!entry.teacherName;
+      const hasTch = !!String(entry.teacherName || '').trim();
       const tchHtml = hasTch
         ? `<span style="color:var(--ink);font-weight:600">${esc(entry.teacherName)}</span>`
-          + `<button type="button" style="margin-left:6px;border:none;background:#EEF2F7;color:var(--ink-2);border-radius:9px;padding:1px 7px;font-size:11px;cursor:pointer" onclick="event.stopPropagation();cardRegClearCardTch('${esc(card.cardNo)}')">清空</button>`
-        : `<span style="color:var(--ink-3);font-weight:400">请选择发卡老师</span>`;
+        : `<span style="color:${entry.missingTeacher ? '#D9381E' : 'var(--ink-3)'};font-weight:${entry.missingTeacher ? '600' : '400'}">请选择发卡老师</span>`;
+
+      const hasRowErr = !itemValid || !!entry.inlineError || !!entry.missingTeacher;
 
       return `
-        <div class="card cr-item-card${(!itemValid || entry.inlineError) ? ' has-err' : ''}" data-reg-cardno="${esc(card.cardNo)}">
+        <div class="card cr-item-card${hasRowErr ? ' has-err' : ''}" data-reg-cardno="${esc(card.cardNo)}">
           <div class="cr-item-hd">
             <div class="cr-item-nm">
               <span>${esc(card.cardName || '德育点评卡')}</span>
-              <span class="chip blue plain" style="font-size:10.5px;padding:1px 6px">${esc(card.cardType || '二维码点评卡')}</span>
-              ${card.recycledPendingReset ? '<span class="chip amber plain" style="font-size:10.5px;padding:1px 6px">已回收待清点·本轮可登</span>' : ''}
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-              <b style="color:#F79A2E;font-size:14.5px">+${esc(card.score)} <span style="color:#FFC53D">★</span></b>
-              <button type="button" class="cr-item-rm" onclick="cardRegRemoveItem('${esc(card.cardNo)}')">移除</button>
+              <span class="chip teal plain">表扬</span>
+              <b style="color:#F79A2E;font-size:14.5px">+${esc(faceScore)} <span style="color:#FFC53D">★</span></b>
             </div>
           </div>
-          <div style="padding-top:6px">
-            <div class="cr-item-kv"><span class="k">点评卡号</span><span class="v" style="font-variant-numeric:tabular-nums">${esc(card.cardNo)} · <span style="color:var(--teal);font-weight:600">表扬</span></span></div>
+          <div style="padding-top:2px">
+            <div class="cr-item-kv" style="align-items:center">
+              <span class="k">点评卡号</span>
+              <span class="v" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <span style="font-variant-numeric:tabular-nums">${esc(card.cardNo)}</span>
+                <button type="button" class="cr-item-rm" onclick="cardRegRemoveItem('${esc(card.cardNo)}')">移除</button>
+              </span>
+            </div>
             <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(fullDim)}</span></div>
-            <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${itemDisplayHtml}</span></div>
+            <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(praiseItem)}</span></div>
             <div class="cr-item-kv" style="align-items:center;cursor:pointer;padding-top:6px" onclick="cardRegTchSheet('${esc(card.cardNo)}')">
-              <span class="k">发卡老师</span>
+              <span class="k"><span style="color:var(--cinnabar);font-weight:700">*</span> 发卡老师</span>
               <span class="v" style="display:flex;align-items:center">${tchHtml}<i class="cr-arr" style="font-size:15px">›</i></span>
             </div>
           </div>
+          ${entry.missingTeacher && !entry.inlineError ? `<div class="cr-inline-err">请选择发卡老师</div>` : ''}
           ${entry.inlineError ? `<div class="cr-inline-err">${esc(entry.inlineError)}</div>` : ''}
         </div>
       `;
     }).join('');
 
-    const stuChipHtml = hasStu && regState.studentStatusLabel && regState.studentStatus > 0
-      ? `<span class="chip amber plain" style="font-size:11px;padding:1px 7px">${esc(regState.studentStatusLabel)}</span>`
-      : (hasStu ? '<span class="chip teal plain" style="font-size:11px;padding:1px 7px">在读</span>' : '');
-
+    const stuChipHtml = hasStu ? '<span class="chip teal plain" style="font-size:11px;padding:1px 7px">在读</span>' : '';
     const canSubmit = hasStu && validCount > 0 && hasCardRegFeaturePerm() && !regState.submitting;
 
     root.innerHTML = `
@@ -2075,7 +1832,7 @@
 
         <div class="cr-sec-bar">
           <span>待登记清单（共 ${regState.cardList.length} 张）</span>
-          ${regState.cardList.length ? `<button type="button" class="cr-add-btn" onclick="cardRegAppendScan()">+ 继续扫码</button>` : ''}
+          ${regState.cardList.length >= 1 ? `<button type="button" class="cr-add-btn" onclick="cardRegAppendScan()">+ 继续扫码</button>` : ''}
         </div>
 
         ${regState.cardList.length ? cardsHtml : `
@@ -2084,7 +1841,7 @@
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M6 12h12"/></svg>
             </div>
             <div style="font-size:14px;font-weight:600;color:var(--ink)">待登记清单为空</div>
-            <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">请点击扫码添加德育点评卡，支持连扫多张一并登记</div>
+            <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">请点击扫码添加德育点评卡，支持单次最多连扫 20 张一并登记</div>
             <button type="button" class="btn pri" style="margin-top:14px;padding:9px 26px;border-radius:20px;font-size:13.5px" onclick="cardRegAppendScan()">扫码添加点评卡</button>
           </div>
         `}
@@ -2092,27 +1849,10 @@
 
       <div class="cr-foot">
         <div class="cr-foot-meta">
-          <span>可登记 <b style="color:var(--navy)">${validCount}</b> 张${invalidCount > 0 ? ` · 无效 <b style="color:var(--cinnabar)">${invalidCount}</b> 张` : ''}</span>
-          <span>预计积分 <b style="color:#F79A2E;font-size:15px">+${expectedScore} ★</b></span>
+          <span>可登记 <b style="color:var(--navy)">${validCount}</b> 张</span>
+          <span>总计积分 <b style="color:#F79A2E;font-size:15px">+${totalScore} ★</b></span>
         </div>
-        <button type="button" class="btn pri cr-foot-btn${canSubmit ? '' : ' cr-entry-disabled'}" onclick="cardRegSubmit()">提交登记${validCount > 1 ? `（${validCount}张）` : ''}</button>
-      </div>
-    `;
-  }
-
-  function renderInvalidLanding(msg, cardNo, opts) {
-    const hideRescan = !!(opts && opts.hideRescan);
-    return `
-      <div class="cr-empty-wrap">
-        <div class="cr-empty-ic">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9"/><path d="M12 8v4.5"/><path d="M12 16h.01"/>
-          </svg>
-        </div>
-        <div style="font-size:15px;font-weight:700;color:var(--ink);line-height:1.6;max-width:276px;margin:0 auto">${esc(msg)}</div>
-        ${cardNo ? `<div style="font-size:13px;color:var(--ink-3);margin-top:8px;font-variant-numeric:tabular-nums">点评卡号：${esc(cardNo)}</div>` : ''}
-        ${hideRescan ? '' : '<button type="button" class="btn pri" style="margin-top:22px;padding:11px 38px;border-radius:22px;font-size:14.5px" onclick="cardRegRescan()">继续扫码登记</button>'}
-        <div style="margin-top:${hideRescan ? '22px' : '10px'}"><button type="button" class="btn ghost" style="padding:9px 38px;border-radius:20px;font-size:13.5px" onclick="cardRegBack()">返回</button></div>
+        <button type="button" class="btn pri cr-foot-btn${canSubmit ? '' : ' cr-entry-disabled'}" onclick="cardRegSubmit()">提交登记</button>
       </div>
     `;
   }
@@ -2131,8 +1871,6 @@
   window.cardRegAppendScan = function () {
     regState.appendNotice = '';
     ensureCameraAuthorized('sc-cardreg', () => {
-      recycleScanMode = false;
-      hideRecycleScanTray();
       cardScanMode = true;
       cardScanAppend = true;
       cardScanReturn = 'sc-cardreg';
@@ -2153,8 +1891,10 @@
     regState.cardList = fixable.map(f => ({
       cardNo: f.cardNo,
       scannedCycle: f.scannedCycle || 1,
+      teacherId: f.teacherId || '',
       teacherName: f.teacherName || '',
-      inlineError: f.reason
+      inlineError: f.reason,
+      missingTeacher: false
     }));
     regState.submitResult = null;
     regState.dirty = true;
@@ -2171,11 +1911,9 @@
     }
   };
 
-  /* ---------- 双入口链路与首次使用引导 ---------- */
+  /* ---------- 入口链路（点击「点评卡登记」直进空清单框架页，不自动拉起扫码） ---------- */
   function openScanCameraDirect(fromScreen, isAppend) {
     ensureCameraAuthorized(fromScreen, () => {
-      recycleScanMode = false;
-      hideRecycleScanTray();
       cardScanMode = true;
       cardScanAppend = !!isAppend;
       cardScanReturn = fromScreen || (typeof curScreen !== 'undefined' ? curScreen : 'sc-eval');
@@ -2188,52 +1926,18 @@
     });
   }
 
-  /* 点击引导半屏「开始扫码」：按 账号标识 + ROLE 写入已知悉，再进入相机校验 */
-  window.confirmCardRegGuideAndScan = function (fromScreen) {
-    markScanGuideSeen();
-    closeHalfSheet();
-    openScanCameraDirect(fromScreen || 'sc-eval', false);
-  };
-
-  window.resetCardRegScanGuideDemo = function () {
-    try {
-      Object.keys(localStorage).forEach(k => {
-        if (k.startsWith('hui-project:miniapp:cardreg-guide-seen:')) localStorage.removeItem(k);
-      });
-    } catch {}
-    if (typeof closeDemo === 'function') closeDemo();
-    showToast('已重置当前账号首次扫码引导状态，点击「点评卡登记」可查看引导半屏');
-  };
-
-  window.markCardRegScanGuideSeenDemo = function () {
-    markScanGuideSeen();
-    if (typeof closeDemo === 'function') closeDemo();
-    showToast('已标记当前账号+身份已看过引导，点击「点评卡登记」将直达相机');
-  };
-
-  /* 素质评价页「点评卡登记」入口 */
-  window.startCardRegScan = function (fromScreen, skipGuide) {
+  window.startCardRegScan = function (fromScreen) {
     const origin = fromScreen || (typeof curScreen !== 'undefined' ? curScreen : 'sc-eval');
     if (!hasCardRegFeaturePerm()) {
       showToast('暂无点评卡登记权限');
       return;
     }
-    /* 家长端与教师端点击「点评卡登记」：均直接进入空清单框架页，不拉起相机扫码，由页内点击扫码添加 */
     if (origin === 'sc-eval') {
       clearUncommittedDraft(false);
       regState.from = origin;
       regState.listSchool = activeSchoolName() || DEFAULT_SCHOOL;
       renderCardReg();
       window.go('sc-cardreg');
-      return;
-    }
-    if (!skipGuide && origin === 'sc-eval' && !hasSeenScanGuide()) {
-      openHalfSheet(
-        '<h3>点评卡扫码登记</h3>'
-        + '<div class="desc">请将摄像头对准德育点评卡上的二维码，扫码核验通过后即可选择学生完成登记。</div>'
-        + '<button type="button" class="btn pri blk" onclick="confirmCardRegGuideAndScan(\'' + esc(origin) + '\')">开始扫码</button>'
-        + '<button type="button" class="btn ghost blk" style="margin-top:9px" onclick="closeSheet()">取消</button>'
-      );
       return;
     }
     openScanCameraDirect(origin, false);
@@ -2247,7 +1951,7 @@
       return;
     }
     if (cardNo) {
-      window.scanMoralCard(cardNo, { from: fromScreen || 'sc-eval' });
+      window.scanMoralCard(cardNo, { from: fromScreen || 'sc-eval', framework: true });
       return;
     }
     regState.from = fromScreen || 'sc-eval';
@@ -2268,7 +1972,7 @@
 
   window.cardRegBack = function () {
     const target = (regState.from && regState.from !== 'sc-scan' && regState.from !== 'sc-cardreg') ? regState.from : 'sc-home';
-    if (!regState.submitResult && !regState.landingError && regState.cardList.length > 0) {
+    if (!regState.submitResult && regState.cardList.length > 0) {
       confirmDialog('离开确认', '确认离开登记页吗？未提交的内容将不会保留。', () => {
         clearUncommittedDraft(false);
         window.go(target);
@@ -2279,71 +1983,55 @@
     window.go(target);
   };
 
-  /* ---------- 选择点评学生（家长端孩子选择器 & 教师端班级学生树，支持 30 天补登宽限期与 >30 天置灰） ---------- */
+  /* ---------- 选择点评学生（严格仅展示本校当前「在读」学生） ---------- */
   window.cardRegKidSheet = function () {
     const school = regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL;
     const kids = getParentBoundKidsAtSchool(school);
     if (!kids.length) {
-      openHalfSheet('<h3>选择点评学生</h3><div style="text-align:center;color:var(--ink-3);font-size:13px;padding:30px 12px">暂无本校已绑定的学生</div><button class="btn ghost blk" style="margin-top:10px" onclick="closeSheet()">取消</button>');
+      openHalfSheet('<h3>选择点评学生</h3><div style="text-align:center;color:var(--ink-3);font-size:13px;padding:30px 12px">暂无可登记的在读学生</div><button class="btn ghost blk" style="margin-top:10px" onclick="closeSheet()">取消</button>');
       return;
     }
-    const statusChip = k => {
-      if (k.expiredMakeup) return '<span class="chip gray plain" style="margin-left:5px;font-size:11px">超 30 天补登期</span>';
-      if (k.isMakeup) return `<span class="chip amber plain" style="margin-left:5px;font-size:11px">${esc(k.statusLabel)}</span>`;
-      return '<span class="chip teal plain" style="margin-left:5px;font-size:11px">在读</span>';
-    };
-    const rows = kids.map(k => {
-      if (k.expiredMakeup) {
-        return `
-          <div class="cr-pick-row disabled" onclick="cardRegBlockedExpiredStu()">
-            <div class="cr-pick-av${k.girl ? ' girl' : ''}">${esc(k.name.slice(-1))}</div>
-            <div style="flex:1;min-width:0">
-              <div style="font-size:14px;font-weight:600;color:var(--ink-2)">${esc(k.name)}${statusChip(k)}</div>
-              <div class="muted" style="color:#C95038">原班级 ${esc(k.clsName)} · 已毕业/离校超 30 天补登期，不可继续登记</div>
-            </div>
-          </div>`;
-      }
-      return `
-        <div class="cr-pick-row" onclick="cardRegPickStu('${esc(k.name)}','${esc(k.clsKey)}','${esc(k.clsName)}',${k.girl ? 1 : 0},${k.statusFlag || 0},'${esc(k.statusLabel)}',${k.diffDays || 0})">
-          <div class="cr-pick-av${k.girl ? ' girl' : ''}">${esc(k.name.slice(-1))}</div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:14px;font-weight:600;color:var(--ink)">${esc(k.name)}${statusChip(k)}</div>
-            <div class="muted">${esc(k.clsName)} · ${esc(school)}</div>
-          </div>
-          ${regState.studentName === k.name ? '<span class="cr-pick-chk">✓</span>' : ''}
-        </div>`;
-    }).join('');
-    openHalfSheet(`<h3>选择点评学生</h3><div class="muted" style="margin:-2px 0 8px">毕业/离校 30 个自然日内可补登（归入原学年班级快照，不计入在读实时排行）</div><div class="cr-pick-list">${rows}</div><button class="btn ghost blk" style="margin-top:12px" onclick="closeSheet()">取消</button>`);
+    const rows = kids.map(k => `
+      <div class="cr-pick-row" onclick="cardRegPickStu('${esc(k.name)}','${esc(k.clsKey)}','${esc(k.clsName)}',${k.girl ? 1 : 0},'${esc(k.studentId || '')}')">
+        <div class="cr-pick-av${k.girl ? ' girl' : ''}">${esc(k.name.slice(-1))}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:14px;font-weight:600;color:var(--ink)">${esc(k.name)}<span class="chip teal plain" style="margin-left:6px;font-size:11px">在读</span></div>
+          <div class="muted">${esc(k.clsName)} · ${esc(school)}</div>
+        </div>
+        ${regState.studentName === k.name ? '<span class="cr-pick-chk">✓</span>' : ''}
+      </div>`).join('');
+    openHalfSheet(`<h3>选择点评学生</h3><div class="muted" style="margin:-2px 0 8px">仅展示本校已正式绑定且当前在读的学生</div><div class="cr-pick-list">${rows}</div><button class="btn ghost blk" style="margin-top:12px" onclick="closeSheet()">取消</button>`);
   };
 
-  window.cardRegBlockedExpiredStu = function () {
-    showToast('已毕业/离校超 30 天补登期，不可继续登记');
-  };
-
+  /* 教师端：三级树结构（年级 → 班级 → 在读学生），默认展开「年级 → 班级」两层且收起班级下学生；支持顶部姓名实时过滤 */
   window.cardRegTeacherStuSheet = function () {
     regState.pickerStuQ = '';
-    const scopedClasses = getTeacherScopedClasses();
-    if (!Object.keys(regState.treeFold).length && scopedClasses.length) {
-      const defCls = scopedClasses.find(c => c.head) || scopedClasses[0];
-      scopedClasses.forEach(c => {
-        regState.treeFold['g:' + c.g] = false;
-        regState.treeFold['c:' + c.k] = (c.k !== defCls.k);
-      });
-    }
+    const classes = getTeacherScopedClasses();
+    const fold = {};
+    classes.forEach(c => {
+      fold['g:' + c.g] = false; /* 默认展开年级 */
+      fold['c:' + c.k] = true;  /* 默认不展开班级下的学生 */
+    });
+    regState.treeFold = fold;
+
     openHalfSheet(`
       <div id="cr-sm-picker">
         <h3>选择点评学生</h3>
-        <div class="muted" style="margin:-2px 0 10px">${esc(describeTeacherDutyScope())}</div>
-        <div class="sm-search-row" style="margin-bottom:0">
-          <input type="text" id="cr-sm-search" class="cr-sheet-search" placeholder="输入姓名搜索"
-            oninput="if(!this.dataset.ime)cardRegTreeSearch(this.value)"
-            oncompositionstart="this.dataset.ime=1"
-            oncompositionend="delete this.dataset.ime;cardRegTreeSearch(this.value)">
-        </div>
-        <div class="cr-sm-wrap" id="cr-sm-tree"></div>
+        <div class="muted" style="margin:-2px 0 8px">${esc(describeTeacherDutyScope())}</div>
+        <input type="text" id="cr-sm-search" class="cr-sheet-search" placeholder="输入学生姓名搜索"
+          oninput="if(!this.dataset.ime)cardRegTreeSearch(this.value)"
+          oncompositionstart="this.dataset.ime=1"
+          oncompositionend="delete this.dataset.ime;cardRegTreeSearch(this.value)">
+        <div class="cr-tree-wrap" id="cr-sm-tree"></div>
         <button class="btn ghost blk" style="margin-top:12px" onclick="closeSheet()">取消</button>
       </div>
     `);
+    renderTeacherStuTree();
+  };
+
+  window.cardRegToggleFold = function (foldKey) {
+    if (!regState.treeFold || typeof regState.treeFold !== 'object') regState.treeFold = {};
+    regState.treeFold[foldKey] = !regState.treeFold[foldKey];
     renderTeacherStuTree();
   };
 
@@ -2352,99 +2040,103 @@
     renderTeacherStuTree();
   };
 
-  window.cardRegTreeToggle = function (el, foldKey) {
-    const box = el.closest('.sm-grade, .sm-cls');
-    if (!box) return;
-    box.classList.toggle('collapsed');
-    regState.treeFold[foldKey] = box.classList.contains('collapsed');
-  };
+  function highlightMatchName(name, kw) {
+    const safeName = esc(name);
+    if (!kw) return safeName;
+    const safeKw = esc(kw);
+    const idx = safeName.indexOf(safeKw);
+    if (idx < 0) return safeName;
+    return safeName.slice(0, idx)
+      + `<mark style="background:#FFF1B8;color:var(--ink);padding:0 1px;border-radius:2px">${safeKw}</mark>`
+      + safeName.slice(idx + safeKw.length);
+  }
 
   function renderTeacherStuTree() {
     const wrap = document.getElementById('cr-sm-tree');
     if (!wrap) return;
-    const classes = getTeacherScopedClasses();
-    const kw = regState.pickerStuQ;
-
-    if (!classes.length) {
+    /* 严格按年级编号 g 升序、班级编号 n 升序 */
+    const allClasses = getTeacherScopedClasses().slice().sort((a, b) => (Number(a.g) - Number(b.g)) || (Number(a.n) - Number(b.n)));
+    if (!allClasses.length) {
       wrap.innerHTML = '<div style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:34px 12px">暂无可点评学生</div>';
       return;
     }
 
+    const kw = regState.pickerStuQ;
     const gradeMap = new Map();
-    classes.forEach(c => {
-      const gLabel = c.g + '年级';
-      if (!gradeMap.has(gLabel)) gradeMap.set(gLabel, { g: c.g, gLabel, clsList: [] });
-      const stus = getRosterStudentsOfClass(c.k, c.full).filter(s => !kw || s.name.includes(kw));
-      if (stus.length) {
-        gradeMap.get(gLabel).clsList.push({ ...c, stus });
-      }
+    let totalMatched = 0;
+    let totalEnrolled = 0;
+
+    allClasses.forEach(c => {
+      const enrolled = getEnrolledStudentsOfClass(c.k, c.full); /* 已按 studentId 升序 */
+      totalEnrolled += enrolled.length;
+      const matched = kw ? enrolled.filter(s => s.name.includes(kw)) : enrolled;
+      if (kw && !matched.length) return;
+      totalMatched += matched.length;
+      if (!gradeMap.has(c.g)) gradeMap.set(c.g, []);
+      gradeMap.get(c.g).push({ cls: c, students: matched });
     });
 
-    let html = '';
-    for (const [, gObj] of gradeMap.entries()) {
-      if (!gObj.clsList.length) continue;
-      const totalStu = gObj.clsList.reduce((sum, c) => sum + c.stus.length, 0);
-      const gKey = 'g:' + gObj.g;
-      const gCollapsed = kw ? false : !!regState.treeFold[gKey];
-
-      const clsHtml = gObj.clsList.map(c => {
-        const cKey = 'c:' + c.k;
-        const cCollapsed = kw ? false : (cKey in regState.treeFold ? regState.treeFold[cKey] : true);
-        const rowsHtml = c.stus.map(s => {
-          const selected = (regState.studentName === s.name && regState.clsKey === s.clsKey);
-          const genBadge = `<span class="sm-gen ${s.girl ? 'female' : 'male'}">${s.girl ? '♀' : '♂'}</span>`;
-          if (s.expiredMakeup) {
-            return `<div class="stu disabled" onclick="cardRegBlockedExpiredStu()">
-              <div class="sm-stu-av"><div class="avatar${s.girl ? ' girl' : ''}" style="width:34px;height:34px;font-size:12.5px">${esc(s.name.slice(-1))}</div></div>
-              <div style="flex:1;min-width:0">
-                <div class="nm" style="font-size:13px;font-weight:500">${esc(s.name)}${genBadge}<span class="chip gray plain" style="margin-left:5px;font-size:10.5px">超 30 天补登期</span></div>
-                <div class="muted" style="font-size:11px;color:#C95038">已毕业/离校超 30 天补登期，不可继续登记</div>
-              </div>
-            </div>`;
-          }
-          const statusBadge = s.isMakeup
-            ? `<span class="chip amber plain" style="margin-left:6px;font-size:10.5px">${esc(s.statusLabel)}</span>`
-            : '';
-          return `<div class="stu" onclick="cardRegPickStu('${esc(s.name)}','${esc(s.clsKey)}','${esc(s.clsName)}',${s.girl ? 1 : 0},${s.statusFlag || 0},'${esc(s.statusLabel)}',${s.diffDays || 0})">
-            <div class="sm-stu-av"><div class="avatar${s.girl ? ' girl' : ''}" style="width:34px;height:34px;font-size:12.5px">${esc(s.name.slice(-1))}</div></div>
-            <div style="flex:1;min-width:0"><div class="nm" style="font-size:13.5px;font-weight:500">${esc(s.name)}${genBadge}${statusBadge}</div></div>
-            ${selected ? '<span class="cr-pick-chk">✓</span>' : '<span class="muted" style="margin-left:auto">›</span>'}
-          </div>`;
-        }).join('');
-
-        return `<div class="sm-cls${cCollapsed ? ' collapsed' : ''}">
-          <div class="sm-cls-hd" onclick="cardRegTreeToggle(this,'${esc(cKey)}')">
-            <span style="font-size:13px;font-weight:600">${esc(c.full)}</span>
-            <span class="cnt">${c.stus.length} 人</span>
-            <span class="arr">▼</span>
-          </div>
-          <div class="sm-cls-bd">${rowsHtml}</div>
-        </div>`;
-      }).join('');
-
-      html += `<div class="sm-grade${gCollapsed ? ' collapsed' : ''}">
-        <div class="sm-grade-hd" onclick="cardRegTreeToggle(this,'${esc(gKey)}')">
-          <span style="font-size:14px;font-weight:700">${esc(gObj.gLabel)}</span>
-          <span class="cnt">${gObj.clsList.length} 个班 · ${totalStu} 人</span>
-          <span class="arr">▼</span>
-        </div>
-        <div class="sm-grade-bd">${clsHtml}</div>
-      </div>`;
+    if (!totalMatched) {
+      wrap.innerHTML = `<div style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:32px 0">${totalEnrolled > 0 ? '未找到匹配学生' : '暂无可点评学生'}</div>`;
+      return;
     }
 
-    wrap.innerHTML = html || '<div style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:32px 0">未找到匹配学生</div>';
+    const sortedGrades = [...gradeMap.keys()].sort((a, b) => Number(a) - Number(b));
+    wrap.innerHTML = sortedGrades.map(g => {
+      const clsEntries = gradeMap.get(g);
+      const gKey = 'g:' + g;
+      const gFolded = kw ? false : !!regState.treeFold[gKey];
+      const gradeStuCnt = clsEntries.reduce((sum, item) => sum + item.students.length, 0);
+
+      const classesHtml = gFolded ? '' : `<div class="cr-tree-cls-list">${clsEntries.map(({ cls, students }) => {
+        const cKey = 'c:' + cls.k;
+        const cFolded = kw ? false : (regState.treeFold[cKey] !== false);
+        const stusHtml = cFolded ? '' : `<div class="cr-tree-stu-list">${students.length ? students.map(s => {
+          const selected = (regState.studentName === s.name && regState.clsKey === s.clsKey);
+          const genBadge = `<span class="cr-gen ${s.girl ? 'female' : 'male'}">${s.girl ? '♀' : '♂'}</span>`;
+          return `
+            <div class="cr-tree-stu" data-stu-id="${esc(s.studentId)}" onclick="cardRegPickStu('${esc(s.name)}','${esc(s.clsKey)}','${esc(s.clsName)}',${s.girl ? 1 : 0},'${esc(s.studentId)}')">
+              <div class="avatar${s.girl ? ' girl' : ''}" style="width:32px;height:32px;font-size:12px;flex-shrink:0">${esc(s.name.slice(-1))}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:13.5px;font-weight:600;color:var(--ink)">${highlightMatchName(s.name, kw)}${genBadge}<span class="chip teal plain" style="margin-left:5px;font-size:10px;padding:1px 5px">在读</span></div>
+                <div class="muted" style="font-size:11.5px;margin-top:1px">${esc(s.clsName)}</div>
+              </div>
+              ${selected ? '<span class="cr-pick-chk">✓</span>' : ''}
+            </div>`;
+        }).join('') : '<div class="muted" style="padding:10px 4px;text-align:center">本班暂无在读学生</div>'}</div>`;
+
+        return `
+          <div class="cr-tree-cls" data-cls-key="${esc(cls.k)}">
+            <div class="cr-tree-cls-hd" onclick="cardRegToggleFold('${esc(cKey)}')">
+              <span class="cr-tree-caret">${cFolded ? '▸' : '▾'}</span>
+              <span>${esc(cls.full)}</span>
+              ${cls.head ? '<span class="chip blue plain" style="font-size:10px;padding:1px 5px">班主任</span>' : ''}
+              <span class="muted" style="margin-left:auto;font-size:11.5px;font-weight:400">${students.length} 人</span>
+            </div>
+            ${stusHtml}
+          </div>`;
+      }).join('')}</div>`;
+
+      return `
+        <div class="cr-tree-grade" data-grade-code="${esc(g)}">
+          <div class="cr-tree-grade-hd" onclick="cardRegToggleFold('${esc(gKey)}')">
+            <span class="cr-tree-caret">${gFolded ? '▸' : '▾'}</span>
+            <span>${esc(g)}年级</span>
+            <span class="muted" style="margin-left:auto;font-size:12px;font-weight:400">${clsEntries.length} 个班 · ${gradeStuCnt} 人</span>
+          </div>
+          ${classesHtml}
+        </div>`;
+    }).join('');
   }
 
-  window.cardRegPickStu = function (name, clsKey, clsName, girl, statusFlag, statusLabel, diffDays, skipConfirm) {
+  window.cardRegPickStu = function (name, clsKey, clsName, girl, studentId, skipConfirm) {
     const isSwitchingStu = !!regState.studentName && (regState.studentName !== name || regState.clsKey !== clsKey);
     const applyPick = clearCards => {
+      regState.studentId = studentId || `${clsKey}:${name}`;
       regState.studentName = name;
       regState.clsKey = clsKey;
       regState.clsName = clsName;
       regState.studentGirl = !!girl;
-      regState.studentStatus = Number(statusFlag) || 0;
-      regState.studentStatusLabel = statusLabel || '';
-      regState.studentDiffDays = Number(diffDays) || 0;
       regState.studentWarning = '';
       if (clearCards) {
         regState.cardList = [];
@@ -2460,7 +2152,7 @@
         '切换点评学生',
         '确认切换点评学生吗？当前未提交的点评卡将被清空。',
         () => applyPick(true),
-        '确认切换',
+        '确认',
         '取消'
       );
       return;
@@ -2468,13 +2160,13 @@
     applyPick(false);
   };
 
-  /* ---------- 选择发卡老师半屏（选填：教师端当前登录教师置顶标「本人」，支持一键清空不选记为 --） ---------- */
+  /* ---------- 选择发卡老师半屏（必填：不设清空项；副标题仅展示唯一主职务；教师端本人置顶） ---------- */
   window.cardRegTchSheet = function (cardNo) {
     regState.editingTchCardNo = cardNo || (regState.cardList[0] && regState.cardList[0].cardNo) || '';
     regState.pickerTchQ = '';
     openHalfSheet(`
       <div id="cr-tch-sheet">
-        <h3>选择发卡老师（选填）</h3>
+        <h3>选择发卡老师</h3>
         <input type="search" class="cr-sheet-search" style="margin:2px 0 10px;background:#F6F8FB" placeholder="搜索在职老师姓名" oninput="cardRegTchFilter(this.value)">
         <div class="cr-pick-list" id="cr-tch-list"></div>
         <button class="btn ghost blk" style="margin-top:12px" onclick="closeSheet()">取消</button>
@@ -2495,45 +2187,36 @@
     const curSelected = targetEntry ? targetEntry.teacherName : '';
     const school = regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL;
     const q = regState.pickerTchQ;
-    const teachers = getActiveTeachers(school).filter(t => !q || t.name.includes(q) || t.tag.includes(q));
+    const teachers = getActiveTeachers(school).filter(t => !q || t.name.includes(q));
 
-    const tchRows = teachers.length
+    listEl.innerHTML = teachers.length
       ? teachers.map(t => `
-          <div class="cr-pick-row" onclick="cardRegPickTch('${esc(t.name)}')">
+          <div class="cr-pick-row" onclick="cardRegPickTch('${esc(t.name)}','${esc(t.id)}')">
             <div class="cr-pick-av${t.gender === '女' ? ' girl' : ''}">${esc(t.name.slice(-1))}</div>
             <div style="flex:1;min-width:0">
               <div style="font-size:14px;font-weight:600;color:var(--ink)">${esc(t.name)}${ROLE === 'teacher' && t.isMe ? ' <span class="chip blue plain" style="margin-left:4px">本人</span>' : ''}</div>
-              <div class="muted">${esc(t.tag)}</div>
+              <div class="muted">${esc(t.mainDuty)}</div>
             </div>
             ${curSelected === t.name ? '<span class="cr-pick-chk">✓</span>' : ''}
           </div>
         `).join('')
       : '<div style="text-align:center;color:var(--ink-3);font-size:12.5px;padding:28px 0">未找到教师</div>';
-
-    listEl.innerHTML = tchRows;
   }
 
-  window.cardRegPickTch = function (name) {
+  window.cardRegPickTch = function (name, tchId) {
     const entry = regState.cardList.find(x => x.cardNo === regState.editingTchCardNo);
     if (entry) {
       entry.teacherName = name || '';
+      entry.teacherId = tchId || '';
       entry.inlineError = '';
+      entry.missingTeacher = false;
     }
     regState.dirty = true;
     closeHalfSheet();
     renderCardReg();
   };
 
-  window.cardRegClearCardTch = function (cardNo) {
-    const entry = regState.cardList.find(x => x.cardNo === cardNo);
-    if (entry) {
-      entry.teacherName = '';
-      entry.inlineError = '';
-      renderCardReg();
-    }
-  };
-
-  /* ---------- 提交瞬间逐卡原子校验、部分成功结算与统计隔离 ---------- */
+  /* ---------- 二次确认提交与并发冲突处理 ---------- */
   function nextEvalTimeText() {
     if (typeof window.evNowTxt === 'function') return window.evNowTxt();
     const evals = loadCardEvals();
@@ -2553,6 +2236,25 @@
     return false;
   }
 
+  function isStudentCurrentlyEnrolledLive(stuName, clsKey, clsName, schoolName) {
+    if (regState.simNonEnrolledOnSubmit) return false;
+    if (
+      regState.nonEnrolledStudents.includes(stuName) ||
+      regState.nonEnrolledStudents.includes(`${clsKey}:${stuName}`) ||
+      (regState.studentId && regState.nonEnrolledStudents.includes(regState.studentId))
+    ) return false;
+    if (ROLE === 'parent') {
+      if (typeof kidInfo !== 'undefined' && kidInfo && kidInfo[stuName]) {
+        return Number(kidInfo[stuName][2] || 0) === 0;
+      }
+      return !['林晓晴', '林晓帆'].includes(stuName);
+    }
+    if (typeof STU_GONE !== 'undefined' && STU_GONE && STU_GONE[stuName]) {
+      return false;
+    }
+    return true;
+  }
+
   window.cardRegSubmit = function () {
     if (regState.submitting) return;
     if (!regState.cardList.length) {
@@ -2560,10 +2262,62 @@
       return;
     }
 
-    /* 1. 提交瞬间登记功能权限复核 */
+    /* 1. 提交前校验已选在读学生 */
+    if (!regState.studentName || !regState.clsName) {
+      showToast('请选择点评学生');
+      return;
+    }
+
+    /* 2. 强制校验每张待登记卡片均已选择必填的 * 发卡老师（存在任一张未选直接拦截、高亮并滚动定位） */
+    let firstMissingNo = '';
+    regState.cardList.forEach(entry => {
+      const missing = !String(entry.teacherName || '').trim();
+      entry.missingTeacher = missing;
+      if (missing && !firstMissingNo) firstMissingNo = entry.cardNo;
+    });
+    if (firstMissingNo) {
+      renderCardReg();
+      setTimeout(() => {
+        const rowEl = document.querySelector(`#sc-cardreg [data-reg-cardno="${CSS.escape(firstMissingNo)}"]`);
+        if (rowEl) rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 30);
+      showToast('请选择发卡老师');
+      return;
+    }
+
+    let validCnt = 0;
+    let validScore = 0;
+    regState.cardList.forEach(entry => {
+      const c = getCard(entry.cardNo);
+      if (c && !isCardEvalContentDeleted(c) && normalizeCardStatus(c.status) === 'unused') {
+        validCnt++;
+        validScore += normalizeFaceScore(c.score, 5);
+      }
+    });
+    if (!validCnt) {
+      showToast('当前清单中无有效待使用点评卡');
+      return;
+    }
+
+    const listSchool = regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL;
+
+    /* 3. 弹出二次确认弹窗（严格使用「总计」，不出现「预计」） */
+    confirmDialog(
+      '提交登记确认',
+      `确认将这 ${validCnt} 张点评卡（总计 +${validScore} ★）登记给「${regState.studentName}」吗？`,
+      () => executeCardRegSubmit(listSchool),
+      '确认'
+    );
+  };
+
+  function executeCardRegSubmit(listSchool) {
+    if (regState.submitting) return;
+
+    /* A. 提交瞬间登记功能权限复核 */
     if (regState.simRevokePermOnSubmit || !hasCardRegFeaturePerm()) {
       regState.simRevokePermOnSubmit = false;
       regState.simNoRegPerm = true;
+      regState.studentId = '';
       regState.studentName = '';
       regState.clsName = '';
       regState.clsKey = '';
@@ -2573,22 +2327,7 @@
       return;
     }
 
-    if (!regState.studentName || !regState.clsName) {
-      showToast('请选择点评学生');
-      return;
-    }
-
-    const listSchool = regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL;
-    const access = checkSingleRoleSchoolAccess(listSchool);
-    if (!access.allowed) {
-      regState.landingError = 'no-perm';
-      regState.landingErrorMsg = '无权登记本校点评卡';
-      renderCardReg();
-      showToast('无权登记本校点评卡');
-      return;
-    }
-
-    /* 2. 提交瞬间学生资格、绑定状态与 30 天补登宽限期二次复核 */
+    /* B. 提交瞬间家长与学生有效绑定关系复核 */
     if (regState.simUnbindBeforeSubmit) {
       regState.simUnbindBeforeSubmit = false;
       if (ROLE === 'parent') {
@@ -2598,250 +2337,294 @@
           saveUnboundKids(unboundList);
         }
       }
+      regState.studentId = '';
       regState.studentName = '';
       regState.clsName = '';
       regState.clsKey = '';
-      regState.studentStatus = 0;
-      regState.studentStatusLabel = '';
-      regState.studentDiffDays = 0;
-      const unbindMsg = ROLE === 'parent' ? '您与该学生的绑定关系已失效，无法登记' : '请重新选择学生';
+      const unbindMsg = ROLE === 'parent' ? '您与该学生的绑定关系已失效，无法登记' : '权限已变更，请重新查看';
       regState.studentWarning = unbindMsg;
       renderCardReg();
       showToast(unbindMsg);
       return;
     }
 
-    if (regState.simExpireMakeupOnSubmit) {
-      regState.simExpireMakeupOnSubmit = false;
+    if (ROLE === 'parent' && !isKidCurrentlyBound(regState.studentName)) {
+      regState.studentId = '';
       regState.studentName = '';
       regState.clsName = '';
       regState.clsKey = '';
-      regState.studentWarning = '该学生已超毕业/离校补登期，请重新选择';
+      regState.studentWarning = '您与该学生的绑定关系已失效，无法登记';
       renderCardReg();
-      showToast('该学生已超毕业/离校补登期，请重新选择');
+      showToast('您与该学生的绑定关系已失效，无法登记');
       return;
     }
 
-    if (ROLE === 'parent') {
-      const boundKids = getParentBoundKidsAtSchool(listSchool);
-      const hitKid = boundKids.find(k => k.name === regState.studentName);
-      if (!hitKid) {
-        regState.studentName = '';
-        regState.clsName = '';
-        regState.clsKey = '';
-        regState.studentStatus = 0;
-        regState.studentStatusLabel = '';
-        regState.studentDiffDays = 0;
-        regState.studentWarning = '您与该学生的绑定关系已失效，无法登记';
-        renderCardReg();
-        showToast('您与该学生的绑定关系已失效，无法登记');
-        return;
-      }
-      if (hitKid.expiredMakeup) {
-        regState.studentName = '';
-        regState.clsName = '';
-        regState.clsKey = '';
-        regState.studentWarning = '该学生已超毕业/离校补登期，请重新选择';
-        renderCardReg();
-        showToast('该学生已超毕业/离校补登期，请重新选择');
-        return;
-      }
-    } else {
+    /* C. 提交瞬间学生「在读」学籍状态强校验（变更为非在读整单阻断） */
+    if (!isStudentCurrentlyEnrolledLive(regState.studentName, regState.clsKey, regState.clsName, listSchool)) {
+      regState.simNonEnrolledOnSubmit = false;
+      regState.studentId = '';
+      regState.studentName = '';
+      regState.clsName = '';
+      regState.clsKey = '';
+      regState.studentWarning = '仅支持为在读学生登记点评卡';
+      renderCardReg();
+      showToast('仅支持为在读学生登记点评卡');
+      return;
+    }
+
+    /* D. 提交瞬间教师班级点评权限或学生跨出权限范围核验 */
+    if (regState.simClassPermRevokedOnSubmit) {
+      regState.simClassPermRevokedOnSubmit = false;
+      regState.studentId = '';
+      regState.studentName = '';
+      regState.clsName = '';
+      regState.clsKey = '';
+      regState.studentWarning = '权限已变更，请重新查看';
+      renderCardReg();
+      showToast('权限已变更，请重新查看');
+      return;
+    }
+
+    if (ROLE === 'teacher') {
       const scoped = getTeacherScopedClasses();
       if (!scoped.some(c => c.k === regState.clsKey || c.full === regState.clsName)) {
+        regState.studentId = '';
         regState.studentName = '';
         regState.clsName = '';
         regState.clsKey = '';
-        regState.studentWarning = '请重新选择学生';
+        regState.studentWarning = '权限已变更，请重新查看';
         renderCardReg();
-        showToast('请重新选择学生');
-        return;
-      }
-      /* 教师端复核学生当前是否跨过 30 天补登期 */
-      const clsRoster = getRosterStudentsOfClass(regState.clsKey, regState.clsName);
-      const hitStu = clsRoster.find(s => s.name === regState.studentName);
-      if (hitStu && hitStu.expiredMakeup) {
-        regState.studentName = '';
-        regState.clsName = '';
-        regState.clsKey = '';
-        regState.studentWarning = '该学生已超毕业/离校补登期，请重新选择';
-        renderCardReg();
-        showToast('该学生已超毕业/离校补登期，请重新选择');
+        showToast('权限已变更，请重新查看');
         return;
       }
     }
 
-    if (isPendingAuditStudent(regState.studentName, regState.clsName)) {
-      regState.simPendingStu = false;
-      showToast('该学生处于注册待审核状态，尚未正式入册，无法登记');
-      return;
-    }
-
-    if (regState.simStuChangedBeforeSubmit) {
-      regState.simStuChangedBeforeSubmit = false;
-      regState.studentStatus = 2;
-      regState.studentStatusLabel = '已离校（补登期）';
-      regState.studentWarning = '学生信息已变更，请核对最新学籍状态后再次点击提交';
+    /* E. 在读学生在本校内转班（新班级仍在可点评/已绑定范围内）：刷新最新班级，待核对后再次提交 */
+    if (regState.simClassTransferOnSubmit) {
+      regState.simClassTransferOnSubmit = false;
+      const nextClsName = regState.clsName === '3年级-2班' ? '3年级-3班' : '3年级-2班';
+      regState.clsName = nextClsName;
+      regState.clsKey = clsKeyOfName(nextClsName);
+      regState.studentWarning = '学生信息已变更，请核对';
       renderCardReg();
       showToast('学生信息已变更，请核对');
       return;
     }
 
-    let validCnt = 0;
-    let validScore = 0;
-    regState.cardList.forEach(entry => {
-      const c = getCard(entry.cardNo);
-      if (c && !isCardEvalContentDeleted(c)) {
-        validCnt++;
-        validScore += Number(c.score) || 0;
-      }
-    });
-    if (!validCnt) {
-      showToast('关联的指标维度/点评项已删除');
+    if (isPendingAuditStudent(regState.studentName, regState.clsName)) {
+      regState.simPendingStu = false;
+      regState.studentWarning = '仅支持为在读学生登记点评卡';
+      renderCardReg();
+      showToast('仅支持为在读学生登记点评卡');
       return;
     }
 
-    confirmDialog(
-      '提交登记确认',
-      `确认将这 ${validCnt} 张点评卡（预计 +${validScore} ★）登记给「${regState.studentName}」吗？`,
-      () => executeCardRegSubmit(listSchool),
-      '确认提交'
-    );
-  };
-
-  function executeCardRegSubmit(listSchool) {
-    if (regState.submitting) return;
     regState.submitting = true;
     const cards = loadCards();
     const evals = loadCardEvals();
+
+    /* 并发预挂载触发：提交前某张卡刚被学校停用或重置 */
+    if (regState.simDisableCardBeforeSubmit && regState.cardList.length) {
+      regState.simDisableCardBeforeSubmit = false;
+      const targetNo = regState.cardList[0].cardNo;
+      const hit = cards.find(c => c.cardNo === targetNo);
+      if (hit) {
+        hit.preDisableStatus = hit.status || 'unused';
+        hit.status = 'disabled';
+        hit.disableReason = '学校后台并发停用';
+        saveCards(cards);
+      }
+    }
+    if (regState.simResetCardBeforeSubmit && regState.cardList.length) {
+      regState.simResetCardBeforeSubmit = false;
+      const targetNo = regState.cardList[0].cardNo;
+      const hit = cards.find(c => c.cardNo === targetNo);
+      if (hit) {
+        hit.cycleCount = (Number(hit.cycleCount) || 1) + 1;
+        hit.status = 'unused';
+        saveCards(cards);
+      }
+    }
+
     const succeeded = [];
     const failed = [];
-    const isMakeup = (regState.studentStatus === 1 || regState.studentStatus === 2);
+    let firstToastOverride = '';
 
     try {
+      const activeTeacherPool = getActiveTeachers(listSchool);
+
       regState.cardList.forEach(entry => {
         const liveCard = cards.find(c => c.cardNo === entry.cardNo);
+        const failDimText = liveCard ? formatFullDimension(liveCard) : '--';
+        const failItemText = liveCard ? resolveCardPraiseItem(liveCard) : '--';
+        const failFaceScore = liveCard ? normalizeFaceScore(liveCard.score, 5) : 0;
+
         if (!liveCard || liveCard.status === 'inactive') {
           failed.push({
             cardNo: entry.cardNo,
             cardName: liveCard ? liveCard.cardName : '德育点评卡',
-            score: liveCard ? liveCard.score : 0,
+            score: failFaceScore,
+            dimFullText: failDimText,
+            itemName: failItemText,
             reason: '该点评卡暂不可用',
             fixable: false
           });
           return;
         }
-        /* 轮次凭证一致性核验（如提交前学校后台刚完成清点重置 cycle+1） */
-        if ((liveCard.cycleCount || 1) !== (entry.scannedCycle || 1)) {
+
+        /* 1. 所选发卡老师在职状态复核（刚离职/停用 → 单卡暂停，可重选补交） */
+        const chosenTeacher = String(entry.teacherName || '').trim();
+        if (!chosenTeacher || !isTeacherCurrentlyActive(chosenTeacher, listSchool)) {
+          const reasonMsg = '所选发卡老师状态异常，请重新选择';
+          if (!firstToastOverride) firstToastOverride = reasonMsg;
           failed.push({
             cardNo: liveCard.cardNo,
             cardName: liveCard.cardName,
-            score: liveCard.score,
-            reason: '卡片已更新，请重新扫码',
-            fixable: false
-          });
-          return;
-        }
-        /* 并发已被他人抢先登记 */
-        if (liveCard.status === 'used') {
-          failed.push({
-            cardNo: liveCard.cardNo,
-            cardName: liveCard.cardName,
-            score: liveCard.score,
-            reason: '该点评卡已登记使用',
-            fixable: false
-          });
-          return;
-        }
-        /* 学校后台抢先作废 */
-        if (liveCard.status === 'void') {
-          failed.push({
-            cardNo: liveCard.cardNo,
-            cardName: liveCard.cardName,
-            score: liveCard.score,
-            reason: '该点评卡已作废',
-            fixable: false
-          });
-          return;
-        }
-        /* 学校后台抢先删除关联维度或指定表扬项 */
-        if (isCardEvalContentDeleted(liveCard)) {
-          failed.push({
-            cardNo: liveCard.cardNo,
-            cardName: liveCard.cardName,
-            score: liveCard.score,
-            reason: '关联的指标维度/点评项已删除',
-            fixable: false
-          });
-          return;
-        }
-        /* 二级维度未配置通用表扬项时仍允许按通用表扬正常录入计分 */
-        const finalItem = resolveCardPraiseItem(liveCard) || '通用表扬';
-        /* 提交瞬间所选发卡老师刚离职：仅暂停该单张卡，其余未选或选了在职老师的有效卡照常入账！ */
-        if (entry.teacherName && !isTeacherCurrentlyActive(entry.teacherName, listSchool)) {
-          failed.push({
-            cardNo: liveCard.cardNo,
-            cardName: liveCard.cardName,
-            score: liveCard.score,
-            teacherName: entry.teacherName,
+            score: failFaceScore,
+            dimFullText: failDimText,
+            itemName: failItemText,
+            teacherId: entry.teacherId || '',
+            teacherName: chosenTeacher,
             scannedCycle: entry.scannedCycle || 1,
-            reason: '请重选或清除发卡老师（所选发卡老师已离职）',
+            reason: reasonMsg,
             fixable: true
           });
           return;
         }
 
-        /* 原子核销入账：实卡置为 used + 生成 1 条评价记录 + 学生入账 1 次（未选发卡老师严格记录为 --） */
+        /* 2. 卡片使用轮次核验（提交前卡片刚被重置导致轮次凭证更新） */
+        if ((liveCard.cycleCount || 1) !== (entry.scannedCycle || 1)) {
+          const reasonMsg = '卡片已重置，请重新扫码';
+          if (!firstToastOverride) firstToastOverride = reasonMsg;
+          failed.push({
+            cardNo: liveCard.cardNo,
+            cardName: liveCard.cardName,
+            score: failFaceScore,
+            dimFullText: failDimText,
+            itemName: failItemText,
+            reason: reasonMsg,
+            fixable: false
+          });
+          return;
+        }
+
+        /* 3. 并发已被他人抢先登记 */
+        const normSt = normalizeCardStatus(liveCard.status);
+        if (normSt === 'used') {
+          failed.push({
+            cardNo: liveCard.cardNo,
+            cardName: liveCard.cardName,
+            score: failFaceScore,
+            dimFullText: failDimText,
+            itemName: failItemText,
+            reason: '该点评卡已登记使用',
+            fixable: false
+          });
+          return;
+        }
+
+        /* 4. 学校后台抢先将该卡设为停用 */
+        if (normSt === 'disabled') {
+          const reasonMsg = `卡号 ${liveCard.cardNo} 已被学校停用`;
+          if (!firstToastOverride) firstToastOverride = reasonMsg;
+          failed.push({
+            cardNo: liveCard.cardNo,
+            cardName: liveCard.cardName,
+            score: failFaceScore,
+            dimFullText: failDimText,
+            itemName: failItemText,
+            reason: reasonMsg,
+            fixable: false
+          });
+          return;
+        }
+
+        /* 5. 学校后台抢先删除了关联的一/二级指标维度 */
+        if (isCardEvalContentDeleted(liveCard)) {
+          failed.push({
+            cardNo: liveCard.cardNo,
+            cardName: liveCard.cardName,
+            score: failFaceScore,
+            dimFullText: failDimText,
+            itemName: failItemText,
+            reason: '关联的指标维度已删除',
+            fixable: false
+          });
+          return;
+        }
+
+        /* 6. 原子入账：实卡置为已使用 + 生成归属点评老师(发卡老师)的评价记录 + 学生加分 + 实时写入跨端操作日志 */
+        const finalItem = resolveCardPraiseItem(liveCard); /* 指定项名称 或 '--' */
+        const faceScore = normalizeFaceScore(liveCard.score, 5);
         const timeText = nextEvalTimeText();
-        const dimFullText = formatFullDimension(liveCard);
-        const finalTeacher = entry.teacherName ? entry.teacherName : '--';
+        const fullTime = nowFullStr();
+        const { d1, d2 } = getDimensionPair(liveCard);
+        const dimFullText = `${d1}-${d2}`;
+        const tchObj = activeTeacherPool.find(t => t.name === chosenTeacher);
+        const finalTeacherId = entry.teacherId || (tchObj && tchObj.id) || ('tch-' + chosenTeacher);
         const curCycle = liveCard.cycleCount || 1;
+        const cardTypeNorm = normalizeCardType(liveCard.cardType, liveCard.cardNo);
+        const schoolIdCanon = resolveCanonicalSchoolId(liveCard.schoolId || liveCard.school || listSchool);
+        const registrarName = ROLE === 'teacher' ? getCurrentLoginTeacherName() : getCurrentParentName();
+        const registrarRoleCn = ROLE === 'teacher' ? '教师' : '家长';
 
         liveCard.status = 'used';
         liveCard.usedInfo = {
           studentName: regState.studentName,
           clsKey: regState.clsKey || clsKeyOfName(regState.clsName),
           clsName: regState.clsName,
-          teacherName: finalTeacher,
+          teacherId: finalTeacherId,
+          teacherName: chosenTeacher,
           dimFullText,
           itemName: finalItem,
+          registrarName,
+          registrarRole: registrarRoleCn,
           registrantRole: ROLE,
           registrantAccount: getAccountId(),
           cycleCount: curCycle,
-          isMakeup,
+          comment: '',
           revoked: false,
           usedAt: timeText
         };
 
-        const registrantName = ROLE === 'teacher' ? (typeof curUserName === 'function' ? curUserName() : '王瑶') : (regState.parentName || '家长');
         const rec = {
           id: 'cev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+          sourceType: '点评卡手机充值',
+          evalSource: '点评卡手机充值',
+          evalMethod: 'CARD_SCAN',
           cardNo: liveCard.cardNo,
           relatedCardNo: liveCard.cardNo,
-          evalSource: 'CARD_REG',
-          evalSourceText: `点评卡登记（${registrantName}）`,
           cardName: liveCard.cardName || '德育点评卡',
+          cardType: cardTypeNorm,
           cardCycle: curCycle,
-          schoolId: resolveCanonicalSchoolId(liveCard.schoolId || liveCard.school || listSchool),
+          schoolId: schoolIdCanon,
           school: listSchool,
+          schoolName: listSchool,
+          studentId: regState.studentId || `${regState.clsKey}:${regState.studentName}`,
           studentName: regState.studentName,
           studentGirl: !!regState.studentGirl,
           clsKey: regState.clsKey || clsKeyOfName(regState.clsName),
           clsName: regState.clsName,
-          teacherName: finalTeacher,
+          teacherId: finalTeacherId,
+          teacherName: chosenTeacher,
+          registrarName: registrarName,
+          registrarRole: registrarRoleCn,
+          registrantName: registrarName,
+          registrantRole: ROLE,
           dimKey: liveCard.dimKey,
-          dimName: liveCard.dimName,
-          secondDimName: liveCard.secondDimName || '',
+          dimName: d1,
+          secondDimName: d2,
           dimFullText,
           itemName: finalItem,
-          score: Number(liveCard.score) || 5,
+          score: faceScore,
+          ledgerScore: faceScore,
+          comment: '',
+          teacherComment: '',
+          imgs: [],
+          archivedCycle: false,
           date: DEMO_DATE,
           timeText,
-          registrantRole: ROLE,
-          isMakeup,
-          studentStatus: regState.studentStatus,
-          studentStatusLabel: regState.studentStatusLabel || '',
-          archiveSchoolYear: isMakeup ? '2025-2026学年' : '',
+          fullTime,
           revoked: false,
           createdAt: Date.now()
         };
@@ -2853,18 +2636,32 @@
           score: rec.score,
           dimFullText,
           itemName: finalItem,
-          teacherName: finalTeacher,
+          teacherName: chosenTeacher,
           rec
+        });
+
+        /* 写入本校操作日志与运营后台操作日志（严格对齐 OL-01 / OL-02 文案模板） */
+        const detailText = ROLE === 'teacher'
+          ? `教师扫码为在读学生「${rec.studentName}」（${rec.clsName}）充值登记「${rec.cardName}」（${cardTypeNorm}，第${curCycle}轮），指标维度：${d1}/${d2}，点评项：${finalItem}，奖励分值：+${faceScore}，点评老师：${chosenTeacher}，老师评语：无评语`
+          : `家长扫码为在读子女「${rec.studentName}」（${rec.clsName}）充值登记「${rec.cardName}」（${cardTypeNorm}，第${curCycle}轮），指标维度：${d1}/${d2}，点评项：${finalItem}，奖励分值：+${faceScore}，点评老师：${chosenTeacher}`;
+
+        appendCrossEndOperationLog({
+          schoolId: schoolIdCanon,
+          schoolName: listSchool,
+          actorName: registrarName,
+          endName: ROLE === 'teacher' ? '教师端' : '家长端',
+          type: '点评卡手机充值',
+          legacyType: '德育点评卡',
+          target: `点评卡：${liveCard.cardNo}`,
+          bizNo: liveCard.cardNo,
+          detail: detailText
         });
       });
 
       if (succeeded.length) {
         saveCards(cards);
         saveCardEvals(evals);
-      }
 
-      /* 同步挂载本次成功入账记录到当前端视图 */
-      if (succeeded.length) {
         if (ROLE === 'teacher') {
           succeeded.slice().reverse().forEach(s => mountRecordInTeacher(s.rec));
           try {
@@ -2884,8 +2681,8 @@
         try {
           window.MiniappStateHub?.log(
             '素质评价',
-            '点评卡批量登记',
-            `${regState.studentName}（${regState.clsName}${isMakeup ? '·补登归档' : ''}）成功 ${succeeded.length} 张 / 失败 ${failed.length} 张`
+            '点评卡手机充值',
+            `${regState.studentName}（${regState.clsName}）成功 ${succeeded.length} 张 / 失败 ${failed.length} 张`
           );
         } catch {}
       }
@@ -2893,7 +2690,6 @@
       regState.submitResult = {
         studentName: regState.studentName,
         clsName: regState.clsName,
-        isMakeup,
         succeeded,
         failed
       };
@@ -2904,90 +2700,309 @@
       if (succeeded.length && !failed.length) {
         showToast(`登记成功（共 ${succeeded.length} 张）`);
       } else if (succeeded.length && failed.length) {
-        showToast(`部分成功：成功 ${succeeded.length} 张，失败 ${failed.length} 张`);
+        showToast(firstToastOverride || `部分成功：成功 ${succeeded.length} 张，失败 ${failed.length} 张`);
       } else {
-        showToast('本次未登记成功，请查看原因');
+        showToast(firstToastOverride || (failed[0] && failed[0].reason) || '本次未登记成功，请查看原因');
       }
     } finally {
       regState.submitting = false;
     }
-  };
+  }
 
-  /* ---------- 教师端：挂载点评记录（严格统计隔离：isMakeup 严禁计入在读班级实时排行）与软撤回 ---------- */
+  /* ---------- 教师端：评价记录归属「点评老师(发卡老师)」、编辑评语(200字)与删除点评权限闭环 ---------- */
   const mountedTeacherIds = new Set();
 
+  function syncCommentDomOnCard(cardEl, commentText) {
+    if (!cardEl) return;
+    const infoBox = cardEl.querySelector('.row')?.nextElementSibling;
+    if (!infoBox) return;
+    const clean = String(commentText || '').trim();
+    let noteEl = infoBox.querySelector('.ev-note');
+    if (clean) {
+      if (!noteEl) {
+        infoBox.insertAdjacentHTML('beforeend', '<div class="kv ev-note"><span class="k">老师评语</span><span class="v"></span></div>');
+        noteEl = infoBox.querySelector('.ev-note');
+      }
+      if (noteEl) noteEl.querySelector('.v').textContent = clean;
+    } else if (noteEl) {
+      noteEl.remove();
+    }
+  }
+
   function mountRecordInTeacher(rec) {
-    if (ROLE !== 'teacher' || !rec || rec.revoked || mountedTeacherIds.has(rec.id)) return;
+    if (ROLE !== 'teacher' || !rec) return;
     if ((rec.school || DEFAULT_SCHOOL) !== (regState.activeTeacherSchool || DEFAULT_SCHOOL)) return;
     const listEl = document.getElementById('ev-list');
     if (!listEl) return;
+
+    const existing = listEl.querySelector(`.ev-rec[data-card-ev-id="${CSS.escape(rec.id)}"]`);
+    if (rec.revoked) {
+      if (existing) existing.remove();
+      mountedTeacherIds.delete(rec.id);
+      return;
+    }
+    if (existing) {
+      syncCommentDomOnCard(existing, rec.comment);
+      existing.dataset.archived = rec.archivedCycle ? '1' : '';
+      return;
+    }
+    if (mountedTeacherIds.has(rec.id)) return;
     mountedTeacherIds.add(rec.id);
 
     const girl = typeof window.tevGirl === 'function' ? window.tevGirl(rec.studentName) : !!rec.studentGirl;
     const dimLabel = rec.dimFullText || rec.dimName;
-    const clsSub = rec.isMakeup
-      ? `${rec.clsName} · ${rec.archiveSchoolYear || '原学年'}（${rec.studentStatus === 1 ? '已毕业补登' : '已离校补登'}）`
-      : rec.clsName;
-    const tchDisplay = rec.teacherName || '--';
+    const itemDisplay = rec.itemName || '--';
+    const tchDisplay = rec.teacherName || getCurrentLoginTeacherName();
+    const commentTxt = String(rec.comment || '').trim();
 
     const d = document.createElement('div');
     d.className = 'card ev-rec';
     d.style.padding = '13px 14px';
     d.dataset.cardEvId = rec.id;
     d.dataset.cardno = rec.cardNo;
-    d.dataset.isMakeup = rec.isMakeup ? '1' : '';
-    d.dataset.n = `${rec.studentName} ${tchDisplay} ${rec.itemName} ${rec.cardNo}`;
+    d.dataset.archived = rec.archivedCycle ? '1' : '';
+    d.dataset.n = `${rec.studentName} ${tchDisplay} ${itemDisplay} ${rec.cardNo}`;
     d.dataset.t = 'praise';
     d.dataset.dim = rec.dimKey;
     d.dataset.cls = rec.clsKey;
-    d.dataset.tch = tchDisplay === '--' ? '王瑶' : tchDisplay;
+    d.dataset.tch = tchDisplay; /* 严格归属点评老师（发卡老师） */
     d.dataset.obj = 'stu';
     d.dataset.d = rec.date || DEMO_DATE;
     d.setAttribute('onclick', 'tevDetail(this)');
     d.innerHTML = `<div class="row">`
       + `<div class="avatar${girl ? ' girl' : ''}" onclick="event.stopPropagation();tevAvatarGo(this)">${esc(rec.studentName.slice(-1))}</div>`
-      + `<div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:700">${esc(rec.studentName)}</div><div class="muted">${esc(clsSub)}</div></div>`
+      + `<div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:700">${esc(rec.studentName)}</div><div class="muted">${esc(rec.clsName)}</div></div>`
       + `<span class="chip teal plain">表扬</span>`
       + `<b style="font-size:15px;color:var(--navy)">+${esc(rec.score)} <span style="color:#FFC53D">★</span></b>`
       + `</div>`
       + `<div style="background:#F7F9FB;border-radius:10px;padding:8px 12px;margin-top:10px">`
       + `<div class="kv"><span class="k">点评维度</span><span class="v">${esc(dimLabel)}</span></div>`
-      + `<div class="kv"><span class="k">点评项目</span><span class="v">${esc(rec.itemName)}</span></div>`
+      + `<div class="kv"><span class="k">点评项目</span><span class="v">${esc(itemDisplay)}</span></div>`
       + `<div class="kv"><span class="k">点评老师</span><span class="v">${esc(tchDisplay)}</span></div>`
+      + (commentTxt ? `<div class="kv ev-note"><span class="k">老师评语</span><span class="v">${esc(commentTxt)}</span></div>` : '')
       + `</div>`
       + `<div class="muted" style="margin-top:8px">${esc(rec.timeText)}</div>`;
 
     listEl.prepend(d);
 
-    /* 统计隔离铁律：补登期（isMakeup === true）记录仅归入历史学年班级快照与个人报告，绝对禁止调用 epStus / rkCountStu 污染当前在读班实时表现排行！ */
     try {
-      if (!rec.isMakeup) {
-        if (typeof epStus === 'function') {
-          const es = epStus(rec.clsKey).find(x => x[0] === rec.studentName);
-          if (es) es[2] += 1;
-        }
-        if (typeof rkCountStu === 'function') rkCountStu(rec.clsKey, rec.studentName, true, rec.score, 1);
-        if (typeof epRender === 'function') epRender();
-        if (typeof rkRender === 'function') rkRender();
+      if (typeof epStus === 'function') {
+        const es = epStus(rec.clsKey).find(x => x[0] === rec.studentName);
+        if (es) es[2] += 1;
       }
+      if (typeof rkCountStu === 'function') rkCountStu(rec.clsKey, rec.studentName, true, rec.score, 1);
+      if (typeof epRender === 'function') epRender();
+      if (typeof rkRender === 'function') rkRender();
       if (typeof applyTevFilter === 'function') applyTevFilter();
       if (typeof evMoreSync === 'function') evMoreSync();
     } catch {}
   }
 
-  /* 教师端软撤回（删除）某条点评卡记录的核心原子函数 */
+  /* 判定当前教师是否拥有某条评价记录的操作权限（① 点评老师/发卡老师本人；② 后台职务开启「编辑/删除班级点评」且学生属本人任教班级或班主任班级） */
+  function checkTeacherEvalRecordPerm(cardEl, act) {
+    if (!cardEl) return false;
+    const meName = getCurrentLoginTeacherName();
+    const evId = cardEl.dataset ? cardEl.dataset.cardEvId : '';
+    const rec = evId ? loadCardEvals().find(x => x.id === evId) : null;
+    const recordTeacher = (rec && rec.teacherName) || (cardEl.dataset && cardEl.dataset.tch) || '';
+    const clsKey = (rec && rec.clsKey) || (cardEl.dataset && cardEl.dataset.cls) || '';
+    const clsName = (rec && rec.clsName) || (typeof schoolClsName === 'function' ? schoolClsName(clsKey) : '');
+
+    /* ① 该记录的「点评老师（即发卡老师）」本人 */
+    if (recordTeacher && recordTeacher === meName) return true;
+
+    /* ② 后台职务开启「编辑/删除班级点评」权限，且受评学生属于本人任教班级或班主任班级 */
+    const inMyClasses = isMyTeachingOrHomeroomClass(clsKey, clsName);
+    if (!inMyClasses) return false;
+
+    if (regState.simDutyClassManagePerm) return true;
+    try {
+      if (typeof evPerm !== 'undefined') {
+        if (act === 'edit' && (evPerm === 'edit' || evPerm === 'both')) return true;
+        if (act === 'del' && evPerm === 'both') return true;
+      }
+      if (typeof DS !== 'undefined' && DS && typeof mePermOn === 'function') {
+        if (mePermOn(act === 'edit' ? 'eva.edit' : 'eva.del', clsName)) return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  function isRecordArchivedCycle(cardEl, rec) {
+    if (regState.simArchivedCycle) return true;
+    if (rec && rec.archivedCycle) return true;
+    if (cardEl && cardEl.dataset && cardEl.dataset.archived === '1') return true;
+    return false;
+  }
+
+  /* 教师端弹出点评卡记录「编辑评语」半屏层（最多 200 字，实时同步三端 + 操作日志） */
+  window.openCardEvalCommentSheet = function (recId) {
+    const targetCard = typeof tedCard !== 'undefined' && tedCard ? tedCard : document.querySelector(`#ev-list .ev-rec[data-card-ev-id="${CSS.escape(recId || '')}"]`);
+    const id = recId || (targetCard && targetCard.dataset && targetCard.dataset.cardEvId) || '';
+    const rec = id ? loadCardEvals().find(x => x.id === id) : null;
+    if (!rec || rec.revoked) {
+      closeHalfSheet();
+      if (targetCard) targetCard.remove();
+      showToast('该点评已撤销');
+      return;
+    }
+    if (isRecordArchivedCycle(targetCard, rec)) {
+      closeHalfSheet();
+      showToast('已归档周期的评价记录不支持操作');
+      return;
+    }
+    if (!checkTeacherEvalRecordPerm(targetCard, 'edit')) {
+      closeHalfSheet();
+      showToast('无权操作非本人及非管辖班级的点评记录');
+      return;
+    }
+
+    regState.editingCommentEvalId = rec.id;
+    const curTxt = String(rec.comment || '');
+    const phrases = [
+      '表现积极主动，给同学们树立了良好的榜样！',
+      '热心助人、文明守礼，值得肯定与表扬，继续保持！',
+      '认真自律，学习与日常习惯进步明显！'
+    ];
+
+    openHalfSheet(`
+      <div id="cr-comment-sheet">
+        <h3>编辑评语</h3>
+        <div style="background:#F6F8FC;border-radius:10px;padding:9px 12px;margin:4px 0 10px;font-size:12px;color:var(--ink-2);line-height:1.55">
+          <div><b style="color:var(--ink)">${esc(rec.studentName)}</b>（${esc(rec.clsName)}） · <b style="color:#0E8F76">+${esc(rec.score)} ★</b></div>
+          <div>${esc(rec.dimFullText || rec.dimName)} · ${esc(rec.itemName || '--')} · 点评老师：${esc(rec.teacherName)}</div>
+          <div style="color:var(--ink-3);font-variant-numeric:tabular-nums">关联卡号：${esc(rec.cardNo)}</div>
+        </div>
+        <div style="border:1px solid #DCE3EE;border-radius:12px;padding:10px 12px;background:#fff">
+          <textarea id="cr-edit-comment-txt" maxlength="200" rows="4" placeholder="请输入老师评语（最多 200 字，可留空）"
+            style="width:100%;border:none;outline:none;resize:none;font-size:13.5px;line-height:1.65;color:var(--ink);background:transparent"
+            oninput="document.getElementById('cr-edit-comment-cnt').textContent=this.value.length">${esc(curTxt)}</textarea>
+          <div style="text-align:right;font-size:12px;color:var(--ink-3);margin-top:4px"><b id="cr-edit-comment-cnt" style="color:var(--teal)">${curTxt.length}</b>/200</div>
+        </div>
+        <div class="cr-phrase-chips">
+          ${phrases.map(p => `<button type="button" class="cr-phrase-chip" onclick="cardEvalFillPhrase('${esc(p)}')">+ ${esc(p.slice(0, 12))}…</button>`).join('')}
+        </div>
+        <button type="button" class="btn pri blk" id="cr-save-comment-btn" onclick="saveCardEvalComment('${esc(rec.id)}')">保存修改</button>
+        <button type="button" class="btn ghost blk" style="margin-top:9px" onclick="closeSheet()">取消</button>
+      </div>
+    `);
+  };
+
+  window.cardEvalFillPhrase = function (phrase) {
+    const ta = document.getElementById('cr-edit-comment-txt');
+    if (!ta) return;
+    const next = (ta.value ? ta.value + ' ' + phrase : phrase).slice(0, 200);
+    ta.value = next;
+    const cnt = document.getElementById('cr-edit-comment-cnt');
+    if (cnt) cnt.textContent = String(next.length);
+  };
+
+  window.saveCardEvalComment = function (recId) {
+    const id = recId || regState.editingCommentEvalId;
+    const evals = loadCardEvals();
+    const rec = evals.find(x => x.id === id);
+    const domCard = document.querySelector(`#ev-list .ev-rec[data-card-ev-id="${CSS.escape(id || '')}"]`);
+
+    if (regState.simEditPermRevoked || regState.simDeletePermRevoked) {
+      regState.simEditPermRevoked = false;
+      regState.simDutyClassManagePerm = false;
+      const btn = document.getElementById('cr-save-comment-btn');
+      if (btn) { btn.disabled = true; btn.classList.add('cr-entry-disabled'); }
+      try { window.evMoreSync?.(); } catch {}
+      showToast('权限已变更，请重新查看');
+      return;
+    }
+    if (!rec || rec.revoked) {
+      closeHalfSheet();
+      if (domCard) domCard.remove();
+      try { window.applyTevFilter?.(); if (typeof curScreen !== 'undefined' && curScreen === 'sc-stuev') window.sevRender?.(); } catch {}
+      showToast('该点评已撤销');
+      return;
+    }
+    if (isRecordArchivedCycle(domCard, rec)) {
+      showToast('已归档周期的评价记录不支持操作');
+      return;
+    }
+    if (domCard && !checkTeacherEvalRecordPerm(domCard, 'edit')) {
+      closeHalfSheet();
+      showToast('无权操作非本人及非管辖班级的点评记录');
+      return;
+    }
+
+    const ta = document.getElementById('cr-edit-comment-txt');
+    const rawVal = ta ? ta.value.trim() : '';
+    if (rawVal.length > 200) {
+      showToast('评语内容最多 200 字');
+      return;
+    }
+
+    const oldComment = String(rec.comment || '').trim();
+    rec.comment = rawVal;
+    rec.teacherComment = rawVal;
+    rec.updatedAt = Date.now();
+    saveCardEvals(evals);
+
+    const cards = loadCards();
+    const liveCard = cards.find(c => c.cardNo === rec.cardNo);
+    if (liveCard && liveCard.usedInfo && (liveCard.cycleCount || 1) === (rec.cardCycle || 1)) {
+      liveCard.usedInfo.comment = rawVal;
+      saveCards(cards);
+    }
+
+    if (domCard) {
+      syncCommentDomOnCard(domCard, rawVal);
+    }
+    try {
+      if (typeof curScreen !== 'undefined' && curScreen === 'sc-stuev' && typeof window.sevRender === 'function') {
+        window.sevRender();
+      }
+      if (typeof curScreen !== 'undefined' && curScreen === 'sc-tevdt' && domCard && typeof window.tevDetail === 'function') {
+        window.tevDetail(domCard);
+      }
+    } catch {}
+
+    const imgCnt = Array.isArray(rec.imgs) ? rec.imgs.length : 0;
+    const actorName = getCurrentLoginTeacherName();
+    appendCrossEndOperationLog({
+      schoolId: rec.schoolId || resolveCanonicalSchoolId(rec.school || DEFAULT_SCHOOL),
+      schoolName: rec.school || DEFAULT_SCHOOL,
+      actorName: actorName,
+      endName: '教师端',
+      type: '编辑点评图文',
+      legacyType: '评价记录',
+      target: `评价记录：${rec.studentName}（卡号 ${rec.cardNo}）`,
+      bizNo: rec.cardNo,
+      beforeVal: oldComment || '无评语',
+      afterVal: rawVal || '无评语',
+      detail: `补充/编辑学生「${rec.studentName}」点评卡评价（卡号 ${rec.cardNo}）变更对比：老师评语由「${oldComment || '无评语'}」修改为「${rawVal || '无评语'}」，点评图片由 ${imgCnt} 张修改为 ${imgCnt} 张`
+    });
+
+    try {
+      window.MiniappStateHub?.log(
+        '素质评价',
+        '编辑点评卡评语',
+        `${rec.studentName}（卡号 ${rec.cardNo}）评语：「${oldComment || '无评语'}」→「${rawVal || '无评语'}」`
+      );
+    } catch {}
+
+    closeHalfSheet();
+    showToast('评语已保存并同步家长端与学校后台');
+  };
+
+  /* 教师端软撤回（删除）某条点评卡记录的核心原子函数（实体卡保持已使用状态不变） */
   function softRevokeCardEvaluation(targetId, revokedByName) {
     const evals = loadCardEvals();
     const rec = evals.find(x => x.id === targetId);
     if (!rec) return { ok: false, reason: 'not-found' };
     if (rec.revoked) return { ok: false, reason: 'already-revoked', rec };
 
+    const actorClean = String(revokedByName || getCurrentLoginTeacherName()).replace(/老师$/, '');
     rec.revoked = true;
-    rec.revokedBy = revokedByName || '王瑶老师';
+    rec.revokedBy = actorClean + '老师';
     rec.revokedAt = nextEvalTimeText();
     saveCardEvals(evals);
 
-    /* 同步标记同轮次实体卡 usedInfo.revoked = true（绝不改变 card.status，也绝不影响已重置的新轮次卡片与新学生！） */
+    /* 同步标记同轮次实体卡 usedInfo.revoked = true（绝不改变 card.status 已使用状态，也绝不影响已重置的新轮次卡片与新学生！） */
     const cards = loadCards();
     const card = cards.find(c => c.cardNo === rec.cardNo);
     if (card && card.usedInfo && (card.cycleCount || 1) === (rec.cardCycle || 1)) {
@@ -2996,35 +3011,164 @@
     }
     mountedTeacherIds.delete(targetId);
 
+    appendCrossEndOperationLog({
+      schoolId: rec.schoolId || resolveCanonicalSchoolId(rec.school || DEFAULT_SCHOOL),
+      schoolName: rec.school || DEFAULT_SCHOOL,
+      actorName: actorClean,
+      endName: '教师端',
+      type: '撤销点评卡评价',
+      legacyType: '评价记录',
+      target: `评价记录：${rec.studentName}（卡号 ${rec.cardNo}）`,
+      bizNo: rec.cardNo,
+      detail: `教师撤销学生「${rec.studentName}」（${rec.clsName}）点评卡评价记录（卡号 ${rec.cardNo}，第${rec.cardCycle || 1}轮），扣回积分：-${rec.score}，对应使用记录更新为「点评已撤销」`
+    });
+
     try {
       window.MiniappStateHub?.log(
         '素质评价',
-        '撤回点评卡点评（软撤回）',
-        `撤回 ${rec.studentName} 的卡号 ${rec.cardNo}（第${rec.cardCycle || 1}轮）+${rec.score}★，实体卡状态保持「${card ? cardStatusCn(card.status) : '已使用'}」不变`
+        '删除点评卡点评',
+        `撤回 ${rec.studentName} 的卡号 ${rec.cardNo}（第${rec.cardCycle || 1}轮）-${rec.score}★，实体卡保持「已使用」不变`
       );
     } catch {}
 
     return { ok: true, rec, card };
   }
 
-  function hookTeacherDelete() {
+  function hookTeacherEvalActions() {
     if (ROLE !== 'teacher') return;
 
-    /* 优先拦截 tevDelDo（teacher.js 点击删除确认按钮的真实入口，防止在拦截时提前调用 closeSheet 或弹出“已删除”假提示！） */
+    /* 1. 升级 evCan：支持 ①发卡老师(点评老师)本人；②开启职务「编辑/删除班级点评」时覆盖本人任教班级与班主任班级（c31/c32/c33）；归档周期保留⋯入口以点击提示锁定 */
+    if (typeof window.evCan === 'function' && !window.evCan.__cardHooked) {
+      window.evCan = function (card, act) {
+        if (!card) return false;
+        const evId = card.dataset ? card.dataset.cardEvId : '';
+        const rec = evId ? loadCardEvals().find(x => x.id === evId) : null;
+        if (isRecordArchivedCycle(card, rec)) {
+          /* 已归档周期记录保留点击入口，点击时精准提示「已归档周期的评价记录不支持操作」 */
+          return checkTeacherEvalRecordPerm(card, act);
+        }
+        return checkTeacherEvalRecordPerm(card, act);
+      };
+      window.evCan.__cardHooked = true;
+    }
+
+    /* 2. 拦截右上角 ⋯ 操作菜单 tevMoreSheet：归档周期拦截 / 无权限拦截 / 点评卡记录拉起 200 字评语编辑半屏与删除确认 */
+    if (typeof window.tevMoreSheet === 'function' && !window.tevMoreSheet.__cardHooked) {
+      const origMoreSheet = window.tevMoreSheet;
+      window.tevMoreSheet = function (btn) {
+        const rawCard = btn && btn.closest ? btn.closest('.ev-rec') : null;
+        const cardEl = (rawCard && rawCard.dataset && rawCard.dataset.si !== undefined && typeof sevMap !== 'undefined')
+          ? sevMap[+rawCard.dataset.si]
+          : rawCard;
+        if (!cardEl) return origMoreSheet.apply(this, arguments);
+
+        const evId = cardEl.dataset ? cardEl.dataset.cardEvId : '';
+        const rec = evId ? loadCardEvals().find(x => x.id === evId) : null;
+
+        if (isRecordArchivedCycle(cardEl, rec)) {
+          showToast('已归档周期的评价记录不支持操作');
+          return;
+        }
+        const canEdit = checkTeacherEvalRecordPerm(cardEl, 'edit');
+        const canDel = checkTeacherEvalRecordPerm(cardEl, 'del');
+        if (!canEdit && !canDel) {
+          showToast('无权操作非本人及非管辖班级的点评记录');
+          return;
+        }
+
+        if (evId) {
+          try { tedCard = cardEl; tedFrom = typeof curScreen !== 'undefined' ? curScreen : 'sc-eval'; } catch {}
+          openHalfSheet(
+            '<div class="as-sheet">'
+            + (canEdit ? `<button onclick="openCardEvalCommentSheet('${esc(evId)}')">编辑评语</button>` : '')
+            + (canDel ? '<button style="color:var(--cinnabar)" onclick="tevDelConfirm()">删除点评</button>' : '')
+            + '<button class="cancel" onclick="closeSheet()">取消</button></div>'
+          );
+          return;
+        }
+        return origMoreSheet.apply(this, arguments);
+      };
+      window.tevMoreSheet.__cardHooked = true;
+    }
+
+    /* 3. 兼容 #sc-tevedit 页面（若从详情或其他入口打开编辑页，限制点评卡评语 200 字并同步写回共享存储） */
+    if (typeof window.tedOpen === 'function' && !window.tedOpen.__cardHooked) {
+      const origTedOpen = window.tedOpen;
+      window.tedOpen = function () {
+        const cardEl = typeof tedCard !== 'undefined' ? tedCard : null;
+        const evId = cardEl && cardEl.dataset ? cardEl.dataset.cardEvId : '';
+        if (evId) {
+          window.openCardEvalCommentSheet(evId);
+          return;
+        }
+        const ta = document.getElementById('ted-txt');
+        if (ta) ta.setAttribute('maxlength', '500');
+        return origTedOpen.apply(this, arguments);
+      };
+      window.tedOpen.__cardHooked = true;
+    }
+
+    /* 4. 拦截删除确认弹窗 tevDelConfirm */
+    if (typeof window.tevDelConfirm === 'function' && !window.tevDelConfirm.__cardHooked) {
+      const origConfirm = window.tevDelConfirm;
+      window.tevDelConfirm = function () {
+        const cardEl = typeof tedCard !== 'undefined' ? tedCard : null;
+        const evId = cardEl && cardEl.dataset ? cardEl.dataset.cardEvId : '';
+        const rec = evId ? loadCardEvals().find(x => x.id === evId) : null;
+        if (isRecordArchivedCycle(cardEl, rec)) {
+          closeHalfSheet();
+          showToast('已归档周期的评价记录不支持操作');
+          return;
+        }
+        if (cardEl && !checkTeacherEvalRecordPerm(cardEl, 'del')) {
+          closeHalfSheet();
+          showToast('无权操作非本人及非管辖班级的点评记录');
+          return;
+        }
+        if (evId) {
+          if (!rec || rec.revoked) {
+            closeHalfSheet();
+            if (cardEl) cardEl.remove();
+            showToast('该点评已撤销');
+            return;
+          }
+          openHalfSheet(
+            '<h3>删除点评</h3>'
+            + '<div style="font-size:13px;color:var(--ink-2);line-height:1.8;margin:6px 0 16px">删除后该条点评从两端列表移除，对应星星与统计同步扣回，且不可恢复；家长侧已推送的消息会保留并标为「该点评已被老师撤回」。</div>'
+            + '<button class="btn red blk" id="cr-del-confirm-btn" onclick="tevDelDo()">删除点评</button>'
+            + '<button class="btn ghost blk" style="margin-top:9px" onclick="closeSheet()">取消</button>'
+          );
+          return;
+        }
+        return origConfirm.apply(this, arguments);
+      };
+      window.tevDelConfirm.__cardHooked = true;
+    }
+
+    /* 5. 拦截删除确认执行 tevDelDo & tedRemoveCard */
     if (typeof window.tevDelDo === 'function' && !window.tevDelDo.__cardHooked) {
       const origTevDelDo = window.tevDelDo;
       window.tevDelDo = function () {
-        if (regState.simDeletePermRevoked) {
-          const okBtn = document.querySelector('#sheet-body .btn.red');
-          if (okBtn) { okBtn.disabled = true; okBtn.style.opacity = '0.45'; okBtn.style.pointerEvents = 'none'; }
-          showToast('权限已变更，请重新查看');
-          return;
-        }
         const cardEl = typeof tedCard !== 'undefined' ? tedCard : null;
         const targetId = (cardEl && cardEl.dataset) ? cardEl.dataset.cardEvId : '';
         const rec = targetId ? loadCardEvals().find(x => x.id === targetId) : null;
-        if (regState.simArchivedCycle || (rec && rec.archivedCycle)) {
-          showToast('已归档周期的评价记录不支持撤销');
+
+        if (regState.simDeletePermRevoked) {
+          regState.simDeletePermRevoked = false;
+          regState.simDutyClassManagePerm = false;
+          const okBtn = document.getElementById('cr-del-confirm-btn') || document.querySelector('#sheet .btn.red');
+          if (okBtn) { okBtn.disabled = true; okBtn.style.opacity = '0.45'; okBtn.style.pointerEvents = 'none'; }
+          try { window.evMoreSync?.(); } catch {}
+          showToast('权限已变更，请重新查看');
+          return;
+        }
+        if (isRecordArchivedCycle(cardEl, rec)) {
+          showToast('已归档周期的评价记录不支持操作');
+          return;
+        }
+        if (cardEl && !checkTeacherEvalRecordPerm(cardEl, 'del')) {
+          closeHalfSheet();
+          showToast('无权操作非本人及非管辖班级的点评记录');
           return;
         }
         if (regState.simScoreLedgerMismatch || (rec && rec.ledgerScoreMismatch)) {
@@ -3044,98 +3188,60 @@
       window.tevDelDo.__cardHooked = true;
     }
 
-    /* 增强删除确认半屏文案：明确提示扣回分值且实体卡当前状态不变 */
-    if (typeof window.tevDelConfirm === 'function' && !window.tevDelConfirm.__cardHooked) {
-      const origConfirm = window.tevDelConfirm;
-      window.tevDelConfirm = function () {
-        const cardEl = typeof tedCard !== 'undefined' ? tedCard : null;
-        const evId = cardEl && cardEl.dataset ? cardEl.dataset.cardEvId : '';
-        const rec = evId ? loadCardEvals().find(x => x.id === evId) : null;
-        if (regState.simArchivedCycle || (rec && rec.archivedCycle)) {
-          showToast('已归档周期的评价记录不支持撤销');
-          return;
-        }
-        if (evId) {
-          if (rec && rec.revoked) {
-            closeHalfSheet();
-            cardEl.remove();
-            showToast('该点评已撤销');
-            return;
-          }
-          openHalfSheet(
-            '<h3>删除点评</h3>'
-            + '<div style="font-size:13px;color:var(--ink-2);line-height:1.8;margin:6px 0 16px">删除后该条点评从两端列表移除，对应星星与统计同步扣回，且不可恢复；家长侧已推送的消息会保留并标为「该点评已被老师撤回」。</div>'
-            + '<button class="btn red blk" onclick="tevDelDo()">确认</button>'
-            + '<button class="btn ghost blk" style="margin-top:9px" onclick="closeSheet()">取消</button>'
-          );
-          return;
-        }
-        return origConfirm.apply(this, arguments);
-      };
-      window.tevDelConfirm.__cardHooked = true;
-    }
-
     if (typeof window.tedRemoveCard === 'function' && !window.tedRemoveCard.__cardHooked) {
       const origRemove = window.tedRemoveCard;
       window.tedRemoveCard = function () {
         const cardEl = typeof tedCard !== 'undefined' ? tedCard : null;
         const targetId = (cardEl && cardEl.dataset) ? cardEl.dataset.cardEvId : '';
-        if (regState.simArchivedCycle) {
-          showToast('已归档周期的评价记录不支持撤销');
-          return;
-        }
-        if (regState.simDeletePermRevoked) {
-          const okBtn = document.querySelector('#sheet-body .btn.red');
-          if (okBtn) { okBtn.disabled = true; okBtn.style.opacity = '0.45'; okBtn.style.pointerEvents = 'none'; }
-          showToast('权限已变更，请重新查看');
-          return;
-        }
-        if (regState.simScoreLedgerMismatch) {
-          regState.simScoreLedgerMismatch = false;
-          showToast('点评与积分记录不一致，请核对');
+        const rec = targetId ? loadCardEvals().find(x => x.id === targetId) : null;
+
+        if (isRecordArchivedCycle(cardEl, rec)) {
+          showToast('已归档周期的评价记录不支持操作');
           return;
         }
         if (!targetId) {
           return origRemove.apply(this, arguments);
         }
-        const evals = loadCardEvals();
-        const rec = evals.find(x => x.id === targetId);
-        if (rec && rec.archivedCycle) {
-          showToast('已归档周期的评价记录不支持撤销');
-          return;
-        }
-        if (rec && rec.ledgerScoreMismatch) {
-          showToast('点评与积分记录不一致，请核对');
-          return;
-        }
         if (!rec || rec.revoked) {
-          /* 已由他人先撤销：仅移除残留 DOM，严禁二次扣分！ */
           if (cardEl) cardEl.remove();
           try { tedCard = null; window.applyTevFilter?.(); if (typeof curScreen !== 'undefined' && curScreen === 'sc-stuev') window.sevRender?.(); } catch {}
           showToast('该点评已撤销');
           return;
         }
 
-        /* 标记软撤回（绝不物理删除 EVALS_KEY 数组元素！） */
-        softRevokeCardEvaluation(targetId, '王瑶老师');
-
-        /* 若该记录为补登归档记录（isMakeup === true），当初未计入 rkCountStu/epStus，此处严禁调用 origRemove 误扣当前在读班排行！ */
-        if (rec.isMakeup) {
-          if (cardEl) cardEl.remove();
-          try {
-            tedCard = null;
-            window.applyTevFilter?.();
-            if (typeof curScreen !== 'undefined' && curScreen === 'sc-stuev') window.sevRender?.();
-          } catch {}
-          return;
-        }
+        softRevokeCardEvaluation(targetId, getCurrentLoginTeacherName());
         return origRemove.apply(this, arguments);
       };
       window.tedRemoveCard.__cardHooked = true;
     }
   }
 
-  /* ---------- 家长端：挂载点评记录、软撤回消息保留、解绑无权限拦截与个人评价报告同步 ---------- */
+  function syncAllTeacherEvalsFromStorage() {
+    if (ROLE !== 'teacher') return;
+    const all = loadCardEvals();
+    /* 更新已有卡片的评语或移除在别处被撤销的卡片 */
+    document.querySelectorAll('#ev-list .ev-rec[data-card-ev-id]').forEach(el => {
+      const eid = el.dataset.cardEvId;
+      const hit = all.find(x => x.id === eid);
+      if (!hit || hit.revoked) {
+        el.remove();
+        mountedTeacherIds.delete(eid);
+      } else {
+        syncCommentDomOnCard(el, hit.comment);
+        el.dataset.archived = hit.archivedCycle ? '1' : '';
+      }
+    });
+    all.slice().reverse().forEach(r => {
+      if (!r.revoked) mountRecordInTeacher(r);
+    });
+    try {
+      window.evMoreSync?.();
+      window.applyTevFilter?.();
+      if (typeof curScreen !== 'undefined' && curScreen === 'sc-stuev') window.sevRender?.();
+    } catch {}
+  }
+
+  /* ---------- 家长端：挂载只读点评记录、老师编辑评语实时回显、软撤回消息保留与解绑拦截 ---------- */
   const mountedParentIds = new Set();
   const PARENT_BASE_STATS = {
     '林晓乐': { star: 12, good: 18, bad: -6, cnt: 16 },
@@ -3152,7 +3258,6 @@
     });
   }
 
-  /* 在 #sc-evaldt 内无损切换「暂无访问权限」结果态 vs 正常/撤回详情态 */
   function showParentEvalNoPermScreen(fromScreen) {
     const sc = document.getElementById('sc-evaldt');
     if (!sc) {
@@ -3203,6 +3308,7 @@
   }
 
   window.parentEvalDtBack = function () {
+    activeParentDetailEvalId = '';
     const target = evalDetailReturnScreen || 'sc-eval';
     evalDetailReturnScreen = 'sc-eval';
     window.go(target);
@@ -3221,7 +3327,7 @@
     }
   }
 
-  /* 打开家长端某条点评卡消息（先实时校验孩子绑定关系 -> 再判撤回态 -> 再开只读详情） */
+  /* 打开家长端某条点评卡消息（严格按 ①先验当前绑定关系 → ②再验是否已被老师撤回 → ③有效只读详情） */
   window.openParentCardEvalMsg = function (recId) {
     const origin = (typeof curScreen !== 'undefined' && curScreen) ? curScreen : 'sc-msgs';
     if (typeof window.markRead === 'function') window.markRead('cardev-' + recId);
@@ -3230,21 +3336,19 @@
       showParentEvalNoPermScreen(origin);
       return;
     }
-    /* 1. 查看前已解除绑定：严格拦截展示「暂无访问权限」，绝不泄露学生与评价详情！ */
     if (!isKidCurrentlyBound(rec.studentName)) {
       showParentEvalNoPermScreen(origin);
       return;
     }
-    /* 2. 已被老师删除（软撤回）：展示「该点评已被老师撤回」撤回结果页 + 返回按钮 */
+    activeParentDetailEvalId = rec.id;
     if (rec.revoked) {
       restoreParentEvalDetailDom(origin);
       fillParentEvalDetailHeader(rec.studentName, rec.clsName);
       if (typeof window.evRevoked === 'function') {
-        window.evRevoked(rec.timeText, rec.revokedBy || '王瑶老师', rec.studentName);
+        window.evRevoked(rec.timeText, rec.revokedBy || ((rec.teacherName || '王瑶') + '老师'), rec.studentName);
       }
       return;
     }
-    /* 3. 绑定有效且记录未撤回：打开正常只读详情 */
     if (typeof curKid !== 'undefined' && curKid !== rec.studentName && typeof window.idPick === 'function') {
       window.idPick(rec.studentName);
     }
@@ -3282,9 +3386,10 @@
       window.openParentCardEvalMsg(rec.id);
     };
 
+    const itemTxt = rec.itemName || '--';
     const summaryText = rec.revoked
       ? '该点评已被老师撤回'
-      : `${rec.dimFullText || rec.dimName} · 表扬 · ${rec.itemName} +${rec.score}★ · 点评卡${rec.teacherName && rec.teacherName !== '--' ? ' · ' + rec.teacherName : ''}`;
+      : `${rec.dimFullText || rec.dimName} · 表扬 · ${itemTxt} +${rec.score}★ · ${rec.teacherName}${rec.comment ? ' · ' + rec.comment : ''}`;
 
     row.innerHTML = `
       <div class="lv-ico pink" style="position:relative">
@@ -3303,17 +3408,32 @@
 
   function mountRecordInParent(rec, syncMsg) {
     if (ROLE !== 'parent' || !rec) return;
-    /* 消息列表始终保留该条点评消息（即使后续已软撤回或孩子解绑，点击时再按规则走撤回态或暂无访问权限拦截） */
     if (syncMsg) upsertParentEvalMessage(rec);
 
-    /* #ev-list 有效点评明细：严格过滤掉 rec.revoked === true 的软撤回记录！ */
     const existingEl = document.getElementById('ev-rec-' + rec.id);
     if (rec.revoked) {
       if (existingEl) existingEl.remove();
       mountedParentIds.delete(rec.id);
+      /* 若家长正打开该条详情，实时更新为「该点评已被老师撤回」 */
+      if (typeof curScreen !== 'undefined' && curScreen === 'sc-evaldt' && activeParentDetailEvalId === rec.id && isKidCurrentlyBound(rec.studentName)) {
+        restoreParentEvalDetailDom(evalDetailReturnScreen);
+        fillParentEvalDetailHeader(rec.studentName, rec.clsName);
+        if (typeof window.evRevoked === 'function') {
+          window.evRevoked(rec.timeText, rec.revokedBy || ((rec.teacherName || '王瑶') + '老师'), rec.studentName);
+        }
+      }
       return;
     }
-    if (mountedParentIds.has(rec.id) && existingEl) return;
+
+    if (existingEl) {
+      /* 实时回显教师端最新补充/修改的老师评语 */
+      syncCommentDomOnCard(existingEl, rec.comment);
+      if (typeof curScreen !== 'undefined' && curScreen === 'sc-evaldt' && activeParentDetailEvalId === rec.id && typeof window.evDetail === 'function') {
+        window.evDetail(existingEl);
+      }
+      return;
+    }
+
     if (typeof kidInfo !== 'undefined' && !kidInfo[rec.studentName]) return;
     const listEl = document.getElementById('ev-list');
     if (!listEl) return;
@@ -3321,8 +3441,9 @@
 
     const kInfo = (typeof kidInfo !== 'undefined' && kidInfo[rec.studentName]) || ['乐', rec.clsName, 0, 'assets/avatar-boy.png'];
     const dimLabel = rec.dimFullText || rec.dimName;
-    const tchDisplay = rec.teacherName || '--';
-    const clsSub = rec.isMakeup ? `${rec.clsName} · ${rec.archiveSchoolYear || '原学年'}（补登归档）` : rec.clsName;
+    const itemDisplay = rec.itemName || '--';
+    const tchDisplay = rec.teacherName || '王瑶';
+    const commentTxt = String(rec.comment || '').trim();
 
     const d = document.createElement('div');
     d.className = 'card ev-rec';
@@ -3331,22 +3452,23 @@
     d.dataset.cardEvId = rec.id;
     d.dataset.cardno = rec.cardNo;
     d.dataset.stu = rec.studentName;
-    d.dataset.clsName = clsSub;
-    d.dataset.n = `${tchDisplay} ${rec.itemName} ${rec.cardNo}`;
+    d.dataset.clsName = rec.clsName;
+    d.dataset.n = `${tchDisplay} ${itemDisplay} ${rec.cardNo} ${commentTxt}`;
     d.dataset.t = 'praise';
     d.dataset.dim = rec.dimKey;
     d.dataset.d = rec.date || DEMO_DATE;
     d.setAttribute('onclick', 'evDetail(this)');
     d.innerHTML = `<div class="row">`
       + `<div style="width:40px;height:40px;border-radius:50%;background:url(${esc(kInfo[3])}) center/cover no-repeat #EAF3FF;color:transparent;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">${esc(kInfo[0])}</div>`
-      + `<div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:700">${esc(rec.studentName)}</div><div class="muted">${esc(clsSub)}</div></div>`
+      + `<div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:700">${esc(rec.studentName)}</div><div class="muted">${esc(rec.clsName)}</div></div>`
       + `<span class="chip teal plain">表扬</span>`
       + `<b style="font-size:15px;color:var(--navy)">+${esc(rec.score)} <span style="color:#FFC53D">★</span></b>`
       + `</div>`
       + `<div style="background:#F7F9FB;border-radius:10px;padding:8px 12px;margin-top:10px">`
       + `<div class="kv"><span class="k">点评维度</span><span class="v">${esc(dimLabel)}</span></div>`
-      + `<div class="kv"><span class="k">点评项目</span><span class="v">${esc(rec.itemName)}</span></div>`
+      + `<div class="kv"><span class="k">点评项目</span><span class="v">${esc(itemDisplay)}</span></div>`
       + `<div class="kv"><span class="k">点评老师</span><span class="v">${esc(tchDisplay)}</span></div>`
+      + (commentTxt ? `<div class="kv ev-note"><span class="k">老师评语</span><span class="v">${esc(commentTxt)}</span></div>` : '')
       + `</div>`
       + `<div class="muted" style="margin-top:8px">${esc(rec.timeText)}</div>`;
 
@@ -3356,7 +3478,6 @@
   function syncAllParentEvalsFromStorage() {
     if (ROLE !== 'parent') return;
     const all = loadCardEvals();
-    /* 移除已被软撤回的 DOM 卡片，更新消息摘要 */
     all.slice().reverse().forEach(rec => {
       mountRecordInParent(rec, true);
     });
@@ -3382,7 +3503,6 @@
     }
 
     const base = PARENT_BASE_STATS[kid] || { star: 0, good: 0, bad: 0, cnt: 0 };
-    /* 严格过滤 !r.revoked：被老师撤回的点评立即从星星总数、表扬分与点评次数中扣回 */
     const kidCardEvals = loadCardEvals().filter(r => r.studentName === kid && !r.revoked);
     const addScore = kidCardEvals.reduce((s, r) => s + (Number(r.score) || 0), 0);
     const statEls = document.querySelectorAll('#sc-eval .eval-stats .it b');
@@ -3396,7 +3516,7 @@
     if (typeof window.applyEvFilter === 'function') window.applyEvFilter();
   }
 
-  /* 个人评价报告联动：将未撤回的点评卡记录（含毕业/离校补登归档记录）同步纳入该学生的个人评价报告 */
+  /* 个人评价报告联动：将未撤回的点评卡记录（含点评项为 -- 的记录）纳入该学生的个人评价报告 */
   function hookEvaluationReport() {
     if (typeof window.repRows !== 'function' || window.repRows.__cardHooked) return;
     const origRepRows = window.repRows;
@@ -3412,14 +3532,14 @@
         .filter(r => !r.revoked && r.studentName === stu && (r.date || DEMO_DATE) >= startD && (r.date || DEMO_DATE) <= endD)
         .map(r => {
           const hm = (String(r.timeText || '').match(/(\d{2}:\d{2})/) || [])[1] || '17:06';
+          const label = (!r.itemName || r.itemName === '--') ? `${r.secondDimName || r.dimName}（--）` : r.itemName;
           return {
             d: `${r.date || DEMO_DATE} ${hm}`,
             k: dimToRepKey[r.dimKey] || 'de',
-            t: `${r.itemName}（点评卡）`,
+            t: `${label}（点评卡）`,
             s: Number(r.score) || 5
           };
         });
-      /* 对于原本无静态演示记录的毕业/离校孩子（如林晓晴），仅展示其真实补登/历史记录 */
       if (ROLE === 'parent' && stu !== '林晓乐') {
         return extra;
       }
@@ -3431,7 +3551,6 @@
   function hookParentEval() {
     if (ROLE !== 'parent') return;
 
-    /* 修复 gradUnbindDo()：解绑林晓晴时同步持久化记录已解绑状态，以供扫码隐私脱敏与消息无权限拦截校验 */
     if (typeof window.gradUnbindDo === 'function' && !window.gradUnbindDo.__cardHooked) {
       const origUnbind = window.gradUnbindDo;
       window.gradUnbindDo = function () {
@@ -3455,6 +3574,9 @@
             if (hit && hit.revoked) {
               r.remove();
               return;
+            }
+            if (hit) {
+              syncCommentDomOnCard(r, hit.comment);
             }
           }
           const ok = isKidCurrentlyBound(kid)
@@ -3485,7 +3607,6 @@
       window.idPick.__cardHooked = true;
     }
 
-    /* 拦截正常点评详情（含从 #sc-msgs、#sc-wxpush 服务号推送卡片或 #sc-eval 点击进入）：先校验孩子绑定关系与撤回态 */
     if (typeof window.evDetail === 'function' && !window.evDetail.__cardHooked) {
       const origDetail = window.evDetail;
       window.evDetail = function (card) {
@@ -3496,14 +3617,16 @@
           return;
         }
         const evId = card && card.dataset ? card.dataset.cardEvId : '';
+        activeParentDetailEvalId = evId || '';
         if (evId) {
           const rec = loadCardEvals().find(x => x.id === evId);
           if (rec && rec.revoked) {
             restoreParentEvalDetailDom(origin);
             fillParentEvalDetailHeader(rec.studentName, rec.clsName);
-            window.evRevoked(rec.timeText, rec.revokedBy || '王瑶老师', rec.studentName);
+            window.evRevoked(rec.timeText, rec.revokedBy || ((rec.teacherName || '王瑶') + '老师'), rec.studentName);
             return;
           }
+          if (rec) syncCommentDomOnCard(card, rec.comment);
         }
         restoreParentEvalDetailDom(origin);
         const res = origDetail.apply(this, arguments);
@@ -3515,7 +3638,6 @@
       window.evDetail.__cardHooked = true;
     }
 
-    /* 拦截撤回态详情页（含 #sc-msgs 与 #sc-wxpush 静态撤回卡片）：先校验孩子绑定关系，未解绑则展示标准撤回结果态+返回按钮 */
     if (typeof window.evRevoked === 'function' && !window.evRevoked.__cardHooked) {
       const origRevoked = window.evRevoked;
       window.evRevoked = function (time, tch, stuName) {
@@ -3543,7 +3665,6 @@
 
   /* ---------- 扫一扫相机联动、首页相机授权拦截、未登录续接与换号/切身份严格清空 ---------- */
   function hookScanAndLogin() {
-    /* 1. 教师端首页「扫一扫」按钮相机未授权拦截（不触碰首次引导知悉状态） */
     const homeScanBtn = document.getElementById('home-scan');
     if (homeScanBtn && !homeScanBtn.__cardCamHooked) {
       homeScanBtn.addEventListener('click', ev => {
@@ -3552,7 +3673,6 @@
           ev.preventDefault();
           ensureCameraAuthorized('sc-home', () => {
             cardScanMode = false;
-            recycleScanMode = false;
             window.go('sc-scan');
           });
         }
@@ -3560,7 +3680,6 @@
       homeScanBtn.__cardCamHooked = true;
     }
 
-    /* 2. 家长端 scanOpen 相机未授权拦截（从首页点扫一扫直达相机，不改写引导知悉状态） */
     if (ROLE === 'parent' && typeof window.scanOpen === 'function' && !window.scanOpen.__cardCamHooked) {
       const origScanOpen = window.scanOpen;
       window.scanOpen = function (from, expect) {
@@ -3573,16 +3692,16 @@
       window.scanOpen.__cardCamHooked = true;
     }
 
-    /* 3. 相机取景页点击与返回拦截 */
     const cam = document.querySelector('#sc-scan .scan-cam');
     if (cam && !cam.__cardScanHooked) {
       cam.addEventListener('click', ev => {
-        if (ev.target.closest('#rcy-scan-tray')) return;
         if (ev.target.closest('.scan-back')) {
-          if (recycleScanMode) {
+          if (ROLE === 'teacher' && resetScanMode) {
             ev.stopPropagation();
             ev.preventDefault();
-            window.cancelRecycleScan();
+            resetScanMode = false;
+            syncScanDemoByMode('home');
+            window.go('sc-cardreset');
             return;
           }
           if (cardScanMode) {
@@ -3596,26 +3715,29 @@
           }
           return;
         }
-        if (recycleScanMode) {
+        if (ROLE === 'teacher' && resetScanMode) {
           ev.stopPropagation();
           ev.preventDefault();
-          window.scanCardIntoRecycleQueue();
+          const nextRst = firstResettableCard();
+          window.scanMoralCardForReset(nextRst ? nextRst.cardNo : 'DP2612051001200352', {
+            from: 'sc-cardreset'
+          });
           return;
         }
         if (cardScanMode) {
           ev.stopPropagation();
           ev.preventDefault();
           const nextCard = firstUnusedCard(cardScanAppend ? regState.listSchool : undefined);
-          window.scanMoralCard(nextCard ? nextCard.cardNo : 'DP2612101001100029', {
+          window.scanMoralCard(nextCard ? nextCard.cardNo : 'DP2612101001200029', {
             from: cardScanReturn || 'sc-eval',
-            append: cardScanAppend
+            append: cardScanAppend,
+            framework: true
           });
         }
       }, true);
       cam.__cardScanHooked = true;
     }
 
-    /* 4. 手动切换教师 / 家长身份时：严格清空未提交待登记清单与暂存卡（切换后须重新扫码！） */
     if (typeof window.idToTeacher === 'function' && !window.idToTeacher.__cardHooked) {
       const origToTch = window.idToTeacher;
       window.idToTeacher = function () {
@@ -3633,18 +3755,19 @@
       window.idToParent.__cardHooked = true;
     }
 
-    /* 5. 全局路由切换钩子：退出登录清空清单、未登录同号续接 vs 换号隔离、跨页状态刷新 */
     const origGo = window.go;
     if (typeof origGo === 'function' && !origGo.__cardLoginHooked) {
       window.go = function (screen, ...rest) {
+        /* 任何旧路径尝试跳 sc-cardrecycle 一律平滑重定向至 sc-eval */
+        if (screen === 'sc-cardrecycle') {
+          screen = 'sc-eval';
+        }
         const prevScreen = typeof curScreen !== 'undefined' ? curScreen : '';
 
-        /* 主动退出登录跳 sc-login（非扫码触发的未登录暂存）：清空待登记清单 */
         if (screen === 'sc-login' && !regState.pendingColdStart) {
           clearUncommittedDraft(true);
         }
 
-        /* 从登录页登录完成返回首页：同账号则重新核验刚扫的卡（不自动提交）；换了其他账号则丢弃暂存卡须重扫 */
         if (screen === 'sc-home' && regState.pendingColdStart && (prevScreen === 'sc-login' || prevScreen === 'sc-sms' || prevScreen === 'sc-auth')) {
           const pending = regState.pendingColdStart;
           regState.pendingColdStart = null;
@@ -3665,6 +3788,9 @@
             syncAllParentEvalsFromStorage();
             return r;
           }
+          const r = origGo.apply(this, [screen, ...rest]);
+          syncAllTeacherEvalsFromStorage();
+          return r;
         }
 
         if (screen === 'sc-msgs' && ROLE === 'parent') {
@@ -3674,49 +3800,743 @@
         }
 
         if (screen === 'sc-scan') {
-          if (recycleScanMode) {
-            syncScanDemoByMode('recycle');
-            renderRecycleScanTray();
-          } else if (cardScanMode) {
-            hideRecycleScanTray();
-            syncScanDemoByMode('cardreg');
-          } else {
-            hideRecycleScanTray();
-            syncScanDemoByMode('home');
-          }
-        } else {
-          hideRecycleScanTray();
+          syncScanDemoByMode((ROLE === 'teacher' && resetScanMode) ? 'cardreset' : (cardScanMode ? 'cardreg' : 'home'));
         }
 
         if (screen === 'sc-cardreg') {
           renderCardReg();
         }
-        if (screen === 'sc-cardrecycle') {
-          renderCardRecycle();
+
+        if (screen === 'sc-cardreset') {
+          if (ROLE !== 'teacher') {
+            return origGo.apply(this, ['sc-eval', ...rest]);
+          }
+          renderCardReset();
         }
         return origGo.apply(this, [screen, ...rest]);
       };
       window.go.__cardLoginHooked = true;
     }
 
-    /* 跨标签页（同时打开教师端 + 家长端）实时监听 storage 同步撤回态与新记录 */
+    /* 跨标签页实时同步评语修改、软撤回、卡片重置与绑定状态 */
     window.addEventListener('storage', e => {
-      if (e.key === EVALS_KEY || e.key === CARDS_KEY || e.key === UNBOUND_KIDS_KEY) {
+      if (!e || !e.key || [EVALS_KEY, CARDS_KEY, CARDS_KEY_COMPAT, RESETS_KEY, RESET_SYNC_KEY, UNBOUND_KIDS_KEY].includes(e.key)) {
         if (ROLE === 'parent') {
           syncAllParentEvalsFromStorage();
         } else {
-          renderCardRecycle();
+          syncAllTeacherEvalsFromStorage();
         }
         if (typeof curScreen !== 'undefined' && curScreen === 'sc-cardreg') renderCardReg();
+        if (ROLE === 'teacher' && typeof curScreen !== 'undefined' && curScreen === 'sc-cardreset') renderCardReset();
       }
     });
   }
 
   /* ========================================================================
-     右侧 ⓘ 演示说明一键触发函数集（全面对齐 v0.5 PRD，无任何旧跨身份自动跳转）
+     教师端独有：「点评卡重置」（sc-cardreset / cardreset.html，家长端绝对不暴露）
+     ======================================================================== */
+  function firstResettableCard() {
+    if (ROLE !== 'teacher') return null;
+    const curSch = regState.activeTeacherSchool || DEFAULT_SCHOOL;
+    const queued = new Set(resetState.pendingList.map(x => x.cardNo));
+    const scoped = getTeacherScopedClasses();
+    const list = loadCards();
+    const isOk = c => {
+      if (!c || (c.school || DEFAULT_SCHOOL) !== curSch || queued.has(c.cardNo)) return false;
+      const st = normalizeCardStatus(c.status);
+      if (st !== 'used' && st !== 'disabled') return false;
+      if ((st === 'used' || c.preDisableStatus === 'used') && c.usedInfo && (c.usedInfo.clsKey || c.usedInfo.clsName)) {
+        return scoped.some(sc => sc.k === c.usedInfo.clsKey || sc.full === c.usedInfo.clsName);
+      }
+      return true;
+    };
+    return list.find(isOk) || null;
+  }
+
+  function checkTeacherCardResetClassScope(card) {
+    if (resetState.simResetOutScopeOnSubmit) return false;
+    const st = normalizeCardStatus(card && card.status);
+    if ((st === 'used' || (st === 'disabled' && card.preDisableStatus === 'used')) && card.usedInfo && (card.usedInfo.clsKey || card.usedInfo.clsName)) {
+      const scoped = getTeacherScopedClasses();
+      return scoped.some(c => c.k === card.usedInfo.clsKey || c.full === card.usedInfo.clsName);
+    }
+    return true;
+  }
+
+  function verifyResetScannedCard(cardNo, opts) {
+    opts = opts || {};
+    /* 0. 功能权限核验 */
+    if (!hasCardResetFeaturePerm()) {
+      return { ok: false, code: 'no-perm', msg: '权限已变更，请重新查看' };
+    }
+    /* 1. 非点评卡二维码 */
+    if (opts.otherQr || cardNo === 'OTHER_QR') {
+      return { ok: false, code: 'other-qr', stayInCamera: true, msg: '请扫描点评卡二维码' };
+    }
+    const card = getCard(cardNo);
+    /* 2. 无效卡 / 防伪校验未通过 / 尚未制作完成 */
+    if (opts.forged || opts.plainNoOnly || !card || !card.secToken || (opts.secToken && opts.secToken !== card.secToken) || card.status === 'inactive') {
+      return { ok: false, code: 'invalid', msg: '该点评卡暂不可用' };
+    }
+    /* 3. 非本校卡（外校或仅家长身份关联学校） */
+    const curTchSchool = regState.activeTeacherSchool || DEFAULT_SCHOOL;
+    const cardSchool = card.school || DEFAULT_SCHOOL;
+    const isTeacherSchoolValid = (cardSchool === curTchSchool) && (curTchSchool === '市实验一小' || curTchSchool === '红旗小学');
+    if (opts.nonSchool || regState.forceNonSchool || !isTeacherSchoolValid) {
+      return { ok: false, code: 'non-school', msg: '无权操作本校以外的点评卡' };
+    }
+    /* 4. 重复扫码已在待重置清单 */
+    if (resetState.pendingList.some(x => x.cardNo === card.cardNo)) {
+      return { ok: false, code: 'dup', msg: '该点评卡已在待重置清单中' };
+    }
+    /* 5. 待使用状态卡 */
+    const normSt = normalizeCardStatus(card.status);
+    if (normSt === 'unused') {
+      return { ok: false, code: 'unused', msg: '该点评卡为待使用状态，无需重置' };
+    }
+    if (normSt !== 'used' && normSt !== 'disabled') {
+      return { ok: false, code: 'invalid', msg: '该点评卡暂不可用' };
+    }
+    /* 6. 已使用卡归属学生所在班级不在当前教师权限班级范围内 */
+    if (!checkTeacherCardResetClassScope(card)) {
+      return { ok: false, code: 'out-of-class', msg: '无权重置该班级点评卡' };
+    }
+    return { ok: true, card, status: normSt };
+  }
+
+  function getVisibleResetRecords() {
+    const curSch = regState.activeTeacherSchool || DEFAULT_SCHOOL;
+    const meName = getCurrentLoginTeacherName();
+    const scoped = getTeacherScopedClasses();
+    return loadCardResets().filter(r => {
+      if (!r || (r.school || r.schoolName || DEFAULT_SCHOOL) !== curSch) return false;
+      if (r.operatorName === meName) return true;
+      if (!r.clsKey && !r.clsName) return true;
+      return scoped.some(c => c.k === r.clsKey || c.full === r.clsName);
+    });
+  }
+
+  function renderCardReset() {
+    if (ROLE !== 'teacher') return;
+    injectStyles();
+    syncFeaturePermButtons();
+    const root = document.getElementById('cardreset-root');
+    if (!root) return;
+    const navTitle = document.getElementById('cardreset-nav-title');
+    if (navTitle) navTitle.textContent = '点评卡重置';
+
+    if (!hasCardResetFeaturePerm()) {
+      root.innerHTML = renderNoPermLanding();
+      return;
+    }
+
+    /* 子视图 B：待重置清单（支持单张或多张连续扫码） */
+    if (resetState.viewMode === 'pending') {
+      let validCnt = 0;
+      const pendingHtml = resetState.pendingList.map(entry => {
+        const card = getCard(entry.cardNo);
+        if (!card) return '';
+        const stNorm = normalizeCardStatus(card.status);
+        const isEligible = (stNorm === 'used' || stNorm === 'disabled');
+        if (isEligible) validCnt++;
+        const statusCn = stNorm === 'disabled' ? '已停用' : (stNorm === 'used' ? '已使用' : '待使用');
+        const chipCls = stNorm === 'disabled' ? 'red' : (stNorm === 'used' ? 'amber' : 'teal');
+        const fullDim = formatFullDimension(card);
+        const praiseItem = resolveCardPraiseItem(card);
+        const faceScore = normalizeFaceScore(card.score, 5);
+
+        return `
+          <div class="card cr-item-card${isEligible ? '' : ' has-err'}" data-reset-cardno="${esc(card.cardNo)}">
+            <div class="cr-item-hd">
+              <div class="cr-item-nm"><span>${esc(card.cardName || '德育点评卡')}</span></div>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+                <span class="chip ${chipCls} plain">${esc(statusCn)}</span>
+                <b style="color:#F79A2E;font-size:14.5px">+${esc(faceScore)} <span style="color:#FFC53D">★</span></b>
+              </div>
+            </div>
+            <div style="padding-top:2px">
+              <div class="cr-item-kv" style="align-items:center">
+                <span class="k">点评卡号</span>
+                <span class="v" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span style="font-variant-numeric:tabular-nums">${esc(card.cardNo)}</span>
+                  <button type="button" class="cr-item-rm" onclick="cardResetRemoveItem('${esc(card.cardNo)}')">移除</button>
+                </span>
+              </div>
+              <div class="cr-item-kv"><span class="k">当前状态</span><span class="v">${esc(statusCn)}</span></div>
+              <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(fullDim)}</span></div>
+              <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(praiseItem)}</span></div>
+            </div>
+          </div>`;
+      }).join('');
+
+      const canConfirm = validCnt > 0 && hasCardResetFeaturePerm() && !resetState.submitting;
+      root.innerHTML = `
+        <div class="cr-scroll">
+          <div class="cr-sec-bar">
+            <span>待重置清单（共 ${resetState.pendingList.length} 张）</span>
+            <button type="button" class="cr-add-btn" onclick="cardResetStartScan(true)">+ 继续扫码</button>
+          </div>
+          ${resetState.pendingList.length ? pendingHtml : `
+            <div class="card cr-item-card" style="padding:28px 16px;text-align:center">
+              <div style="font-size:14px;font-weight:600;color:var(--ink)">待重置清单为空</div>
+              <div style="font-size:12.5px;color:var(--ink-3);margin-top:5px;line-height:1.5">请扫描本校「已使用」或「已停用」状态的点评卡</div>
+              <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
+                <button type="button" class="btn ghost" style="padding:8px 18px;border-radius:20px;font-size:13px" onclick="cardResetBackToList()">返回记录列表</button>
+                <button type="button" class="btn pri" style="padding:8px 20px;border-radius:20px;font-size:13px" onclick="cardResetStartScan(true)">继续扫码</button>
+              </div>
+            </div>
+          `}
+        </div>
+        <div class="cr-foot">
+          <div class="cr-foot-meta">
+            <span>待重置 <b style="color:var(--navy)">${validCnt}</b> 张</span>
+            <span class="muted">重置后恢复为「待使用」</span>
+          </div>
+          <button type="button" class="btn pri cr-foot-btn${canConfirm ? '' : ' cr-entry-disabled'}" onclick="cardResetConfirmSubmit()">确认重置</button>
+        </div>
+      `;
+      return;
+    }
+
+    /* 子视图 A（默认进入）：重置记录列表（倒序） + 贴底全宽固定栏按钮「卡片重置」 */
+    const records = getVisibleResetRecords();
+    const listHtml = records.length
+      ? records.map(r => {
+          const preSt = r.beforeStatusName === '已停用' || r.beforeStatus === 'DISABLED' ? '已停用' : '已使用';
+          const chipCls = preSt === '已停用' ? 'red' : 'amber';
+          const scoreVal = normalizeFaceScore(r.score, 5);
+          return `
+            <div class="card cr-item-card" data-reset-rec-id="${esc(r.id)}">
+              <div class="cr-item-hd">
+                <div class="cr-item-nm"><span>${esc(r.cardName || r.cardTemplateName || '德育点评卡')}</span></div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+                  <span class="chip ${chipCls} plain">${esc(preSt)}</span>
+                  <b style="color:#F79A2E;font-size:14.5px">+${esc(scoreVal)} <span style="color:#FFC53D">★</span></b>
+                </div>
+              </div>
+              <div style="padding-top:2px">
+                <div class="cr-item-kv"><span class="k">点评卡号</span><span class="v" style="font-variant-numeric:tabular-nums">${esc(r.cardNo)}</span></div>
+                <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(r.dimFullText || '--')}</span></div>
+                <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(r.itemName || '--')}</span></div>
+                <div class="cr-item-kv"><span class="k">重置前状态</span><span class="v">${esc(preSt)}</span></div>
+                <div class="cr-item-kv"><span class="k">重置人</span><span class="v">${esc(r.operatorName || '--')}</span></div>
+                <div class="cr-item-kv"><span class="k">重置时间</span><span class="v" style="font-variant-numeric:tabular-nums">${esc(r.resetTime || '--')}</span></div>
+              </div>
+            </div>`;
+        }).join('')
+      : `
+        <div class="card cr-item-card" style="padding:36px 16px;text-align:center">
+          <div class="cr-empty-ic" style="width:48px;height:48px;border-radius:14px;margin-bottom:10px">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </div>
+          <div style="font-size:14px;font-weight:600;color:var(--ink)">暂无重置记录</div>
+          <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">点击下方「卡片重置」扫码重置本校已使用或已停用的点评卡</div>
+        </div>`;
+
+    root.innerHTML = `
+      <div class="cr-scroll">
+        <div class="cr-sec-bar">
+          <span>重置记录（共 ${records.length} 条）</span>
+        </div>
+        ${listHtml}
+      </div>
+      <div class="cr-foot">
+        <button type="button" class="btn pri cr-foot-btn" onclick="cardResetStartScan(false)">卡片重置</button>
+      </div>
+    `;
+  }
+
+  if (ROLE === 'teacher') {
+    window.openCardReset = function (fromScreen) {
+      if (!hasCardResetFeaturePerm()) {
+        showToast('权限已变更，请重新查看');
+        return;
+      }
+      resetState.from = (fromScreen && fromScreen !== 'sc-cardreset' && fromScreen !== 'sc-scan') ? fromScreen : 'sc-eval';
+      resetState.pendingList = [];
+      resetState.viewMode = 'records';
+      renderCardReset();
+      window.go('sc-cardreset');
+    };
+
+    window.cardResetBackToList = function () {
+      resetState.pendingList = [];
+      resetState.viewMode = 'records';
+      renderCardReset();
+    };
+
+    window.cardResetBack = function () {
+      if (resetState.viewMode === 'pending') {
+        if (resetState.pendingList.length > 0) {
+          confirmDialog('离开确认', '确认返回重置记录列表吗？未确认重置的卡片将不会保留。', () => {
+            resetState.pendingList = [];
+            resetState.viewMode = 'records';
+            renderCardReset();
+          }, '确认');
+          return;
+        }
+        resetState.viewMode = 'records';
+        renderCardReset();
+        return;
+      }
+      resetState.pendingList = [];
+      resetState.viewMode = 'records';
+      window.go(resetState.from || 'sc-eval');
+    };
+
+    window.cardResetStartScan = function (isAppend) {
+      if (!hasCardResetFeaturePerm()) {
+        renderCardReset();
+        showToast('权限已变更，请重新查看');
+        return;
+      }
+      if (!isAppend) {
+        resetState.pendingList = [];
+      }
+      ensureCameraAuthorized('sc-cardreset', () => {
+        cardScanMode = false;
+        cardScanAppend = false;
+        resetScanMode = true;
+        syncScanDemoByMode('cardreset');
+        window.go('sc-scan');
+      });
+    };
+
+    window.scanMoralCardForReset = function (cardNo, opts) {
+      opts = opts || {};
+      const v = verifyResetScannedCard(cardNo, opts);
+
+      if (v.stayInCamera) {
+        if (typeof curScreen === 'undefined' || curScreen !== 'sc-scan') {
+          cardScanMode = false;
+          resetScanMode = true;
+          syncScanDemoByMode('cardreset');
+          window.go('sc-scan');
+        }
+        showToast(v.msg);
+        return;
+      }
+
+      resetScanMode = false;
+
+      if (!v.ok) {
+        if (v.code === 'no-perm') {
+          syncFeaturePermButtons();
+        }
+        renderCardReset();
+        window.go('sc-cardreset');
+        showToast(v.msg);
+        return;
+      }
+
+      resetState.viewMode = 'pending';
+      resetState.pendingList.push({
+        cardNo: v.card.cardNo,
+        scannedStatus: v.status,
+        scannedCycle: v.card.cycleCount || 1
+      });
+      renderCardReset();
+      window.go('sc-cardreset');
+      showToast('已加入待重置清单');
+    };
+
+    window.cardResetRemoveItem = function (cardNo) {
+      resetState.pendingList = resetState.pendingList.filter(x => x.cardNo !== cardNo);
+      if (!resetState.pendingList.length) {
+        resetState.viewMode = 'records';
+      }
+      renderCardReset();
+    };
+
+    window.cardResetConfirmSubmit = function () {
+      if (resetState.submitting) return;
+      if (!hasCardResetFeaturePerm()) {
+        syncFeaturePermButtons();
+        renderCardReset();
+        showToast('权限已变更，请重新查看');
+        return;
+      }
+      if (!resetState.pendingList.length) {
+        showToast('请先扫码添加待重置的点评卡');
+        return;
+      }
+      const cnt = resetState.pendingList.length;
+      confirmDialog(
+        '确认重置',
+        `确认重置这 ${cnt} 张点评卡吗？重置后卡片将恢复为「待使用」，可再次登记积分。`,
+        () => executeCardResetSubmit(),
+        '确认'
+      );
+    };
+
+    function executeCardResetSubmit() {
+      if (resetState.submitting) return;
+
+      /* 提交瞬间双重校验 1：重置功能权限 */
+      if (resetState.simResetRevokePermOnSubmit || !hasCardResetFeaturePerm()) {
+        resetState.simResetRevokePermOnSubmit = false;
+        resetState.simNoResetPerm = true;
+        syncFeaturePermButtons();
+        renderCardReset();
+        showToast('权限已变更，请重新查看');
+        return;
+      }
+
+      const cards = loadCards();
+      const curSchool = regState.activeTeacherSchool || DEFAULT_SCHOOL;
+      const isTeacherSchoolValid = (curSchool === '市实验一小' || curSchool === '红旗小学') && !regState.forceNonSchool;
+
+      /* 提交瞬间双重校验 2：逐卡复核归属学校、当前状态与权限班级 */
+      for (let i = 0; i < resetState.pendingList.length; i++) {
+        const entry = resetState.pendingList[i];
+        const liveCard = cards.find(c => c.cardNo === entry.cardNo);
+        if (!liveCard || !liveCard.secToken || liveCard.status === 'inactive') {
+          showToast('该点评卡暂不可用');
+          return;
+        }
+        if (!isTeacherSchoolValid || (liveCard.school || DEFAULT_SCHOOL) !== curSchool) {
+          showToast('无权操作本校以外的点评卡');
+          return;
+        }
+        const normSt = normalizeCardStatus(liveCard.status);
+        if (normSt === 'unused') {
+          renderCardReset();
+          showToast('该点评卡为待使用状态，无需重置');
+          return;
+        }
+        if (normSt !== 'used' && normSt !== 'disabled') {
+          showToast('该点评卡暂不可用');
+          return;
+        }
+        if (!checkTeacherCardResetClassScope(liveCard)) {
+          resetState.simResetOutScopeOnSubmit = false;
+          showToast('无权重置该班级点评卡');
+          return;
+        }
+      }
+
+      resetState.submitting = true;
+      try {
+        const resetTimeNow = nowFullStr();
+        const actorName = getCurrentLoginTeacherName();
+        const schoolIdCanon = resolveCanonicalSchoolId(curSchool);
+        const existingResets = loadCardResets();
+        const existingSyncBatches = readJson(RESET_SYNC_KEY, []);
+        const resetBatchNo = 'RS' + resetTimeNow.slice(0, 10).replace(/-/g, '') + String((Array.isArray(existingSyncBatches) ? existingSyncBatches.length : 0) + existingResets.length + 1).padStart(3, '0');
+
+        const newResetRecords = [];
+        const syncBatchItems = [];
+
+        resetState.pendingList.forEach((entry, idx) => {
+          const liveCard = cards.find(c => c.cardNo === entry.cardNo);
+          if (!liveCard) return;
+          const normBefore = normalizeCardStatus(liveCard.status);
+          const beforeCode = normBefore === 'disabled' ? 'DISABLED' : 'USED';
+          const beforeName = normBefore === 'disabled' ? '已停用' : '已使用';
+          const prevCycle = Number(liveCard.cycleCount) || 1;
+          const nextCycle = prevCycle + 1;
+          const prevClsKey = (liveCard.usedInfo && liveCard.usedInfo.clsKey) || '';
+          const prevClsName = (liveCard.usedInfo && liveCard.usedInfo.clsName) || '';
+          const { d1, d2 } = getDimensionPair(liveCard);
+          const dimFullText = `${d1}-${d2}`;
+          const itemName = resolveCardPraiseItem(liveCard);
+          const faceScore = normalizeFaceScore(liveCard.score, 5);
+          const cardTypeNorm = normalizeCardType(liveCard.cardType, liveCard.cardNo);
+
+          /* 实卡恢复为待使用：轮次 +1，清空 usedInfo 与停用原因，原卡号/名称/维度/点评项目/面值完全不变 */
+          liveCard.status = 'unused';
+          liveCard.cycleCount = nextCycle;
+          liveCard.secToken = `SEC-V1-C${nextCycle}-${liveCard.cardNo.slice(-6)}`;
+          delete liveCard.usedInfo;
+          delete liveCard.disableReason;
+          delete liveCard.preDisableStatus;
+
+          const recObj = {
+            id: 'rst-' + Date.now().toString(36) + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+            resetBatchNo,
+            cardNo: liveCard.cardNo,
+            cardName: liveCard.cardName || '德育点评卡',
+            cardTemplateName: liveCard.cardName || '德育点评卡',
+            cardType: cardTypeNorm,
+            schoolId: schoolIdCanon,
+            school: curSchool,
+            schoolName: curSchool,
+            dimKey: liveCard.dimKey,
+            dimName: d1,
+            secondDimName: d2,
+            dimFullText,
+            itemName,
+            score: faceScore,
+            beforeStatus: beforeCode,
+            beforeStatusName: beforeName,
+            afterStatus: 'UNUSED',
+            afterStatusName: '待使用',
+            prevCycleNo: prevCycle,
+            nextCycleNo: nextCycle,
+            operatorName: actorName,
+            operatorRole: '教师',
+            sourceEnd: '教师端',
+            clsKey: prevClsKey,
+            clsName: prevClsName,
+            resetTime: resetTimeNow,
+            createdAt: Date.now() + idx
+          };
+          newResetRecords.push(recObj);
+
+          syncBatchItems.push({
+            cardNo: liveCard.cardNo,
+            cardTemplateName: liveCard.cardName || '德育点评卡',
+            cardMedium: cardTypeNorm === 'RFID点评卡' ? 'RFID_QR' : 'QR',
+            cardMediumName: cardTypeNorm,
+            dimensionText: dimFullText,
+            itemName,
+            scoreValue: faceScore,
+            beforeStatus: beforeCode,
+            beforeStatusName: beforeName,
+            afterStatus: 'UNUSED',
+            afterStatusName: '待使用',
+            prevCycleNo: prevCycle,
+            nextCycleNo: nextCycle,
+            operatorName: actorName,
+            resetTime: resetTimeNow
+          });
+        });
+
+        saveCards(cards);
+        saveCardResets(newResetRecords.concat(existingResets));
+
+        const syncList = Array.isArray(existingSyncBatches) ? existingSyncBatches : [];
+        syncList.unshift({
+          id: 'RSTB-MP-' + Date.now(),
+          resetBatchNo,
+          schoolId: schoolIdCanon,
+          schoolName: curSchool,
+          resetTime: resetTimeNow,
+          operatorName: actorName,
+          sourceEnd: '教师端',
+          resetCount: syncBatchItems.length,
+          items: syncBatchItems
+        });
+        writeJson(RESET_SYNC_KEY, syncList.slice(0, 200));
+
+        const targetLabel = syncBatchItems.length === 1
+          ? `点评卡：${syncBatchItems[0].cardNo}`
+          : `${syncBatchItems.slice(0, 3).map(x => x.cardNo).join('、')}${syncBatchItems.length > 3 ? ` 等${syncBatchItems.length}张` : ''}`;
+
+        appendCrossEndOperationLog({
+          schoolId: schoolIdCanon,
+          schoolName: curSchool,
+          actorName,
+          endName: '教师端',
+          type: '重置点评卡',
+          legacyType: '德育点评卡',
+          target: targetLabel,
+          bizNo: resetBatchNo,
+          detail: `教师端扫码重置 ${syncBatchItems.length} 张点评卡（批次号：${resetBatchNo}；状态恢复为待使用；卡片轮次 +1；原卡号与面值不变）：` +
+            syncBatchItems.slice(0, 5).map(it => `${it.cardNo}（${it.beforeStatusName}→待使用，第${it.prevCycleNo}轮→第${it.nextCycleNo}轮）`).join('、')
+        });
+
+        try {
+          window.MiniappStateHub?.log(
+            '素质评价',
+            '点评卡重置',
+            `批次 ${resetBatchNo}：重置 ${syncBatchItems.length} 张点评卡恢复为待使用`
+          );
+        } catch {}
+
+        resetState.pendingList = [];
+        resetState.viewMode = 'records';
+        renderCardReset();
+        showToast(`重置成功（共 ${syncBatchItems.length} 张）`);
+      } finally {
+        resetState.submitting = false;
+      }
+    }
+
+    /* ---------- 点评卡重置 · 演示说明一键场景函数 ---------- */
+    window.demoResetScanSingle = function (mode) {
+      resetState.simNoResetPerm = false;
+      resetState.simResetRevokePermOnSubmit = false;
+      resetState.simResetOutScopeOnSubmit = false;
+      regState.forceNonSchool = false;
+      syncFeaturePermButtons();
+      const cards = loadCards();
+      let targetNo = 'DP2612051001200352';
+      if (mode === 'used') {
+        targetNo = 'DP2612051001200352';
+        const hit = cards.find(c => c.cardNo === targetNo);
+        if (hit) {
+          hit.status = 'used';
+          hit.usedInfo = {
+            studentName: '林晓乐',
+            clsKey: 'c32',
+            clsName: '3年级-2班',
+            teacherName: '王瑶',
+            dimFullText: '智育-课堂学习与作业表现',
+            itemName: '朗读流利',
+            registrantRole: 'teacher',
+            cycleCount: hit.cycleCount || 1,
+            revoked: false,
+            usedAt: '今天 11:15'
+          };
+          saveCards(cards);
+        }
+      } else if (mode === 'disabled') {
+        targetNo = 'DP2612051001200307';
+        const hit = cards.find(c => c.cardNo === targetNo);
+        if (hit) {
+          hit.status = 'disabled';
+          hit.preDisableStatus = 'unused';
+          hit.disableReason = '学校后台停用冻结';
+          saveCards(cards);
+        }
+      }
+      resetState.pendingList = resetState.pendingList.filter(x => x.cardNo !== targetNo);
+      if (typeof closeDemo === 'function') closeDemo();
+      window.scanMoralCardForReset(targetNo, { from: 'sc-cardreset' });
+    };
+
+    window.demoResetScanBatch = function () {
+      resetState.simNoResetPerm = false;
+      resetState.simResetRevokePermOnSubmit = false;
+      resetState.simResetOutScopeOnSubmit = false;
+      regState.forceNonSchool = false;
+      syncFeaturePermButtons();
+      const cards = loadCards();
+      const u1 = cards.find(c => c.cardNo === 'DP2612051001200352');
+      if (u1) {
+        u1.status = 'used';
+        u1.usedInfo = { studentName: '林晓乐', clsKey: 'c32', clsName: '3年级-2班', teacherName: '王瑶', dimFullText: '智育-课堂学习与作业表现', itemName: '朗读流利', cycleCount: u1.cycleCount || 1, usedAt: '今天 11:15' };
+      }
+      const u2 = cards.find(c => c.cardNo === 'DP2612051001100351');
+      if (u2) {
+        u2.status = 'used';
+        u2.usedInfo = { studentName: '王梓豪', clsKey: 'c32', clsName: '3年级-2班', teacherName: '冯磊', dimFullText: '德育-日常品行与诚实守信', itemName: '拾金不昧', cycleCount: u2.cycleCount || 1, usedAt: '今天 14:20' };
+      }
+      const d1 = cards.find(c => c.cardNo === 'DP2612051001200307');
+      if (d1) {
+        d1.status = 'disabled';
+        d1.preDisableStatus = 'unused';
+        d1.disableReason = '学校后台停用冻结';
+      }
+      saveCards(cards);
+      resetState.pendingList = [
+        { cardNo: 'DP2612051001200352', scannedStatus: 'used', scannedCycle: (u1 && u1.cycleCount) || 1 },
+        { cardNo: 'DP2612051001200307', scannedStatus: 'disabled', scannedCycle: (d1 && d1.cycleCount) || 1 },
+        { cardNo: 'DP2612051001100351', scannedStatus: 'used', scannedCycle: (u2 && u2.cycleCount) || 1 }
+      ];
+      resetState.viewMode = 'pending';
+      if (typeof closeDemo === 'function') closeDemo();
+      renderCardReset();
+      window.go('sc-cardreset');
+      showToast('已连扫 3 张卡片（含已使用 + 已停用）加入待重置清单，请点击「确认重置」');
+    };
+
+    window.demoResetException = function (kind) {
+      if (typeof closeDemo === 'function') closeDemo();
+      if (kind === 'unused') {
+        resetState.simNoResetPerm = false;
+        const cards = loadCards();
+        const c = cards.find(x => x.cardNo === 'DP2612101001200029');
+        if (c) { c.status = 'unused'; delete c.usedInfo; saveCards(cards); }
+        window.scanMoralCardForReset('DP2612101001200029', { from: 'sc-cardreset' });
+        return;
+      }
+      if (kind === 'dup') {
+        window.demoResetScanSingle('used');
+        window.scanMoralCardForReset('DP2612051001200352', { from: 'sc-cardreset' });
+        return;
+      }
+      if (kind === 'non-school') {
+        resetState.simNoResetPerm = false;
+        window.scanMoralCardForReset('DP2612101007200018', { from: 'sc-cardreset' });
+        return;
+      }
+      if (kind === 'out-of-class') {
+        resetState.simNoResetPerm = false;
+        regState.extraScopeGrades = [];
+        const cards = loadCards();
+        const c = cards.find(x => x.cardNo === 'DP2612051001200358');
+        if (c) {
+          c.status = 'used';
+          c.usedInfo = { studentName: '周子轩', clsKey: 'c51', clsName: '5年级-1班', teacherName: '郑凯', dimFullText: '智育-课外阅读与人文素养', itemName: '阅读打卡满勤', cycleCount: c.cycleCount || 1, usedAt: '今天 10:05' };
+          saveCards(cards);
+        }
+        window.scanMoralCardForReset('DP2612051001200358', { from: 'sc-cardreset' });
+        return;
+      }
+      if (kind === 'invalid') {
+        resetState.simNoResetPerm = false;
+        window.scanMoralCardForReset('DP2612141001100399', { from: 'sc-cardreset' });
+        return;
+      }
+      if (kind === 'other-qr') {
+        resetState.simNoResetPerm = false;
+        window.scanMoralCardForReset('OTHER_QR', { otherQr: true, from: 'sc-cardreset' });
+        return;
+      }
+      if (kind === 'perm-revoked-submit') {
+        window.demoResetScanSingle('used');
+        resetState.simResetRevokePermOnSubmit = true;
+        showToast('已挂载「提交前重置权限被收回」：请点击底部「确认重置 → 确认」验证拦截提示「权限已变更，请重新查看」');
+        return;
+      }
+      if (kind === 'no-perm') {
+        resetState.simNoResetPerm = true;
+        syncFeaturePermButtons();
+        if (typeof curScreen !== 'undefined' && curScreen === 'sc-cardreset') {
+          renderCardReset();
+        } else {
+          window.go('sc-eval');
+        }
+        showToast('权限已变更，请重新查看');
+        return;
+      }
+      if (kind === 'restore') {
+        resetState.simNoResetPerm = false;
+        resetState.simResetRevokePermOnSubmit = false;
+        resetState.simResetOutScopeOnSubmit = false;
+        regState.forceNonSchool = false;
+        syncFeaturePermButtons();
+        renderCardReset();
+        showToast('已恢复点评卡重置正常权限');
+      }
+    };
+  }
+
+  /* ========================================================================
+     独立「演示说明」面板场景集（严格遵循两步手动提交契约，100% 对齐 v0.5 定稿）
      ======================================================================== */
 
-  /* 1. 相机未授权引导演示 */
+  window.demoOpenEmptyFramework = function () {
+    regState.simNoRegPerm = false;
+    regState.simNoScopedClass = false;
+    regState.forceNonSchool = false;
+    clearUncommittedDraft(false);
+    regState.from = 'sc-eval';
+    regState.listSchool = activeSchoolName() || DEFAULT_SCHOOL;
+    if (typeof closeDemo === 'function') closeDemo();
+    renderCardReg();
+    window.go('sc-cardreg');
+    showToast('已进入空清单登记框架页（空清单态隐藏右上角添加按钮）');
+  };
+
+  /* 演示专用：确保「扫码正常」按钮每次自动复位该演示卡为待使用态，绝不自动提交 */
+  window.demoScanFreshCard = function (cardNo, fromScreen) {
+    regState.simNoRegPerm = false;
+    regState.simNoScopedClass = false;
+    regState.forceNonSchool = false;
+    const cards = loadCards();
+    const hit = cards.find(c => c.cardNo === cardNo);
+    if (hit) {
+      hit.status = 'unused';
+      hit.usedInfo = null;
+      saveCards(cards);
+    }
+    if (typeof closeDemo === 'function') closeDemo();
+    window.scanMoralCard(cardNo, { from: fromScreen || 'sc-cardreg', framework: true });
+  };
+
   window.cardRegCameraDeniedDemo = function (recheckPass, triggerEntry) {
     regState.cameraAuth = 'denied';
     regState.cameraRecheckPass = recheckPass !== false;
@@ -3729,8 +4549,6 @@
       window.go('sc-cardreg');
       renderCardReg();
       ensureCameraAuthorized('sc-cardreg', () => {
-        recycleScanMode = false;
-        hideRecycleScanTray();
         cardScanMode = true;
         cardScanAppend = true;
         cardScanReturn = 'sc-cardreg';
@@ -3744,7 +4562,6 @@
     }
   };
 
-  /* 2. 无点评卡登记权限置灰与直达拦截演示 */
   window.cardRegTogglePermDemo = function (mode) {
     if (mode === 'no-perm') {
       regState.simNoRegPerm = true;
@@ -3758,146 +4575,112 @@
       if (typeof closeDemo === 'function') closeDemo();
       renderCardReg();
       window.go('sc-cardreg');
-      showToast('已模拟直达无权登记页：拦截提示「暂无访问权限」');
+      showToast('已模拟直达无权登记页：展示「暂无访问权限」');
       return;
     } else {
       regState.simNoRegPerm = false;
       regState.simNoScopedClass = false;
-      regState.simNoRecyclePerm = false;
+      regState.simNoEnrolledKids = false;
+      regState.forceNonSchool = false;
+      regState.simRevokePermOnSubmit = false;
+      regState.simUnbindBeforeSubmit = false;
+      regState.simNonEnrolledOnSubmit = false;
+      regState.simClassTransferOnSubmit = false;
+      regState.simClassPermRevokedOnSubmit = false;
+      regState.simDisableCardBeforeSubmit = false;
+      regState.simResetCardBeforeSubmit = false;
       regState.simDeletePermRevoked = false;
+      regState.simEditPermRevoked = false;
       regState.simScoreLedgerMismatch = false;
       regState.simArchivedCycle = false;
+      regState.resignedTeachers = [];
+      regState.nonEnrolledStudents = [];
+      regState.metaSim = '';
+      resetState.simNoResetPerm = false;
+      resetState.simResetRevokePermOnSubmit = false;
+      resetState.simResetOutScopeOnSubmit = false;
     }
     syncFeaturePermButtons();
     if (typeof closeDemo === 'function') closeDemo();
     if (!hasCardRegFeaturePerm()) {
       window.go('sc-eval');
       showToast(mode === 'no-class'
-        ? '已模拟：职务管辖范围内无任何班级，「点评卡登记」按钮已置灰'
-        : '已模拟：无点评卡登记权限，「点评卡登记」按钮已置灰，点击轻提示拦截');
+        ? '已模拟：无可点评班级，「点评卡登记」入口已置灰'
+        : '已模拟：无登记权限，「点评卡登记」入口已置灰');
     } else {
       renderCardReg();
-      renderCardRecycle();
-      showToast('已恢复正常登记与回收权限');
+      try { window.evMoreSync?.(); } catch {}
+      showToast('已恢复正常状态（仅清除模拟条件，不回滚已落盘记录）');
     }
   };
 
-  /* 3. 换号 / 手动切换身份清空未提交清单演示 */
   window.cardRegSwitchAccountDemo = function () {
     const nextAcc = regState.accountId === DEFAULT_ACCOUNT_ID ? '139****8899' : DEFAULT_ACCOUNT_ID;
     regState.accountId = nextAcc;
-    clearUncommittedDraft(false);
-    /* 若存在未登录暂存卡，换号后返回首页将自动因账号不匹配被丢弃 */
-    if (regState.pendingColdStart) {
-      regState.pendingColdStart = null;
-    }
+    clearUncommittedDraft(true);
     if (typeof closeDemo === 'function') closeDemo();
     renderCardReg();
-    showToast(`已切换账号至 ${nextAcc}：待登记清单与引导状态已按「账号+身份」严格隔离清空，请重新扫码`);
+    showToast(`已切换登录账号至 ${nextAcc}：未提交清单与暂存卡已严格隔离清空，请重新扫码`);
   };
 
-  /* 4. 职务范围合集演示（教师端） */
   window.cardRegDutyScopeDemo = function (addGrade2) {
     regState.simNoRegPerm = false;
     regState.simNoScopedClass = false;
     regState.extraScopeGrades = addGrade2 ? [2] : [];
-    regState.treeFold = {};
     syncFeaturePermButtons();
     if (typeof closeDemo === 'function') closeDemo();
     renderCardReg();
     showToast(addGrade2
-      ? '已模拟兼任「2年级组长」：可点评学生扩展为 2年级 + 3年级任教班并集（共 6 个班）'
-      : '已恢复默认职务范围（3年级-2班班主任 + 3年级-1/3班任课，共 3 个班）');
+      ? '已模拟兼任多个职务（含2年级组长）：可点评在读学生取并集去重（共 6 个班）'
+      : '已恢复默认职务范围（共 3 个班）');
   };
 
-  /* 5. 毕业 / 离校 ≤30天补登期 vs >30天置灰拦截演示 */
-  window.cardRegMakeupPeriodDemo = function (mode) {
+  window.cardRegSameNameStudentsDemo = function () {
     regState.simNoRegPerm = false;
     regState.simNoScopedClass = false;
-    regState.forceNonSchool = false;
-    /* 确保有一张有效待登记卡在清单中，方便直接选人或提交验证 */
-    if (!regState.cardList.length || regState.landingError || regState.submitResult) {
-      const c = firstUnusedCard(DEFAULT_SCHOOL);
-      if (c && c.status !== 'unused') {
-        const cards = loadCards();
-        const hit = cards.find(x => x.cardNo === 'DP2612101001100029');
-        if (hit) { hit.status = 'unused'; delete hit.usedInfo; saveCards(cards); }
-      }
-      window.scanMoralCard('DP2612101001100029', { from: 'sc-eval' });
-    } else {
-      window.go('sc-cardreg');
-    }
-
+    regState.simSameNameStudents = true;
     if (typeof closeDemo === 'function') closeDemo();
-
-    if (mode === 'day30' || mode === 'within30') {
-      KID_GRAD_META['林晓晴'].changeDate = '2026-06-06'; // 距 DEMO_DATE 2026-07-06 精确第 30 天（23:59:59 内）
-      const tbh = TEACHER_BUILTIN_GONE_SAMPLES.find(s => s.name === '林晓晴');
-      if (tbh) tbh.changeDate = '2026-06-06';
-      if (ROLE === 'parent') {
-        saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓晴'));
-        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30, true);
-        showToast('已切换林晓晴至毕业第 30 天（23:59:59 内补登期有效）：提交后归入原班级快照，不计入在读排行');
-      } else {
-        regState.includeTeacherGradSample = true;
-        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30, true);
-        showToast('已切换林晓晴至毕业第 30 天（23:59:59 内补登期有效）：提交后标补登归档，不计入在读排行');
-      }
-      return;
-    }
-
-    if (mode === 'day31' || mode === 'over30') {
-      KID_GRAD_META['林晓晴'].changeDate = '2026-06-05'; // 距 DEMO_DATE 2026-07-06 精确第 31 天（00:00:00 超期）
-      const tbh = TEACHER_BUILTIN_GONE_SAMPLES.find(s => s.name === '林晓晴');
-      if (tbh) tbh.changeDate = '2026-06-05';
-      if (regState.studentName === '林晓晴') {
-        regState.studentName = '';
-        regState.clsKey = '';
-        regState.clsName = '';
-        regState.studentStatus = 0;
-        regState.studentStatusLabel = '';
-        renderCardReg();
-      }
-      if (ROLE === 'parent') {
-        saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓晴'));
-        window.cardRegKidSheet();
-        showToast('已切换林晓晴至毕业第 31 天（00:00:00 起超期）：整行置灰不可选，提示已超 30 天补登期');
-      } else {
-        regState.includeTeacherGradSample = true;
-        regState.treeFold = { 'g:3': false, 'c:c32': false };
-        window.cardRegTeacherStuSheet();
-        showToast('已切换林晓晴至毕业第 31 天（00:00:00 起超期）：整行置灰不可选，提示已超 30 天补登期');
-      }
-      return;
-    }
-
-    if (mode === 'expire-on-submit') {
-      if (ROLE === 'parent') {
-        saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓晴'));
-        window.cardRegPickStu('林晓晴', 'c61', '6年级-1班', 1, 1, '已毕业（补登期）', 30, true);
-      } else {
-        window.cardRegPickStu('陈思远', 'c32', '3年级-2班', 0, 2, '已离校（补登期）', 30, true);
-      }
-      regState.simExpireMakeupOnSubmit = true;
-      showToast('已模拟：所选补登学生提交瞬间恰跨过第 30 天宽限期，点击「提交登记」将二次复核拦截');
-    }
+    window.go('sc-cardreg');
+    renderCardReg();
+    window.cardRegTeacherStuSheet();
+    const inp = document.getElementById('cr-sm-search');
+    if (inp) inp.value = '张明轩';
+    window.cardRegTreeSearch('张明轩');
+    showToast('已展示同名在读学生「张明轩」：同时展示姓名与所在班级以清晰区分');
   };
 
-  /* 6. 多卡批量清单 + 发卡老师提交瞬间离职单卡暂停 + 并发冲突部分成功（教师端可点「立即回收」仅带入成功卡） */
+  window.cardRegNoEnrolledKidsDemo = function () {
+    regState.simNoEnrolledKids = true;
+    if (typeof closeDemo === 'function') closeDemo();
+    clearUncommittedDraft(false);
+    regState.listSchool = DEFAULT_SCHOOL;
+    window.go('sc-cardreg');
+    renderCardReg();
+    window.cardRegKidSheet();
+    showToast('已模拟该校名下无在读已绑定子女：提示「暂无可登记的在读学生」');
+  };
+
+  /* 预填多卡待提交清单 & 提交期并发冲突预挂载开关（严格两步手动契约：绝不自动调用提交接口！） */
   window.cardRegBatchScenarioDemo = function (scenario) {
     regState.simNoRegPerm = false;
     regState.simNoScopedClass = false;
+    regState.simNoEnrolledKids = false;
     regState.forceNonSchool = false;
     regState.metaSim = '';
     regState.resignedTeachers = [];
+    regState.simRevokePermOnSubmit = false;
+    regState.simUnbindBeforeSubmit = false;
+    regState.simNonEnrolledOnSubmit = false;
+    regState.simClassTransferOnSubmit = false;
+    regState.simClassPermRevokedOnSubmit = false;
+    regState.simDisableCardBeforeSubmit = false;
+    regState.simResetCardBeforeSubmit = false;
 
-    /* 确保 029、030、031 三张种子卡恢复为待使用状态，保证一键演示每次100%可复现 */
     const cards = loadCards();
-    ['DP2612101001100029', 'DP2612101001200030', 'DP2612101001200031'].forEach(no => {
+    ['DP2612101001200029', 'DP2612101001200033', 'DP2612101001100032'].forEach(no => {
       const c = cards.find(x => x.cardNo === no);
       if (c) {
         c.status = 'unused';
-        c.recycledPendingReset = false;
         delete c.usedInfo;
       }
     });
@@ -3906,97 +4689,182 @@
     clearUncommittedDraft(false);
     regState.from = 'sc-eval';
     regState.listSchool = DEFAULT_SCHOOL;
+    regState.studentId = 'c32:林晓乐';
     regState.studentName = '林晓乐';
     regState.clsKey = 'c32';
     regState.clsName = '3年级-2班';
     regState.studentGirl = false;
-    regState.studentStatus = 0;
-    regState.studentStatusLabel = '';
+
+    const defTch = getDefaultIssuerTeacherForRole(DEFAULT_SCHOOL);
+    /* 家长端演示未选发卡老师拦截 vs 已选发卡老师并发验证 */
+    const parentDefaultTch = (scenario === 'missing-teacher') ? '' : '王瑶';
+    const parentDefaultTchId = (scenario === 'missing-teacher') ? '' : 't26';
 
     regState.cardList = [
-      { cardNo: 'DP2612101001100029', scannedCycle: (getCard('DP2612101001100029')?.cycleCount || 1), teacherName: ROLE === 'teacher' ? '王瑶' : '', inlineError: '' },
-      { cardNo: 'DP2612101001200030', scannedCycle: (getCard('DP2612101001200030')?.cycleCount || 1), teacherName: '冯磊', inlineError: '' },
-      { cardNo: 'DP2612101001200031', scannedCycle: (getCard('DP2612101001200031')?.cycleCount || 1), teacherName: '', inlineError: '' }
+      {
+        cardNo: 'DP2612101001200029',
+        scannedCycle: (getCard('DP2612101001200029')?.cycleCount || 1),
+        teacherId: ROLE === 'teacher' ? defTch.teacherId : parentDefaultTchId,
+        teacherName: ROLE === 'teacher' ? defTch.teacherName : parentDefaultTch,
+        inlineError: '',
+        missingTeacher: false
+      },
+      {
+        cardNo: 'DP2612101001200033', /* 未指定点评项（显示 --）的二维码点评卡 */
+        scannedCycle: (getCard('DP2612101001200033')?.cycleCount || 1),
+        teacherId: 't10',
+        teacherName: '冯磊',
+        inlineError: '',
+        missingTeacher: false
+      },
+      {
+        cardNo: 'DP2612101001100032', /* RFID点评卡（+15★） */
+        scannedCycle: (getCard('DP2612101001100032')?.cycleCount || 1),
+        teacherId: ROLE === 'teacher' ? defTch.teacherId : (scenario === 'missing-teacher' ? '' : 't6'),
+        teacherName: ROLE === 'teacher' ? defTch.teacherName : (scenario === 'missing-teacher' ? '' : '王丽'),
+        inlineError: '',
+        missingTeacher: false
+      }
     ];
     regState.dirty = true;
 
-    if (scenario === 'teacher-resigned') {
-      /* 模拟冯磊老师在提交瞬间刚离职：选了冯磊的 030 单卡暂停，选了王瑶的 029 与未选老师的 031 照常成功入账！ */
-      regState.resignedTeachers = ['冯磊'];
-      if (typeof closeDemo === 'function') closeDemo();
-      renderCardReg();
-      window.go('sc-cardreg');
-      showToast('已载入 3 张卡并模拟「冯磊」刚离职：点击「提交登记」将成功入账 2 张、仅暂停 DP2612101001200030');
-      return;
-    }
+    let msg = '已预填 3 张待登记清单（二维码点评卡在前、含未指定点评项 -- 卡与 RFID点评卡，请手动点击「提交登记」）';
 
-    if (scenario === 'partial-conflict') {
-      /* 仅预挂载并发冲突（DP2612101001200030 在扫码后提交前刚被家长抢先登记），严禁自动调用提交，等待用户亲自点击「提交登记」！ */
+    if (scenario === 'missing-teacher') {
+      regState.cardList[2].teacherName = '';
+      regState.cardList[2].teacherId = '';
+      msg = '已预填待登记清单（含未选 * 发卡老师卡片）：请点击底部「提交登记」验证 Toast「请选择发卡老师」及定位高亮';
+    } else if (scenario === 'teacher-resigned') {
+      regState.resignedTeachers = ['冯磊'];
+      msg = '已挂载冲突「发卡老师不在职（冯磊）」：请点击「提交登记」验证单卡拦截提示「所选发卡老师状态异常，请重新选择」而其余有效卡正常入账';
+    } else if (scenario === 'non-enrolled') {
+      regState.simNonEnrolledOnSubmit = true;
+      msg = '已挂载冲突「提交时学生变更为非在读」：请点击「提交登记」验证整单阻断提示「仅支持为在读学生登记点评卡」';
+    } else if (scenario === 'class-transfer') {
+      regState.simClassTransferOnSubmit = true;
+      msg = '已挂载冲突「在读学生本校转班」：请点击「提交登记」验证刷新班级并提示「学生信息已变更，请核对」';
+    } else if (scenario === 'class-perm-revoked') {
+      regState.simClassPermRevokedOnSubmit = true;
+      msg = '已挂载冲突「班级权限收回」：请点击「提交登记」验证提示「权限已变更，请重新查看」';
+    } else if (scenario === 'submit-perm-revoked') {
+      regState.simRevokePermOnSubmit = true;
+      msg = '已挂载冲突「提交瞬间登记权限被收回」：请点击「提交登记」验证提示「权限已变更，请重新查看」';
+    } else if (scenario === 'partial-conflict') {
       const latest = loadCards();
-      const c30 = latest.find(x => x.cardNo === 'DP2612101001200030');
-      if (c30) {
-        c30.status = 'used';
-        c30.usedInfo = {
+      const c33 = latest.find(x => x.cardNo === 'DP2612101001200033');
+      if (c33) {
+        c33.status = 'used';
+        c33.usedInfo = {
           studentName: '高子墨',
           clsKey: 'c32',
           clsName: '3年级-2班',
-          teacherName: '--',
-          dimFullText: '德育-日常品行与纪律规范',
-          itemName: '遵守纪律',
-          registrantRole: 'parent',
-          cycleCount: c30.cycleCount || 1,
+          teacherName: '李航',
+          dimFullText: '劳育-校园日常劳动与值日',
+          itemName: '--',
+          registrantRole: ROLE === 'teacher' ? 'parent' : 'teacher',
+          cycleCount: c33.cycleCount || 1,
           revoked: false,
           usedAt: '今天 17:04'
         };
         saveCards(latest);
       }
-      if (typeof closeDemo === 'function') closeDemo();
-      renderCardReg();
-      window.go('sc-cardreg');
-      showToast('已预挂载并发冲突（DP2612101001200030 已被抢先登记）：请点击页面底部「提交登记」核验部分成功结果');
-      return;
+      msg = '已挂载冲突「其中 1 张卡刚被他人抢先登记」：请点击「提交登记」验证部分成功结果页';
+    } else if (scenario === 'disabled-before-submit') {
+      regState.simDisableCardBeforeSubmit = true;
+      msg = '已挂载冲突「提交前学校后台将首张卡停用」：请点击「提交登记」验证提示「卡号 DP2612101001200029 已被学校停用」';
+    } else if (scenario === 'reset-before-submit') {
+      regState.simResetCardBeforeSubmit = true;
+      msg = '已挂载冲突「提交前卡片被重置开启新轮次」：请点击「提交登记」验证提示「卡片已重置，请重新扫码」';
     }
 
     if (typeof closeDemo === 'function') closeDemo();
     renderCardReg();
     window.go('sc-cardreg');
-    showToast('已载入 3 张待登记点评卡清单（含指定卡 + 二级维度通用卡 + 选填发卡老师）');
+    showToast(msg);
   };
 
-  /* 7. 二级维度未配置通用表扬项行内标红 & 维度更名兼容演示 */
+  window.cardRegCrossSchoolAppendDemo = function () {
+    if (!regState.cardList.length) {
+      window.demoScanFreshCard('DP2612101001200029', 'sc-cardreg');
+    }
+    if (typeof closeDemo === 'function') closeDemo();
+    window.scanMoralCard('DP2612109009200088', { from: 'sc-cardreg', append: true, framework: true });
+  };
+
+  window.cardRegDupScanDemo = function () {
+    if (!regState.cardList.length) {
+      window.demoScanFreshCard('DP2612101001200029', 'sc-cardreg');
+    }
+    const firstNo = regState.cardList[0].cardNo;
+    if (typeof closeDemo === 'function') closeDemo();
+    window.scanMoralCard(firstNo, { from: 'sc-cardreg', append: true, framework: true });
+  };
+
   window.cardRegMetaSimDemo = function (mode) {
     regState.simNoRegPerm = false;
     regState.simNoScopedClass = false;
+    regState.simNoEnrolledKids = false;
     regState.forceNonSchool = false;
+    if (ROLE === 'parent') {
+      saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓乐'));
+    }
 
-    if (mode === 'no-generic-item') {
-      regState.metaSim = '';
-      const cards = loadCards();
-      const c34 = cards.find(x => x.cardNo === 'DP2612101001200034');
-      if (c34) { c34.status = 'unused'; delete c34.usedInfo; saveCards(cards); }
-      window.scanMoralCard('DP2612101001200034', { from: 'sc-eval' });
-      if (typeof closeDemo === 'function') closeDemo();
-      showToast('已添加 1 张点评卡');
-      return;
+    const targetSch = regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL;
+    if (regState.cardList.length >= 20 || (regState.cardList.length > 0 && regState.listSchool !== targetSch)) {
+      regState.cardList = [];
+      regState.listSchool = targetSch;
     }
 
     if (mode === 'content-deleted') {
       regState.metaSim = '';
-      window.scanMoralCard('DP2612101001100036', { from: 'sc-eval' });
+      const cards = loadCards();
+      const c36 = cards.find(c => c.cardNo === 'DP2612101001200036');
+      if (c36) {
+        c36.status = 'unused';
+        c36.school = targetSch;
+        c36.schoolId = resolveCanonicalSchoolId(targetSch);
+        c36.dimDeleted = true;
+        c36.contentDeleted = true;
+        c36.secToken = c36.secToken || 'SEC-V1-C1-36A4B2';
+        delete c36.usedInfo;
+        saveCards(cards);
+      }
+      regState.cardList = regState.cardList.filter(x => x.cardNo !== 'DP2612101001200036');
       if (typeof closeDemo === 'function') closeDemo();
-      showToast('关联的指标维度/点评项已删除');
+      window.scanMoralCard('DP2612101001200036', { from: 'sc-cardreg', framework: true });
+      return;
+    }
+
+    if (mode === 'item-deleted') {
+      regState.metaSim = '';
+      const cards = loadCards();
+      const c37 = cards.find(c => c.cardNo === 'DP2612101001200037');
+      if (c37) {
+        c37.status = 'unused';
+        c37.school = targetSch;
+        c37.schoolId = resolveCanonicalSchoolId(targetSch);
+        c37.itemDeleted = true;
+        c37.dimDeleted = false;
+        c37.contentDeleted = false;
+        c37.secToken = c37.secToken || 'SEC-V1-C1-37B5C3';
+        delete c37.usedInfo;
+        saveCards(cards);
+      }
+      regState.cardList = regState.cardList.filter(x => x.cardNo !== 'DP2612101001200037');
+      if (typeof closeDemo === 'function') closeDemo();
+      window.scanMoralCard('DP2612101001200037', { from: 'sc-cardreg', framework: true });
       return;
     }
 
     if (mode === 'renamed') {
       regState.metaSim = 'renamed';
       if (!regState.cardList.length) {
-        window.scanMoralCard('DP2612101001100029', { from: 'sc-eval' });
+        window.demoScanFreshCard('DP2612101001200029', 'sc-cardreg');
       } else {
         renderCardReg();
       }
       if (typeof closeDemo === 'function') closeDemo();
-      showToast('已模拟后台修改维度与表扬项名称（ID不变）：按最新名称回显并可正常提交');
+      showToast('已模拟后台修改指标维度与点评项名称（ID不变）：按最新名称展示并可正常登记');
       return;
     }
 
@@ -4004,49 +4872,7 @@
     regState.resignedTeachers = [];
     if (typeof closeDemo === 'function') closeDemo();
     renderCardReg();
-    showToast('已恢复正常评价维度配置与在职教师状态');
-  };
-
-  /* 8. 回收未重置待使用卡正常登记演示 */
-  window.cardRegRecycledUnusedAllowDemo = function () {
-    const cards = loadCards();
-    const c35 = cards.find(x => x.cardNo === 'DP2612101001100035');
-    if (c35) {
-      c35.status = 'unused';
-      c35.recycledPendingReset = true;
-      delete c35.usedInfo;
-      saveCards(cards);
-    }
-    if (typeof closeDemo === 'function') closeDemo();
-    window.scanMoralCard('DP2612101001100035', { from: 'sc-eval' });
-    showToast('已添加 1 张点评卡');
-  };
-
-  window.cardRegScoreMismatchDemo = function () {
-    regState.simScoreLedgerMismatch = true;
-    regState.simDeletePermRevoked = false;
-    regState.simArchivedCycle = false;
-    if (typeof closeDemo === 'function') closeDemo();
-    window.go('sc-eval');
-    showToast('已预挂载「点评与积分记录不一致」：请点击任意一条点评记录的「删除 → 确认」触发拦截');
-  };
-
-  window.cardRegDeletePermRevokeDemo = function () {
-    regState.simDeletePermRevoked = true;
-    regState.simScoreLedgerMismatch = false;
-    regState.simArchivedCycle = false;
-    if (typeof closeDemo === 'function') closeDemo();
-    window.go('sc-eval');
-    showToast('已预挂载「提交瞬间删除权限收回」：请点击任意点评记录的「删除 → 确认」验证按钮置灰拦截');
-  };
-
-  window.cardRegArchivedCycleDemo = function () {
-    regState.simArchivedCycle = true;
-    regState.simScoreLedgerMismatch = false;
-    regState.simDeletePermRevoked = false;
-    if (typeof closeDemo === 'function') closeDemo();
-    window.go('sc-eval');
-    showToast('已预挂载「已归档清零周期」只读锁定：请点击任意点评记录的「删除」触发拦截');
+    showToast('已恢复正常配置');
   };
 
   window.cardRegMax20Demo = function () {
@@ -4057,7 +4883,7 @@
     const cards = loadCards();
     const demoNos = [];
     for (let i = 1; i <= 20; i++) {
-      const no = 'DP26121010019000' + String(i).padStart(2, '0');
+      const no = 'DP26121010012900' + String(i).padStart(2, '0');
       demoNos.push(no);
       let c = cards.find(x => x.cardNo === no);
       if (!c) {
@@ -4067,87 +4893,299 @@
           cardType: '二维码点评卡',
           schoolId: resolveCanonicalSchoolId(DEFAULT_SCHOOL),
           school: DEFAULT_SCHOOL,
-          dimKey: 'de',
+          dimKey: 'moral',
           dimName: '德育',
-          secondDimName: '文明礼仪与行为规范',
-          fixedItem: '礼貌待人',
+          secondDimName: '文明礼仪与行为习惯',
+          fixedItem: '文明礼貌',
           score: 2,
           status: 'unused',
           cycleCount: 1,
-          recycledPendingReset: false,
           secToken: 'SEC-DEMO20-' + String(i).padStart(2, '0')
         };
         cards.push(c);
       } else {
         c.status = 'unused';
-        c.recycledPendingReset = false;
         delete c.usedInfo;
       }
     }
-    const card21 = cards.find(x => x.cardNo === 'DP2612101001100029');
+    const card21 = cards.find(x => x.cardNo === 'DP2612101001200029');
     if (card21) {
       card21.status = 'unused';
-      card21.recycledPendingReset = false;
       delete card21.usedInfo;
     }
     saveCards(cards);
+
+    const defTch = getDefaultIssuerTeacherForRole(DEFAULT_SCHOOL);
     clearUncommittedDraft(false);
     regState.from = 'sc-eval';
     regState.listSchool = DEFAULT_SCHOOL;
+    regState.studentId = 'c32:林晓乐';
     regState.studentName = '林晓乐';
     regState.clsKey = 'c32';
     regState.clsName = '3年级-2班';
     regState.studentGirl = false;
-    regState.cardList = demoNos.map(no => ({ cardNo: no, scannedCycle: 1, teacherName: '', inlineError: '' }));
+    regState.cardList = demoNos.map(no => ({
+      cardNo: no,
+      scannedCycle: 1,
+      teacherId: ROLE === 'teacher' ? defTch.teacherId : 't26',
+      teacherName: ROLE === 'teacher' ? defTch.teacherName : '王瑶',
+      inlineError: '',
+      missingTeacher: false
+    }));
     if (typeof closeDemo === 'function') closeDemo();
     renderCardReg();
     window.go('sc-cardreg');
-    window.scanMoralCard('DP2612101001100029', { from: 'sc-cardreg', append: true });
+    window.scanMoralCard('DP2612101001200029', { from: 'sc-cardreg', append: true, framework: true });
   };
 
   window.cardRegParentUnbindOnSubmitDemo = function () {
     if (ROLE !== 'parent') return;
     regState.simNoRegPerm = false;
+    regState.simNoEnrolledKids = false;
     regState.forceNonSchool = false;
     saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓乐'));
-    if (!regState.cardList.length) {
-      const cards = loadCards();
-      const c = cards.find(x => x.cardNo === 'DP2612101001100029');
-      if (c) {
-        c.status = 'unused';
-        c.recycledPendingReset = false;
-        delete c.usedInfo;
-        saveCards(cards);
-      }
-      regState.cardList = [{ cardNo: 'DP2612101001100029', scannedCycle: (c && c.cycleCount) || 1, teacherName: '', inlineError: '' }];
+    const cards = loadCards();
+    const c = cards.find(x => x.cardNo === 'DP2612101001200029');
+    if (c) {
+      c.status = 'unused';
+      delete c.usedInfo;
+      saveCards(cards);
     }
-    regState.submitResult = null;
-    regState.landingError = '';
+    clearUncommittedDraft(false);
+    regState.listSchool = DEFAULT_SCHOOL;
+    regState.studentId = 'stu-市实验一小-林晓乐';
     regState.studentName = '林晓乐';
     regState.clsKey = 'c32';
     regState.clsName = '3年级-2班';
-    regState.studentGirl = false;
-    regState.studentStatus = 0;
-    regState.studentStatusLabel = '';
-    regState.studentDiffDays = 0;
-    regState.studentWarning = '';
+    regState.cardList = [{
+      cardNo: 'DP2612101001200029',
+      scannedCycle: (c && c.cycleCount) || 1,
+      teacherId: 't26',
+      teacherName: '王瑶',
+      inlineError: '',
+      missingTeacher: false
+    }];
     regState.simUnbindBeforeSubmit = true;
     if (typeof closeDemo === 'function') closeDemo();
     renderCardReg();
     window.go('sc-cardreg');
-    showToast('已预挂载「提交前解绑」：请点击「提交登记」验证绑定关系失效拦截');
+    showToast('已挂载冲突「提交前解绑」：请点击「提交登记」验证绑定关系已失效拦截');
   };
 
-  /* 9. 教师撤回点评（含已重置开启新轮次后的旧轮次撤回隔离）& 家长消息撤回态（保持绑定有效）演示 */
+  /* ---------- 03 学生点评明细：权限闭环、归档周期锁与跨端评语同步演示 ---------- */
+  window.demoSeedProxyIssuerRecord = function (issuerType) {
+    /* issuerType: 'me' (家长/同事扫码但选当前登录老师为发卡老师 -> 本人可编辑评语与删除)
+       | 'other' (选其他老师如周文/冯磊为发卡老师 -> 未开职务权限时本人不可操作，点击拦截提示无权操作) */
+    const meName = getCurrentLoginTeacherName();
+    const chosenIssuer = issuerType === 'me' ? meName : '周文';
+    const chosenIssuerId = issuerType === 'me' ? 't26' : 't27';
+    const evals = loadCardEvals();
+    const rec = {
+      id: 'cev-perm-' + Date.now().toString(36),
+      sourceType: '点评卡手机充值',
+      evalSource: '点评卡手机充值',
+      evalMethod: 'CARD_SCAN',
+      cardNo: issuerType === 'me' ? 'DP2612101001200029' : 'DP2612101001200033',
+      relatedCardNo: issuerType === 'me' ? 'DP2612101001200029' : 'DP2612101001200033',
+      cardName: issuerType === 'me' ? '志愿服务表扬卡' : '劳动小能手卡',
+      cardType: '二维码点评卡',
+      cardCycle: 1,
+      schoolId: resolveCanonicalSchoolId(DEFAULT_SCHOOL),
+      school: DEFAULT_SCHOOL,
+      schoolName: DEFAULT_SCHOOL,
+      studentName: '林晓乐',
+      studentGirl: false,
+      clsKey: 'c32',
+      clsName: '3年级-2班',
+      teacherId: chosenIssuerId,
+      teacherName: chosenIssuer,
+      registrarName: '林妈妈',
+      registrarRole: '家长',
+      registrantName: '林妈妈',
+      registrantRole: 'parent',
+      dimKey: issuerType === 'me' ? 'moral' : 'labor',
+      dimName: issuerType === 'me' ? '德育' : '劳育',
+      secondDimName: issuerType === 'me' ? '公民道德与志愿服务实践素养' : '校园日常劳动与值日',
+      dimFullText: issuerType === 'me' ? '德育-公民道德与志愿服务实践素养' : '劳育-校园日常劳动与值日',
+      itemName: issuerType === 'me' ? '积极参与志愿服务' : '--',
+      score: issuerType === 'me' ? 5 : 2,
+      ledgerScore: issuerType === 'me' ? 5 : 2,
+      comment: '',
+      teacherComment: '',
+      imgs: [],
+      archivedCycle: false,
+      date: DEMO_DATE,
+      timeText: nextEvalTimeText(),
+      fullTime: nowFullStr(),
+      revoked: false,
+      createdAt: Date.now()
+    };
+    evals.unshift(rec);
+    saveCardEvals(evals);
+
+    if (ROLE === 'teacher') {
+      mountRecordInTeacher(rec);
+      try { window.evMoreSync?.(); window.applyTevFilter?.(); } catch {}
+      if (typeof closeDemo === 'function') closeDemo();
+      window.go('sc-eval');
+      if (issuerType === 'me') {
+        showToast(`已生成家长代扫码但选「${meName}」为发卡老师的记录：记录归属本人，点击右上角「⋯」可编辑评语或删除点评`);
+      } else {
+        regState.simDutyClassManagePerm = false;
+        try { if (typeof evPerm !== 'undefined') evPerm = ''; window.evMoreSync?.(); } catch {}
+        showToast('已生成发卡老师为「周文」的记录：当前未开职务班级管理权限，已隐藏「⋯」操作入口');
+      }
+    }
+  };
+
+  window.demoToggleDutyClassEvalPerm = function (enable) {
+    regState.simDutyClassManagePerm = !!enable;
+    regState.simArchivedCycle = false;
+    regState.simDeletePermRevoked = false;
+    regState.simEditPermRevoked = false;
+    try {
+      if (typeof evPerm !== 'undefined') evPerm = enable ? 'both' : '';
+      window.evMoreSync?.();
+    } catch {}
+    if (typeof closeDemo === 'function') closeDemo();
+    window.go('sc-eval');
+    showToast(enable
+      ? '已开启职务「编辑/删除班级点评」权限：本人任教班级与班主任班级（3年级1/2/3班）内的他人点评均可点「⋯」编辑评语或删除'
+      : '已关闭职务「编辑/删除班级点评」权限：仅本人作为点评老师（发卡老师）的记录显示「⋯」');
+  };
+
+  window.demoTriggerUnauthorizedRecordIntercept = function () {
+    regState.simDutyClassManagePerm = false;
+    try { if (typeof evPerm !== 'undefined') evPerm = ''; window.evMoreSync?.(); } catch {}
+    if (typeof closeDemo === 'function') closeDemo();
+    window.go('sc-eval');
+    showToast('无权操作非本人及非管辖班级的点评记录');
+  };
+
+  window.cardRegArchivedCycleDemo = function (toggleOn) {
+    regState.simArchivedCycle = toggleOn !== undefined ? !!toggleOn : !regState.simArchivedCycle;
+    regState.simScoreLedgerMismatch = false;
+    regState.simDeletePermRevoked = false;
+    try { window.evMoreSync?.(); } catch {}
+    if (typeof closeDemo === 'function') closeDemo();
+    window.go('sc-eval');
+    showToast(regState.simArchivedCycle
+      ? '已开启「已归档清零周期」锁定：点击任意记录右上角「⋯」将拦截提示「已归档周期的评价记录不支持操作」'
+      : '已解除归档周期锁定，恢复当前活跃周期');
+  };
+
+  window.cardRegScoreMismatchDemo = function () {
+    regState.simScoreLedgerMismatch = true;
+    regState.simDeletePermRevoked = false;
+    regState.simArchivedCycle = false;
+    if (typeof closeDemo === 'function') closeDemo();
+    window.go('sc-eval');
+    showToast('已挂载「点评与积分记录不一致」：请点击记录「⋯ → 删除点评 → 删除点评」触发拦截');
+  };
+
+  window.cardRegDeletePermRevokeDemo = function () {
+    regState.simDeletePermRevoked = true;
+    regState.simEditPermRevoked = true;
+    regState.simScoreLedgerMismatch = false;
+    regState.simArchivedCycle = false;
+    if (typeof closeDemo === 'function') closeDemo();
+    window.go('sc-eval');
+    showToast('已挂载「确认瞬间编辑/删除权限被收回」：请在编辑评语保存或删除点评确认时验证按钮置灰与拦截提示');
+  };
+
+  window.demoSimulateAlreadyRevokedByOther = function () {
+    const evals = loadCardEvals();
+    let target = evals.find(r => !r.revoked);
+    if (!target) {
+      window.demoSeedProxyIssuerRecord('me');
+      target = loadCardEvals().find(r => !r.revoked);
+    }
+    if (target) {
+      /* 在后台静默标记已被另一位有权限老师撤销，保留当前 DOM 卡片供教师点击验证防二次扣分 */
+      const latest = loadCardEvals();
+      const hit = latest.find(x => x.id === target.id);
+      if (hit) {
+        hit.revoked = true;
+        hit.revokedBy = '德育主任';
+        hit.revokedAt = nextEvalTimeText();
+        saveCardEvals(latest);
+      }
+    }
+    if (typeof closeDemo === 'function') closeDemo();
+    window.go('sc-eval');
+    showToast('已模拟首条点评卡记录刚被其他授权教师抢先撤销：点击该记录「⋯ → 删除点评」将提示「该点评已撤销」且绝不二次扣分');
+  };
+
+  /* 家长端演示：查看老师在教师小程序补充/修改评语后的实时同步回显 */
+  window.parentSyncTeacherCommentDemo = function () {
+    if (ROLE !== 'parent') return;
+    saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓乐'));
+    const evals = loadCardEvals();
+    let target = evals.find(r => !r.revoked && r.studentName === '林晓乐');
+    const newComment = '在校积极参加班级志愿与日常劳动，表现非常出色，特发卡表扬！（王瑶老师补充评语）';
+    if (!target) {
+      target = {
+        id: 'cev-cmt-' + Date.now().toString(36),
+        sourceType: '点评卡手机充值',
+        evalSource: '点评卡手机充值',
+        evalMethod: 'CARD_SCAN',
+        cardNo: 'DP2612101001200029',
+        relatedCardNo: 'DP2612101001200029',
+        cardName: '志愿服务表扬卡',
+        cardType: '二维码点评卡',
+        cardCycle: 1,
+        schoolId: resolveCanonicalSchoolId(DEFAULT_SCHOOL),
+        school: DEFAULT_SCHOOL,
+        schoolName: DEFAULT_SCHOOL,
+        studentName: '林晓乐',
+        studentGirl: false,
+        clsKey: 'c32',
+        clsName: '3年级-2班',
+        teacherId: 't26',
+        teacherName: '王瑶',
+        registrarName: '林妈妈',
+        registrarRole: '家长',
+        registrantName: '林妈妈',
+        registrantRole: 'parent',
+        dimKey: 'moral',
+        dimName: '德育',
+        secondDimName: '公民道德与志愿服务实践素养',
+        dimFullText: '德育-公民道德与志愿服务实践素养',
+        itemName: '积极参与志愿服务',
+        score: 5,
+        ledgerScore: 5,
+        comment: newComment,
+        teacherComment: newComment,
+        imgs: [],
+        archivedCycle: false,
+        date: DEMO_DATE,
+        timeText: nextEvalTimeText(),
+        fullTime: nowFullStr(),
+        revoked: false,
+        createdAt: Date.now()
+      };
+      evals.unshift(target);
+    } else {
+      target.comment = newComment;
+      target.teacherComment = newComment;
+    }
+    saveCardEvals(evals);
+    if (typeof curKid !== 'undefined' && curKid !== '林晓乐' && typeof window.idPick === 'function') {
+      window.idPick('林晓乐');
+    }
+    syncAllParentEvalsFromStorage();
+    if (typeof closeDemo === 'function') closeDemo();
+    window.go('sc-eval');
+    showToast('已同步回显点评老师最新补充的评语（点击首条卡片也可在点评详情查看）');
+  };
+
   window.cardRegRevokeLatestDemo = function () {
     if (ROLE === 'parent') {
-      /* 保持林晓乐有效绑定态，严格与「查看前解绑」解耦，确保点击已撤回消息展示「该点评已被老师撤回」而非「暂无访问权限」 */
       saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓乐'));
     }
     let evals = loadCardEvals();
     let target = evals.find(r => !r.revoked && (ROLE === 'teacher' || r.studentName === '林晓乐'));
 
-    /* 若当前尚未生成点评卡记录，先自动为林晓乐生成 1 条真实点评卡记录再执行软撤回，确保一键可验证 */
     if (!target) {
       const cards = loadCards();
       const c = cards.find(x => x.cardNo === 'DP2612101001100032') || cards[0];
@@ -4157,9 +5195,12 @@
         studentName: '林晓乐',
         clsKey: 'c32',
         clsName: '3年级-2班',
+        teacherId: 't26',
         teacherName: '王瑶',
         dimFullText: '体育-阳光体育与体能锻炼',
         itemName: '跳绳测试满分',
+        registrarName: '王瑶',
+        registrarRole: '教师',
         registrantRole: 'teacher',
         cycleCount: c.cycleCount || 1,
         revoked: false,
@@ -4168,25 +5209,41 @@
       saveCards(cards);
       target = {
         id: 'cev-demo-' + Date.now().toString(36),
+        sourceType: '点评卡手机充值',
+        evalSource: '点评卡手机充值',
+        evalMethod: 'CARD_SCAN',
         cardNo: c.cardNo,
+        relatedCardNo: c.cardNo,
         cardName: c.cardName,
+        cardType: normalizeCardType(c.cardType, c.cardNo),
         cardCycle: c.cycleCount || 1,
+        schoolId: resolveCanonicalSchoolId(DEFAULT_SCHOOL),
         school: DEFAULT_SCHOOL,
+        schoolName: DEFAULT_SCHOOL,
         studentName: '林晓乐',
         studentGirl: false,
         clsKey: 'c32',
         clsName: '3年级-2班',
+        teacherId: 't26',
         teacherName: '王瑶',
+        registrarName: '王瑶',
+        registrarRole: '教师',
+        registrantName: '王瑶',
+        registrantRole: 'teacher',
         dimKey: c.dimKey,
         dimName: c.dimName,
         secondDimName: c.secondDimName,
         dimFullText: '体育-阳光体育与体能锻炼',
         itemName: '跳绳测试满分',
-        score: Number(c.score) || 2,
+        score: normalizeFaceScore(c.score, 15),
+        ledgerScore: normalizeFaceScore(c.score, 15),
+        comment: '',
+        teacherComment: '',
+        imgs: [],
+        archivedCycle: false,
         date: DEMO_DATE,
         timeText,
-        registrantRole: 'teacher',
-        isMakeup: false,
+        fullTime: nowFullStr(),
         revoked: false,
         createdAt: Date.now()
       };
@@ -4197,92 +5254,125 @@
     }
 
     if (ROLE === 'teacher') {
-      const domCard = document.querySelector(`#ev-list .ev-rec[data-card-ev-id="${target.id}"]`);
+      const domCard = document.querySelector(`#ev-list .ev-rec[data-card-ev-id="${CSS.escape(target.id)}"]`);
       if (domCard && typeof window.tedRemoveCard === 'function') {
         try { tedCard = domCard; } catch {}
         window.tedRemoveCard();
       } else {
-        softRevokeCardEvaluation(target.id, '王瑶老师');
+        softRevokeCardEvaluation(target.id, getCurrentLoginTeacherName());
       }
       if (typeof closeDemo === 'function') closeDemo();
       window.go('sc-eval');
-      showToast(`已软撤回 ${target.studentName} 的点评（卡号 ${target.cardNo}）：分数已扣回，实体卡保持已使用状态不变`);
+      showToast(`已撤销 ${target.studentName} 的点评（卡号 ${target.cardNo}）：分数已扣回，实体卡保持已使用状态不变`);
     } else {
-      softRevokeCardEvaluation(target.id, '王瑶老师');
+      softRevokeCardEvaluation(target.id, target.teacherName || '王瑶');
       syncAllParentEvalsFromStorage();
       if (typeof closeDemo === 'function') closeDemo();
       window.go('sc-msgs');
-      showToast(`老师已撤回点评：素质评价明细与星星已扣回，消息列表保留条目并更新为「该点评已被老师撤回」`);
+      showToast('老师已撤回点评（保持孩子绑定有效）：消息列表标为「该点评已被老师撤回」，点击可查看撤回结果页');
     }
   };
 
-  /* 教师端专属演示：实体卡经学校清点重置（cycle+1）并由新学生登记得分后，撤回上一轮旧学生点评 → 绝不影响新轮次卡片与新学生得分 */
+  /* 实体卡经学校后台重置（cycle+1）并由新学生在新轮次登记得分后，撤销上一轮历史点评 → 绝不影响新轮次学生得分与卡片当前状态 */
   window.cardRegCrossCycleRevokeIsolationDemo = function () {
     const cards = loadCards();
     const evals = loadCardEvals();
     const c = cards.find(x => x.cardNo === 'DP2612101001200031');
     if (!c) return;
 
-    /* 第 1 轮：林晓乐登记 +2★ → 随后学校清点重置至第 2 轮 → 王一彤在第 2 轮登记 +2★ */
     const recCycle1 = {
       id: 'cev-cyc1-' + Date.now().toString(36),
+      sourceType: '点评卡手机充值',
+      evalSource: '点评卡手机充值',
+      evalMethod: 'CARD_SCAN',
       cardNo: c.cardNo,
+      relatedCardNo: c.cardNo,
       cardName: c.cardName,
+      cardType: '二维码点评卡',
       cardCycle: 1,
+      schoolId: resolveCanonicalSchoolId(DEFAULT_SCHOOL),
       school: DEFAULT_SCHOOL,
+      schoolName: DEFAULT_SCHOOL,
       studentName: '林晓乐',
       studentGirl: false,
       clsKey: 'c32',
       clsName: '3年级-2班',
+      teacherId: 't26',
       teacherName: '王瑶',
+      registrarName: '王瑶',
+      registrarRole: '教师',
+      registrantName: '王瑶',
+      registrantRole: 'teacher',
       dimKey: c.dimKey,
       dimName: c.dimName,
       secondDimName: c.secondDimName,
       dimFullText: '智育-课堂学习与作业表现',
       itemName: '作业优秀',
       score: 2,
+      ledgerScore: 2,
+      comment: '',
+      teacherComment: '',
+      imgs: [],
+      archivedCycle: false,
       date: DEMO_DATE,
       timeText: '今天 16:10',
-      registrantRole: 'teacher',
-      isMakeup: false,
+      fullTime: nowFullStr(),
       revoked: false,
       createdAt: Date.now() - 60000
     };
     const recCycle2 = {
       id: 'cev-cyc2-' + Date.now().toString(36),
+      sourceType: '点评卡手机充值',
+      evalSource: '点评卡手机充值',
+      evalMethod: 'CARD_SCAN',
       cardNo: c.cardNo,
+      relatedCardNo: c.cardNo,
       cardName: c.cardName,
+      cardType: '二维码点评卡',
       cardCycle: 2,
+      schoolId: resolveCanonicalSchoolId(DEFAULT_SCHOOL),
       school: DEFAULT_SCHOOL,
+      schoolName: DEFAULT_SCHOOL,
       studentName: '王一彤',
       studentGirl: true,
       clsKey: 'c32',
       clsName: '3年级-2班',
+      teacherId: 't26',
       teacherName: '王瑶',
+      registrarName: '王瑶',
+      registrarRole: '教师',
+      registrantName: '王瑶',
+      registrantRole: 'teacher',
       dimKey: c.dimKey,
       dimName: c.dimName,
       secondDimName: c.secondDimName,
       dimFullText: '智育-课堂学习与作业表现',
       itemName: '作业优秀',
       score: 2,
+      ledgerScore: 2,
+      comment: '',
+      teacherComment: '',
+      imgs: [],
+      archivedCycle: false,
       date: DEMO_DATE,
       timeText: '今天 16:50',
-      registrantRole: 'teacher',
-      isMakeup: false,
+      fullTime: nowFullStr(),
       revoked: false,
       createdAt: Date.now()
     };
 
     c.cycleCount = 2;
     c.status = 'used';
-    c.recycledPendingReset = false;
     c.usedInfo = {
       studentName: '王一彤',
       clsKey: 'c32',
       clsName: '3年级-2班',
+      teacherId: 't26',
       teacherName: '王瑶',
       dimFullText: '智育-课堂学习与作业表现',
       itemName: '作业优秀',
+      registrarName: '王瑶',
+      registrarRole: '教师',
       registrantRole: 'teacher',
       cycleCount: 2,
       revoked: false,
@@ -4296,27 +5386,26 @@
     if (ROLE === 'teacher') {
       mountRecordInTeacher(recCycle1);
       mountRecordInTeacher(recCycle2);
-      /* 现撤回第 1 轮林晓乐的旧点评 */
-      const dom1 = document.querySelector(`#ev-list .ev-rec[data-card-ev-id="${recCycle1.id}"]`);
+      const dom1 = document.querySelector(`#ev-list .ev-rec[data-card-ev-id="${CSS.escape(recCycle1.id)}"]`);
       if (dom1 && typeof window.tedRemoveCard === 'function') {
         try { tedCard = dom1; } catch {}
         window.tedRemoveCard();
       } else {
-        softRevokeCardEvaluation(recCycle1.id, '王瑶老师');
+        softRevokeCardEvaluation(recCycle1.id, getCurrentLoginTeacherName());
       }
       if (typeof closeDemo === 'function') closeDemo();
       window.go('sc-eval');
-      showToast('已撤回第1轮林晓乐旧点评：仅扣回林晓乐2★，第2轮王一彤的新记录(+2★)与当前卡状态100%不受影响');
+      showToast('已撤回第1轮林晓乐旧点评：仅扣回林晓乐2★，第2轮王一彤的新记录(+2★)与当前卡已使用状态100%不受影响');
     }
   };
 
-  /* 家长端演示：查看消息或微信推送前孩子已解绑 → 点击消息/推送立即拦截显示「暂无访问权限」 */
   window.parentUnbindKidBeforeMsgDemo = function (restore) {
     if (restore) {
       saveUnboundKids([]);
+      regState.simNoEnrolledKids = false;
       syncAllParentEvalsFromStorage();
       if (typeof closeDemo === 'function') closeDemo();
-      showToast('已恢复全部孩子正常绑定状态');
+      showToast('已恢复孩子正常绑定状态');
       return;
     }
     const unbound = loadUnboundKids();
@@ -4327,28 +5416,22 @@
     if (typeof curScreen !== 'undefined' && curScreen !== 'sc-msgs' && curScreen !== 'sc-wxpush') {
       window.go('sc-msgs');
     }
-    showToast('已模拟「林晓乐」在查看前解除绑定：点击任意素质评价消息或推送卡片将拦截展示「暂无访问权限」');
+    showToast('已模拟「林晓乐」在查看前解除绑定：点击消息或访问详情将最高优先级拦截展示「暂无访问权限」');
   };
 
-  /* 重置全部点评卡与演示状态 */
   window.cardRegResetCardsDemo = function () {
     const oldEvals = loadCardEvals();
     writeJson(CARDS_KEY, seedCards());
+    writeJson(CARDS_KEY_COMPAT, seedCards());
     writeJson(EVALS_KEY, []);
-    writeJson(RECYCLE_LOGS_KEY, seedRecycleLogs());
+    writeJson(RESETS_KEY, seedCardResets());
+    writeJson(RESET_SYNC_KEY, []);
     saveUnboundKids([]);
-    recycleEmptyPreview = false;
-    recycleQueue = [];
-    try {
-      Object.keys(localStorage).forEach(k => {
-        if (k.startsWith('hui-project:miniapp:cardreg-guide-seen:')) localStorage.removeItem(k);
-      });
-    } catch {}
     document.querySelectorAll('[data-card-ev-id]').forEach(el => el.remove());
     document.querySelectorAll('[id^="msg-cardev-"]').forEach(el => el.remove());
     if (ROLE === 'teacher') {
       oldEvals.forEach(rec => {
-        if (rec.revoked || rec.isMakeup) return;
+        if (rec.revoked) return;
         try {
           if (typeof epStus === 'function') {
             const es = epStus(rec.clsKey).find(x => x[0] === rec.studentName);
@@ -4372,85 +5455,78 @@
     regState.simPendingStu = false;
     regState.simNoRegPerm = false;
     regState.simNoScopedClass = false;
-    regState.simNoRecyclePerm = false;
+    regState.simNoEnrolledKids = false;
+    regState.simSameNameStudents = false;
     regState.simRevokePermOnSubmit = false;
-    regState.simExpireMakeupOnSubmit = false;
     regState.simUnbindBeforeSubmit = false;
-    regState.simStuChangedBeforeSubmit = false;
+    regState.simNonEnrolledOnSubmit = false;
+    regState.simClassTransferOnSubmit = false;
+    regState.simClassPermRevokedOnSubmit = false;
+    regState.simDisableCardBeforeSubmit = false;
+    regState.simResetCardBeforeSubmit = false;
+    regState.simDutyClassManagePerm = false;
     regState.simDeletePermRevoked = false;
+    regState.simEditPermRevoked = false;
     regState.simScoreLedgerMismatch = false;
     regState.simArchivedCycle = false;
-    regState.includeTeacherGradSample = false;
+    regState.nonEnrolledStudents = [];
     regState.cameraAuth = 'granted';
     regState.cameraRecheckPass = true;
     regState.resignedTeachers = [];
-    regState.treeFold = {};
+    resetState.simNoResetPerm = false;
+    resetState.simResetRevokePermOnSubmit = false;
+    resetState.simResetOutScopeOnSubmit = false;
     clearUncommittedDraft(true);
     syncFeaturePermButtons();
     if (typeof closeDemo === 'function') closeDemo();
     renderCardReg();
-    renderCardRecycle();
-    showToast('已重置德育点评卡 v0.5 全部演示数据与权限状态');
+    if (ROLE === 'teacher') renderCardReset();
+    showToast('已重置德育点评卡演示数据与状态');
   };
 
-  /* 演示专用：确保「扫码正常」按钮每次点击都自动将演示卡恢复为待使用态，避免上轮演示残留已使用态触发 Toast 拦截 */
-  window.demoScanFreshCard = function (cardNo, fromScreen) {
-    const cards = loadCards();
-    const hit = cards.find(c => c.cardNo === cardNo);
-    if (hit) {
-      hit.status = 'unused';
-      hit.usedInfo = null;
-      hit.recycledPendingReset = false;
-      saveCards(cards);
-    }
-    window.scanMoralCard(cardNo, { from: fromScreen || 'sc-eval' });
-  };
-
-  /* ---------- 右侧 ⓘ 演示说明配置（全面对齐 v0.5，移除旧自动切身份按钮，补齐全部核验与联动按钮） ---------- */
+  /* ---------- 右侧 ⓘ 演示说明面板配置（分场景隔离，100% 对齐 v0.5 定稿） ---------- */
   function getCardRegScanActions() {
-    const usedActions = ROLE === 'parent'
-      ? [
-          ['扫码核验 ⑤A · 已使用卡（本人绑定孩子且未撤回 → 展示详情 DP2612051001200352）', "scanMoralCard('DP2612051001200352',{from:'sc-eval'})"],
-          ['扫码核验 ⑤B · 已使用卡（他人孩子/已解绑/已撤回 → 隐私脱敏仅提示「该点评卡已登记使用」DP2612051001100351）', "scanMoralCard('DP2612051001100351',{from:'sc-eval'})"]
-        ]
-      : [
-          ['扫码核验 ⑤ · 已登记使用卡（「该点评卡已登记使用」DP2612051001100351）', "scanMoralCard('DP2612051001100351',{from:'sc-eval'})"]
-        ];
-
-    /* 双身份严格隔离验证：教师端扫仅持家长身份的二小卡 DP2612101007100018，家长端扫仅持教师身份的红旗小学卡 DP2612101008100012，均不自动切身份、直接拦截提示「无权登记本校点评卡」 */
-    const dualRoleIsoCard = ROLE === 'teacher' ? 'DP2612101007100018' : 'DP2612101008100012';
-    const dualRoleIsoLabel = ROLE === 'teacher'
-      ? '扫码核验 ④ · 双身份严格隔离（扫仅持家长身份的二小卡 → 不切家长端，提示「无权登记本校点评卡」）'
-      : '扫码核验 ④ · 双身份严格隔离（扫仅持教师身份的红旗小学卡 → 不切教师端，提示「无权登记本校点评卡」）';
+    const dualRoleIsoCard = ROLE === 'teacher' ? 'DP2612101007200018' : 'DP2612101008200012';
+    const noIdentityLabel = ROLE === 'teacher'
+      ? '无本校在职身份（扫仅持家长身份的二小卡 → Toast「无权登记本校点评卡」）'
+      : '无本校在读绑定孩子（扫无在读绑定孩子的红旗小学卡 → Toast「无权登记本校点评卡」）';
 
     return [
-      ['扫码正常 · 指定表扬项点评卡（DP2612101001100029 +5★）', "demoScanFreshCard('DP2612101001100029','sc-eval')"],
-      ['扫码正常 · 二级维度预设通用表扬项点评卡（DP2612101001200030 +3★）', "demoScanFreshCard('DP2612101001200030','sc-eval')"],
-      ['扫码正常 ⑧ · 教师已回收待清点未重置的待使用卡（照常完成本轮登记 DP2612101001100035）', 'cardRegRecycledUnusedAllowDemo()'],
-      ['扫码核验 ① · 非点评卡二维码（相机内短提示「请扫描点评卡二维码」）', "scanMoralCard('OTHER_QR',{otherQr:true,from:'sc-eval'})"],
-      ['扫码核验 ② · 二维码防伪校验未通过（仅含卡号/防伪签名失效，优先于业务状态核验）', "scanMoralCard('DP2612109009100088',{forged:true,from:'sc-eval'})"],
-      ['扫码核验 ③ · 卡片尚未制作完成（「该点评卡暂不可用」DP2612141001100399）', "scanMoralCard('DP2612141001100399',{from:'sc-eval'})"],
-      [dualRoleIsoLabel, `scanMoralCard('${dualRoleIsoCard}',{from:'sc-eval'})`],
-      ...usedActions,
-      ['扫码核验 ⑥ · 卡片已作废冻结（「该点评卡已作废」DP2612051001100307）', "scanMoralCard('DP2612051001100307',{from:'sc-eval'})"],
-      ['扫码核验 ⑦ · 关联维度或指定表扬项已删（「关联的指标维度/点评项已删除」DP2612101001100036）', "cardRegMetaSimDemo('content-deleted')"],
-      ['演示 · 二级维度未配置通用表扬项（DP2612101001200034 照常录入计分）', "cardRegMetaSimDemo('no-generic-item')"],
-      ['演示 · 未登录扫码 → 同账号登录返回续接核验', "scanMoralCard('DP2612101001100029',{unlogged:true,from:'sc-home'})"]
+      ['空清单框架页（不自动拉起扫码，空清单隐藏右上角添加按钮）', 'demoOpenEmptyFramework()'],
+      ['扫码正常 · 二维码点评卡（自动复位待使用 DP2612101001200029 +5★）', "demoScanFreshCard('DP2612101001200029','sc-cardreg')"],
+      ['扫码正常 · 未指定点评项卡（显示 -- 正常登记 DP2612101001200033 +2★）', "demoScanFreshCard('DP2612101001200033','sc-cardreg')"],
+      ['扫码正常 · RFID点评卡（1～999 面值示例 DP2612101001100032 +15★）', "demoScanFreshCard('DP2612101001100032','sc-cardreg')"],
+      ['其他业务码（留在相机页提示「请扫描点评卡二维码」）', "scanMoralCard('OTHER_QR',{otherQr:true,from:'sc-cardreg',framework:true})"],
+      ['防伪不通过（Toast「二维码防伪校验未通过」）', "scanMoralCard('DP2612109009200088',{forged:true,from:'sc-cardreg',framework:true})"],
+      ['未制作完成（Toast「该点评卡暂不可用」DP2612141001100399）', "scanMoralCard('DP2612141001100399',{from:'sc-cardreg',framework:true})"],
+      [noIdentityLabel, `scanMoralCard('${dualRoleIsoCard}',{from:'sc-cardreg',framework:true})`],
+      ['外校卡（清单已有卡时扫外校卡 → Toast「请扫描同一学校的点评卡」）', 'cardRegCrossSchoolAppendDemo()'],
+      ['同卡重复扫码（Toast「该卡已在清单中」）', 'cardRegDupScanDemo()'],
+      ['连扫超 20 张上限（Toast「单次最多登记 20 张点评卡，请先提交当前清单」）', 'cardRegMax20Demo()'],
+      ['已使用（Toast「该点评卡已登记使用」DP2612051001100351）', "scanMoralCard('DP2612051001100351',{from:'sc-cardreg',framework:true})"],
+      ['已停用（留在框架页 Toast「该点评卡已停用」DP2612051001100307）', "scanMoralCard('DP2612051001100307',{from:'sc-cardreg',framework:true})"],
+      ['关联点评项已删 → 仍可正常登记（点评项目显示 -- · DP2612101001200037）', "cardRegMetaSimDemo('item-deleted')"],
+      ['关联指标维度已删（Toast「关联的指标维度已删除」DP2612101001200036）', "cardRegMetaSimDemo('content-deleted')"]
     ];
   }
 
-  function getCardRecycleScanActions() {
+  function getCardResetDemoActions() {
+    if (ROLE !== 'teacher') return [];
     return [
-      ['正常扫入 · 已使用点评卡回收（DP2612051001100351，回收后保持已使用）', "scanCardIntoRecycleQueue('DP2612051001100351')"],
-      ['正常扫入 · 待使用点评卡回收（DP2612101001100029，回收后保持待使用仍可登记本轮）', "scanCardIntoRecycleQueue('DP2612101001100029')"],
-      ['正常扫入 · 已作废点评卡回收（三态可回收 DP2612051001100307，回收后保持已作废）', "scanCardIntoRecycleQueue('DP2612051001100307')"],
-      ['正常扫入 · 关联表扬项已删卡回收（DP2612101001100036，照常可回收清点）', "scanCardIntoRecycleQueue('DP2612101001100036')"],
-      ['一键连扫三态 · 批量扫入已使用+待使用+已作废 3 张卡一起回收', 'scanMultiCardsIntoRecycleDemo()'],
-      ['回收拦截 · 重复回收待清点未重置卡（「该卡已在回收清点池中，无需重复回收」DP2612101001100035）', "scanCardIntoRecycleQueue('DP2612101001100035')"],
-      ['回收拦截 · 非点评卡二维码（「请扫描点评卡二维码」）', "scanCardIntoRecycleQueue('',{otherQr:true})"],
-      ['回收拦截 · 二维码防伪校验未通过', "scanCardIntoRecycleQueue('DP2612101001100029',{forged:true})"],
-      ['回收拦截 · 尚未制作完成卡（「该点评卡暂不可用」DP2612141001100399）', "scanCardIntoRecycleQueue('DP2612141001100399')"],
-      ['回收拦截 · 非本校点评卡（「非本校点评卡，无法回收」DP2612109009100088）', "scanCardIntoRecycleQueue('DP2612109009100088')"]
+      ['返回重置记录列表（默认展示本人有权限查看的倒序记录）', 'cardResetBackToList()'],
+      ['正常扫码 · 已使用单卡（DP2612051001200352 课堂朗读表扬卡 +3★）', "demoResetScanSingle('used')"],
+      ['正常扫码 · 已停用单卡（DP2612051001200307 文明礼仪点评卡 +5★）', "demoResetScanSingle('disabled')"],
+      ['正常连扫 · 多卡加入待重置清单（已使用 + 已停用共 3 张）', 'demoResetScanBatch()'],
+      ['异常拦截 · 待使用卡（Toast「该点评卡为待使用状态，无需重置」）', "demoResetException('unused')"],
+      ['异常拦截 · 重复扫码已在清单（Toast「该点评卡已在待重置清单中」）', "demoResetException('dup')"],
+      ['异常拦截 · 非本校卡（Toast「无权操作本校以外的点评卡」）', "demoResetException('non-school')"],
+      ['异常拦截 · 非权限班级已使用卡（5年级-1班 → Toast「无权重置该班级点评卡」）', "demoResetException('out-of-class')"],
+      ['异常拦截 · 无效卡/未制作完成（Toast「该点评卡暂不可用」）', "demoResetException('invalid')"],
+      ['异常拦截 · 非点评卡二维码（Toast「请扫描点评卡二维码」）', "demoResetException('other-qr')"],
+      ['异常拦截 · 提交前重置权限被收回（Toast「权限已变更，请重新查看」）', "demoResetException('perm-revoked-submit')"],
+      ['异常拦截 · 无重置功能权限（Toast「权限已变更，请重新查看」）', "demoResetException('no-perm')"],
+      ['恢复正常权限状态', "demoResetException('restore')"],
+      ['重置全部德育点评卡演示数据', 'cardRegResetCardsDemo()']
     ];
   }
 
@@ -4463,26 +5539,26 @@
         a: Array.isArray(demoInfo['sc-scan'].a) ? demoInfo['sc-scan'].a.slice() : []
       };
     }
-    if (mode === 'cardreg') {
+    if (mode === 'cardreset' && ROLE === 'teacher') {
+      demoInfo['sc-scan'] = {
+        t: '扫一扫（教师端 · 点评卡重置）',
+        d: '【扫码重置双重核验规则】\n仅允许扫描当前登录教师所属学校的「已使用」（且归属学生所在班级在教师权限班级范围内）或「已停用」实体点评卡，支持单张或多张连续扫码加入待重置清单；确认重置后卡片恢复为「待使用」（轮次 +1），并实时同步至重置记录、学校端卡片记录/统计及操作日志。',
+        a: getCardResetDemoActions()
+      };
+    } else if (mode === 'cardreg') {
       demoInfo['sc-scan'] = {
         t: '扫一扫（德育点评卡登记 · v0.5）',
-        d: '【8 类严格扫码核验顺序与双身份隔离】\n核验顺序：① 非点评卡二维码（留在相机短提示「请扫描点评卡二维码」，原清单不变）→ ② 防伪凭证核验（优先于业务状态与学校核验，失败进入结果页「二维码防伪校验未通过」）→ ③ 尚未制作完成（「该点评卡暂不可用」）→ ④ 发卡学校与单一身份核验（教师端仅核本校在职教师及登记权限，家长端仅核本校已正式绑定孩子，无权统一提示「无权登记本校点评卡」，绝不跨身份自动跳转）→ ⑤ 已使用（「该点评卡已登记使用」，家长端仅本人仍有效绑定且未撤回才展示详情，他人孩子/已解绑/已撤回严格脱敏）→ ⑥ 已作废（「该点评卡已作废」）→ ⑦ 关联维度或指定项已删（「关联的指标维度/点评项已删除」）→ ⑧ 待使用（含教师已回收待清点未重置的待使用卡）正常带入待登记清单。',
+        d: '【框架页内扫码核验与 Toast 轻提示】\n二维码点评卡（优先）与 RFID点评卡均扫描卡面防伪二维码。核验顺序：二维码业务类型 → 登录态 → 卡片防伪凭证与实卡存在性 → 发卡学校归属与当前身份在职/在读绑定权限 → 连扫上限（20张） → 卡片当前状态（待使用 / 已使用 / 已停用） → 关联指标维度与具体点评项有效性。遇到异常自动返回登记框架页保留已选在读学生与既有清单，并以 Toast 轻提示具体原因。',
         a: getCardRegScanActions()
       };
-    } else if (mode === 'recycle') {
-      demoInfo['sc-scan'] = {
-        t: '扫一扫（点评卡回收 · 三态可回收）',
-        d: '【三态全兼容扫码回收】\n本校已交付的「待使用」「已使用」「已作废」三态实体点评卡（含关联评价项已删除的卡）均可正常扫入待回收清单。仅拦截：非点评卡二维码、防伪校验未通过、暂不可用（未制作完成）、外校卡（「非本校点评卡，无法回收」）、本批重复扫入、以及已处于待清点队列尚未被学校重置的重复回收（提示「该卡已在回收清点池中，无需重复回收」）。',
-        a: getCardRecycleScanActions()
-      };
     } else {
-      const dualCard = ROLE === 'teacher' ? 'DP2612101007100018' : 'DP2612101008100012';
+      const dualCard = ROLE === 'teacher' ? 'DP2612101007200018' : 'DP2612101008200012';
       const homeCardEntry = [
-        ['【点评卡 v0.5】扫到本校待登记德育点评卡（DP2612101001100029，直达登记框架页）', "scanMoralCard('DP2612101001100029',{from:'sc-home'})"],
-        ['【点评卡 v0.5】双身份严格隔离（扫另一身份学校卡 → 不自动切身份，提示「无权登记本校点评卡」）', `scanMoralCard('${dualCard}',{from:'sc-home'})`],
+        ['【点评卡 v0.5】扫到本校待使用德育点评卡（DP2612101001200029，进登记框架页）', "demoScanFreshCard('DP2612101001200029','sc-home')"],
+        ['【点评卡 v0.5】双身份隔离（扫另一身份校卡 → 提示「无权登记本校点评卡」）', `scanMoralCard('${dualCard}',{from:'sc-home'})`],
         ['【点评卡 v0.5】相机未授权（点「去设置」复查通过自动进扫码）', "cardRegCameraDeniedDemo(true,'sc-home')"],
-        ['【点评卡 v0.5】相机未授权（复查仍未开启/点「返回」回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],
-        ['【点评卡 v0.5】未登录扫码 → 登录后返回续接核验', "scanMoralCard('DP2612101001100029',{unlogged:true,from:'sc-home'})"]
+        ['【点评卡 v0.5】相机未授权（复查未开/点「返回」回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],
+        ['【点评卡 v0.5】未登录扫码 → 登录后返回续接核验（不自动提交）', "scanMoralCard('DP2612101001200029',{unlogged:true,from:'sc-home'})"]
       ];
       demoInfo['sc-scan'] = {
         t: baseHomeScanDemo.t,
@@ -4502,131 +5578,128 @@
     const cardRegActions = getCardRegScanActions();
     const roleBatchExtras = ROLE === 'teacher'
       ? [
-          ['预填 3 张多卡待提交清单（不自动提交）', "cardRegBatchScenarioDemo('load3')"],
-          ['连扫超 20 张上限拦截（已扫 20 张再扫第 21 张提示先提交）', 'cardRegMax20Demo()'],
-          ['预挂载冲突 · 家长抢先登记其中 1 张（点「提交登记」核验部分成功 + 立即回收仅带成功卡）', "cardRegBatchScenarioDemo('partial-conflict')"],
-          ['预挂载冲突 · 发卡老师提交瞬间离职（点「提交登记」核验单卡暂停、其余入账）', "cardRegBatchScenarioDemo('teacher-resigned')"],
-          ['毕业/离校第 30 天（23:59:59 内补登期有效，林晓晴归档原班不入在读排行）', "cardRegMakeupPeriodDemo('day30')"],
-          ['毕业/离校第 31 天（00:00:00 起超期锁定，林晓晴整行置灰拦截）', "cardRegMakeupPeriodDemo('day31')"],
-          ['提交瞬间 · 所选补登学生恰跨过 30 天宽限期拦截', "cardRegMakeupPeriodDemo('expire-on-submit')"],
-          ['无登记权限 · 素质评价入口按钮置灰 + 点击轻提示', "cardRegTogglePermDemo('no-perm')"],
-          ['无登记权限 · 直达登记页拦截提示「暂无访问权限」', "cardRegTogglePermDemo('direct-intercept')"],
-          ['无可点评班级 · 职务管辖 0 个班置灰与拦截', "cardRegTogglePermDemo('no-class')"],
-          ['恢复正常登记/回收/删除权限', "cardRegTogglePermDemo('restore')"],
-          ['模拟兼任「2年级组长」职务范围并集（6 个班）', 'cardRegDutyScopeDemo(true)'],
-          ['恢复默认职务范围（3 个班）', 'cardRegDutyScopeDemo(false)'],
-          ['预挂载删除拦截 · 已归档清零周期（点「删除」拦截提示不支持撤销）', 'cardRegArchivedCycleDemo()'],
-          ['预挂载删除拦截 · 点评与积分记录不一致（点「删除→确认」拦截）', 'cardRegScoreMismatchDemo()'],
-          ['预挂载删除拦截 · 删除确认瞬间权限收回（点「删除→确认」置灰）', 'cardRegDeletePermRevokeDemo()'],
-          ['撤回点评卡记录（软撤回扣分，实体卡状态不变，家长端消息变已撤回）', 'cardRegRevokeLatestDemo()'],
-          ['实体卡重置新轮次并由新学生登记后，撤回上一轮旧点评（不影响新轮次与新学生）', 'cardRegCrossCycleRevokeIsolationDemo()']
+          ['预填多卡待提交清单（默认带入当前教师本人，不自动提交）', "cardRegBatchScenarioDemo('load3')"],
+          ['切换其他在职发卡老师（弹窗仅显姓名与唯一主职务）', "cardRegTchSheet()"],
+          ['同名学生区分（同时展示姓名与所在班级）', 'cardRegSameNameStudentsDemo()'],
+          ['兼任多个职务（可点评在读学生取并集去重）', 'cardRegDutyScopeDemo(true)'],
+          ['无可点评班级（置灰与空态）', "cardRegTogglePermDemo('no-class')"],
+          ['无登记权限（入口置灰 + 直达显示「暂无访问权限」）', "cardRegTogglePermDemo('direct-intercept')"],
+          ['挂载冲突 · 提交时学生变更为非在读（拦截「仅支持为在读学生登记点评卡」）', "cardRegBatchScenarioDemo('non-enrolled')"],
+          ['挂载冲突 · 发卡老师不在职（拦截「所选发卡老师状态异常，请重新选择」）', "cardRegBatchScenarioDemo('teacher-resigned')"],
+          ['挂载冲突 · 学生本校转班（提示「学生信息已变更，请核对」）', "cardRegBatchScenarioDemo('class-transfer')"],
+          ['挂载冲突 · 班级权限收回（提示「权限已变更，请重新查看」）', "cardRegBatchScenarioDemo('class-perm-revoked')"],
+          ['挂载冲突 · 提交权限收回（提示「权限已变更，请重新查看」）', "cardRegBatchScenarioDemo('submit-perm-revoked')"],
+          ['挂载冲突 · 家长/他人先登记其中 1 张（部分成功结果页）', "cardRegBatchScenarioDemo('partial-conflict')"],
+          ['挂载冲突 · 提交前已停用（提示「卡号 XXX 已被学校停用」）', "cardRegBatchScenarioDemo('disabled-before-submit')"],
+          ['挂载冲突 · 提交前已重置（提示「卡片已重置，请重新扫码」）', "cardRegBatchScenarioDemo('reset-before-submit')"]
         ]
       : [
-          ['预填 3 张多卡待提交清单（不自动提交）', "cardRegBatchScenarioDemo('load3')"],
-          ['连扫超 20 张上限拦截（已扫 20 张再扫第 21 张提示先提交）', 'cardRegMax20Demo()'],
-          ['预挂载冲突 · 家长端提交前解绑（点「提交登记」拦截提示绑定关系已失效）', 'cardRegParentUnbindOnSubmitDemo()'],
-          ['预挂载冲突 · 他人抢先登记其中 1 张（点「提交登记」核验部分成功）', "cardRegBatchScenarioDemo('partial-conflict')"],
-          ['预挂载冲突 · 发卡老师提交瞬间离职（点「提交登记」核验单卡暂停）', "cardRegBatchScenarioDemo('teacher-resigned')"],
-          ['毕业/离校第 30 天（23:59:59 内补登期有效，林晓晴归档原班不入在读排行）', "cardRegMakeupPeriodDemo('day30')"],
-          ['毕业/离校第 31 天（00:00:00 起超期锁定，林晓晴整行置灰拦截）', "cardRegMakeupPeriodDemo('day31')"],
-          ['提交瞬间 · 所选孩子恰跨过 30 天补登期拦截', "cardRegMakeupPeriodDemo('expire-on-submit')"],
-          ['消息中的点评已撤回（保持绑定有效，展示「该点评已被老师撤回」）', 'cardRegRevokeLatestDemo()'],
-          ['查看前解绑（点击消息或推送拦截显示「暂无访问权限」）', 'parentUnbindKidBeforeMsgDemo(false)'],
-          ['恢复孩子正常绑定状态', 'parentUnbindKidBeforeMsgDemo(true)']
+          ['预填多卡待提交清单（未选 * 发卡老师点击提交拦截「请选择发卡老师」）', "cardRegBatchScenarioDemo('missing-teacher')"],
+          ['预填多卡待提交清单（已选发卡老师，不自动提交）', "cardRegBatchScenarioDemo('load3')"],
+          ['发卡老师选择与搜索（仅列在职老师姓名与唯一主职务）', "cardRegTchSheet()"],
+          ['无本校在读绑定孩子（选择器显示「暂无可登记的在读学生」）', 'cardRegNoEnrolledKidsDemo()'],
+          ['无登记权限（直达显示「暂无访问权限」）', "cardRegTogglePermDemo('direct-intercept')"],
+          ['挂载冲突 · 提交前解绑（拦截「您与该学生的绑定关系已失效，无法登记」）', 'cardRegParentUnbindOnSubmitDemo()'],
+          ['挂载冲突 · 提交时孩子变更为非在读（拦截「仅支持为在读学生登记点评卡」）', "cardRegBatchScenarioDemo('non-enrolled')"],
+          ['挂载冲突 · 发卡老师不在职（拦截「所选发卡老师状态异常，请重新选择」）', "cardRegBatchScenarioDemo('teacher-resigned')"],
+          ['挂载冲突 · 在读孩子本校转班（提示「学生信息已变更，请核对」）', "cardRegBatchScenarioDemo('class-transfer')"],
+          ['挂载冲突 · 提交权限收回（提示「权限已变更，请重新查看」）', "cardRegBatchScenarioDemo('submit-perm-revoked')"],
+          ['挂载冲突 · 教师/他人先登记其中 1 张（部分成功结果页）', "cardRegBatchScenarioDemo('partial-conflict')"],
+          ['挂载冲突 · 提交前已停用（提示「卡号 XXX 已被学校停用」）', "cardRegBatchScenarioDemo('disabled-before-submit')"],
+          ['挂载冲突 · 提交前已重置（提示「卡片已重置，请重新扫码」）', "cardRegBatchScenarioDemo('reset-before-submit')"]
         ];
 
     demoInfo['sc-cardreg'] = {
       t: '德育点评卡登记（v0.5 定稿）',
-      d: '【双入口与相机授权】\n01 首页「扫一扫」直达相机，02 素质评价「点评卡登记」直达统一登记框架页（支持先选学生再扫码或先扫码后选学生，有未提交卡片时改选其他学生弹清空确认）。相机未授权时弹窗提示「请允许使用相机后扫码」，提供「去设置」（复查通过自动进扫码）与「返回」（退回原入口页）。\n【双身份严格隔离与 8 类核验顺序】\n彻底取消跨端自动切换身份！教师端仅核验本校在职教师及登记权限，家长端仅核验本校已正式绑定孩子，无权统一提示「无权登记本校点评卡」；直达无登记权限页拦截提示「暂无访问权限」。扫码严格按 ①非点评卡码 → ②防伪签名校验 → ③暂不可用 → ④学校与单一身份权限 → ⑤已登记使用（家长端仅本人仍绑定且未撤回才展示详情，他人孩子/已解绑/已撤回严格隐私脱敏）→ ⑥已作废 → ⑦关联的指标维度/点评项已删除 → ⑧待使用（含回收未重置待使用卡正常放行）顺序执行。\n【30 天补登宽限期与统计隔离】\n毕业或离校 30 个自然日内标注「已毕业（补登期）/ 已离校（补登期）」允许补登，积分锁定归入原学年班级快照与个人报告，严禁计入新学年在读班级实时排行；超过 30 天整行置灰不可选。\n【二级维度通用表扬项、选填发卡老师、多卡部分成功与立即回收】\n通用卡优先采用所属二级维度预设通用表扬项（未配置时展示「--」且照常按卡面分值计分）；发卡老师选填（教师端本人置顶）。支持单次最多 20 张连扫批量提交与逐卡原子结算（发卡老师刚离职仅暂停该单卡，其余有效卡照常入账）；教师端结果页专属提供「立即回收」，严格仅将本次成功入账的卡片带入回收确认。',
+      d: '【三态卡模型、未指定点评项 -- 与面值 1～999】\n实体卡全局仅设「待使用 / 已使用 / 已停用」三态，卡片类型按「二维码点评卡、RFID点评卡」排序，面值支持 1～999 正整数。未指定具体点评项的卡固定展示「--」，只要关联的一/二级维度未删即可正常扫码入账。\n【仅限本校在读学生 & * 发卡老师必选】\n选择器严格仅展示本校当前「在读」学生（家长端仅展示已正式绑定且当前在读的孩子）。待登记卡片行「* 发卡老师」必填（教师端默认带入当前登录教师本人，家长端默认「请选择发卡老师」未选点击提交拦截；老师选择器仅展示姓名与唯一主职务，无清空项）。\n【贴底固定栏与二次确认】\n贴底栏固定展示「可登记 N 张　总计积分 +X ★」与「提交登记」，二次确认文案固定为「确认将这 N 张点评卡（总计 +X ★）登记给「学生名」吗？」，入账后评价记录归属所选发卡老师并实时写入跨端操作日志。',
       a: cardRegActions.concat(roleBatchExtras, [
-        ['相机未授权 · 点「去设置」复查通过自动进入扫码页', "cardRegCameraDeniedDemo(true,'sc-eval')"],
-        ['相机未授权 · 复查仍未开启或点「返回」退回原入口页', "cardRegCameraDeniedDemo(false,'sc-eval')"],
+        ['相机未授权 · 点「去设置」复查通过自动进入扫码', "cardRegCameraDeniedDemo(true,'sc-eval')"],
+        ['相机未授权 · 点「返回」退回原页面', "cardRegCameraDeniedDemo(false,'sc-eval')"],
         ['换号隔离 · 切换登录账号清空未提交清单与暂存卡', 'cardRegSwitchAccountDemo()'],
-        ['更名兼容 · 维度或表扬项改名（ID不变，按最新名称展示）', "cardRegMetaSimDemo('renamed')"],
-        ['恢复正常评价配置与在职老师状态', "cardRegMetaSimDemo('')"],
-        ['重置全部德育点评卡 v0.5 演示数据', 'cardRegResetCardsDemo()'],
-        ['前往素质评价查看点评明细', "go('sc-eval')"]
+        ['恢复正常（清除当前模拟条件，不回滚已落盘记录）', "cardRegTogglePermDemo('restore')"],
+        ['重置全部德育点评卡演示数据', 'cardRegResetCardsDemo()'],
+        ['前往素质评价查看点评记录', "go('sc-eval')"]
       ])
     };
 
+    /* 彻底确保无旧 sc-cardrecycle 演示配置残留 */
+    if ('sc-cardrecycle' in demoInfo) {
+      delete demoInfo['sc-cardrecycle'];
+    }
+
+    /* 仅教师端挂载「点评卡重置」(sc-cardreset) 演示说明面板，家长端绝对不挂载 */
     if (ROLE === 'teacher') {
-      demoInfo['sc-cardrecycle'] = {
-        t: '点评卡回收（v0.5 三态可回收）',
-        d: '【三态全兼容回收与禁止篡改原卡状态】\n本校已交付的「待使用」「已使用」「已作废」三态实体卡（含关联的指标维度/点评项已删除的卡）全部允许扫码加入回收清单！仅拦截：非点评卡码、防伪失败、暂不可用（未制作完成）、外校卡（「非本校点评卡，无法回收」）、本批重复扫入、以及已处于待清点队列尚未被学校端重置的重复回收（「该卡已在回收清点池中，无需重复回收」）。\n【待学校清点重置机制】\n点击确认回收仅标记该卡进入「待学校清点重置」队列并写入回收记录，严禁篡改原卡状态、严禁清空学生已得积分或历史使用记录、严禁在小程序端自增轮次！处于「已回收待清点但学校尚未重置」的待使用卡，仍允许完成本轮最后一次扫码登记；待学校管理后台执行清点重置（cycle+1）后方可恢复待使用开启下一轮。',
-        a: [
-          ['正常扫入 · 已使用点评卡回收（DP2612051001100351，保持已使用状态不变）', "scanCardForRecycle('DP2612051001100351')"],
-          ['正常扫入 · 待使用点评卡回收（DP2612101001100029，保持待使用本轮仍可登记）', "scanCardForRecycle('DP2612101001100029')"],
-          ['正常扫入 · 已作废点评卡回收（三态可回收 DP2612051001100307，保持已作废状态）', "scanCardForRecycle('DP2612051001100307')"],
-          ['多张批量回收 · 一键连扫已使用+待使用+已作废 3 张卡', 'scanMultiCardsIntoRecycleDemo()'],
-          ['回收拦截 · 重复回收待清点未重置卡（「该卡已在回收清点池中，无需重复回收」DP2612101001100035）', "scanCardForRecycle('DP2612101001100035')"],
-          ['回收拦截 · 尚未制作完成卡（「该点评卡暂不可用」DP2612141001100399）', "scanCardForRecycle('DP2612141001100399')"],
-          ['回收拦截 · 非本校点评卡（「非本校点评卡，无法回收」DP2612109009100088）', "scanCardForRecycle('DP2612109009100088')"],
-          ['模拟学校管理后台 · 完成清点重置（cycle+1，恢复待使用开启新一轮）', 'simulateSchoolResetRecycledCardsDemo()'],
-          ['切换预览 · 回收记录空态 / 恢复列表', 'cardRecycleEmptyToggle()'],
-          ['重置全部德育点评卡 v0.5 演示数据', 'cardRegResetCardsDemo()']
-        ]
+      demoInfo['sc-cardreset'] = {
+        t: '点评卡重置（教师端专属）',
+        d: '【列表页 + 连扫待重置清单 + 双重校验】\n进入页默认按倒序展示当前登录教师有权限查看的重置记录（卡号、点评卡名称、指标维度、点评项目、面值、重置前状态「已使用/已停用」、重置人、重置时间），底部固定「卡片重置」全宽按钮。\n点击「卡片重置」调起扫一扫，支持单张或多张连续扫码加入待重置清单，点击「确认重置」二次确认后卡片恢复为「待使用」（轮次 +1，清空使用学生与停用原因，保持原卡号、名称、维度、点评项目与面值不变），并实时联动学校端重置记录、卡片统计与操作日志。',
+        a: getCardResetDemoActions()
       };
+    } else if ('sc-cardreset' in demoInfo) {
+      delete demoInfo['sc-cardreset'];
     }
 
     syncScanDemoByMode('home');
 
-    /* 首页 01 扫一扫演示说明增补 v0.5 相机授权与双身份隔离入口 */
+    /* 首页 01 扫一扫演示说明 */
     if (demoInfo['sc-home'] && Array.isArray(demoInfo['sc-home'].a)) {
-      const dualCard = ROLE === 'teacher' ? 'DP2612101007100018' : 'DP2612101008100012';
+      const dualCard = ROLE === 'teacher' ? 'DP2612101007200018' : 'DP2612101008200012';
       const homeAdd = [
-        ['【点评卡 v0.5】首页扫一扫 · 相机未授权（去设置复查通过自动进扫码）', "cardRegCameraDeniedDemo(true,'sc-home')"],
-        ['【点评卡 v0.5】首页扫一扫 · 相机未授权（点返回退回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],
-        ['【点评卡 v0.5】首页扫一扫 · 双身份隔离（扫另一身份校卡提示「无权登记本校点评卡」）', `scanMoralCard('${dualCard}',{from:'sc-home'})`]
+        ['【点评卡 v0.5】首页扫一扫 · 相机未授权（去设置复查通过）', "cardRegCameraDeniedDemo(true,'sc-home')"],
+        ['【点评卡 v0.5】首页扫一扫 · 相机未授权（返回回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],
+        ['【点评卡 v0.5】首页扫一扫 · 登录后返回续接核验', "scanMoralCard('DP2612101001200029',{unlogged:true,from:'sc-home'})"],
+        ['【点评卡 v0.5】首页扫一扫 · 双身份隔离（提示「无权登记本校点评卡」）', `scanMoralCard('${dualCard}',{from:'sc-home'})`]
       ];
       demoInfo['sc-home'].a = homeAdd.concat(demoInfo['sc-home'].a.filter(x => !String(x[0]).includes('【点评卡')));
     }
 
-    /* 素质评价 02 演示说明增补 v0.5 全链路快捷入口 */
-    if (demoInfo['sc-eval'] && Array.isArray(demoInfo['sc-eval'].a)) {
+    /* 素质评价 & 学生点评明细 02/03 演示说明 */
+    ['sc-eval', 'sc-stuev'].forEach(scKey => {
+      if (!demoInfo[scKey] || !Array.isArray(demoInfo[scKey].a)) return;
       const evalAct = [
-        ['【点评卡 v0.5】打开「点评卡登记」（统一登记框架页，支持连扫录入）', "startCardRegScan('sc-eval')"],
-        ['【点评卡 v0.5】相机未授权引导弹窗（去设置复查/返回登记页）', "cardRegCameraDeniedDemo(true,'sc-eval')"],
-        ['【点评卡 v0.5】连扫超 20 张上限拦截', 'cardRegMax20Demo()'],
-        ['【点评卡 v0.5】多卡批量清单 + 并发冲突部分成功' + (ROLE === 'teacher' ? ' + 立即回收仅带成功卡' : ''), "cardRegBatchScenarioDemo('partial-conflict')"],
-        ['【点评卡 v0.5】毕业/离校 ≤30天补登期可登记（不计入在读排行）', "cardRegMakeupPeriodDemo('within30')"],
-        ['【点评卡 v0.5】毕业/离校 >30天置灰不可选拦截', "cardRegMakeupPeriodDemo('over30')"]
+        ['【点评卡 v0.5】进入「点评卡登记」（空清单框架页）', "startCardRegScan('sc-eval')"]
       ];
       if (ROLE === 'teacher') {
         evalAct.push(
-          ['【点评卡 v0.5】无点评卡登记权限（入口置灰 + 直达拦截「暂无访问权限」）', "cardRegTogglePermDemo('no-perm')"],
-          ['【点评卡 v0.5】恢复正常登记权限', "cardRegTogglePermDemo('restore')"],
-          ['【点评卡 v0.5】打开「点评卡回收」（三态可回收 + 双向同步清点状态）', 'openCardRecycle()'],
-          ['【点评卡 v0.5】模拟已归档清零周期（删除点评拦截）', 'cardRegArchivedCycleDemo()'],
-          ['【点评卡 v0.5】预挂载「点评与积分记录不一致」（点删除触发拦截）', 'cardRegScoreMismatchDemo()'],
-          ['【点评卡 v0.5】预挂载「删除权限收回」（点删除确认置灰）', 'cardRegDeletePermRevokeDemo()'],
-          ['【点评卡 v0.5】撤回点评卡记录（软撤回扣分，实体卡状态不变）', 'cardRegRevokeLatestDemo()'],
-          ['【点评卡 v0.5】实体卡重置新轮次后撤回上轮旧点评（不影响新轮次与新学生）', 'cardRegCrossCycleRevokeIsolationDemo()']
+          ['【点评卡】进入「点评卡重置」（查看重置记录与扫码重置）', "openCardReset('sc-eval')"],
+          ['【点评卡】无「点评卡重置」权限（置灰拦截「权限已变更，请重新查看」）', "demoResetException('no-perm')"],
+          ['【点评卡 v0.5】发卡老师本人编辑评语(≤200字)与删除（家长/同事代登卡）', "demoSeedProxyIssuerRecord('me')"],
+          ['【点评卡 v0.5】生成他人发卡记录（无职务权限时隐藏操作）', "demoSeedProxyIssuerRecord('other')"],
+          ['【点评卡 v0.5】拦截演示 · 无权操作非本人及非管辖班级的点评记录', 'demoTriggerUnauthorizedRecordIntercept()'],
+          ['【点评卡 v0.5】职务授权开启 · 管理任教班级与班主任班级他人点评', 'demoToggleDutyClassEvalPerm(true)'],
+          ['【点评卡 v0.5】职务授权关闭 · 仅操作本人作为发卡老师的记录', 'demoToggleDutyClassEvalPerm(false)'],
+          ['【点评卡 v0.5】归档周期锁定开关（点击拦截「已归档周期的评价记录不支持操作」）', 'cardRegArchivedCycleDemo()'],
+          ['【点评卡 v0.5】挂载冲突 · 编辑/删除确认瞬间权限收回', 'cardRegDeletePermRevokeDemo()'],
+          ['【点评卡 v0.5】挂载冲突 · 已由他人抢先撤销（防二次扣分）', 'demoSimulateAlreadyRevokedByOther()'],
+          ['【点评卡 v0.5】挂载冲突 · 点评与积分记录不一致', 'cardRegScoreMismatchDemo()'],
+          ['【点评卡 v0.5】重置后撤销上轮点评（实体卡保持已使用且不影响新轮次学生）', 'cardRegCrossCycleRevokeIsolationDemo()'],
+          ['【点评卡 v0.5】无登记权限（入口置灰）', "cardRegTogglePermDemo('no-perm')"],
+          ['【点评卡 v0.5】恢复正常状态', "cardRegTogglePermDemo('restore')"]
         );
       } else {
         evalAct.push(
-          ['【点评卡 v0.5】家长端提交前解绑拦截（提示绑定关系已失效）', 'cardRegParentUnbindOnSubmitDemo()'],
-          ['【点评卡 v0.5】消息中的点评已撤回（保持绑定有效，展示「该点评已被老师撤回」）', 'cardRegRevokeLatestDemo()'],
-          ['【点评卡 v0.5】查看前解绑（消息/推送拦截显示「暂无访问权限」）', 'parentUnbindKidBeforeMsgDemo(false)'],
-          ['【点评卡 v0.5】恢复孩子正常绑定状态', 'parentUnbindKidBeforeMsgDemo(true)']
+          ['【点评卡 v0.5】查看老师补充/编辑评语实时同步', 'parentSyncTeacherCommentDemo()'],
+          ['【点评卡 v0.5】点评已撤回（明细移除扣分，消息标「该点评已被老师撤回」）', 'cardRegRevokeLatestDemo()'],
+          ['【点评卡 v0.5】查看前解绑（拦截显示「暂无访问权限」）', 'parentUnbindKidBeforeMsgDemo(false)'],
+          ['【点评卡 v0.5】恢复正常绑定状态', 'parentUnbindKidBeforeMsgDemo(true)']
         );
       }
-      demoInfo['sc-eval'].a = evalAct.concat(
-        demoInfo['sc-eval'].a.filter(x =>
+      demoInfo[scKey].a = evalAct.concat(
+        demoInfo[scKey].a.filter(x =>
           !String(x[0]).includes('积分登记')
           && !String(x[0]).includes('点评卡')
           && !String(x[0]).includes('首次扫码引导')
         )
       );
-    }
+    });
 
-    /* 家长端 04 消息中心 & 微信服务号推送页演示说明：补齐撤回态与查看前解绑无权限拦截 */
+    /* 家长端 04 消息中心 & 推送详情演示说明（撤回态与解绑态严格互斥独立） */
     if (ROLE === 'parent') {
       ['sc-msgs', 'sc-wxpush', 'sc-evaldt'].forEach(scKey => {
         if (demoInfo[scKey] && Array.isArray(demoInfo[scKey].a)) {
           const msgActs = [
             ['【点评卡 v0.5】消息中的点评已撤回（保持绑定有效，展示「该点评已被老师撤回」）', 'cardRegRevokeLatestDemo()'],
-            ['【点评卡 v0.5】查看前解绑（点击消息或推送拦截显示「暂无访问权限」）', 'parentUnbindKidBeforeMsgDemo(false)'],
-            ['【点评卡 v0.5】恢复孩子正常绑定状态', 'parentUnbindKidBeforeMsgDemo(true)']
+            ['【点评卡 v0.5】查看前解绑（点击消息拦截显示「暂无访问权限」）', 'parentUnbindKidBeforeMsgDemo(false)'],
+            ['【点评卡 v0.5】恢复正常绑定状态', 'parentUnbindKidBeforeMsgDemo(true)']
           ];
           demoInfo[scKey].a = msgActs.concat(demoInfo[scKey].a.filter(x => !String(x[0]).includes('【点评卡')));
         }
@@ -4640,7 +5713,7 @@
     syncFeaturePermButtons();
     registerDemoDocs();
     hookScanAndLogin();
-    hookTeacherDelete();
+    hookTeacherEvalActions();
     hookParentEval();
     hookEvaluationReport();
 
@@ -4649,20 +5722,12 @@
       evals.forEach(r => {
         if (!r.revoked) mountRecordInTeacher(r);
       });
+      try { window.evMoreSync?.(); } catch {}
     } else {
       tagInitialParentEvalCards();
       evals.forEach(r => mountRecordInParent(r, true));
       syncParentEvalView();
     }
-    window.addEventListener('storage', e => {
-      if (!e || !e.key || [RECYCLE_LOGS_KEY, CARDS_KEY, CARDS_KEY_COMPAT, EVALS_KEY].includes(e.key)) {
-        try {
-          if (ROLE === 'teacher' && document.getElementById('sc-cardrecycle')?.classList.contains('show')) {
-            renderCardRecycle();
-          }
-        } catch {}
-      }
-    });
   }
 
   if (document.readyState === 'loading') {

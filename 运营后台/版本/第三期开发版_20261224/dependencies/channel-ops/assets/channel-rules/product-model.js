@@ -4,7 +4,7 @@ export const PRODUCT_TYPES = ['智能校徽类', '德育点评卡类'];
 
 export const CATEGORIES_BY_TYPE = {
   智能校徽类: ['有源', '无源'],
-  德育点评卡类: ['RFID点评卡', '二维码点评卡'],
+  德育点评卡类: ['二维码点评卡', 'RFID点评卡'],
 };
 
 export function normalizeMoralCategory(cat) {
@@ -19,28 +19,20 @@ export function inferProductType(category, explicitType = '') {
   if (normType === '德育点评卡类') return '德育点评卡类';
   if (PRODUCT_TYPES.includes(normType)) return normType;
   const normCat = normalizeMoralCategory(category);
-  if (['RFID点评卡', '二维码点评卡'].includes(normCat)) return '德育点评卡类';
+  if (['二维码点评卡', 'RFID点评卡'].includes(normCat)) return '德育点评卡类';
   return '智能校徽类';
 }
 
+export function formatProductDisplayName(model) {
+  if (!model) return '';
+  const code = String(model.modelCode ?? '').trim();
+  const name = String(model.modelName ?? '').replaceAll(LEGACY_CARD_WORD, '点评卡').trim();
+  if (!code) return name;
+  if (!name) return code;
+  return name.toUpperCase().startsWith(code.toUpperCase()) ? name : `${code} ${name}`;
+}
+
 export const INITIAL_MORAL_CARD_MODELS = [
-  {
-    id: 'product-mc-rfid-1',
-    productType: '德育点评卡类',
-    modelCode: 'MC-RFID-01',
-    modelName: 'RFID标准点评卡',
-    category: 'RFID点评卡',
-    versionSpec: '13.56MHz · CR80标准卡(85.5×54mm)',
-    supplyPrice: '3.50',
-    maxPrice: '10.00',
-    status: '启用',
-    remark: '高频RFID感应德育点评卡，支持电子班牌及读卡终端刷卡登记',
-    referenced: true,
-    createdAt: '2026-11-01 09:30',
-    createdBy: '范越',
-    updatedAt: '2026-12-01 10:15',
-    updatedBy: '范越',
-  },
   {
     id: 'product-mc-qr-1',
     productType: '德育点评卡类',
@@ -56,6 +48,23 @@ export const INITIAL_MORAL_CARD_MODELS = [
     createdAt: '2026-11-02 11:00',
     createdBy: '范越',
     updatedAt: '2026-12-02 14:10',
+    updatedBy: '范越',
+  },
+  {
+    id: 'product-mc-rfid-1',
+    productType: '德育点评卡类',
+    modelCode: 'MC-RFID-01',
+    modelName: 'RFID标准点评卡',
+    category: 'RFID点评卡',
+    versionSpec: '13.56MHz · CR80标准卡(85.5×54mm)',
+    supplyPrice: '3.50',
+    maxPrice: '10.00',
+    status: '启用',
+    remark: '高频RFID感应德育点评卡，支持电子班牌及读卡终端刷卡登记',
+    referenced: true,
+    createdAt: '2026-11-01 09:30',
+    createdBy: '范越',
+    updatedAt: '2026-12-01 10:15',
     updatedBy: '范越',
   },
 ];
@@ -130,7 +139,7 @@ export const EMPTY_PRODUCT_DRAFT = {
 };
 
 const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('zh-CN');
-const moneyPattern = /^\d+(\.\d{1,2})?$/;
+const moneyPattern = /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/;
 
 export function validateProductModel(draft, models, scope = 'all') {
   const errors = {};
@@ -152,10 +161,12 @@ export function validateProductModel(draft, models, scope = 'all') {
     }
 
     if (!modelCode) errors.modelCode = '请输入型号编码';
+    else if (existing && !existing.legacyIncomplete && normalize(existing.modelCode) !== normalize(modelCode)) errors.modelCode = '型号编码创建后不可修改';
     else if (!/^[A-Z0-9-]{2,32}$/.test(modelCode)) errors.modelCode = '请输入2–32位大写字母、数字或短横线';
     else if (models.some((model) => model.id !== draft.id && normalize(model.modelCode) === normalize(modelCode))) errors.modelCode = '该型号编码已存在';
 
     if (!modelName) errors.modelName = '请输入型号名称';
+    else if (existing && !existing.legacyIncomplete && normalize(existing.modelName) !== normalize(modelName)) errors.modelName = '型号名称创建后不可修改';
     else if (modelName.length < 2 || modelName.length > 50) errors.modelName = '型号名称需为2–50个字符';
     else if (models.some(model => model.id !== draft.id && normalize(model.modelName) === normalize(modelName))) errors.modelName = '该型号名称已存在';
 

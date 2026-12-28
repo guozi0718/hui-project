@@ -190,6 +190,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
 .mono{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace;font-size:12px;color:#374151;font-variant-numeric:tabular-nums}
 .act .mono{color:inherit} /* 可点击编码随链接用主色，静态编码深灰，消除不可点的蓝色误导 */
 .amt{font-variant-numeric:tabular-nums}
+th.amt,td.amt{text-align:right !important}
 .qm{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#c3cad5;color:#fff;font-size:10px;font-weight:600;margin-left:4px;cursor:help;vertical-align:.04em}
 .sub2{font-size:11px;color:var(--color-text-muted);margin-top:2px}
 /* 详情子表（明细循环） */
@@ -799,7 +800,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
       <div class="win-warn" id="od-warn" style="display:none" onclick="winAll('od')"></div>
       <table>
         <!-- 第一阶段隐藏：认领状态列（恢复方式：学生列后插回 <th>认领状态</th>，并在 renderOrders 行模板对应位置插回认领 td、空态 colspan 改回 9） -->
-        <thead><tr><th>办理记录编号</th><th>学校</th><th>学生</th><th>款式 / 数量</th><th>应付 / 实付</th><th>记录状态</th><th>创建时间</th><th>操作</th></tr></thead>
+        <thead><tr><th>办理记录编号</th><th>学校</th><th>学生</th><th>款式 / 数量</th><th class="amt">应付 / 实付</th><th>记录状态</th><th>创建时间</th><th>操作</th></tr></thead>
         <tbody id="od-tb"></tbody>
       </table>
       <div class="pager" id="od-pager"><div id="od-pginfo">共 0 单</div><div class="pg-right"><div class="pgs" id="od-pglist"></div><select class="size-sel" id="od-pgsize" onchange="pgSize('od',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="od-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('od');this.blur()}" onblur="pgJump('od')"> 页</span></div></div>
@@ -845,7 +846,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
       <span class="fb-active-tip" id="py-tip" style="display:none"><span id="py-tip-txt"></span><i onclick="pyReset()" title="清除全部筛选">×</i></span>
       <div class="win-warn" id="py-warn" style="display:none" onclick="winAll('py')"></div>
       <table>
-        <thead><tr><th>支付单号</th><th>办理记录</th><th>学校</th><th>支付人</th><th>金额</th><th>支付单状态</th><th>渠道交易状态</th><th>支付成功时间</th><th>操作</th></tr></thead>
+        <thead><tr><th>支付单号</th><th>办理记录</th><th>学校</th><th>支付人</th><th class="amt">金额</th><th>支付单状态</th><th>渠道交易状态</th><th>支付成功时间</th><th>操作</th></tr></thead>
         <tbody id="py-tb"></tbody>
       </table>
       <div class="pager" id="py-pager"><div id="py-pginfo">共 0 笔</div><div class="pg-right"><div class="pgs" id="py-pglist"></div><select class="size-sel" id="py-pgsize" onchange="pgSize('py',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="py-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('py');this.blur()}" onblur="pgJump('py')"> 页</span></div></div>
@@ -883,7 +884,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
       <span class="fb-active-tip" id="rf-tip" style="display:none"><span id="rf-tip-txt"></span><i onclick="rfReset()" title="清除全部筛选">×</i></span>
       <div class="win-warn" id="rf-warn" style="display:none" onclick="winAll('rf')"></div>
       <table>
-        <thead><tr><th>退款单编号</th><th>办理记录</th><th>学校</th><th>退款金额</th><th>退款类型</th><th>退款枚数</th><th>退款单状态</th><th>操作人</th><th>发起时间</th><th>操作</th></tr></thead>
+        <thead><tr><th>退款单编号</th><th>办理记录</th><th>学校</th><th class="amt">退款金额</th><th>退款类型</th><th>退款枚数</th><th>退款单状态</th><th>操作人</th><th>发起时间</th><th>操作</th></tr></thead>
         <tbody id="rf-tb"></tbody>
       </table>
       <div class="pager" id="rf-pager"><div id="rf-pginfo">共 0 单</div><div class="pg-right"><div class="pgs" id="rf-pglist"></div><select class="size-sel" id="rf-pgsize" onchange="pgSize('rf',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="rf-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('rf');this.blur()}" onblur="pgJump('rf')"> 页</span></div></div>
@@ -911,7 +912,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
       <span class="fb-active-tip" id="ra-tip" style="display:none"><span id="ra-tip-txt"></span><i onclick="raFltReset()" title="清除全部筛选">×</i></span>
       <div class="win-warn" id="ra-warn" style="display:none" onclick="winAll('ra')"></div>
       <table>
-        <thead><tr><th>申请编号</th><th>办理记录</th><th>学校</th><th>代理商</th><th>申请金额</th><th>退款枚数</th><th>申请状态</th><th>申请人</th><th>申请时间</th><th>操作</th></tr></thead>
+        <thead><tr><th>申请编号</th><th>办理记录</th><th>学校</th><th>代理商</th><th class="amt">申请金额</th><th>退款枚数</th><th>申请状态</th><th>申请人</th><th>申请时间</th><th>操作</th></tr></thead>
         <tbody id="ra-tb"></tbody>
       </table>
       <div class="pager" id="ra-pager"><div id="ra-pginfo">共 0 单</div><div class="pg-right"><div class="pgs" id="ra-pglist"></div><select class="size-sel" id="ra-pgsize" onchange="pgSize('ra',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="ra-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('ra');this.blur()}" onblur="pgJump('ra')"> 页</span></div></div>
@@ -1010,7 +1011,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
           <span id="sa-exp"></span>
         </div>
         <table>
-          <thead><tr><th>代理商</th><th>结算余额<span class="qm" data-tip="结算余额 = 累计入账 − 退款扣减 − 提现实扣，结清后为 ¥0.00" aria-label="说明：结算余额 = 累计入账 − 退款扣减 − 提现实扣，结清后为 ¥0.00">?</span></th><th>可提现金额<span class="qm" data-tip="可提现金额 = 结算余额 − 退款预留金，不低于 0" aria-label="说明：可提现金额 = 结算余额 − 退款预留金，不低于 0">?</span></th><th>待入账</th><th>累计入账</th><th>退款扣减</th><th>提现实扣</th><th>最近入账时间</th><th>操作</th></tr></thead>
+          <thead><tr><th>代理商</th><th class="amt">结算余额<span class="qm" data-tip="结算余额 = 累计入账 − 退款扣减 − 提现实扣，结清后为 ¥0.00" aria-label="说明：结算余额 = 累计入账 − 退款扣减 − 提现实扣，结清后为 ¥0.00">?</span></th><th class="amt">可提现金额<span class="qm" data-tip="可提现金额 = 结算余额 − 退款预留金，不低于 0" aria-label="说明：可提现金额 = 结算余额 − 退款预留金，不低于 0">?</span></th><th class="amt">待入账</th><th class="amt">累计入账</th><th class="amt">退款扣减</th><th class="amt">提现实扣</th><th>最近入账时间</th><th>操作</th></tr></thead>
           <tbody id="sa-tb"></tbody>
         </table>
         <div class="pager" id="sa-pager"><div id="sa-pginfo">共 0 家</div><div class="pg-right"><div class="pgs" id="sa-pglist"></div><select class="size-sel" id="sa-pgsize" onchange="pgSize('sa',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="sa-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('sa');this.blur()}" onblur="pgJump('sa')"> 页</span></div></div>
@@ -1046,7 +1047,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
       <span class="fb-active-tip" id="sl-tip" style="display:none"><span id="sl-tip-txt"></span><i onclick="slReset()" title="清除全部筛选">×</i></span>
       <div class="sl-agsum" id="sl-agsum" style="display:none"></div>
       <table>
-        <thead><tr><th>流水时间</th><th>代理商</th><th>变动类型</th><th>关联单据</th><th>学校 / 学生</th><th>变动金额</th><th>结算余额<span class="qm" data-tip="该代理商在这笔变动后的结算余额；按时间逐行加减，最新一行即当前结算余额，不随筛选变化" aria-label="说明：该代理商在这笔变动后的结算余额；按时间逐行加减，最新一行即当前结算余额，不随筛选变化">?</span></th><th>说明</th><th id="sl-op-th">操作</th></tr></thead><!-- 操作列：当前账号看不了提现审核与办理明细、结果里又没有结清行时，连表头一起不显示（renderSettle） -->
+        <thead><tr><th>流水时间</th><th>代理商</th><th>变动类型</th><th>关联单据</th><th>学校 / 学生</th><th class="amt">变动金额</th><th class="amt">结算余额<span class="qm" data-tip="该代理商在这笔变动后的结算余额；按时间逐行加减，最新一行即当前结算余额，不随筛选变化" aria-label="说明：该代理商在这笔变动后的结算余额；按时间逐行加减，最新一行即当前结算余额，不随筛选变化">?</span></th><th>说明</th><th id="sl-op-th">操作</th></tr></thead><!-- 操作列：当前账号看不了提现审核与办理明细、结果里又没有结清行时，连表头一起不显示（renderSettle） -->
         <tbody id="sl-tb"></tbody>
       </table>
       <div class="pager" id="sl-pager"><div id="sl-pginfo">共 0 笔</div><div class="pg-right"><div class="pgs" id="sl-pglist"></div><select class="size-sel" id="sl-pgsize" onchange="pgSize('sl',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="sl-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('sl');this.blur()}" onblur="pgJump('sl')"> 页</span></div></div>
@@ -1081,7 +1082,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
       <span class="fb-active-tip" id="wa-tip" style="display:none"><span id="wa-tip-txt"></span><i onclick="waReset()" title="清除全部筛选">×</i></span>
       <div class="win-warn" id="wa-warn" style="display:none" onclick="winAll('wa')"></div>
       <table>
-        <thead><tr><th>提现单号</th><th>代理商</th><th>提现类型</th><th>提现金额</th><th>实扣金额</th><th>提现状态</th><th>申请人</th><th>提现申请时间</th><th>操作</th></tr></thead>
+        <thead><tr><th>提现单号</th><th>代理商</th><th>提现类型</th><th class="amt">提现金额</th><th class="amt">实扣金额</th><th>提现状态</th><th>申请人</th><th>提现申请时间</th><th>操作</th></tr></thead>
         <tbody id="wa-tb"></tbody>
       </table>
       <div class="pager" id="wa-pager"><div id="wa-pginfo">共 0 笔</div><div class="pg-right"><div class="pgs" id="wa-pglist"></div><select class="size-sel" id="wa-pgsize" onchange="pgSize('wa',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="wa-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('wa');this.blur()}" onblur="pgJump('wa')"> 页</span></div></div>
@@ -1109,7 +1110,7 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
       <span class="fb-active-tip" id="rt-tip" style="display:none"><span id="rt-tip-txt"></span><i onclick="rtReset()" title="清除全部筛选">×</i></span>
       <div class="win-warn" id="rt-warn" style="display:none" onclick="winAll('rt')"></div>
       <table>
-        <thead><tr><th>退款流水单编号</th><th>微信退款单号</th><th>退款单</th><th>原支付单</th><th>渠道</th><th>金额</th><th>状态</th><th>创建时间</th><th>成功时间</th><th>操作</th></tr></thead>
+        <thead><tr><th>退款流水单编号</th><th>微信退款单号</th><th>退款单</th><th>原支付单</th><th>渠道</th><th class="amt">金额</th><th>状态</th><th>创建时间</th><th>成功时间</th><th>操作</th></tr></thead>
         <tbody id="rt-tb"></tbody>
       </table>
       <div class="pager" id="rt-pager"><div id="rt-pginfo">共 0 笔</div><div class="pg-right"><div class="pgs" id="rt-pglist"></div><select class="size-sel" id="rt-pgsize" onchange="pgSize('rt',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="rt-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('rt');this.blur()}" onblur="pgJump('rt')"> 页</span></div></div>
@@ -1967,7 +1968,7 @@ function renderOrderDetail(o){
       kv('渠道价合计',fmt(st.share)+'<span class="sub2" style="display:inline;margin-left:6px">'+fmt(st.unit)+' / 枚（快照）× 付费 '+st.liveN+' 枚'+(st.backN?'（已退款 '+st.backN+' 枚不计）':'')+(!o.paid&&st.paidN?'，未支付':'')+'</span>')+
       kv('应结算金额',fmt(st.settle)+'<span class="sub2" style="display:inline;margin-left:6px">'+(st.refunded?'实付 − 已退款 − 渠道价合计，':'')+'结算给'+odAgentName(o)+'</span>'))(agentSettle(o)))+'</div>';
   m+='<div class="card"><div class="sec-t">校徽明细 <span class="sub">共 '+o.items.length+' 枚</span></div>'+
-    '<table class="sub-table"><thead><tr><th>校徽编号</th><th>首枚免费</th><th>单价</th><th>EPC</th><th>状态</th><th>扫码核验时间</th><th>退款</th></tr></thead><tbody>'+
+    '<table class="sub-table"><thead><tr><th>校徽编号</th><th>首枚免费</th><th class="amt">单价</th><th>EPC</th><th>状态</th><th>扫码核验时间</th><th>退款</th></tr></thead><tbody>'+
     o.items.map(it=>'<tr><td>'+(it.bg?'<span class="mono">'+it.bg+'</span>':'—')+'</td><td>'+(it.free?'<span class="tag tag-on">是</span>':'否')+'</td><td class="amt">'+fmt(it.unit)+'</td><td>'+(it.epc?'<span class="mono">'+it.epc+'</span>':'—')+'</td><td>'+tag(it.st,{'已启用':'tag-on','已退款':'tag-danger','随主单推进':'tag-off','待核验':'tag-warn'})+'</td><td style="white-space:nowrap">'+(it.vAt?fullTs(it.vAt,o.no+it.vAt):'—')+'</td><td>'+(it.rf?''+docLink('refund',"openRefund('"+it.rf+"')",''+it.rf.slice(0,10)+'…')+'':it.ra?'<span class="tag tag-warn">申请审核中</span>':'—')+'</td></tr>').join('')+
     '</tbody></table></div>';
   m+='<div class="card"><div class="sec-t">支付</div>'+
@@ -2151,7 +2152,7 @@ function openRefund(no){
     (r.deact&&r.deact.length?kv('高权限例外','含已启用枚 <span class="mono">'+r.deact.join('、')+'</span>；'+(r.st==='退款成功'?'已级联停用作废入黑名单':'退款成功后将级联停用作废入黑名单')):'')+
     kv('发起时间',fullTs(r.initAt,r.no+r.initAt))+kv('退款成功时间',fullTs(r.okAt,r.no+r.okAt))+(r.closedAt?kv('退款关闭时间',fullTs(r.closedAt,r.no+r.closedAt)):'');
   h+='<div class="sec-t">退款校徽明细 <span class="sub">共 '+r.items.length+' 枚</span></div>'+
-    '<table class="sub-table"><thead><tr><th>校徽编号</th><th>首枚免费</th><th>单价</th><th>EPC</th></tr></thead><tbody>'+
+    '<table class="sub-table"><thead><tr><th>校徽编号</th><th>首枚免费</th><th class="amt">单价</th><th>EPC</th></tr></thead><tbody>'+
     r.items.map(it=>'<tr><td>'+(it.bg&&it.bg!=='—'?'<span class="mono">'+it.bg+'</span>':'—')+'</td><td>'+(it.free?'<span class="tag tag-on">是</span>':'否')+'</td><td class="amt">'+fmt(it.unit)+'</td><td>'+(it.epc!=='—'?'<span class="mono">'+it.epc+'</span>':'—')+'</td></tr>').join('')+
     '</tbody></table>';
   h+='<div class="sec-t">退款流水</div>'+
@@ -2340,7 +2341,7 @@ function openRa(no,force){
   if(a.st==='已撤回')h+=kv('撤回时间',raTs(a.wdAt));
   if(rf)h+=kv('退款单',''+docLink('refund',"openRefund('"+rf.no+"')",'<span class="mono">'+rf.no+'</span>')+' '+tag(rf.st,T_RF));
   h+='<div class="sec-t">申请退款校徽 <span class="sub">共 '+a.bgs.length+' 枚</span></div>'+
-    '<table class="sub-table"><thead><tr><th>校徽编号</th><th>首枚免费</th><th>单价</th><th>EPC</th><th>当前状态</th></tr></thead><tbody>'+
+    '<table class="sub-table"><thead><tr><th>校徽编号</th><th>首枚免费</th><th class="amt">单价</th><th>EPC</th><th>当前状态</th></tr></thead><tbody>'+
     (o.items||[]).filter(it=>a.bgs.includes(it.bg)).map(it=>'<tr><td><span class="mono">'+it.bg+'</span></td><td>'+(it.free?'<span class="tag tag-on">是</span>':'否')+'</td><td class="amt">'+fmt(it.unit)+'</td><td>'+(it.epc?'<span class="mono">'+it.epc+'</span>':'—')+'</td><td>'+tag(it.st,{'已启用':'tag-on','已退款':'tag-danger','随主单推进':'tag-off','待核验':'tag-warn'})+'</td></tr>').join('')+
     '</tbody></table>';
   h+='<div class="sec-t">办理记录</div>'+kv('记录状态',tag(o.status,T_ORDER))+kv('款式 / 数量',o.style+' × '+o.qty)+kv('实付金额',fmt(o.paid));
@@ -3619,10 +3620,11 @@ function srRcvDo(){
 const PERM_TREE=[
  ['运营指标'],
  ['客户管理',[['客户管理',[['编辑'],['添加'],['删除']]],['合同管理',[['权限管理'],['编辑'],['添加'],['删除']]],
-   ['开户管理',[['监管账号',[['添加'],['编辑'],['重置密码'],['删除']]],['学校账号',[['添加'],['编辑'],['重置密码'],['删除'],['校徽活动配置'],['考勤设置']]]]],['模拟登录']]],
- ['智能校徽',[['产品型号管理',[['新增'],['编辑'],['停用/启用']]],['办理统计',[['确认下单'],['明细导出'],['发货']]],['办理明细',[['导出'],['退款'],['高权限退款'],['取消办理']]],['支付单',[['导出']]],['退款单',[['导出'],['置退款关闭']]],
+   ['开户管理',[['监管账号',[['添加'],['编辑'],['重置密码'],['删除']]],['学校账号',[['添加'],['编辑'],['重置密码'],['删除'],['校徽活动配置'],['德育点评卡套餐'],['考勤设置']]],['代理商账号',[['新增/审核'],['编辑'],['重置密码'],['删除'],['产品授权'],['德育点评卡套餐']]]]],['模拟登录']]],
+ ['渠道管理',[['学校基础库管理',[['新增/导入'],['编辑'],['审核']]],['代理等级策略',[['新增'],['编辑授权']]],['学校合作申请',[['审核']]]]],
+ ['智能校徽',[['产品型号管理',[['新增'],['编辑'],['停用/启用'],['删除']]],['办理统计',[['确认下单'],['明细导出'],['发货']]],['办理明细',[['导出'],['退款'],['高权限退款'],['取消办理']]],['支付单',[['导出']]],['退款单',[['导出'],['置退款关闭']]],
    ['退款审核',[['审核'],['导出']]],['退款流水',[['导出']]],['发票管理',[['导出'],['开票'],['新增'],['换开'],['编辑'],['删除'],['重新发送']]]]],
- ['德育点评卡',[['办理统计',[['确认生产'],['明细导出'],['发货']]],['办理明细',[['导出'],['退款'],['取消办理']]],['退款审核',[['审核'],['导出']]]]],
+ ['德育点评卡',[['办理统计',[['确认生产'],['明细导出'],['发货']]],['办理明细',[['导出'],['退款'],['取消办理']]],['退款单',[['导出']]],['退款审核',[['审核'],['导出']]]]],
  ['设备管理',[['校徽管理',[['导出']]],['考勤设备',[['查看设备'],['配置']]],['电子班牌']]],
  ['客服管理',[['新增客服'],['编辑'],['删除'],['关联代理商'],['关联学校'],['默认客服设置']],1],   // 第三项为 1：独立菜单，没有分组，自身就是页面
  ['用户反馈',[['反馈回复',[['回复']]],['用户数据查询'],['常见问题配置',[['新增问题'],['编辑'],['删除']]]]],
@@ -3657,23 +3659,23 @@ const PERM_SMS={'智能校徽/退款审核/审核':'raudit','财务结算/提现
 /* 角色：no 为角色 ID；sys 为系统预置角色；by 为添加人账号；perms 为已勾选的节点 ID（含上级）。账号的角色见 SR_ACCTS.roles（存角色名称，改名时同步） */
 const ROLES=[
  {no:'r0',n:'全部权限',desc:'全部权限',sys:true,by:'',at:'2026-07-28 20:22:01',perms:PERM_NODES.map(n=>n.id)},   // 系统预置：没有添加人，不可删除
- {no:'r1',n:'财务',desc:'对账、代理商结算、提现审核与打款',by:'admin',at:'2026-07-28 20:31:17',
-  perms:permPick('=智能校徽/办理统计','智能校徽/办理统计/明细导出','=智能校徽/办理明细','智能校徽/办理明细/导出','智能校徽/支付单','=智能校徽/退款单','智能校徽/退款单/导出','智能校徽/退款审核','智能校徽/退款流水','智能校徽/发票管理','=德育点评卡/办理统计','德育点评卡/办理统计/明细导出','=德育点评卡/办理明细','德育点评卡/办理明细/导出','德育点评卡/退款审核','财务结算','系统设置/个人中心')},
+ {no:'r1',n:'财务',desc:'对账、代理商结算、充值审核、提现审核与打款',by:'admin',at:'2026-07-28 20:31:17',
+  perms:permPick('=智能校徽/办理统计','智能校徽/办理统计/明细导出','=智能校徽/办理明细','智能校徽/办理明细/导出','智能校徽/支付单','=智能校徽/退款单','智能校徽/退款单/导出','智能校徽/退款审核','智能校徽/退款流水','智能校徽/发票管理','=德育点评卡/办理统计','德育点评卡/办理统计/明细导出','=德育点评卡/办理明细','德育点评卡/办理明细/导出','德育点评卡/退款单','德育点评卡/退款审核','财务结算','系统设置/个人中心','=系统设置/操作日志')},
  {no:'r2',n:'出纳',desc:'只处理提现审核与打款',by:'admin',at:'2026-08-06 09:15:42',
   perms:permPick('=财务结算/代理商结算明细','财务结算/代理商结算明细/导出','财务结算/提现审核','系统设置/个人中心')},
  {no:'r3',n:'运营主管',desc:'全部可分配的权限',by:'admin',at:'2026-07-28 20:36:52',perms:permPick(...PERM_TREE.map(x=>x[0]))},
- {no:'r4',n:'运营专员',desc:'客户开通与校徽、点评卡办理日常运营',by:'admin',at:'2026-07-28 20:25:10',
-  perms:permPick('运营指标','客户管理','智能校徽/办理统计','=智能校徽/办理明细','智能校徽/办理明细/导出','智能校徽/办理明细/退款','智能校徽/办理明细/取消办理','智能校徽/支付单','智能校徽/退款单','智能校徽/退款审核','智能校徽/退款流水','德育点评卡','设备管理','系统设置/个人中心','系统设置/承运商管理')},
+ {no:'r4',n:'运营专员',desc:'客户开通、渠道策略与校徽、点评卡办理日常运营',by:'admin',at:'2026-07-28 20:25:10',
+  perms:permPick('运营指标','客户管理','渠道管理','智能校徽/产品型号管理','智能校徽/办理统计','=智能校徽/办理明细','智能校徽/办理明细/导出','智能校徽/办理明细/退款','智能校徽/办理明细/取消办理','智能校徽/支付单','智能校徽/退款单','智能校徽/退款审核','智能校徽/退款流水','德育点评卡','设备管理','系统设置/个人中心','系统设置/承运商管理','=系统设置/操作日志')},
  {no:'r5',n:'客服',desc:'',by:'admin',at:'2026-09-12 10:40:06',
-  perms:permPick('=智能校徽/办理明细','=智能校徽/支付单','=智能校徽/退款单','=智能校徽/退款审核','智能校徽/退款审核/审核','=德育点评卡/办理明细','=德育点评卡/退款审核','德育点评卡/退款审核/审核','用户反馈','系统设置/个人中心')},
+  perms:permPick('=智能校徽/办理明细','=智能校徽/支付单','=智能校徽/退款单','=智能校徽/退款审核','智能校徽/退款审核/审核','=德育点评卡/办理明细','=德育点评卡/退款单','=德育点评卡/退款审核','德育点评卡/退款审核/审核','客服管理','用户反馈','系统设置/个人中心')},
  {no:'r6',n:'数据分析',desc:'查看运营指标与办理数据',by:'admin',at:'2026-11-24 11:37:48',
-  perms:permPick('运营指标','=智能校徽/办理统计','智能校徽/办理统计/明细导出','=智能校徽/办理明细','智能校徽/办理明细/导出','=德育点评卡/办理统计','德育点评卡/办理统计/明细导出','=德育点评卡/办理明细','德育点评卡/办理明细/导出')}];
+  perms:permPick('运营指标','=智能校徽/办理统计','智能校徽/办理统计/明细导出','=智能校徽/办理明细','智能校徽/办理明细/导出','=德育点评卡/办理统计','德育点评卡/办理统计/明细导出','=德育点评卡/办理明细','德育点评卡/办理明细/导出','德育点评卡/退款单')}];
 const ROLE_INIT=JSON.stringify(ROLES);
 const OPS_ROLES_STORAGE_KEY='zxh_ops_roles_perms_v5';
 function syncRolesPermsStorage(){
   try{
     localStorage.setItem(OPS_ROLES_STORAGE_KEY,JSON.stringify({
-      schemaVersion:5,
+      schemaVersion:6,
       roles:ROLES.map(r=>({no:r.no,n:r.n,desc:r.desc,sys:!!r.sys,by:r.by,at:r.at,perms:r.perms.slice()})),
       accts:SR_ACCTS.map(a=>({u:a.u,n:a.n,roles:a.roles.slice()})),
       mask:[...PERM_MASK],
@@ -3684,13 +3686,13 @@ function syncRolesPermsStorage(){
 (function restorePersistedRolesPerms(){
   try{
     const saved=JSON.parse(localStorage.getItem(OPS_ROLES_STORAGE_KEY)||'null');
-    if(saved&&saved.schemaVersion===5&&Array.isArray(saved.roles)&&saved.roles.length){
+    if(saved&&saved.schemaVersion===6&&Array.isArray(saved.roles)&&saved.roles.length){
       ROLES.splice(0,ROLES.length,...saved.roles.map(r=>({
         no:r.no,n:r.n,desc:r.desc||'',sys:!!r.sys,by:r.by||'',at:r.at||'2026-07-28 20:22:01',
         perms:r.sys?PERM_NODES.map(n=>n.id):(Array.isArray(r.perms)?r.perms.filter(id=>PERM_NODES.some(n=>n.id===id)&&!permLocked(id)):[])
       })));
     }
-    if(saved&&saved.schemaVersion===5&&Array.isArray(saved.accts)){
+    if(saved&&Array.isArray(saved.accts)){
       saved.accts.forEach(sa=>{
         const hit=SR_ACCTS.find(x=>x.u===sa.u);
         if(hit&&Array.isArray(sa.roles)&&sa.roles.length)hit.roles=sa.roles.slice();
@@ -4873,7 +4875,7 @@ function renderSettle(){
     rcWrap.style.display=isRc?'':'none';
     if(isRc){
       const ifr=document.getElementById('sl-recharge-iframe');
-      const targetSrc='../moral-card/index.html?embedded=1&page=agentWallet&walletTab=rechargeAudit&onlyAudit=1'+(SL.openAppNo?('&openAppNo='+encodeURIComponent(SL.openAppNo)):'');
+      const targetSrc='../moral-card/index.html?v=20261228v06&embedded=1&page=agentWallet&walletTab=rechargeAudit&onlyAudit=1'+(SL.openAppNo?('&openAppNo='+encodeURIComponent(SL.openAppNo)):'');
       if(ifr && (!ifr.dataset.loadedSrc || SL.openAppNo)){
         ifr.src=targetSrc;
         ifr.dataset.loadedSrc=targetSrc;
@@ -5317,5 +5319,5 @@ function showMenuPopup(group){
 <script src="assets/update-check.js"></script>
 <!-- 关键词搜索框的查询时机：停顿 300ms / 回车 / 清空时过滤，输入法拼写中不过滤（四端共用） -->
 <script src="assets/search-input.js"></script>
-<script src="assets/admin-trade-bridge.js?v=20261209-09"></script><script src="assets/stat-phase2-patch.js?v=20261209-12"></script><script src="assets/batch-orders-phase2.js?v=20261209-11"></script><script src="assets/log-enhance.js?v=20261208-04"></script></body>
+<script src="assets/admin-trade-bridge.js?v=20261228v06"></script><script src="assets/stat-phase2-patch.js?v=20261209-12"></script><script src="assets/batch-orders-phase2.js?v=20261209-11"></script><script src="assets/log-enhance.js?v=20261228v06"></script></body>
 </html>

@@ -68,7 +68,9 @@ function showRowActionMenu(trigger, name, html) {
 const get = (type, id) => DB[type].find(x => x.id === id);
 const levelName = id => get('levels', id)?.name || '—';
 const suggestedLevelName = id => id ? levelName(id) : '未指定';
-const productName = id => get('products', id)?.modelName || '历史型号';
+const formatProductLabel = p => p ? (R.Product.formatProductDisplayName ? R.Product.formatProductDisplayName(p) : p.modelName) : '历史型号';
+const productName = id => formatProductLabel(get('products', id));
+const toolbarLeft = buttonsHtml => buttonsHtml ? `<div class="ch-table-toolbar" style="display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:0 0 12px">${buttonsHtml}</div>` : '';
 const customerName = id => C.customerById(id)?.name || '—';
 const money = value => value === '' || value == null ? '待完善' : Number.isFinite(Number(value)) ? `¥${Number(value).toFixed(2)}` : '待完善';
 const types = Object.entries(R.Contract.CONTRACT_TYPE_LABELS);
@@ -172,7 +174,7 @@ function changeResponsibleRegionDepth(nextDepth) {
 
 const AUTH_TREE_SPEC = [
   ['智能校徽类', [['有源', '有源校徽'], ['无源', '无源校徽']]],
-  ['德育点评卡类', [['RFID点评卡', 'RFID点评卡'], ['二维码点评卡', '二维码点评卡']]],
+  ['德育点评卡类', [['二维码点评卡', '二维码点评卡'], ['RFID点评卡', 'RFID点评卡']]],
 ];
 const productTypeOf = p => R.Product.inferProductType(p?.category, p?.productType);
 const productCatOf = p => R.Product.normalizeMoralCategory ? R.Product.normalizeMoralCategory(p?.category) : p?.category;
@@ -205,7 +207,7 @@ function renderProductAuthTree({ products, selectedIds, leafAttr }) {
               : `data-cset="authorizedProductIds" value="${E(item.id)}"`;
             return `<label class="chk ch-tree-leaf${isDisabledModel ? ' is-disabled-model' : ''}">` +
               `<input type="checkbox" data-tree-leaf="${E(item.id)}" data-leaf-enabled="${isDisabledModel ? '0' : '1'}" ${inputAttr} ${checked ? 'checked' : ''}>` +
-              `<span class="ch-tree-leaf-name">${E(item.modelName)}${isDisabledModel ? ' <em class="ch-tree-stop-tag">（已停用）</em>' : ''}</span>` +
+              `<span class="ch-tree-leaf-name">${E(formatProductLabel(item))}${isDisabledModel ? ' <em class="ch-tree-stop-tag">（已停用）</em>' : ''}</span>` +
             `</label>`;
           }).join('') : '<span class="tip ch-tree-empty">暂无可授权款式</span>'}</div>` +
         `</div>`;
@@ -242,18 +244,24 @@ function syncProductAuthTreeDom(root = document) {
 function productPage() {
   const v = q().values, allowedCats = categoryOptionsForType(v.filterProductType);
   const activeCat = v.category && allowedCats.includes(v.category) ? v.category : '';
-  const rows = DB.products.filter(x => (!v.filterProductType || productTypeOf(x) === v.filterProductType)
+  const moralRank = p => productCatOf(p) === '二维码点评卡' ? 1 : productCatOf(p) === 'RFID点评卡' ? 2 : 0;
+  const rows = DB.products.filter(x => !x.deleted && (!v.filterProductType || productTypeOf(x) === v.filterProductType)
       && contains([x.modelCode], v.modelCode)
       && contains([x.modelName], v.modelName)
       && contains([x.modelCode, x.modelName], v.keyword)
       && (!activeCat || productCatOf(x) === activeCat)
       && (!v.status || x.status === v.status))
-    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))
-      || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
-      || Number(!a.modelCode) - Number(!b.modelCode)
-      || String(a.modelCode || '').localeCompare(String(b.modelCode || ''))
-      || String(a.id || '').localeCompare(String(b.id || '')));
-  return head('产品型号管理', b('新增型号', 'productNew', true))
+    .sort((a, b) => {
+      if (productTypeOf(a) === '德育点评卡类' && productTypeOf(b) === '德育点评卡类' && moralRank(a) !== moralRank(b)) {
+        return moralRank(a) - moralRank(b);
+      }
+      return String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))
+        || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+        || Number(!a.modelCode) - Number(!b.modelCode)
+        || String(a.modelCode || '').localeCompare(String(b.modelCode || ''))
+        || String(a.id || '').localeCompare(String(b.id || ''));
+    });
+  return head('产品型号管理')
     + filters([
       ['产品类型', select('filterProductType', R.Product.PRODUCT_TYPES, v.filterProductType, '全部')],
       ['产品类别', select('category', allowedCats, activeCat, '全部')],
@@ -261,6 +269,7 @@ function productPage() {
       ['型号名称', input('modelName', v.modelName, 'placeholder="请输入型号名称"')],
       ['状态', select('status', ['启用', '停用'], v.status, '全部')],
     ])
+    + toolbarLeft(b('新增产品型号', 'productNew', true))
     + listing(['产品类型', '型号编码', '型号名称', '产品类别', '版本/规格', '代理拿货基准价', '最高销售价', '状态', '更新时间', '操作'], rows.map(x => [
       tag(productTypeOf(x), productTypeOf(x) === '德育点评卡类' ? 'p' : 'b'),
       E(x.modelCode || '待完善'),
@@ -271,7 +280,7 @@ function productPage() {
       money(x.maxPrice),
       x.legacyIncomplete ? status('待完善') : status(x.status),
       x.updatedAt,
-      a(x.legacyIncomplete ? '完善型号' : '编辑型号', 'productEdit:' + x.id) + a('维护定价', 'productPrice:' + x.id) + a(x.status === '启用' ? '停用' : '启用', 'productToggle:' + x.id),
+      a(x.legacyIncomplete ? '完善型号' : '编辑型号', 'productEdit:' + x.id) + a('维护定价', 'productPrice:' + x.id) + a(x.status === '启用' ? '停用' : '启用', 'productToggle:' + x.id) + (!x.referenced ? a('删除', 'productDelete:' + x.id, true) : ''),
     ]));
 }
 function productDetail(id) {
@@ -308,10 +317,11 @@ function renderProductDialog() {
     : old.legacyIncomplete
       ? field('状态', select('status', ['启用', '停用'], d.status, null), true)
       : '';
+  const lockIdentity = old && !old.legacyIncomplete ? 'disabled' : '';
   const html = pricing ? section('价格信息', prices) + note('调价前将展示影响，确认后可保存；已有套餐与订单保留原价。') : section('基本信息',
-      field('产品类型', select('productType', R.Product.PRODUCT_TYPES, d.productType, null, old && !old.legacyIncomplete ? 'disabled' : ''), true)
-    + f('型号编码', 'modelCode', d.modelCode, 32, true, old ? 'disabled' : '')
-    + f('型号名称', 'modelName', d.modelName, 50)
+      field('产品类型', select('productType', R.Product.PRODUCT_TYPES, d.productType, null, lockIdentity), true)
+    + f('型号编码', 'modelCode', d.modelCode, 32, true, lockIdentity)
+    + f('型号名称', 'modelName', d.modelName, 50, true, lockIdentity)
     + field('产品类别', select('category', catChoices, d.category, null), true)
     + f('版本/规格', 'versionSpec', d.versionSpec, 100, false)
     + field('备注', `<textarea class="ipt" data-cf="remark" maxlength="200">${E(d.remark)}</textarea>`))
@@ -320,7 +330,11 @@ function renderProductDialog() {
 }
 function saveProduct() {
   pull(); const editing = dialog, { old, pricing } = editing;
-  if (old && !old.legacyIncomplete) editing.draft.productType = productTypeOf(old);
+  if (old && !old.legacyIncomplete) {
+    editing.draft.productType = productTypeOf(old);
+    editing.draft.modelCode = old.modelCode;
+    editing.draft.modelName = old.modelName;
+  }
   const scope = pricing ? 'pricing' : old && !old.legacyIncomplete ? 'basic' : 'all';
   return submitProductSave(editing, scope);
 }
@@ -370,8 +384,9 @@ function schoolPage() {
     && (!stages.length || stages.some(stage => x.enabledStages.includes(stage))) && (!v.channelId || channelFor(x) === v.channelId)
     && (!v.status || x.status === v.status) && [0, 1, 2].every((i) => !v['filterRegion' + i] || [x.province, x.city, x.district][i] === v['filterRegion' + i]))
     .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')) || String(a.creditCode || '').localeCompare(String(b.creditCode || '')));
-  return head('学校基础库管理', b('批量导入', 'import:schools') + b('平台新增', 'schoolNew', true)) + tabs
+  return head('学校基础库管理') + tabs
     + filters([['学校名称/信用代码', input('keyword', v.keyword)], ['行政区域', regions('filterRegion', hydrateRegion(v, 'filterRegion'))], ['办学性质', select('nature', R.School.SCHOOL_NATURES, v.nature, '全部')], ['开设学段', stageFilter], ['渠道关系', select('channelId', channels, v.channelId, '全部渠道', 'data-field="学校渠道"')], ['状态', select('status', ['启用', '停用'], v.status, '全部')]])
+    + toolbarLeft(b('平台新增', 'schoolNew', true) + b('批量导入', 'import:schools'))
     + listing(['学校名称', '统一社会信用代码', '行政区域', '办学性质', '开设学段/学制', '渠道关系', '状态', '更新时间', '操作'], rows.map(x => [E(x.name), E(x.creditCode || '—'), E(schoolRegion(x)), x.nature, x.enabledStages.join('、') + `<small>${E(x.schoolSystem || '—')}</small>`, E(get('agents', x.currentAgentId)?.agentName || x.channelRelation || '未建立'), status(x.status), x.updatedAt || '—', a('详情', 'schoolDetail:' + x.id) + a('编辑', 'schoolEdit:' + x.id) + a(x.status === '启用' ? '停用' : '启用', 'schoolToggle:' + x.id)]));
 }
 function schoolFields(d, old, showStatus = true) {
@@ -507,7 +522,7 @@ function schoolTransferNext() {
     ['学校账号', E(account?.username || '未开户')], ...(account ? [['原学校合同', E(previous?.name || '—')], ['接手后合同', E(nextContract?.name || '—')],
       ...(d.contractMode === 'new' ? [['合同类型', E(R.Contract.CONTRACT_TYPE_LABELS[nextContract.type])],
         ['有效期', E(nextContract.startDate + ' 至 ' + nextContract.endDate)], ['金额（万元）', E(nextContract.amount)]] : [])] : [])])
-    + kv([['客户负责人', E(d.contact)], ['联系方式', E(d.phone)], ...(account ? [['变更提醒', '如果更换代理商将会停止校徽活动办理']] : [])]),
+    + kv([['客户负责人', E(d.contact)], ['联系方式', E(d.phone)], ...(account ? [['变更提醒', '如果更换代理商将会停止校徽活动办理与德育点评卡办理']] : [])]),
     async () => {
       const result = await Transfer.transferSchool(d);
       if (!result.ok) return error(result.message);
@@ -554,7 +569,12 @@ function saveSchoolReview() {
 
 function formatAuthorizedProductsCell(ids) {
   const grouped = { '智能校徽类': [], '德育点评卡类': [] };
-  (ids || []).forEach(id => {
+  const sortedIds = [...(ids || [])].sort((a, b) => {
+    const pa = get('products', a), pb = get('products', b);
+    const rank = p => productCatOf(p) === '二维码点评卡' ? 1 : productCatOf(p) === 'RFID点评卡' ? 2 : 9;
+    return rank(pa) - rank(pb);
+  });
+  sortedIds.forEach(id => {
     const p = get('products', id);
     const pt = productTypeOf(p);
     (grouped[pt] ||= []).push(E(productName(id)) + (p?.status === '停用' ? '（已停用）' : ''));
@@ -565,12 +585,13 @@ function formatAuthorizedProductsCell(ids) {
 }
 function levelPage() {
   const v = q().values, rows = DB.levels.filter(x => contains([x.name], v.keyword) && (!v.status || x.status === v.status)).sort((a, b) => a.sortOrder - b.sortOrder || String(a.createdAt).localeCompare(String(b.createdAt)));
-  return head('代理等级策略', b('新增等级', 'levelNew', true)) + filters([['等级名称', input('keyword', v.keyword)], ['状态', select('status', [['ENABLED', '启用'], ['DISABLED', '停用']], v.status, '全部')]])
-    + listing(['等级名称', '默认产品授权', '校徽拿货基准价系数', '点评卡等级折扣（%）', '关联代理商数', '状态', '更新时间', '操作'], rows.map(x => [
+  return head('代理等级策略') + filters([['等级名称', input('keyword', v.keyword)], ['状态', select('status', [['ENABLED', '启用'], ['DISABLED', '停用']], v.status, '全部')]])
+    + toolbarLeft(b('新增等级', 'levelNew', true))
+    + listing(['等级名称', '默认产品授权', '校徽代理系数', '点评卡代理系数', '关联代理商数', '状态', '更新时间', '操作'], rows.map(x => [
       E(x.name) + `<small>${E(x.description)}</small>`,
       formatAuthorizedProductsCell(x.authorizedProductIds),
       Number(x.supplyPriceCoefficient).toFixed(2),
-      `${R.Level.deriveMoralDiscountPct(x).toFixed(2)}%`,
+      R.Level.deriveMoralCardCoefficient(x).toFixed(2),
       C.linkedCount(x.id),
       status(x.status),
       x.updatedAt,
@@ -581,20 +602,20 @@ function levelDialog(id = '') {
   const old = get('levels', id), d = clone(old || R.Level.EMPTY_AGENT_LEVEL_DRAFT);
   if (old) {
     d.supplyPriceCoefficient = Number(old.supplyPriceCoefficient).toFixed(2);
-    d.moralCardDiscountPct = R.Level.deriveMoralDiscountPct(old).toFixed(2);
+    d.moralCardCoefficient = R.Level.deriveMoralCardCoefficient(old).toFixed(2);
   } else {
     d.supplyPriceCoefficient = String(d.supplyPriceCoefficient ?? '1.00');
-    d.moralCardDiscountPct = String(d.moralCardDiscountPct ?? '100.00');
+    d.moralCardCoefficient = String(d.moralCardCoefficient ?? '1.00');
   }
   dialog = { kind: 'level', old, draft: d };
-  const products = DB.products.filter(x => isProductSelectable(x) || d.authorizedProductIds.includes(x.id));
+  const products = DB.products.filter(x => !x.deleted && (isProductSelectable(x) || d.authorizedProductIds.includes(x.id)));
   const productGroups = renderProductAuthTree({ products, selectedIds: d.authorizedProductIds, leafAttr: 'level' });
   open(old ? '编辑代理等级' : '新增代理等级', section('基本信息', f('等级名称', 'name', d.name, 20) + f('等级说明', 'description', d.description, 50, false) + field('状态', select('status', [['ENABLED', '启用'], ['DISABLED', '停用']], d.status, null), true))
     + section('默认策略', field('默认产品授权', productGroups, true)
-      + f('校徽拿货基准价系数', 'supplyPriceCoefficient', d.supplyPriceCoefficient, 4, true, 'inputmode="decimal" aria-describedby="level-supply-coefficient-help"')
-      + '<p id="level-supply-coefficient-help" class="tip ch-note">适用于智能校徽类：渠道价 ＝ 代理拿货基准价 × 系数（范围 0.01–9.99，最多两位小数）。</p>'
-      + f('点评卡等级折扣（%）', 'moralCardDiscountPct', d.moralCardDiscountPct, 6, true, 'inputmode="decimal" aria-describedby="level-moral-discount-help"')
-      + '<p id="level-moral-discount-help" class="tip ch-note">适用于德育点评卡类：渠道价 ＝ 代理拿货基准价 × 折扣%（范围 0.01–100.00，最多两位小数，如 90.00 表示 9 折，100.00 为原基准价；折后渠道价须 ≥ ¥0.01）。</p>'
+      + f('校徽代理系数', 'supplyPriceCoefficient', d.supplyPriceCoefficient, 6, true, 'inputmode="decimal" aria-describedby="level-supply-coefficient-help"')
+      + '<p id="level-supply-coefficient-help" class="tip ch-note">适用于智能校徽类：渠道拿货价 ＝ 代理拿货基准价 × 校徽代理系数（范围 0.10～9.99，最多两位小数，且须满足 ¥0.01 ≤ 折后渠道拿货价 ≤ 型号最高销售价）。</p>'
+      + f('点评卡代理系数', 'moralCardCoefficient', d.moralCardCoefficient, 6, true, 'inputmode="decimal" aria-describedby="level-moral-coeff-help"')
+      + '<p id="level-moral-coeff-help" class="tip ch-note">适用于德育点评卡类：渠道拿货价 ＝ 代理拿货基准价 × 点评卡代理系数（范围 0.10～9.99，最多两位小数，如 0.90、1.00、1.05；须满足 ¥0.01 ≤ 折后渠道拿货价 ≤ 型号最高销售价）。</p>'
       + field('备注', `<textarea class="ipt" data-cf="remark" maxlength="200">${E(d.remark)}</textarea>`))
     + note('保存后所有关联代理价格统一使用最新等级策略；默认产品授权同步，单独维护的产品授权保留，实际负责区域保持。') + (old ? kv([['关联代理商数', C.linkedCount(old.id)]]) : ''));
   syncProductAuthTreeDom(layer);
@@ -645,8 +666,8 @@ function saveLevel() {
     ['变更项', E(impact.fields.join('、'))],
     ['影响代理商', impact.linked.length],
     ['代理商名称', E(impact.linked.map(x => x.agentName).join('、') || '无')],
-    ['校徽拿货基准价系数', `${Number(old.supplyPriceCoefficient).toFixed(2)} → ${Number(d.supplyPriceCoefficient).toFixed(2)}`],
-    ['点评卡等级折扣', `${R.Level.deriveMoralDiscountPct(old).toFixed(2)}% → ${Number(d.moralCardDiscountPct).toFixed(2)}%`],
+    ['校徽代理系数', `${Number(old.supplyPriceCoefficient).toFixed(2)} → ${Number(d.supplyPriceCoefficient).toFixed(2)}`],
+    ['点评卡代理系数', `${R.Level.deriveMoralCardCoefficient(old).toFixed(2)} → ${Number(d.moralCardCoefficient).toFixed(2)}`],
     ['移除产品', E(impact.removed.map(productName).join('、') || '无')],
     ['涉及产品', E(d.authorizedProductIds.map(productName).join('、'))],
   ]));
@@ -685,15 +706,16 @@ function agentPage() {
   const rows = DB.agents.filter(x => !x.deleted).filter(x => contains([x.agentName, customerName(x.customerId), x.contactName, x.phone], v.keyword)
     && (!v.levelId || x.levelId === v.levelId) && contains([x.actualRegions.join('、')], v.region)
     && (!v.type || C.contractById(x.contractId)?.type === v.type));
-  return head('代理商账号', b('新增代理商', 'agentNew', true))
+  return head('代理商账号')
     + filters([['代理商/客户/联系人/手机号', input('keyword', v.keyword)], ['代理等级', select('levelId', DB.levels.map(x => [x.id, x.name]), v.levelId, '全部')],
       ['实际负责区域', input('region', v.region)], ['合同类型', select('type', types, v.type, '全部')]])
+    + toolbarLeft(b('新增代理商', 'agentNew', true))
     + listing(['代理商名称/联系人', '代理商用户名', '所属客户', '代理等级', '实际负责区域', '学校开户', '合同类型/期限', '操作'], rows.map(x => {
       const con = C.contractById(x.contractId), progress = agentSchoolOpening(x.id);
       return [a(x.agentName, 'agentDetail:' + x.id) + `<small>${E(x.contactName)}　${E(x.phone)}</small>`, E(x.username || '—'), E(customerName(x.customerId)), E(levelName(x.levelId)),
         E(x.actualRegions.join('、')), a(`已开户 ${progress.opened}／合作学校 ${progress.total}`, 'agentDetail:' + x.id),
         E(R.Contract.CONTRACT_TYPE_LABELS[con?.type] || '—') + `<small>${E(con?.startDate || '—')} 至 ${E(con?.endDate || '—')}</small>`,
-        `<div class="ch-agent-row-actions">${a('德育点评卡套餐', 'moralPkgAgent:' + x.id)}${a('修改信息', 'agentBasic:' + x.id)}${a('等级与区域', 'agentRegion:' + x.id)}${a('产品授权', 'agentStrategy:' + x.id)}<button type="button" class="lk ch-agent-more-trigger" data-agent-more="${E(x.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="更多代理商操作：${E(x.agentName)}">更多 ▾</button></div>`];
+        `<div class="ch-agent-row-actions">${a('修改信息', 'agentBasic:' + x.id)}${a('等级与区域', 'agentRegion:' + x.id)}${a('产品授权', 'agentStrategy:' + x.id)}<button type="button" class="lk ch-agent-more-trigger" data-agent-more="${E(x.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="更多代理商操作：${E(x.agentName)}">更多 ▾</button></div>`];
     }));
 }
 const availableCustomers = () => C.customers().filter(x => x.type === 'AGENT' && !DB.agents.some(agent => !agent.deleted && agent.customerId === x.id));
@@ -857,16 +879,21 @@ function agentDetailContent(x) {
     + section('等级与区域', kv([['代理等级', E(levelName(x.levelId))], ['实际负责区域', E(x.actualRegions.join('、'))]]))
     + agentSchoolOpeningDetails(x.id)
     + section('产品授权与价格', kv([
-      ['价格计算', '智能校徽按等级系数计算，德育点评卡按点评卡等级折扣计算'],
-      ['校徽等级供货系数', get('levels', x.levelId) ? Number(get('levels', x.levelId).supplyPriceCoefficient).toFixed(2) : '等级待完善'],
-      ['点评卡等级折扣', get('levels', x.levelId) ? `${R.Level.deriveMoralDiscountPct(get('levels', x.levelId)).toFixed(2)}%` : '等级待完善'],
+      ['价格计算', '智能校徽按校徽代理系数计算，德育点评卡按点评卡代理系数计算'],
+      ['校徽代理系数', get('levels', x.levelId) ? Number(get('levels', x.levelId).supplyPriceCoefficient).toFixed(2) : '等级待完善'],
+      ['点评卡代理系数', get('levels', x.levelId) ? R.Level.deriveMoralCardCoefficient(get('levels', x.levelId)).toFixed(2) : '等级待完善'],
     ]))
-    + table(['产品类型', '产品类别', '产品型号', '系数 / 折扣', '渠道价', '最高销售价'], x.authorizedProducts.map(auth => {
+    + '<div class="ch-price-ref-table">' + table(['产品类型', '产品类别', '产品型号', '代理系数', '渠道价', '最高销售价'], [...(x.authorizedProducts || [])].sort((a, b) => {
+      const pa = get('products', a.productId), pb = get('products', b.productId);
+      const rank = p => productCatOf(p) === '二维码点评卡' ? 1 : productCatOf(p) === 'RFID点评卡' ? 2 : 0;
+      if (productTypeOf(pa) === '德育点评卡类' && productTypeOf(pb) === '德育点评卡类') return rank(pa) - rank(pb);
+      return 0;
+    }).map(auth => {
       const p = get('products', auth.productId), range = p ? C.priceRange(p, x) : null, lvl = get('levels', x.levelId);
       const isMoral = productTypeOf(p) === '德育点评卡类';
-      const rateCell = lvl ? (isMoral ? `${R.Level.deriveMoralDiscountPct(lvl).toFixed(2)}%` : Number(lvl.supplyPriceCoefficient).toFixed(2)) : '等级待完善';
+      const rateCell = lvl ? (isMoral ? R.Level.deriveMoralCardCoefficient(lvl).toFixed(2) : Number(lvl.supplyPriceCoefficient).toFixed(2)) : '等级待完善';
       return [tag(productTypeOf(p), isMoral ? 'p' : 'b'), E(productCatOf(p) || '—'), E(productName(auth.productId)) + (p?.status === '停用' ? '（已停用）' : ''), rateCell, range ? money(range.min) : '—', range ? money(range.max) : '—'];
-    }))
+    })) + '</div>'
     + section('操作记录', agentLogs(x));
 }
 function agentLogs(agent) {
@@ -916,15 +943,30 @@ function renderAgentRegion() {
   open('调整等级与实际负责区域', agentRegionContent());
 }
 function agentStrategyContent() {
-  const { draft: d, agent } = dialog, products = DB.products.filter(x => isProductSelectable(x) || d.authorizedProducts.some(p => p.productId === x.id));
+  const { draft: d, agent } = dialog;
+  const lvl = get('levels', agent.levelId);
+  const products = DB.products
+    .filter(x => !x.deleted && (isProductSelectable(x) || d.authorizedProducts.some(p => p.productId === x.id)))
+    .sort((a, b) => {
+      const rank = p => productCatOf(p) === '二维码点评卡' ? 1 : productCatOf(p) === 'RFID点评卡' ? 2 : 0;
+      if (productTypeOf(a) === '德育点评卡类' && productTypeOf(b) === '德育点评卡类') return rank(a) - rank(b);
+      return 0;
+    });
   const selectedIds = (d.authorizedProducts || []).map(x => x.productId);
   queueMicrotask(() => syncProductAuthTreeDom(agentFormRoot()));
-  return section('产品授权',
-      field('授权产品', renderProductAuthTree({ products, selectedIds, leafAttr: 'strategy' }) + note('渠道价按当前等级系数自动计算，最高销售价读取产品定价；已有套餐售价和历史订单快照保留。'), true))
-    + section('渠道定价参考', table(['产品类型', '产品类别', '产品型号', '渠道价', '最高销售价'], products.map(p => {
+  return section('当前代理等级与系数', kv([
+      ['所属代理等级', E(levelName(agent.levelId))],
+      ['校徽代理系数', lvl ? Number(lvl.supplyPriceCoefficient).toFixed(2) : '等级待完善'],
+      ['点评卡代理系数', lvl ? R.Level.deriveMoralCardCoefficient(lvl).toFixed(2) : '等级待完善'],
+    ]))
+    + section('产品授权',
+      field('授权产品', renderProductAuthTree({ products, selectedIds, leafAttr: 'strategy' }) + note('渠道拿货价按当前代理等级系数自动折算（须满足 ¥0.01 ≤ 折后渠道拿货价 ≤ 型号最高销售价），越界型号将直接阻断保存；已有套餐售价和历史订单快照保留。'), true))
+    + section('渠道定价参考', '<div class="ch-price-ref-table ch-price-ref-7">' + table(['产品类型', '产品类别', '产品型号', '代理系数', '代理拿货基准价', '渠道价', '最高销售价'], products.map(p => {
       const range = C.priceRange(p, agent);
-      return [tag(productTypeOf(p), productTypeOf(p) === '德育点评卡类' ? 'p' : 'b'), E(productCatOf(p)), E(p.modelName) + (p.status !== '启用' ? '（已停用）' : ''), Number.isFinite(range.min) ? money(range.min) : '等级待完善', money(range.max)];
-    })));
+      const isMoral = productTypeOf(p) === '德育点评卡类';
+      const coeffStr = lvl ? (isMoral ? R.Level.deriveMoralCardCoefficient(lvl).toFixed(2) : Number(lvl.supplyPriceCoefficient).toFixed(2)) : '等级待完善';
+      return [tag(productTypeOf(p), isMoral ? 'p' : 'b'), E(productCatOf(p)), E(p.modelName) + (p.status !== '启用' ? '（已停用）' : ''), coeffStr, money(p.supplyPrice), Number.isFinite(range.min) ? money(range.min) : '等级待完善', money(range.max)];
+    })) + '</div>');
 }
 function renderStrategy() {
   if (state.active === 'agentForm') return render();
@@ -1145,6 +1187,22 @@ function handle(action) {
     case 'productDetail': return productDetail(id); case 'productNew': return productDialog(); case 'productEdit': return productDialog(id); case 'productPrice': return productDialog(id, true);
 
     case 'productToggle': { const p = get('products', id); if (p.status === '停用' && (p.legacyIncomplete || Object.keys(R.Product.validateProductModel(p, DB.products)).length)) return toast('请先完善型号编码、名称、类别及两项价格'); return confirm(p.status === '启用' ? '停用产品型号' : '启用产品型号', `<p>${E(p.modelName)}：${p.status === '启用' ? '停用后禁止新授权和新套餐；已有套餐标记“已停用”，学生办理时置灰不可选择。已生成订单继续使用原快照。' : '启用后可用于新授权及新套餐。'}</p>${p.status === '启用' ? purchaseBlockingNote() : ''}`, () => { p.status = p.status === '启用' ? '停用' : '启用'; Object.assign(p, touched(p)); C.syncMoralCardCatalogMirror?.(); logDemo('型号启停', p.modelName, p.status); done(); }); }
+    case 'productDelete': {
+      const p = get('products', id);
+      if (!p || p.deleted) return toast('产品型号不存在或已删除');
+      const usedByLevel = DB.levels.some(l => !l.deleted && (l.authorizedProductIds || []).includes(p.id));
+      const usedByAgent = DB.agents.some(ag => !ag.deleted && (ag.authorizedProducts || []).some(au => au.productId === p.id));
+      if (p.referenced || usedByLevel || usedByAgent) {
+        return error(`型号「${p.modelName}」已被代理等级、代理商授权或业务记录引用，禁止删除，请使用「停用」`);
+      }
+      return confirm('删除产品型号', `<p>确认删除未被引用的新建型号「${E(p.modelName)}（${E(p.modelCode)}）」吗？删除后不可恢复。</p>`, () => {
+        const idx = DB.products.findIndex(item => item.id === p.id);
+        if (idx > -1) DB.products.splice(idx, 1);
+        C.syncMoralCardCatalogMirror?.();
+        logDemo('删除产品型号', p.modelName, `型号编码：${p.modelCode}`);
+        done('产品型号已删除');
+      });
+    }
     case 'schoolTab': tabSchool = id; qState[state.active] = { values: {}, page: 1 }; return render();
     case 'schoolNew': return schoolDialog(); case 'schoolEdit': return schoolDialog(id); case 'schoolDetail': return schoolDetail(id); case 'schoolReview': return schoolReview(id);
     case 'schoolTransfer': return schoolTransfer(id); case 'schoolTransferNext': return schoolTransferNext();
@@ -1181,7 +1239,7 @@ function handle(action) {
       return window.ZxhAccountViews.open('school', index);
     }
     case 'agentBasic': case 'agentRegion': case 'agentStrategy': case 'agentPassword': return agentEdit(id, what);
-    case 'moralPkgAgent': return C.openMoralPkg?.('AGENT', id);
+    case 'moralPkgAgent': return toast('代理商账号不再单独配置德育点评卡套餐，请在「学校账号」中配置');
     case 'moralPkgSchool': return C.openMoralPkg?.('SCHOOL', Number(id));
     case 'regionAdd': {
       const d = pull(), depth = responsibleRegionDepth(d), parts = hydrateRegion(d, 'pick').slice(0, depth);

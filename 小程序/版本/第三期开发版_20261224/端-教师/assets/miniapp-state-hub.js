@@ -136,7 +136,7 @@
     'sc-tatt': '教师考勤', 'sc-tattfix': '考勤补卡', 'sc-tattadmin': '考勤管理', 'sc-tattdetail': '教师考勤明细',
     'sc-dismiss': '智慧放学', 'sc-dismiss-old': '放学历史记录',
     'sc-leave-tab': '请假管理', 'sc-leave': '请假审批', 'sc-newleave': '发起请假', 'sc-leavedetail': '请假详情', 'sc-leavegen': '生成请假条', 'sc-proxyleave': '代发起请假',
-    'sc-eval': '素质评价', 'sc-cardreg': '点评卡登记', 'sc-cardrecycle': '点评卡回收', 'sc-evaldt': '评价详情', 'sc-evalrep': '评价报告', 'sc-evaldl': '导出评价', 'sc-evalpick': '选择评价对象', 'sc-evalpub': '发布评价',
+    'sc-eval': '素质评价', 'sc-cardreg': '点评卡登记', 'sc-cardreset': '点评卡重置', 'sc-evaldt': '评价详情', 'sc-evalrep': '评价报告', 'sc-evaldl': '导出评价', 'sc-evalpick': '选择评价对象', 'sc-evalpub': '发布评价',
     'sc-grpinfo': '小组信息', 'sc-grpmgr': '小组管理', 'sc-tevdt': '教师评价详情', 'sc-tevedit': '编辑评价', 'sc-stuev': '学生评价', 'sc-rank': '光荣榜/排行', 'sc-evalstu': '学生评价记录',
     'sc-apply': '智能校徽办理', 'sc-applydetail': '办理详情', 'sc-mine-single': '我的校徽', 'sc-reissue': '补办校徽', 'sc-preview': '校徽预览', 'sc-order': '办理订单详情', 'sc-payok': '支付成功', 'sc-face': '人脸采集',
     'sc-cf-edit': '校徽信息核正', 'sc-cf-view': '校徽信息查看',
@@ -158,7 +158,7 @@
     if (['sc-home', 'sc-msgs', 'sc-wxpush', 'sc-me', 'sc-switch', 'sc-scan', 'sc-profile', 'sc-msgset', 'sc-msgguide'].includes(r.screen)) return '首页与基础导航';
     if (['sc-help', 'sc-fblist', 'sc-fbdetail'].includes(r.screen)) return '联系客服与客户反馈';
     if (/^sc-(att|tatt|dismiss)/.test(r.screen)) return '考勤与智慧放学';
-    if (/^sc-(leave|newleave|proxyleave|eval|cardreg|cardrecycle|grp|tev|stuev|rank)/.test(r.screen)) return '请假与综合评价';
+    if (/^sc-(leave|newleave|proxyleave|eval|cardreg|cardreset|grp|tev|stuev|rank)/.test(r.screen)) return '请假与综合评价';
     if (/^sc-(apply|mine-single|reissue|preview|order|payok|face|cf-)/.test(r.screen)) return '智能校徽与办理';
     if (/^sc-(stu|tch|claim|kids|addchild|child|guardians|invite|fam)/.test(r.screen)) return '师生与家庭管理';
     return '登录、注册与权限';

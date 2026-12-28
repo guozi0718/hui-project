@@ -1,4 +1,4 @@
-import { channelPrice } from './continuity.js?v=20261118-delete-school-only';
+import { channelPrice, productChannelPrice, deriveMoralCardCoefficient } from './continuity.js?v=20261118-delete-school-only';
 import { cloneContract, enrichContract, getContractState, hasAgentContractPermission, isAgentContractEnabled } from './contract-model.js?v=20261118-delete-school-only';
 import { enrichAgentCustomer, INITIAL_OTHER_CUSTOMERS } from './customer-model.js?v=20261118-delete-school-only';
 
@@ -85,7 +85,7 @@ export const INITIAL_AGENTS = [
     id: 'agent-suzhou-borui', agentName: '苏州博睿校园服务', source: '邀请入驻', customerId: 'customer-suzhou-borui',
     contactName: '吴女士', phone: '18600002034', levelId: 'level-b', actualRegionLevel: 'CITY', actualRegions: ['江苏省·苏州市'],
     contractId: 'contract-suzhou-paid', username: 'sz_borui', manualDisabled: false,
-    schoolCount: 18, strategySource: 'LEVEL', supplyPriceCoefficient: 1, authorizedProducts: [{ productId: 'product-k3' }, { productId: 'product-s2' }, { productId: 'product-mc-rfid-1' }, { productId: 'product-mc-qr-1' }], __mcSeeded: true,
+    schoolCount: 18, strategySource: 'LEVEL', supplyPriceCoefficient: 1, authorizedProducts: [{ productId: 'product-k3' }, { productId: 'product-s2' }, { productId: 'product-mc-qr-1' }, { productId: 'product-mc-rfid-1' }], __mcSeeded: true,
     lastLoginAt: '2026-10-29 16:42', createdBy: '范越', createdAt: '2026-03-01 10:06', logs: [
       { id: 'log-sz-1', action: '审核通过并开户', detail: '关联合同 CO202603010011，继承 B级代理策略', operator: '范越', operatedAt: '2026-03-01 10:06' },
     ],
@@ -104,7 +104,7 @@ export const INITIAL_AGENTS = [
     contactName: '张经理', phone: '13900008316', levelId: 'level-a', actualRegionLevel: 'CITY', actualRegions: ['浙江省·金华市'],
     contractId: 'contract-jinhua-paid', username: 'jh_zhihui', manualDisabled: true,
     manualDisableReason: '渠道违规处理，暂停新增业务。', schoolCount: 7, strategySource: 'LEVEL', supplyPriceCoefficient: 0.9,
-    authorizedProducts: [{ productId: 'product-k3' }, { productId: 'product-k5' }, { productId: 'product-s2' }, { productId: 'product-mc-rfid-1' }, { productId: 'product-mc-qr-1' }], __mcSeeded: true,
+    authorizedProducts: [{ productId: 'product-k3' }, { productId: 'product-k5' }, { productId: 'product-s2' }, { productId: 'product-mc-qr-1' }, { productId: 'product-mc-rfid-1' }], __mcSeeded: true,
     lastLoginAt: '2026-10-24 11:32', createdBy: '范越', createdAt: '2026-06-01 09:12', logs: [
       { id: 'log-jh-1', action: '手动停用', detail: '渠道违规处理，暂停新增业务。', operator: '范越', operatedAt: '2026-10-25 15:20' },
     ],
@@ -113,7 +113,7 @@ export const INITIAL_AGENTS = [
     id: 'agent-huzhou-tongchuang', agentName: '湖州同创教育', source: '邀请入驻', customerId: 'customer-huzhou-tongchuang',
     contactName: '周经理', phone: '13600004218', levelId: 'level-b', actualRegionLevel: 'CITY', actualRegions: ['浙江省·湖州市'],
     contractId: 'contract-huzhou-trial', username: 'hz_tongchuang', manualDisabled: false,
-    schoolCount: 0, strategySource: 'LEVEL', supplyPriceCoefficient: 1, authorizedProducts: [{ productId: 'product-k3' }, { productId: 'product-s2' }, { productId: 'product-mc-rfid-1' }, { productId: 'product-mc-qr-1' }], __mcSeeded: true,
+    schoolCount: 0, strategySource: 'LEVEL', supplyPriceCoefficient: 1, authorizedProducts: [{ productId: 'product-k3' }, { productId: 'product-s2' }, { productId: 'product-mc-qr-1' }, { productId: 'product-mc-rfid-1' }], __mcSeeded: true,
     lastLoginAt: '2026-10-25 18:05', createdBy: '范越', createdAt: '2026-09-25 10:18', logs: [
       { id: 'log-hz-1', action: '系统停用', detail: '关联试用合同已于 2026-10-25 到期', operator: '系统', operatedAt: '2026-10-26 00:00' },
     ],
@@ -122,7 +122,7 @@ export const INITIAL_AGENTS = [
     id: 'agent-taizhou-qiming', agentName: '台州启明校园服务', source: '公司新增', customerId: 'customer-taizhou-qiming',
     contactName: '赵经理', phone: '13500001628', levelId: 'level-b', actualRegionLevel: 'CITY', actualRegions: ['浙江省·台州市'],
     contractId: 'contract-taizhou-paid', username: 'tz_qiming', manualDisabled: false,
-    schoolCount: 4, strategySource: 'LEVEL', supplyPriceCoefficient: 1, authorizedProducts: [{ productId: 'product-k3' }, { productId: 'product-s2' }, { productId: 'product-mc-rfid-1' }, { productId: 'product-mc-qr-1' }], __mcSeeded: true,
+    schoolCount: 4, strategySource: 'LEVEL', supplyPriceCoefficient: 1, authorizedProducts: [{ productId: 'product-k3' }, { productId: 'product-s2' }, { productId: 'product-mc-qr-1' }, { productId: 'product-mc-rfid-1' }], __mcSeeded: true,
     lastLoginAt: '2026-10-27 09:15', createdBy: '范越', createdAt: '2026-07-01 10:10', logs: [
       { id: 'log-tz-1', action: '公司新增并开户', detail: '关联客户及合同，继承B级代理策略', operator: '范越', operatedAt: '2026-07-01 10:10' },
     ],
@@ -294,9 +294,9 @@ export function validateInvitation(draft, invitations, customers, agents) {
 }
 
 export function validateAgentStrategy(draft, productModels, level) {
-  const errors = {}, coefficient = Number(level?.supplyPriceCoefficient);
-  if (!level || level.deleted || !Number.isFinite(coefficient) || coefficient < 0.01 || coefficient > 9.99)
-    errors.levelId = '代理等级或等级供货系数无效，请先完善等级';
+  const errors = {}, coefficient = Number(level?.supplyPriceCoefficient), moralCoeff = deriveMoralCardCoefficient(level);
+  if (!level || level.deleted || !Number.isFinite(coefficient) || coefficient < 0.10 || coefficient > 9.99 || !Number.isFinite(moralCoeff) || moralCoeff < 0.10 || moralCoeff > 9.99)
+    errors.levelId = '代理等级或等级代理系数（0.10～9.99）无效，请先完善代理等级策略';
   const authorizedProducts = Array.isArray(draft.authorizedProducts) ? draft.authorizedProducts : [];
   if (!authorizedProducts.length) errors.authorizedProducts = '请至少选择一个启用的产品型号';
   if (new Set(authorizedProducts.map(x => x.productId)).size !== authorizedProducts.length) errors.authorizedProducts = '产品型号不能重复授权';
@@ -307,9 +307,15 @@ export function validateAgentStrategy(draft, productModels, level) {
       errors[`product-${productId}`] = `所选产品“${product.modelName}”已停用，请取消勾选后再提交`;
       return;
     }
-    const computedPrice = channelPrice(product.supplyPrice, coefficient);
-    if (Number.isFinite(coefficient) && (!Number.isFinite(computedPrice) || !Number.isFinite(Number(product.maxPrice)) || computedPrice > Number(product.maxPrice)))
-      errors[`product-${productId}`] = `${product.modelName}的渠道价不能高于产品最高销售价，请先调整产品定价或等级系数`;
+    const computedPrice = productChannelPrice(product, level);
+    const maxP = Number(product.maxPrice);
+    if (!errors.levelId) {
+      if (!Number.isFinite(computedPrice) || computedPrice < 0.01) {
+        errors[`product-${productId}`] = `型号「${product.modelName}（${product.modelCode || productId}）」折后渠道拿货价 ¥${Number(computedPrice || 0).toFixed(2)} 低于 ¥0.01 下限，请先调整产品定价或代理等级系数`;
+      } else if (!Number.isFinite(maxP) || computedPrice > maxP) {
+        errors[`product-${productId}`] = `型号「${product.modelName}（${product.modelCode || productId}）」折后渠道拿货价 ¥${computedPrice.toFixed(2)} 高于该型号最高销售价 ¥${Number.isFinite(maxP) ? maxP.toFixed(2) : '--'}，请先调整产品定价或代理等级系数`;
+      }
+    }
   });
   return errors;
 }

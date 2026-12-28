@@ -21,7 +21,7 @@ export const CONTRACT_PORTALS = [
   { id: 'MINI', name: '小程序' },
   { id: 'AGENT', name: '代理商端' },
 ];
-export { AGENT_CONTRACT_PERMISSIONS, AGENT_DEFAULT_PERMISSION_IDS, normalizeAgentPermissions } from './agent-permissions.js';
+export { AGENT_CONTRACT_PERMISSIONS, AGENT_DEFAULT_PERMISSION_IDS, V05_DEFAULT_ADDED_PERMISSION_IDS, normalizeAgentPermissions } from './agent-permissions.js';
 import { AGENT_DEFAULT_PERMISSION_IDS, normalizeAgentPermissions } from './agent-permissions.js';
 
 // 合同按北京时间自然日生效，结束日全天有效。

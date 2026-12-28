@@ -1,13 +1,23 @@
 import { Channel as C, S as DB, M, Rules as R, uid } from './channel-store.js?v=20261123-customer-owner-filter-r2';
 
 const PKG_STORAGE_KEY = 'zxh_phase2_moral_card_packages_v3';
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 8;
 const LEGACY_CARD_WORD = '\u79ef\u5206\u5361';
 const E = esc;
 const normCatWord = cat => String(cat ?? '').replaceAll(LEGACY_CARD_WORD, '点评卡');
 const isRfidCat = cat => normCatWord(cat) === 'RFID点评卡';
 const isQrCat = cat => normCatWord(cat) === '二维码点评卡';
 const dispMoralCat = cat => isRfidCat(cat) ? 'RFID点评卡' : isQrCat(cat) ? '二维码点评卡' : (normCatWord(cat) || '德育点评卡');
+const moralCatRank = cat => isQrCat(cat) ? 1 : isRfidCat(cat) ? 2 : 9;
+const formatModelDisplay = model => {
+  if (!model) return '未知款式';
+  if (R.Product.formatProductDisplayName) return R.Product.formatProductDisplayName(model);
+  const code = String(model.modelCode ?? '').trim();
+  const name = normCatWord(model.modelName).trim();
+  if (!code) return name || '未知款式';
+  if (!name) return code;
+  return name.toUpperCase().startsWith(code.toUpperCase()) ? name : `${code} ${name}`;
+};
 
 function makeCardSvgDataUri(title, category, accent = '#165dff') {
   const badge = isRfidCat(category) ? 'RFID · 13.56MHz' : 'QR · 扫码点评';
@@ -67,16 +77,16 @@ function normalizePkgFiles(pkg, ownerLabel, modelName) {
 
 function defaultSeedPackagesForOwner(ownerType, ownerObj) {
   const moralModels = DB.products.filter(isMoralCardModel);
-  const rfid = moralModels.find(m => isRfidCat(m.category) && m.status === '启用') || moralModels[0];
-  const qr = moralModels.find(m => isQrCat(m.category) && m.status === '启用') || moralModels[1];
+  const qr = moralModels.find(m => isQrCat(m.category) && m.status === '启用') || moralModels.find(m => isQrCat(m.category));
+  const rfid = moralModels.find(m => isRfidCat(m.category) && m.status === '启用') || moralModels.find(m => isRfidCat(m.category));
   const chosen = [];
   if (ownerType === 'AGENT') {
     const authIds = new Set((ownerObj?.authorizedProducts || []).map(a => a.productId));
-    [rfid, qr].forEach(m => {
+    [qr, rfid].forEach(m => {
       if (m && authIds.has(m.id)) chosen.push(m);
     });
   } else {
-    [rfid, qr].forEach(m => { if (m) chosen.push(m); });
+    [qr, rfid].forEach(m => { if (m) chosen.push(m); });
   }
   const ownerLabel = ownerType === 'AGENT' ? (ownerObj?.agentName || '渠道通用') : (ownerObj?.name || '直营学校');
   return chosen.map((m, idx) => {
@@ -88,13 +98,16 @@ function defaultSeedPackagesForOwner(ownerType, ownerObj) {
         : Number(m.supplyPrice || 3);
       priceStr = suggested.toFixed(2);
     }
+    const catName = dispMoralCat(m.category);
+    const dispLabel = formatModelDisplay(m);
     return {
       packageId: `mcpkg-${ownerType.toLowerCase()}-${ownerObj?.id || idx}-${idx + 1}`,
       productId: m.id,
-      category: dispMoralCat(m.category),
+      category: catName,
+      modelCode: m.modelCode || '',
       modelName: m.modelName,
-      name: `【${m.modelName}】德育点评卡`,
-      price: priceStr,
+      name: dispLabel,
+      price: '0.00',
       preview: {
         name: `${ownerLabel}_${m.modelName}_样式图.png`,
         url: makeCardSvgDataUri(m.modelName, m.category, isRfidCat(m.category) ? '#165dff' : '#00b42a'),
@@ -114,8 +127,7 @@ function buildDefaultConfig(ownerType, ownerObj, key) {
     ownerId: ownerObj?.id || '',
     ownerName: ownerType === 'AGENT' ? (ownerObj?.agentName || '') : (ownerObj?.name || ''),
     enabled: true,
-    rfidFreeLimit: 100,
-    qrFreeLimit: 100,
+    revision: 0,
     paidDefault: 500,
     paidMin: 300,
     paidMax: 100000,
@@ -139,9 +151,8 @@ function migrateConfigRecord(cfg) {
       cfg.paidMin = Number.isInteger(Number(cfg.paidMin)) && Number(cfg.paidMin) > 0 ? Number(cfg.paidMin) : 300;
       cfg.paidMax = Number.isInteger(Number(cfg.paidMax)) && Number(cfg.paidMax) > 0 ? Number(cfg.paidMax) : 100000;
     }
-    const legacyFree = Number.isInteger(Number(cfg.freeLimit)) && Number(cfg.freeLimit) >= 0 ? Number(cfg.freeLimit) : 100;
-    cfg.rfidFreeLimit = Number.isInteger(Number(cfg.rfidFreeLimit)) && Number(cfg.rfidFreeLimit) >= 0 ? Number(cfg.rfidFreeLimit) : legacyFree;
-    cfg.qrFreeLimit = Number.isInteger(Number(cfg.qrFreeLimit)) && Number(cfg.qrFreeLimit) >= 0 ? Number(cfg.qrFreeLimit) : legacyFree;
+    delete cfg.rfidFreeLimit;
+    delete cfg.qrFreeLimit;
     delete cfg.freeLimit;
     delete cfg.freeMinQty;
     cfg.packages = (cfg.packages || []).filter(p => !['product-mc-rfid-2', 'product-mc-qr-2'].includes(p.productId));
@@ -155,6 +166,10 @@ function migrateConfigRecord(cfg) {
       delete p.gradeMode;
       delete p.grades;
       normalizePkgFiles(p, cfg.ownerName, m?.modelName);
+    });
+    cfg.packages.sort((a, b) => {
+      const rank = item => isQrCat(item.category) ? 1 : isRfidCat(item.category) ? 2 : 9;
+      return rank(a) - rank(b);
     });
     cfg.schemaV = SCHEMA_VERSION;
     changed = true;
@@ -206,9 +221,11 @@ function saveStore(map) {
 }
 
 const MC = {
-  ownerType: 'AGENT', // 'AGENT' | 'SCHOOL'
+  ownerType: 'SCHOOL',
   ownerId: '',
   schoolIndex: 0,
+  baseRevision: 0,
+  openedAgentId: '',
   configDraft: null,
   baseline: '',
   fieldErrors: {},
@@ -228,15 +245,17 @@ function ownerKeyOf(ownerType, ownerObj, schoolIndex = 0) {
   return ownerType === 'AGENT' ? `AGENT:${ownerObj?.id}` : `SCHOOL:${ownerObj?.id || schoolIndex}`;
 }
 
-// 款式来源对齐校徽活动配置：取自「产品型号管理」中德育点评卡类的型号名称；代理商进一步按已授权产品过滤
+// 代理模式：所属代理商已授权且启用的全部点评卡款式；直营模式：产品型号管理中全部启用的点评卡款式（二维码点评卡在前、RFID点评卡在后）
 function candidateMoralProducts() {
-  const allMoral = DB.products.filter(isMoralCardModel);
+  const allEnabledMoral = DB.products
+    .filter(p => isMoralCardModel(p) && p.status === '启用')
+    .sort((a, b) => (moralCatRank(a.category) - moralCatRank(b.category)) || String(a.modelCode || '').localeCompare(String(b.modelCode || '')));
   const agent = effectiveAgentForContext();
   if (agent) {
     const authIds = new Set((agent.authorizedProducts || []).map(a => a.productId));
-    return allMoral.filter(p => authIds.has(p.id));
+    return allEnabledMoral.filter(p => authIds.has(p.id));
   }
-  return allMoral;
+  return allEnabledMoral;
 }
 
 function pkgModelState(pkg) {
@@ -310,8 +329,6 @@ function pullConfigForm() {
     const parsed = parseStrictRawInt(el.value, allowZero);
     return parsed.ok ? parsed.value : String(el.value ?? '').trim();
   };
-  d.rfidFreeLimit = readRawIntField('rfidFreeLimit', true);
-  d.qrFreeLimit = readRawIntField('qrFreeLimit', true);
   d.paidDefault = readRawIntField('paidDefault', false);
   d.paidMin = readRawIntField('paidMin', false);
   d.paidMax = readRawIntField('paidMax', false);
@@ -322,21 +339,15 @@ function pullConfigForm() {
 function renderMoralPkgPage() {
   const owner = currentOwner();
   if (!owner || !MC.configDraft) {
-    return `<div class="empty">请从「代理商账号」或「学校账号」列表操作列的「德育点评卡套餐」按钮进入。</div>`;
+    return `<div class="empty">请从「学校账号」列表操作列的「德育点评卡套餐」按钮进入。</div>`;
   }
   const d = MC.configDraft;
   const errs = MC.fieldErrors || {};
-  const isAgent = MC.ownerType === 'AGENT';
-  const schoolAgent = !isAgent ? resolveSchoolAgent(owner) : null;
-  const usesChannelPricing = isAgent || !!schoolAgent;
-  const levelLabel = isAgent
-    ? (DB.levels.find(l => l.id === owner.levelId)?.name || '未绑定等级')
-    : schoolAgent
-      ? `归属代理商：${schoolAgent.agentName}`
-      : '公司直营';
-  const ownerDesc = isAgent
-    ? `代理商：${owner.agentName}（${levelLabel}）`
-    : `${schoolAgent ? '代理学校' : '直营学校'}：${owner.name}（${levelLabel}）`;
+  const schoolAgent = resolveSchoolAgent(owner);
+  const levelLabel = schoolAgent
+    ? `归属代理商：${schoolAgent.agentName}`
+    : '公司直营';
+  const ownerDesc = `${schoolAgent ? '代理学校' : '直营学校'}：${owner.name}（${levelLabel}）`;
   const dayOptions = selected => Array.from({ length: 31 }, (_, i) => i + 1)
     .map(n => `<option value="${n}" ${Number(selected) === n ? 'selected' : ''}>${n}日</option>`).join('');
 
@@ -346,17 +357,8 @@ function renderMoralPkgPage() {
   const rows = list.map((p, idx) => {
     const st = pkgModelState(p);
     const cat = dispMoralCat(st.model?.category || p.category);
-    const modelLabel = E(st.model?.modelName || '未知款式') + st.badgeHtml;
-    let priceCell = '--';
-    if (isAgent) {
-      const rawPrice = Number(p.price);
-      let displayPrice = Number.isFinite(rawPrice) ? rawPrice : 0;
-      if (!Number.isFinite(rawPrice) || p.price === undefined || p.price === '') {
-        const range = agentChannelRange(st.model);
-        displayPrice = Number.isFinite(range.min) ? range.min : 0;
-      }
-      priceCell = `¥${displayPrice.toFixed(2)}`;
-    }
+    const modelLabel = E(st.model ? formatModelDisplay(st.model) : (p.modelName || '未知款式')) + st.badgeHtml;
+    const priceCell = '--';
     const ops = `<button type="button" class="lk" data-mc-act="pkgEdit:${idx}">编辑</button>` +
       `<button type="button" class="lk red" data-mc-act="pkgDelete:${idx}">删除</button>`;
     return [E(p.name), E(cat), modelLabel, priceCell, ops];
@@ -391,28 +393,14 @@ function renderMoralPkgPage() {
       </div>
 
       <div class="fr">
-        <label class="req">免费赠送张数：</label>
-        <div class="ctl">
-          <div class="mc-ctl-line">
-            <span class="mc-pkg-inline-sep">RFID点评卡免费赠送上限</span>
-            <input class="ipt mc-pkg-num" type="text" inputmode="numeric" data-mc-int="zero" data-mc-field="rfidFreeLimit" value="${E(d.rfidFreeLimit ?? 100)}">
-            <span class="mc-pkg-inline-sep">张，二维码点评卡免费赠送上限</span>
-            <input class="ipt mc-pkg-num" type="text" inputmode="numeric" data-mc-int="zero" data-mc-field="qrFreeLimit" value="${E(d.qrFreeLimit ?? 100)}">
-            <span class="mc-pkg-inline-sep">张（填0表示无免费赠送）</span>
-          </div>
-          ${errs.freeLimit ? `<div class="mc-ctl-err">${E(errs.freeLimit)}</div>` : ''}
-        </div>
-      </div>
-
-      <div class="fr">
-        <label class="req">起订数量：</label>
+        <label class="req">单次定制张数：</label>
         <div class="ctl">
           <div class="mc-ctl-line">
             <span class="mc-pkg-inline-sep">每种点评卡默认单次</span>
             <input class="ipt mc-pkg-num" type="text" inputmode="numeric" data-mc-int="pos" data-mc-field="paidDefault" value="${E(d.paidDefault ?? 500)}">
-            <span class="mc-pkg-inline-sep">张，单次最少购买</span>
+            <span class="mc-pkg-inline-sep">张，单次最少定制</span>
             <input class="ipt mc-pkg-num" type="text" inputmode="numeric" data-mc-int="pos" data-mc-field="paidMin" value="${E(d.paidMin ?? 300)}">
-            <span class="mc-pkg-inline-sep">张，单次最多购买</span>
+            <span class="mc-pkg-inline-sep">张，单次最多定制</span>
             <input class="ipt mc-pkg-num" type="text" inputmode="numeric" data-mc-int="pos" data-mc-field="paidMax" value="${E(d.paidMax ?? 100000)}">
             <span class="mc-pkg-inline-sep">张</span>
           </div>
@@ -445,12 +433,14 @@ function renderMoralPkgPage() {
 
 function applyChosenModelToDraft(draft, model) {
   const catLabel = model ? dispMoralCat(model.category) : '';
+  const dispLabel = model ? formatModelDisplay(model) : '';
   draft.productId = model ? model.id : '';
   draft.category = catLabel;
+  draft.modelCode = model ? (model.modelCode || '') : '';
   draft.modelName = model ? model.modelName : '';
-  draft.name = catLabel;
-  draft.defaultAutoName = catLabel;
-  draft.price = MC.ownerType === 'SCHOOL' ? '0.00' : '';
+  draft.name = dispLabel;
+  draft.defaultAutoName = dispLabel;
+  draft.price = '0.00';
   draft.preview = null;
   draft.files = { vector: null };
 }
@@ -500,21 +490,28 @@ function openPkgModal(editIndex = null) {
       packageId: uid('mcpkg'),
       productId: '',
       category: '',
+      modelCode: '',
       modelName: '',
       name: '',
       defaultAutoName: '',
-      price: MC.ownerType === 'SCHOOL' ? '0.00' : '',
+      price: '0.00',
       preview: null,
       files: { vector: null },
     };
+    const defaultQr = candidates.find(m => isQrCat(m.category));
+    const defaultRfid = candidates.find(m => isRfidCat(m.category));
+    const defaultFirst = defaultQr || defaultRfid || null;
+    if (defaultFirst) {
+      applyChosenModelToDraft(MC.pkgDraft, defaultFirst);
+    }
   } else {
     MC.pkgDraft = structuredClone(MC.configDraft.packages[editIndex]);
     const owner = currentOwner();
     const m = productById(MC.pkgDraft.productId);
-    MC.pkgDraft.defaultAutoName = m ? dispMoralCat(m.category) : '';
+    MC.pkgDraft.defaultAutoName = m ? formatModelDisplay(m) : '';
     delete MC.pkgDraft.gradeMode;
     delete MC.pkgDraft.grades;
-    normalizePkgFiles(MC.pkgDraft, MC.ownerType === 'AGENT' ? owner?.agentName : owner?.name, m?.modelName);
+    normalizePkgFiles(MC.pkgDraft, owner?.name, m?.modelName);
   }
   renderPkgModal();
 }
@@ -523,32 +520,26 @@ function renderPkgModal() {
   const p = MC.pkgDraft;
   if (!p) return;
   const candidates = candidateMoralProducts();
-  const rfidModel = candidates.find(m => isRfidCat(m.category) && m.status === '启用') || candidates.find(m => isRfidCat(m.category));
-  const qrModel = candidates.find(m => isQrCat(m.category) && m.status === '启用') || candidates.find(m => isQrCat(m.category));
-  const flatOptions = [
-    rfidModel ? { model: rfidModel, label: 'RFID点评卡' } : null,
-    qrModel ? { model: qrModel, label: '二维码点评卡' } : null,
-  ].filter(Boolean);
-  const isAgent = MC.ownerType === 'AGENT';
-  const pickerHtml = `<div class="package-style-options"><span class="req">点评卡款式：</span>` +
-    `<select class="sel" data-no-combo="1" data-mc-product ${MC.pkgIndex !== null ? 'disabled' : ''} style="min-width:260px">` +
-      `<option value="" disabled hidden ${!p.productId ? 'selected' : ''}>请选择点评卡款式</option>` +
-      flatOptions.map(({ model, label }) => `<option value="${E(model.id)}" ${p.productId === model.id ? 'selected' : ''}>${E(label)}${model.status !== '启用' ? '（已停用）' : ''}</option>`).join('') +
-    `</select></div>`;
+  const isEditMode = MC.pkgIndex !== null;
+  const groups = ['二维码点评卡', 'RFID点评卡'];
+  const pickerHtml = groups.map(category => {
+    const items = candidates.filter(m => dispMoralCat(m.category) === category);
+    const radios = items.length
+      ? items.map(model => `<label class="chk"><input type="radio" name="mc-product" data-mc-product value="${E(model.id)}" ${p.productId === model.id ? 'checked' : ''} ${isEditMode ? 'disabled' : ''}>${E(formatModelDisplay(model))}</label>`).join('')
+      : '<span class="tip">暂无可选型号</span>';
+    return `<div class="package-style-options"><span class="req">${E(category)}：</span>${radios}</div>`;
+  }).join('');
 
   const st = pkgModelState(p);
   const historicalWarning = p.productId && st.model && !candidates.some(x => x.id === st.model.id)
-    ? `<p class="mc-ctl-err" style="margin:6px 0">当前套餐绑定历史款式「${E(st.model.modelName)}」（${st.issues.join('、') || '未授权'}），提交保存将被拦截，请重新选择有效款式。</p>`
+    ? `<p class="mc-ctl-err" style="margin:6px 0">当前套餐绑定历史款式「${E(formatModelDisplay(st.model))}」（${st.issues.join('、') || '未授权'}），提交保存将被拦截，请重新选择有效款式。</p>`
     : '';
 
   const selectedCols = ['点评卡款式', '套餐名称', '销售单价（元/张）'];
-  const priceEditorHtml = isAgent
-    ? `<div><input class="ipt" data-mc-pkg="price" inputmode="decimal" value="${E(p.price ?? '')}" placeholder="请输入销售单价">${priceHintHtml(p)}</div>`
-    : `<span style="color:var(--t3)">--</span>`;
   const selectedRow = [
-    `${E(p.productId && st.model ? dispMoralCat(st.model.category) : '未选择')}${p.productId ? st.badgeHtml : ''}`,
+    `${E(p.productId && st.model ? formatModelDisplay(st.model) : (p.modelName || '未选择'))}${p.productId ? st.badgeHtml : ''}`,
     `<input class="ipt" data-mc-pkg="name" value="${E(p.name || '')}" placeholder="请输入套餐名称（1-30字）">`,
-    priceEditorHtml,
+    `<span style="color:var(--t3)">--</span>`,
   ];
 
   const previewImg = p.preview?.url
@@ -571,7 +562,7 @@ function renderPkgModal() {
           ${previewImg}
           <label class="btn">${p.preview ? '更换图片' : '上传图片'}<input type="file" data-mc-upload="preview" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden></label>
         </div>
-        <div class="mc-ctl-tip">支持 JPG、JPEG、PNG 格式，单张不超过 10MB；建议按 85.5mm:54mm 比例上传带学校/品牌标识的点评卡样式图。</div>
+        <div class="mc-ctl-tip">支持 JPG、JPEG、PNG 格式图片，单张大小不超过 10MB，限一张；建议按 85.5mm:54mm 标准卡比例上传样式图。</div>
       </div>
     </div>
 
@@ -582,7 +573,7 @@ function renderPkgModal() {
         <div class="package-vector-title">
           <span>标准点评卡版式（85.5mm × 54mm）</span>
           <span class="package-current">当前必传</span>
-          <span class="mc-pkg-vector-meta">版面要求：同一 PDF 文件内需包含正面与反面印刷版式内容</span>
+          <span class="mc-pkg-vector-meta">版面要求：PDF 文件需单页包含正面与反面印刷版式内容</span>
         </div>
         <div class="package-vector-file">
           <span>${E(vecFile?.name || '暂未上传矢量文件')}${vecFile?.size ? ` <small class="tip">(${E(vecFile.size)})</small>` : ''}</span>
@@ -689,25 +680,18 @@ function validateAndSaveConfig() {
     const p = parseStrictRawInt(v, min === 0);
     return p.ok && p.value >= min && p.value <= max ? p.value : null;
   };
-  const rfidFree = checkStrictInt(d.rfidFreeLimit, 0, 1000000);
-  const qrFree = checkStrictInt(d.qrFreeLimit, 0, 1000000);
   const pDef = checkStrictInt(d.paidDefault, 1, 10000000);
   const pMin = checkStrictInt(d.paidMin, 1, 10000000);
   const pMax = checkStrictInt(d.paidMax, 1, 10000000);
-
-  if (rfidFree === null || qrFree === null) {
-    MC.fieldErrors.freeLimit = 'RFID点评卡与二维码点评卡免费赠送上限均须填写 0～1,000,000 的非负整数（不支持小数或负号）';
-  } else {
-    d.rfidFreeLimit = rfidFree;
-    d.qrFreeLimit = qrFree;
-  }
+  delete d.rfidFreeLimit;
+  delete d.qrFreeLimit;
 
   if (pDef === null || pMin === null || pMax === null) {
-    MC.fieldErrors.moq = '起订数量各项均须填写 1～10,000,000 的正整数（不支持小数或负号）';
+    MC.fieldErrors.moq = '单次定制张数各项均须填写 1～10,000,000 的正整数（不支持小数或负号）';
   } else if (pMin > pMax) {
-    MC.fieldErrors.moq = '单次最少购买张数不能大于单次最多购买张数';
+    MC.fieldErrors.moq = '单次最少定制张数不能大于单次最多定制张数';
   } else if (pDef < pMin || pDef > pMax) {
-    MC.fieldErrors.moq = `每种点评卡默认单次张数须不少于单次最少购买数（${pMin}张）且不超过单次最多购买数（${pMax}张）`;
+    MC.fieldErrors.moq = `每种点评卡默认单次张数须不少于单次最少定制数（${pMin}张）且不超过单次最多定制数（${pMax}张）`;
   } else {
     d.paidDefault = pDef;
     d.paidMin = pMin;
@@ -726,6 +710,16 @@ function validateAndSaveConfig() {
     return;
   }
 
+  const store = loadStore();
+  const key = ownerKeyOf('SCHOOL', owner, MC.schoolIndex);
+  const liveAgent = resolveSchoolAgent(owner);
+  const latestSaved = store[key]
+    || (owner.masterSchoolId ? store[`SCHOOL_MASTER:${owner.masterSchoolId}`] : null)
+    || (owner.name ? store[`SCHOOL_NAME:${owner.name}`] : null);
+  if ((liveAgent?.id || '') !== MC.openedAgentId || Number(latestSaved?.revision || 0) !== Number(MC.baseRevision || 0)) {
+    return error('配置已被其他人员更新或合作代理商已变更，请重新进入德育点评卡套餐后修改；本次未覆盖最新内容');
+  }
+
   for (let i = 0; i < (d.packages || []).length; i++) {
     const pkg = d.packages[i];
     const problem = validateSinglePackage(pkg, i);
@@ -737,20 +731,28 @@ function validateAndSaveConfig() {
   }
 
   d.schemaV = SCHEMA_VERSION;
+  d.revision = Number(latestSaved?.revision || MC.baseRevision || 0) + 1;
   d.updatedAt = C.stamp ? C.stamp() : '2026-12-14 10:00:00';
-  const store = loadStore();
-  const key = ownerKeyOf(MC.ownerType, owner, MC.schoolIndex);
   d.ownerKey = key;
-  d.ownerName = MC.ownerType === 'AGENT' ? owner.agentName : owner.name;
+  d.ownerType = 'SCHOOL';
+  d.ownerId = owner.id || '';
+  d.masterSchoolId = owner.masterSchoolId || '';
+  d.ownerName = owner.name;
+  d.agentId = liveAgent?.id || '';
+  d.agentName = liveAgent?.agentName || '';
   store[key] = structuredClone(d);
+  if (owner.name) store[`SCHOOL_NAME:${owner.name}`] = structuredClone(d);
+  if (owner.masterSchoolId) store[`SCHOOL_MASTER:${owner.masterSchoolId}`] = structuredClone(d);
+  if (liveAgent?.id) store[`AGENT_SCHOOL:${liveAgent.id}:${owner.id}`] = structuredClone(d);
   if (!saveStore(store)) return error('保存失败，浏览器本地存储空间不足');
   C.persist?.();
+  MC.baseRevision = d.revision;
   MC.baseline = JSON.stringify(d);
   if (typeof window.logDemo === 'function') {
     window.logDemo(
       '配置德育点评卡套餐',
       d.ownerName,
-      `主体类型：${MC.ownerType === 'AGENT' ? '代理商' : '直营学校'}；状态：${d.enabled ? '开启' : '关闭'}；RFID免费上限：${d.rfidFreeLimit}张；二维码免费上限：${d.qrFreeLimit}张；起订数量：默认${d.paidDefault}/最少${d.paidMin}/最多${d.paidMax}张；办理时间：每月${d.startDay}日至${d.endDay}日；有效套餐：${d.packages.length}个`
+      `主体类型：${liveAgent ? '代理学校' : '直营学校'}；状态：${d.enabled ? '开启' : '关闭'}；单次定制张数：默认${d.paidDefault}/最少${d.paidMin}/最多${d.paidMax}张；办理时间：每月${d.startDay}日至${d.endDay}日；有效套餐：${d.packages.length}个`
     );
   }
   toast('德育点评卡套餐保存成功');
@@ -804,7 +806,6 @@ function previewVectorPdf() {
   document.body.appendChild(subMask);
 }
 
-P.moralCardPackageAgent = { t: '德育点评卡套餐', parent: 'agentManagement', type: 'moralCardPackage' };
 P.moralCardPackageSchool = { t: '德育点评卡套餐', parent: 'schoolManagement', type: 'moralCardPackage' };
 CUSTOM.moralCardPackage = () => renderMoralPkgPage();
 
@@ -813,34 +814,28 @@ C.openMoralPkg = function (ownerType, idOrIndex) {
   MC.forceEmpty = false;
   MC.fieldErrors = {};
   if (ownerType === 'AGENT') {
-    const agent = DB.agents.find(a => a.id === idOrIndex && !a.deleted);
-    if (!agent) return toast('代理商账号不存在或已删除，请刷新列表');
-    MC.ownerType = 'AGENT';
-    MC.ownerId = agent.id;
-    const store = loadStore();
-    const key = ownerKeyOf('AGENT', agent);
-    MC.configDraft = structuredClone(store[key] || buildDefaultConfig('AGENT', agent, key));
-    MC.baseline = JSON.stringify(MC.configDraft);
-    closeLayer();
-    openPage('moralCardPackageAgent');
-  } else {
-    const idx = Number(idOrIndex);
-    const sc = M.school[idx];
-    if (!sc || sc.deleted) return toast('学校账号不存在或已删除，请刷新列表');
-    MC.ownerType = 'SCHOOL';
-    MC.schoolIndex = idx;
-    MC.ownerId = sc.id;
-    const store = loadStore();
-    const key = ownerKeyOf('SCHOOL', sc, idx);
-    const schoolAgent = resolveSchoolAgent(sc);
-    const fallbackCfg = schoolAgent
-      ? (store[`AGENT:${schoolAgent.id}`] ? { ...structuredClone(store[`AGENT:${schoolAgent.id}`]), ownerKey: key, ownerType: 'SCHOOL', ownerId: sc.id, ownerName: sc.name } : buildDefaultConfig('AGENT', schoolAgent, key))
-      : buildDefaultConfig('SCHOOL', sc, key);
-    MC.configDraft = structuredClone(store[key] || fallbackCfg);
-    MC.baseline = JSON.stringify(MC.configDraft);
-    closeLayer();
-    openPage('moralCardPackageSchool');
+    return toast('代理商账号不再单独配置德育点评卡套餐，请在「学校账号」中配置');
   }
+  const idx = Number(idOrIndex);
+  const sc = M.school[idx];
+  if (!sc || sc.deleted) return toast('学校账号不存在或已删除，请刷新列表');
+  MC.ownerType = 'SCHOOL';
+  MC.schoolIndex = idx;
+  MC.ownerId = sc.id;
+  const store = loadStore();
+  const key = ownerKeyOf('SCHOOL', sc, idx);
+  const schoolAgent = resolveSchoolAgent(sc);
+  MC.openedAgentId = schoolAgent?.id || '';
+  const saved = store[key]
+    || (sc.masterSchoolId ? store[`SCHOOL_MASTER:${sc.masterSchoolId}`] : null)
+    || (sc.name ? store[`SCHOOL_NAME:${sc.name}`] : null)
+    || (schoolAgent ? store[`AGENT_SCHOOL:${schoolAgent.id}:${sc.id}`] : null);
+  const fallbackCfg = buildDefaultConfig('SCHOOL', sc, key);
+  MC.configDraft = structuredClone(saved || fallbackCfg);
+  MC.baseRevision = Number(MC.configDraft.revision || 0);
+  MC.baseline = JSON.stringify(MC.configDraft);
+  closeLayer();
+  openPage('moralCardPackageSchool');
 };
 
 loadStore();

@@ -2,7 +2,7 @@
   'use strict';
 
   const BIZ_KEY = 'zxh_phase2_moral_card_biz_v7';
-  const SCHEMA_VER = 9;
+  const SCHEMA_VER = 11;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY = 'zxh_phase2_moral_card_packages_v3';
   const LIVE_LOG_KEY = 'zxh-ops-live-logs-v1';
@@ -106,9 +106,10 @@
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   }
 
-  // 构建规范化 DK 办理记录（严格 1 款 = 1 条 DK，归属同一 MP）
+  // 构建规范化 DK 办理记录（严格 1 款 = 1 条 DK，归属同一 MP；默认全付费无赠送 freeQty = 0，直营学校实付金额仍按 ¥0.00 执行）
   function makeSeedOrder(cfg) {
     const isRfid = cfg.category === 'RFID点评卡';
+    const totalQty = Math.max(0, Number(cfg.totalQty != null ? cfg.totalQty : (Number(cfg.freeQty || 0) + Number(cfg.paidQty || 0))));
     return {
       orderNo: cfg.orderNo,
       seqNo: cfg.seqNo || 1,
@@ -153,9 +154,9 @@
           dimension: cfg.dimension,
           evalItem: cfg.evalItem || '',
           growthScore: cfg.growthScore,
-          freeQty: cfg.freeQty,
-          paidQty: cfg.paidQty,
-          refundQty: cfg.refundQty || 0,
+          freeQty: 0,
+          paidQty: totalQty,
+          refundQty: Math.min(totalQty, Number(cfg.refundQty || 0)),
           unitPrice: cfg.mode === '直营' ? 0 : cfg.unitPrice,
           opsCancelled: Boolean(cfg.opsCancelled),
         },
@@ -207,33 +208,23 @@
       },
     ];
 
-    // 严格遵循 v0.5「1 个提报批次 MP : N 条单款式办理记录 DK」与「按 MP 逐批独立流转」
+    // 严格遵循 v0.5「1 个提报批次 MP : N 条单款式办理记录 DK（二维码点评卡在前、RFID点评卡在后）」与「按 MP 逐批独立流转；代理商未付款记录不进入运营后台」
     const orders = [
-      // === 1. 直营学校生卡直接进入待生产（价格按 ¥0.00 执行）===
-      (() => {
-        const dualOrder = makeSeedOrder({
-          orderNo: 'DK2026121410050017', seqNo: 1, mpNo: 'MP2026121410050001', mcNo: '',
-          schoolId: 'sc-cnwgy', schoolName: '城南外国语', province: '浙江省', city: '绍兴市', district: '越城区',
-          mode: '直营', status: '待生产', submitTime: '2026-12-14 10:05:00', submitUser: '王志强',
-          itemId: 'it-121', category: 'RFID点评卡', cardName: '礼仪之星（RFID）', dimension: '德育-礼仪', evalItem: '校园问好仪态大方', growthScore: 3,
-          freeQty: 100, paidQty: 200, unitPrice: 0,
-        });
-        dualOrder.items.push({
-          itemId: 'it-121b',
-          category: '二维码点评卡',
-          modelId: 'product-mc-qr-1',
-          modelName: '二维码标准点评卡',
-          cardName: '阳光体育健儿',
-          dimension: '体育-健康',
-          evalItem: '阳光跑操整齐有力',
-          growthScore: 2,
-          freeQty: 100,
-          paidQty: 200,
-          refundQty: 0,
-          unitPrice: 0,
-        });
-        return dualOrder;
-      })(),
+      // === 1. 直营学校生卡直接进入待生产（价格按 ¥0.00 执行；1 款 = 1 条 DK，二维码在前、RFID在后）===
+      makeSeedOrder({
+        orderNo: 'DK2026121410050017', seqNo: 1, mpNo: 'MP2026121410050001', mcNo: '',
+        schoolId: 'sc-cnwgy', schoolName: '城南外国语', province: '浙江省', city: '绍兴市', district: '越城区',
+        mode: '直营', status: '待生产', submitTime: '2026-12-14 10:05:00', submitUser: '王志强',
+        itemId: 'it-121b', category: '二维码点评卡', cardName: '阳光体育健儿', dimension: '体育-健康', evalItem: '', growthScore: 2,
+        freeQty: 100, paidQty: 200, unitPrice: 0,
+      }),
+      makeSeedOrder({
+        orderNo: 'DK2026121410050018', seqNo: 2, mpNo: 'MP2026121410050001', mcNo: '',
+        schoolId: 'sc-cnwgy', schoolName: '城南外国语', province: '浙江省', city: '绍兴市', district: '越城区',
+        mode: '直营', status: '待生产', submitTime: '2026-12-14 10:05:00', submitUser: '王志强',
+        itemId: 'it-121', category: 'RFID点评卡', cardName: '礼仪之星（RFID）', dimension: '德育-礼仪', evalItem: '校园问好仪态大方', growthScore: 3,
+        freeQty: 100, paidQty: 200, unitPrice: 0,
+      }),
       makeSeedOrder({
         orderNo: 'DK2026121410300019', seqNo: 1, mpNo: 'MP2026121410300002', mcNo: '',
         schoolId: 'sc-cnwgy', schoolName: '城南外国语', province: '浙江省', city: '绍兴市', district: '越城区',
@@ -242,35 +233,18 @@
         freeQty: 0, paidQty: 200, unitPrice: 0,
       }),
       makeSeedOrder({
-        orderNo: 'DK2026121408401503', seqNo: 1, mpNo: 'MP2026121409021103', mcNo: '',
-        schoolId: 'sc-qmzx', schoolName: '启明中学', province: '河北省', city: '保定市', district: '竞秀区',
-        mode: '直营', status: '待生产', submitTime: '2026-12-14 09:02:11', submitUser: '张主任',
-        itemId: 'it-104', category: 'RFID点评卡', cardName: '科创先锋卡', dimension: '智育-科创', evalItem: '科学实验规范严谨', growthScore: 5,
-        freeQty: 100, paidQty: 300, unitPrice: 0,
-      }),
-      makeSeedOrder({
-        orderNo: 'DK2026121409021118', seqNo: 2, mpNo: 'MP2026121409021103', mcNo: '',
+        orderNo: 'DK2026121409021118', seqNo: 1, mpNo: 'MP2026121409021103', mcNo: '',
         schoolId: 'sc-qmzx', schoolName: '启明中学', province: '河北省', city: '保定市', district: '竞秀区',
         mode: '直营', status: '待生产', submitTime: '2026-12-14 09:02:11', submitUser: '张主任',
         itemId: 'it-105', category: '二维码点评卡', cardName: '劳动实践卡', dimension: '劳育-实践', evalItem: '校园植绿志愿服务', growthScore: 2,
         freeQty: 100, paidQty: 200, unitPrice: 0,
       }),
-      // 1D. 代理学校待下单（市实验一小 · 苏州博睿校园服务 B级 100% 折扣：RFID 3.50/张、二维码 1.20/张，用于验证「代扣代理商钱包」权限与快照一致性校验）
       makeSeedOrder({
-        orderNo: 'DK2026121411150020', seqNo: 1, mpNo: 'MP2026121411150004', mcNo: '',
-        schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
-        mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '待下单', submitTime: '2026-12-14 11:15:00', submitUser: '周建国',
-        itemId: 'it-125', category: 'RFID点评卡', cardName: '礼仪示范之星', dimension: '德育-礼仪', evalItem: '校园问好仪态大方', growthScore: 3,
-        freeQty: 0, paidQty: 200, unitPrice: 3.50,
-      }),
-      makeSeedOrder({
-        orderNo: 'DK2026121411150021', seqNo: 2, mpNo: 'MP2026121411150004', mcNo: '',
-        schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
-        mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '待下单', submitTime: '2026-12-14 11:15:00', submitUser: '周建国',
-        itemId: 'it-126', category: '二维码点评卡', cardName: '爱护公物卫士', dimension: '德育-品德', evalItem: '爱护公物文明礼貌', growthScore: 2,
-        freeQty: 0, paidQty: 300, unitPrice: 1.20,
+        orderNo: 'DK2026121408401503', seqNo: 2, mpNo: 'MP2026121409021103', mcNo: '',
+        schoolId: 'sc-qmzx', schoolName: '启明中学', province: '河北省', city: '保定市', district: '竞秀区',
+        mode: '直营', status: '待生产', submitTime: '2026-12-14 09:02:11', submitUser: '张主任',
+        itemId: 'it-104', category: 'RFID点评卡', cardName: '科创先锋卡', dimension: '智育-科创', evalItem: '科学实验规范严谨', growthScore: 5,
+        freeQty: 100, paidQty: 300, unitPrice: 0,
       }),
 
       // === 2. 待生产（已完成下单/扣款，待按单条 MP 提交生产生成 MC；同校市实验一小 2 个不同收货方 MP 独立成行！）===
@@ -302,7 +276,7 @@
         shipTarget: 'SCHOOL', shipReceiver: '林雅琴', shipPhone: '13957183320', shipAddress: '浙江省杭州市滨江区江南大道512号滨江二小总务处',
         walletTxNo: 'WL2026121314100804',
         itemId: 'it-106', category: '二维码点评卡', cardName: '阳光跑操能手', dimension: '体育-健康', evalItem: '阳光跑操整齐有力', growthScore: 2,
-        freeQty: 40, paidQty: 160, unitPrice: 1.40,
+        freeQty: 0, paidQty: 160, unitPrice: 1.40,
       }),
 
       // === 3. 提交生产前代理商自主取消（剔除统计计数，退回钱包并记「代理商取消退款」）===
@@ -315,22 +289,12 @@
         cancelActor: 'AGENT', cancelTime: '2026-12-13 08:35:12', cancelReason: '代理商在提交生产前自主取消订单，改选点评项后重新提报',
         excludedFromStats: true,
         itemId: 'it-107', category: '二维码点评卡', cardName: '晨读之星卡', dimension: '智育-阅读', evalItem: '晨读诵读声音洪亮', growthScore: 1,
-        freeQty: 40, paidQty: 150, refundQty: 150, unitPrice: 1.40,
+        freeQty: 0, paidQty: 150, refundQty: 150, unitPrice: 1.40,
       }),
 
-      // === 4. 生产中（1 MP 对应 1 MC，每款独立 1 条 DK）===
+      // === 4. 生产中（1 MP 对应 1 MC，每款独立 1 条 DK，二维码点评卡在前、RFID点评卡在后）===
       makeSeedOrder({
-        orderNo: 'DK2026121215301006', seqNo: 1, mpNo: 'MP2026121215301009', mcNo: 'MC2026121309152801',
-        schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
-        mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '生产中', submitTime: '2026-12-12 15:30:10', payTime: '2026-12-12 16:15:00', confirmTime: '2026-12-13 09:15:28',
-        shipTarget: 'SCHOOL', shipReceiver: '周建国', shipPhone: '13857126601', shipAddress: '浙江省杭州市上城区解放路168号市实验一小德育处',
-        walletTxNo: 'WL2026121215301006',
-        itemId: 'it-108', category: 'RFID点评卡', cardName: '诚实守信好少年', dimension: '德育-品德', evalItem: '拾金不昧诚实守信', growthScore: 5,
-        freeQty: 40, paidQty: 260, unitPrice: 2.80,
-      }),
-      makeSeedOrder({
-        orderNo: 'DK2026121216102515', seqNo: 2, mpNo: 'MP2026121215301009', mcNo: 'MC2026121309152801',
+        orderNo: 'DK2026121216102515', seqNo: 1, mpNo: 'MP2026121215301009', mcNo: 'MC2026121309152801',
         schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
         mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
         status: '生产中', submitTime: '2026-12-12 15:30:10', payTime: '2026-12-12 16:15:00', confirmTime: '2026-12-13 09:15:28',
@@ -339,43 +303,53 @@
         itemId: 'it-109', category: '二维码点评卡', cardName: '创意小画家', dimension: '美育-美术', evalItem: '创意绘画作品展评', growthScore: 2,
         freeQty: 0, paidQty: 300, unitPrice: 1.40,
       }),
+      makeSeedOrder({
+        orderNo: 'DK2026121215301006', seqNo: 2, mpNo: 'MP2026121215301009', mcNo: 'MC2026121309152801',
+        schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
+        mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
+        status: '生产中', submitTime: '2026-12-12 15:30:10', payTime: '2026-12-12 16:15:00', confirmTime: '2026-12-13 09:15:28',
+        shipTarget: 'SCHOOL', shipReceiver: '周建国', shipPhone: '13857126601', shipAddress: '浙江省杭州市上城区解放路168号市实验一小德育处',
+        walletTxNo: 'WL2026121215301006',
+        itemId: 'it-108', category: 'RFID点评卡', cardName: '诚实守信好少年', dimension: '德育-品德', evalItem: '拾金不昧诚实守信', growthScore: 5,
+        freeQty: 0, paidQty: 260, unitPrice: 2.80,
+      }),
 
       makeSeedOrder({
-        orderNo: 'DK2026121116054007', seqNo: 1, mpNo: 'MP2026121116054010', mcNo: 'MC2026121210201102',
-        schoolId: 'sc-cnwgy', schoolName: '城南外国语', province: '浙江省', city: '绍兴市', district: '越城区',
-        mode: '直营', status: '生产中', submitTime: '2026-12-11 16:05:40', payTime: '2026-12-11 16:30:00', confirmTime: '2026-12-12 10:20:11',
-        shipTarget: 'SCHOOL', shipReceiver: '王志强', shipPhone: '13587304412', shipAddress: '浙江省绍兴市越城区城南大道388号城南外国语学校学生处',
-        itemId: 'it-110', category: 'RFID点评卡', cardName: '品德表率卡', dimension: '德育-品德', evalItem: '热心助人团结同学', growthScore: 3,
-        freeQty: 0, paidQty: 300, unitPrice: 0,
-      }),
-      makeSeedOrder({
-        orderNo: 'DK2026121116054022', seqNo: 2, mpNo: 'MP2026121116054010', mcNo: 'MC2026121210201102',
+        orderNo: 'DK2026121116054022', seqNo: 1, mpNo: 'MP2026121116054010', mcNo: 'MC2026121210201102',
         schoolId: 'sc-cnwgy', schoolName: '城南外国语', province: '浙江省', city: '绍兴市', district: '越城区',
         mode: '直营', status: '生产中', submitTime: '2026-12-11 16:05:40', payTime: '2026-12-11 16:30:00', confirmTime: '2026-12-12 10:20:11',
         shipTarget: 'SCHOOL', shipReceiver: '王志强', shipPhone: '13587304412', shipAddress: '浙江省绍兴市越城区城南大道388号城南外国语学校学生处',
         itemId: 'it-111', category: '二维码点评卡', cardName: '环保卫士卡', dimension: '劳育-实践', evalItem: '垃圾分类准确自觉', growthScore: 2,
-        freeQty: 100, paidQty: 200, unitPrice: 0,
+        freeQty: 0, paidQty: 300, unitPrice: 0,
+      }),
+      makeSeedOrder({
+        orderNo: 'DK2026121116054007', seqNo: 2, mpNo: 'MP2026121116054010', mcNo: 'MC2026121210201102',
+        schoolId: 'sc-cnwgy', schoolName: '城南外国语', province: '浙江省', city: '绍兴市', district: '越城区',
+        mode: '直营', status: '生产中', submitTime: '2026-12-11 16:05:40', payTime: '2026-12-11 16:30:00', confirmTime: '2026-12-12 10:20:11',
+        shipTarget: 'SCHOOL', shipReceiver: '王志强', shipPhone: '13587304412', shipAddress: '浙江省绍兴市越城区城南大道388号城南外国语学校学生处',
+        itemId: 'it-110', category: 'RFID点评卡', cardName: '品德表率卡', dimension: '德育-品德', evalItem: '', growthScore: 3,
+        freeQty: 0, paidQty: 300, unitPrice: 0,
       }),
 
       makeSeedOrder({
-        orderNo: 'DK2026120914200008', seqNo: 1, mpNo: 'MP2026120914200011', mcNo: 'MC2026121014053303',
-        schoolId: 'sc-yhsy', schoolName: '运河实验学校', province: '浙江省', city: '杭州市', district: '拱墅区',
-        mode: '代理', agentId: 'agent-jinhua-zhihui', agentName: '金华智汇校园服务',
-        status: '生产中', submitTime: '2026-12-09 14:20:00', payTime: '2026-12-09 15:00:00', confirmTime: '2026-12-10 14:05:33',
-        shipTarget: 'SCHOOL', shipReceiver: '陈明远', shipPhone: '13758109415', shipAddress: '浙江省杭州市拱墅区桥西直街86号运河实验学校门卫收发室',
-        walletTxNo: 'WL2026120914200008',
-        itemId: 'it-112', category: 'RFID点评卡', cardName: '艺术风采奖章卡', dimension: '美育-音乐', evalItem: '乐器演奏积极参与', growthScore: 3,
-        freeQty: 100, paidQty: 200, unitPrice: 2.80,
-      }),
-      makeSeedOrder({
-        orderNo: 'DK2026120914200023', seqNo: 2, mpNo: 'MP2026120914200011', mcNo: 'MC2026121014053303',
+        orderNo: 'DK2026120914200023', seqNo: 1, mpNo: 'MP2026120914200011', mcNo: 'MC2026121014053303',
         schoolId: 'sc-yhsy', schoolName: '运河实验学校', province: '浙江省', city: '杭州市', district: '拱墅区',
         mode: '代理', agentId: 'agent-jinhua-zhihui', agentName: '金华智汇校园服务',
         status: '生产中', submitTime: '2026-12-09 14:20:00', payTime: '2026-12-09 15:00:00', confirmTime: '2026-12-10 14:05:33',
         shipTarget: 'SCHOOL', shipReceiver: '陈明远', shipPhone: '13758109415', shipAddress: '浙江省杭州市拱墅区桥西直街86号运河实验学校门卫收发室',
         walletTxNo: 'WL2026120914200008',
         itemId: 'it-122', category: '二维码点评卡', cardName: '文明排队礼让卡', dimension: '德育-礼仪', evalItem: '排队礼让秩序井然', growthScore: 2,
-        freeQty: 100, paidQty: 200, unitPrice: 1.40,
+        freeQty: 0, paidQty: 200, unitPrice: 1.40,
+      }),
+      makeSeedOrder({
+        orderNo: 'DK2026120914200008', seqNo: 2, mpNo: 'MP2026120914200011', mcNo: 'MC2026121014053303',
+        schoolId: 'sc-yhsy', schoolName: '运河实验学校', province: '浙江省', city: '杭州市', district: '拱墅区',
+        mode: '代理', agentId: 'agent-jinhua-zhihui', agentName: '金华智汇校园服务',
+        status: '生产中', submitTime: '2026-12-09 14:20:00', payTime: '2026-12-09 15:00:00', confirmTime: '2026-12-10 14:05:33',
+        shipTarget: 'SCHOOL', shipReceiver: '陈明远', shipPhone: '13758109415', shipAddress: '浙江省杭州市拱墅区桥西直街86号运河实验学校门卫收发室',
+        walletTxNo: 'WL2026120914200008',
+        itemId: 'it-112', category: 'RFID点评卡', cardName: '艺术风采奖章卡', dimension: '美育-音乐', evalItem: '乐器演奏积极参与', growthScore: 3,
+        freeQty: 0, paidQty: 200, unitPrice: 2.80,
       }),
       makeSeedOrder({
         orderNo: 'DK2026120916501209', seqNo: 3, mpNo: 'MP2026120914200011', mcNo: 'MC2026121014053303',
@@ -389,20 +363,9 @@
         freeQty: 0, paidQty: 100, refundQty: 100, unitPrice: 2.80,
       }),
 
-      // === 5. 已发货 ===
+      // === 5. 已发货（二维码点评卡在前、RFID点评卡在后）===
       makeSeedOrder({
-        orderNo: 'DK2026120711083310', seqNo: 1, mpNo: 'MP2026120711083312', mcNo: 'MC2026120809301204',
-        schoolId: 'sc-bj2x', schoolName: '滨江二小', province: '浙江省', city: '杭州市', district: '滨江区',
-        mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '已发货', submitTime: '2026-12-07 11:08:33', payTime: '2026-12-07 11:20:00', confirmTime: '2026-12-08 09:30:12',
-        shipTime: '2026-12-09 17:15:00', carrier: '顺丰速运', trackingNo: 'SF1689203471823',
-        shipTarget: 'SCHOOL', shipReceiver: '林雅琴', shipPhone: '13957183320', shipAddress: '浙江省杭州市滨江区江南大道512号滨江二小总务处',
-        walletTxNo: 'WL2026120711083310',
-        itemId: 'it-114', category: 'RFID点评卡', cardName: '助人为乐星卡', dimension: '德育-品德', evalItem: '热心助人团结同学', growthScore: 2,
-        freeQty: 100, paidQty: 200, unitPrice: 2.80,
-      }),
-      makeSeedOrder({
-        orderNo: 'DK2026120711083324', seqNo: 2, mpNo: 'MP2026120711083312', mcNo: 'MC2026120809301204',
+        orderNo: 'DK2026120711083324', seqNo: 1, mpNo: 'MP2026120711083312', mcNo: 'MC2026120809301204',
         schoolId: 'sc-bj2x', schoolName: '滨江二小', province: '浙江省', city: '杭州市', district: '滨江区',
         mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
         status: '已发货', submitTime: '2026-12-07 11:08:33', payTime: '2026-12-07 11:20:00', confirmTime: '2026-12-08 09:30:12',
@@ -410,7 +373,18 @@
         shipTarget: 'SCHOOL', shipReceiver: '林雅琴', shipPhone: '13957183320', shipAddress: '浙江省杭州市滨江区江南大道512号滨江二小总务处',
         walletTxNo: 'WL2026120711083310',
         itemId: 'it-115', category: '二维码点评卡', cardName: '升旗礼仪示范卡', dimension: '德育-礼仪', evalItem: '升旗仪式庄重守纪', growthScore: 2,
-        freeQty: 60, paidQty: 0, unitPrice: 1.40,
+        freeQty: 0, paidQty: 100, unitPrice: 1.40,
+      }),
+      makeSeedOrder({
+        orderNo: 'DK2026120711083310', seqNo: 2, mpNo: 'MP2026120711083312', mcNo: 'MC2026120809301204',
+        schoolId: 'sc-bj2x', schoolName: '滨江二小', province: '浙江省', city: '杭州市', district: '滨江区',
+        mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
+        status: '已发货', submitTime: '2026-12-07 11:08:33', payTime: '2026-12-07 11:20:00', confirmTime: '2026-12-08 09:30:12',
+        shipTime: '2026-12-09 17:15:00', carrier: '顺丰速运', trackingNo: 'SF1689203471823',
+        shipTarget: 'SCHOOL', shipReceiver: '林雅琴', shipPhone: '13957183320', shipAddress: '浙江省杭州市滨江区江南大道512号滨江二小总务处',
+        walletTxNo: 'WL2026120711083310',
+        itemId: 'it-114', category: 'RFID点评卡', cardName: '助人为乐星卡', dimension: '德育-品德', evalItem: '热心助人团结同学', growthScore: 2,
+        freeQty: 0, paidQty: 200, unitPrice: 2.80,
       }),
 
       makeSeedOrder({
@@ -420,23 +394,12 @@
         shipTime: '2026-12-07 16:40:10', carrier: '京东物流', trackingNo: 'JDVA29384756102',
         shipTarget: 'SCHOOL', shipReceiver: '赵慧芳', shipPhone: '13858017763', shipAddress: '浙江省杭州市西湖区文三路199号示例第一中学教务处',
         itemId: 'it-116', category: '二维码点评卡', cardName: '博雅阅读点评卡', dimension: '智育-阅读', evalItem: '读书分享见解独到', growthScore: 3,
-        freeQty: 100, paidQty: 500, unitPrice: 0,
+        freeQty: 0, paidQty: 600, unitPrice: 0,
       }),
 
-      // === 6. 已收货 ===
+      // === 6. 已收货（二维码点评卡在前、RFID点评卡在后）===
       makeSeedOrder({
-        orderNo: 'DK2026120210150025', seqNo: 1, mpNo: 'MP2026120210150014', mcNo: 'MC2026120309001806',
-        schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
-        mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '已收货', submitTime: '2026-12-02 10:15:00', payTime: '2026-12-02 10:20:00', confirmTime: '2026-12-03 09:00:18',
-        shipTime: '2026-12-04 15:20:00', recvTime: '2026-12-06 10:08:42', carrier: '顺丰速运', trackingNo: 'SF1688102938471',
-        shipTarget: 'SCHOOL', shipReceiver: '周建国', shipPhone: '13857126601', shipAddress: '浙江省杭州市上城区解放路168号市实验一小德育处',
-        walletTxNo: 'WL2026120210150012',
-        itemId: 'it-117', category: 'RFID点评卡', cardName: '音乐鉴赏达人', dimension: '美育-音乐', evalItem: '音乐鉴赏认真专注', growthScore: 2,
-        freeQty: 60, paidQty: 0, unitPrice: 2.80,
-      }),
-      makeSeedOrder({
-        orderNo: 'DK2026120210150012', seqNo: 2, mpNo: 'MP2026120210150014', mcNo: 'MC2026120309001806',
+        orderNo: 'DK2026120210150012', seqNo: 1, mpNo: 'MP2026120210150014', mcNo: 'MC2026120309001806',
         schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
         mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
         status: '已收货', submitTime: '2026-12-02 10:15:00', payTime: '2026-12-02 10:20:00', confirmTime: '2026-12-03 09:00:18',
@@ -444,7 +407,18 @@
         shipTarget: 'SCHOOL', shipReceiver: '周建国', shipPhone: '13857126601', shipAddress: '浙江省杭州市上城区解放路168号市实验一小德育处',
         walletTxNo: 'WL2026120210150012',
         itemId: 'it-118', category: '二维码点评卡', cardName: '值日劳动标兵', dimension: '劳育-实践', evalItem: '值日保洁干净彻底', growthScore: 2,
-        freeQty: 100, paidQty: 150, refundQty: 50, unitPrice: 1.40,
+        freeQty: 0, paidQty: 150, refundQty: 50, unitPrice: 1.40,
+      }),
+      makeSeedOrder({
+        orderNo: 'DK2026120210150025', seqNo: 2, mpNo: 'MP2026120210150014', mcNo: 'MC2026120309001806',
+        schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
+        mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
+        status: '已收货', submitTime: '2026-12-02 10:15:00', payTime: '2026-12-02 10:20:00', confirmTime: '2026-12-03 09:00:18',
+        shipTime: '2026-12-04 15:20:00', recvTime: '2026-12-06 10:08:42', carrier: '顺丰速运', trackingNo: 'SF1688102938471',
+        shipTarget: 'SCHOOL', shipReceiver: '周建国', shipPhone: '13857126601', shipAddress: '浙江省杭州市上城区解放路168号市实验一小德育处',
+        walletTxNo: 'WL2026120210150012',
+        itemId: 'it-117', category: 'RFID点评卡', cardName: '音乐鉴赏达人', dimension: '美育-音乐', evalItem: '音乐鉴赏认真专注', growthScore: 2,
+        freeQty: 0, paidQty: 100, unitPrice: 2.80,
       }),
 
       makeSeedOrder({
@@ -456,7 +430,7 @@
         shipTarget: 'SCHOOL', shipReceiver: '沈伟峰', shipPhone: '13657521890', shipAddress: '浙江省绍兴市柯桥区湖中路219号鉴湖小学行政楼102室',
         walletTxNo: 'WL2026112815401913',
         itemId: 'it-119', category: '二维码点评卡', cardName: '运动健将点评卡', dimension: '体育-健康', evalItem: '体育竞赛拼搏进取', growthScore: 5,
-        freeQty: 100, paidQty: 200, unitPrice: 1.80,
+        freeQty: 0, paidQty: 200, unitPrice: 1.80,
       }),
 
       makeSeedOrder({
@@ -466,7 +440,7 @@
         shipTime: '2026-11-26 17:10:00', recvTime: '2026-11-28 09:30:00', carrier: '顺丰速运', trackingNo: 'SF1687001928311',
         shipTarget: 'SCHOOL', shipReceiver: '王志强', shipPhone: '13587304412', shipAddress: '浙江省绍兴市越城区城南大道388号城南外国语学校学生处',
         itemId: 'it-120', category: 'RFID点评卡', cardName: '五育全能荣誉卡', dimension: '德育-品德', evalItem: '', growthScore: 5,
-        freeQty: 100, paidQty: 300, unitPrice: 0,
+        freeQty: 0, paidQty: 400, unitPrice: 0,
       }),
 
       // 历史学年 2025-2026学年
@@ -480,11 +454,11 @@
         shipTarget: 'SCHOOL', shipReceiver: '沈伟峰', shipPhone: '13657521890', shipAddress: '浙江省绍兴市柯桥区湖中路219号鉴湖小学行政楼102室',
         walletTxNo: 'WL2026051810200016',
         itemId: 'it-123', category: 'RFID点评卡', cardName: '书香雅韵点评卡', dimension: '智育-阅读', evalItem: '晨读诵读声音洪亮', growthScore: 3,
-        freeQty: 100, paidQty: 200, unitPrice: 3.60,
+        freeQty: 0, paidQty: 200, unitPrice: 3.60,
       }),
     ];
 
-    // 退款单严格采用 6 种标准退款类型（REFUND_TYPES_6）
+    // 退款单严格采用 6 种标准退款类型（REFUND_TYPES_6），退回渠道统一固定为「代理商预充值钱包」
     const refunds = [
       {
         refundNo: 'MCR2026121308351201',
@@ -497,8 +471,10 @@
         agentName: '苏州博睿校园服务',
         categories: ['二维码点评卡'],
         refundQty: 150,
+        refundPaidQty: 150,
+        refundFreeQty: 0,
         refundAmount: 210.00,
-        channel: '退回代理商钱包余额',
+        channel: '代理商预充值钱包',
         walletTxNo: 'WL2026121308351201',
         refundType: '代理商取消退款',
         direct: true,
@@ -508,9 +484,9 @@
         operator: '吴敏（sz_borui）',
         createdAt: '2026-12-13 08:35:12',
         okAt: '2026-12-13 08:35:12',
-        reason: '代理商在提交生产前自主取消订单，系统自动原路退回钱包',
+        reason: '代理商在确认生产前自主取消订单，系统自动原路退回代理商预充值钱包',
         items: [
-          { category: '二维码点评卡', modelName: '二维码标准点评卡', cardName: '晨读之星卡', unitPrice: 1.40, qty: 150 },
+          { category: '二维码点评卡', modelName: '二维码标准点评卡', cardName: '晨读之星卡', dimension: '智育-阅读', evalItem: '晨读诵读声音洪亮', growthScore: 1, unitPrice: 1.40, paidQty: 150, freeQty: 0, qty: 150 },
         ],
       },
       {
@@ -524,8 +500,10 @@
         agentName: '金华智汇校园服务',
         categories: ['RFID点评卡'],
         refundQty: 100,
+        refundPaidQty: 100,
+        refundFreeQty: 0,
         refundAmount: 280.00,
-        channel: '退回代理商钱包余额',
+        channel: '代理商预充值钱包',
         walletTxNo: 'WL2026121016204502',
         refundType: '运营全额退款',
         countingRule: '保留统计计数',
@@ -533,9 +511,9 @@
         operator: '于洛（admin）',
         createdAt: '2026-12-10 16:20:45',
         okAt: '2026-12-10 16:20:45',
-        reason: '运营后台在收货前全额退款关闭单款追加记录',
+        reason: '运营后台在收货前全额退款关闭单款追加记录，对应已印卡号标记为售前退单销毁',
         items: [
-          { category: 'RFID点评卡', modelName: 'RFID标准点评卡', cardName: '课堂专注卡', unitPrice: 2.80, qty: 100 },
+          { category: 'RFID点评卡', modelName: 'RFID标准点评卡', cardName: '课堂专注卡', dimension: '智育-科创', evalItem: '课堂提问积极思考', growthScore: 2, unitPrice: 2.80, paidQty: 100, freeQty: 0, qty: 100 },
         ],
       },
       {
@@ -551,8 +529,10 @@
         agentName: '苏州博睿校园服务',
         categories: ['二维码点评卡'],
         refundQty: 50,
+        refundPaidQty: 50,
+        refundFreeQty: 0,
         refundAmount: 70.00,
-        channel: '退回代理商钱包余额',
+        channel: '代理商预充值钱包',
         walletTxNo: 'WL2026120411153003',
         refundType: '代理商申请退款',
         countingRule: '保留统计计数',
@@ -560,9 +540,10 @@
         operator: '于洛（admin）',
         createdAt: '2026-12-04 11:15:30',
         okAt: '2026-12-04 11:15:30',
-        reason: '其中50张二维码标准点评卡学校调整点评项，收货前审核退回部分付费张数款项',
+        reason: '其中50张二维码标准点评卡学校调整点评项，收货前审核退回50张款项至代理商预充值钱包',
+        auditRemark: '核实尚未签收，同意退回代理商预充值钱包',
         items: [
-          { category: '二维码点评卡', modelName: '二维码标准点评卡', cardName: '值日劳动标兵', unitPrice: 1.40, qty: 50 },
+          { category: '二维码点评卡', modelName: '二维码标准点评卡', cardName: '值日劳动标兵', dimension: '劳育-实践', evalItem: '值日保洁干净彻底', growthScore: 2, unitPrice: 1.40, paidQty: 50, freeQty: 0, qty: 50 },
         ],
       },
     ];
@@ -587,7 +568,7 @@
         applyQty: 60,
         unitPrice: 2.80,
         refundAmount: 168.00,
-        reason: '学校德育处调整本学期星卡发放配额，申请在收货前退回60张付费额度至代理商钱包',
+        reason: '学校德育处调整本学期星卡发放配额，申请在收货前退回60张货款至代理商钱包',
         status: '待审核',
         applyTime: '2026-12-14 09:20:15',
         auditor: '',
@@ -613,7 +594,7 @@
         applyQty: 50,
         unitPrice: 1.40,
         refundAmount: 70.00,
-        reason: '美术组核减50张付费采购数量，申请退回对应渠道货款至钱包',
+        reason: '美术组核减50张定制数量，申请退回对应渠道货款至钱包',
         status: '待审核',
         applyTime: '2026-12-13 17:05:40',
         auditor: '',
@@ -717,28 +698,28 @@
 
       // 苏州博睿校园服务
       { txNo: 'WL2026120109300001', agentId: 'agent-suzhou-borui', type: '充值', bizType: '线下充值', amount: 20000.00, time: '2026-12-01 09:30:00', payMethod: '对公银行转账', payerName: '苏州博睿校园服务有限公司', payerBankName: '江苏银行苏州姑苏支行', payerAccountNo: '030200188001190', payerBank: '江苏银行苏州姑苏支行 030200188001190', bankSerial: 'CMB20261201092811042', voucherUrl: makeBankReceiptSvg('苏州博睿校园服务有限公司', 20000, 'CMB20261201092811042', '2026-12-01 09:28:11'), refNo: 'CMB20261201092811042', summary: '对公银行转账预存充值入账', operator: '于洛（admin）' },
-      { txNo: 'WL2026120210150012', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -210.00, time: '2026-12-02 10:20:00', orderNo: 'DK2026120210150012', mpNo: 'MP2026120210150014', refNo: 'MP2026120210150014', summary: '点评卡付款 · 市实验一小（免费抵扣160张，付费150张）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026120210150012', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -490.00, time: '2026-12-02 10:20:00', orderNo: 'DK2026120210150012', mpNo: 'MP2026120210150014', refNo: 'MP2026120210150014', summary: '点评卡付款 · 市实验一小（二维码150张、RFID100张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026120411153003', agentId: 'agent-suzhou-borui', type: '退款退回', bizType: '点评卡退款退回', amount: 70.00, time: '2026-12-04 11:15:30', orderNo: 'DK2026120210150012', refundNo: 'MCR2026120411153003', refNo: 'MCR2026120411153003', summary: '点评卡退款退回 · 市实验一小（50张）', operator: '于洛（admin）' },
       { txNo: 'WL2026120615000090', agentId: 'agent-suzhou-borui', type: '提现', bizType: '余额提现', amount: -3000.00, time: '2026-12-06 15:00:00', withdrawNo: 'TX2026120615000001', payerBank: '江苏银行苏州姑苏支行 030200188001190', refNo: 'TX2026120615000001', summary: '代理商钱包可用余额提现至对公账户', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026120711083310', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -560.00, time: '2026-12-07 11:20:00', orderNo: 'DK2026120711083310', mpNo: 'MP2026120711083312', refNo: 'MP2026120711083312', summary: '点评卡付款 · 滨江二小（免费抵扣160张，付费200张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121215301006', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -728.00, time: '2026-12-12 16:15:00', orderNo: 'DK2026121215301006', mpNo: 'MP2026121215301009', refNo: 'MP2026121215301009', summary: '点评卡付款 · 市实验一小（RFID免费抵扣40张，付费260张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121216102515', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -420.00, time: '2026-12-12 16:15:05', orderNo: 'DK2026121216102515', mpNo: 'MP2026121215301009', refNo: 'MP2026121215301009', summary: '点评卡付款 · 市实验一小（二维码付费300张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121308201905', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -210.00, time: '2026-12-13 08:20:19', orderNo: 'DK2026121308201905', mpNo: 'MP2026121308201908', refNo: 'MP2026121308201908', summary: '点评卡付款 · 滨江二小（免费抵扣40张，付费150张）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026120711083310', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -700.00, time: '2026-12-07 11:20:00', orderNo: 'DK2026120711083310', mpNo: 'MP2026120711083312', refNo: 'MP2026120711083312', summary: '点评卡付款 · 滨江二小（二维码100张、RFID200张）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026121215301006', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -728.00, time: '2026-12-12 16:15:00', orderNo: 'DK2026121215301006', mpNo: 'MP2026121215301009', refNo: 'MP2026121215301009', summary: '点评卡付款 · 市实验一小（RFID点评卡260张）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026121216102515', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -420.00, time: '2026-12-12 16:15:05', orderNo: 'DK2026121216102515', mpNo: 'MP2026121215301009', refNo: 'MP2026121215301009', summary: '点评卡付款 · 市实验一小（二维码点评卡300张）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026121308201905', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -210.00, time: '2026-12-13 08:20:19', orderNo: 'DK2026121308201905', mpNo: 'MP2026121308201908', refNo: 'MP2026121308201908', summary: '点评卡付款 · 滨江二小（二维码点评卡150张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121308351201', agentId: 'agent-suzhou-borui', type: '退款退回', bizType: '点评卡退款退回', amount: 210.00, time: '2026-12-13 08:35:12', orderNo: 'DK2026121308201905', refundNo: 'MCR2026121308351201', refNo: 'MCR2026121308351201', summary: '点评卡退款退回 · 滨江二小（代理商取消退款）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121314100804', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -224.00, time: '2026-12-13 14:10:08', orderNo: 'DK2026121314100804', mpNo: 'MP2026121314100807', refNo: 'MP2026121314100807', summary: '点评卡付款 · 滨江二小（二维码免费抵扣40张，付费160张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121316421002', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -840.00, time: '2026-12-13 16:42:10', orderNo: 'DK2026121316421002', mpNo: 'MP2026121316421006', refNo: 'MP2026121316421006', summary: '点评卡付款 · 市实验一小（RFID付费300张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121409152201', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -420.00, time: '2026-12-14 09:15:22', orderNo: 'DK2026121409152201', mpNo: 'MP2026121409152205', refNo: 'MP2026121409152205', summary: '点评卡付款 · 市实验一小（二维码付费300张）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026121314100804', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -224.00, time: '2026-12-13 14:10:08', orderNo: 'DK2026121314100804', mpNo: 'MP2026121314100807', refNo: 'MP2026121314100807', summary: '点评卡付款 · 滨江二小（二维码点评卡160张）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026121316421002', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -840.00, time: '2026-12-13 16:42:10', orderNo: 'DK2026121316421002', mpNo: 'MP2026121316421006', refNo: 'MP2026121316421006', summary: '点评卡付款 · 市实验一小（RFID点评卡300张）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026121409152201', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -420.00, time: '2026-12-14 09:15:22', orderNo: 'DK2026121409152201', mpNo: 'MP2026121409152205', refNo: 'MP2026121409152205', summary: '点评卡付款 · 市实验一小（二维码点评卡300张）', operator: '吴敏（sz_borui）' },
 
       // 金华智汇校园服务
       { txNo: 'WL2026120510000021', agentId: 'agent-jinhua-zhihui', type: '充值', bizType: '线下充值', amount: 12000.00, time: '2026-12-05 10:00:00', payMethod: '对公银行转账', payerName: '金华智汇校园服务有限公司', payerBankName: '中国建设银行金华分行', payerAccountNo: '033050161002209', payerBank: '中国建设银行金华分行 033050161002209', bankSerial: 'CCB20261205095519088', voucherUrl: makeBankReceiptSvg('金华智汇校园服务有限公司', 12000, 'CCB20261205095519088', '2026-12-05 09:55:19'), refNo: 'CCB20261205095519088', summary: '对公银行转账充值申请审核入账', operator: '于洛（admin）' },
-      { txNo: 'WL2026120914200008', agentId: 'agent-jinhua-zhihui', type: '消费', bizType: '点评卡付款', amount: -840.00, time: '2026-12-09 15:00:00', orderNo: 'DK2026120914200008', mpNo: 'MP2026120914200011', refNo: 'MP2026120914200011', summary: '点评卡付款 · 运河实验学校（两款各抵扣免费100张，付费400张）', operator: '郑凯（jh_zhihui）' },
-      { txNo: 'WL2026120916501209', agentId: 'agent-jinhua-zhihui', type: '消费', bizType: '点评卡付款', amount: -280.00, time: '2026-12-09 17:00:00', orderNo: 'DK2026120916501209', mpNo: 'MP2026120914200011', refNo: 'DK2026120916501209', summary: '点评卡付款 · 运河实验学校（RFID付费100张）', operator: '郑凯（jh_zhihui）' },
+      { txNo: 'WL2026120914200008', agentId: 'agent-jinhua-zhihui', type: '消费', bizType: '点评卡付款', amount: -840.00, time: '2026-12-09 15:00:00', orderNo: 'DK2026120914200008', mpNo: 'MP2026120914200011', refNo: 'MP2026120914200011', summary: '点评卡付款 · 运河实验学校（二维码200张、RFID200张）', operator: '郑凯（jh_zhihui）' },
+      { txNo: 'WL2026120916501209', agentId: 'agent-jinhua-zhihui', type: '消费', bizType: '点评卡付款', amount: -280.00, time: '2026-12-09 17:00:00', orderNo: 'DK2026120916501209', mpNo: 'MP2026120914200011', refNo: 'DK2026120916501209', summary: '点评卡付款 · 运河实验学校（RFID点评卡100张）', operator: '郑凯（jh_zhihui）' },
       { txNo: 'WL2026121016204502', agentId: 'agent-jinhua-zhihui', type: '退款退回', bizType: '点评卡退款退回', amount: 280.00, time: '2026-12-10 16:20:45', orderNo: 'DK2026120916501209', refundNo: 'MCR2026121016204502', refNo: 'MCR2026121016204502', summary: '点评卡退款退回 · 运河实验学校（运营全额退款）', operator: '于洛（admin）' },
 
       // 台州启明校园服务
       { txNo: 'WL2026051509200031', agentId: 'agent-taizhou-qiming', type: '充值', bizType: '线下充值', amount: 8000.00, time: '2026-05-15 09:20:00', payMethod: '线下银行汇款', payerName: '台州启明校园服务有限公司', payerBankName: '宁波银行台州分行', payerAccountNo: '075010122006105', payerBank: '宁波银行台州分行 075010122006105', bankSerial: 'NBCB20260515091244019', voucherUrl: makeBankReceiptSvg('台州启明校园服务有限公司', 8000, 'NBCB20260515091244019', '2026-05-15 09:12:44'), refNo: 'NBCB20260515091244019', summary: '线下银行汇款人工录入充值', operator: '于洛（admin）' },
-      { txNo: 'WL2026051810200016', agentId: 'agent-taizhou-qiming', type: '消费', bizType: '点评卡付款', amount: -720.00, time: '2026-05-18 10:30:00', orderNo: 'DK2026051810200016', mpNo: 'MP2026051810200017', refNo: 'MP2026051810200017', summary: '点评卡付款 · 鉴湖小学（RFID免费抵扣100张，付费200张）', operator: '徐涛（tz_qiming）' },
-      { txNo: 'WL2026112815401913', agentId: 'agent-taizhou-qiming', type: '消费', bizType: '点评卡付款', amount: -360.00, time: '2026-11-28 16:00:00', orderNo: 'DK2026112815401913', mpNo: 'MP2026112815401915', refNo: 'MP2026112815401915', summary: '点评卡付款 · 鉴湖小学（二维码免费抵扣100张，付费200张）', operator: '徐涛（tz_qiming）' },
+      { txNo: 'WL2026051810200016', agentId: 'agent-taizhou-qiming', type: '消费', bizType: '点评卡付款', amount: -720.00, time: '2026-05-18 10:30:00', orderNo: 'DK2026051810200016', mpNo: 'MP2026051810200017', refNo: 'MP2026051810200017', summary: '点评卡付款 · 鉴湖小学（RFID点评卡200张）', operator: '徐涛（tz_qiming）' },
+      { txNo: 'WL2026112815401913', agentId: 'agent-taizhou-qiming', type: '消费', bizType: '点评卡付款', amount: -360.00, time: '2026-11-28 16:00:00', orderNo: 'DK2026112815401913', mpNo: 'MP2026112815401915', refNo: 'MP2026112815401915', summary: '点评卡付款 · 鉴湖小学（二维码点评卡200张）', operator: '徐涛（tz_qiming）' },
       { txNo: 'WL2026120514000032', agentId: 'agent-taizhou-qiming', type: '提现', bizType: '余额提现', amount: -1500.00, time: '2026-12-05 14:00:00', withdrawNo: 'TX2026120514000002', payerBank: '宁波银行台州分行 075010122006105', refNo: 'TX2026120514000002', summary: '代理商钱包可用余额提现出账', operator: '徐涛（tz_qiming）' },
 
       // 湖州同创教育
@@ -938,11 +919,13 @@
         refundQty: 0,
         unitPrice: 0,
       };
-      const freeQ = Number(it.freeQty || 0);
-      const paidQ = Number(it.paidQty || 0);
-      const refQ = Number(it.refundQty || 0);
+      const totQ = Math.max(0, Number(it.paidQty || 0) + Number(it.freeQty || 0));
+      it.freeQty = 0;
+      it.paidQty = totQ;
+      const refQ = Math.min(totQ, Math.max(0, Number(it.refundQty || 0)));
+      it.refundQty = refQ;
       const uPrice = o.mode === '直营' ? 0 : Number(it.unitPrice || 0);
-      const paidAmt = o.mode === '直营' ? 0 : Number((paidQ * uPrice).toFixed(2));
+      const paidAmt = o.mode === '直营' ? 0 : Number((totQ * uPrice).toFixed(2));
       const refAmt = o.mode === '直营' ? 0 : Number((refQ * uPrice).toFixed(2));
       if (o.status !== '待下单' && (paidAmt > 0 || o.payTime || o.walletTxNo)) {
         mp.walletPaid = true;
@@ -972,11 +955,11 @@
         cardName: cleanLegacyWord(it.cardName),
         dimensionText: it.dimension || '',
         itemId: it.itemId || '',
-        itemName: it.evalItem || '通用',
+        itemName: (it.evalItem && it.evalItem !== '通用' && it.evalItem !== '德育通用表扬') ? it.evalItem : '--',
         faceScore: Number(it.growthScore || 1),
-        qty: freeQ + paidQ,
-        giftQty: freeQ,
-        paidQty: paidQ,
+        qty: totQ,
+        giftQty: 0,
+        paidQty: totQ,
         unitPrice: uPrice,
         paidAmount: paidAmt,
         refundedQty: refQ,
@@ -1034,10 +1017,13 @@
     }
     return hMp.dkList.map((dk, idx) => {
       const cat = /RFID/i.test(String(dk.category || '')) ? 'RFID点评卡' : '二维码点评卡';
-      const qty = Math.max(0, Number(dk.qty) || 0);
-      const freeQ = Math.min(qty, Math.max(0, Number(dk.giftQty) || 0));
-      const paidQ = Math.max(0, qty - freeQ);
-      const st = dk.status || hMp.status || '待下单';
+      const qty = Math.max(0, Number(dk.qty != null ? dk.qty : (Number(dk.paidQty || 0) + Number(dk.giftQty || 0))) || 0);
+      const freeQ = 0;
+      const paidQ = qty;
+      const rawSt = dk.status || hMp.status || '待下单';
+      const st = (rawSt === '待确认' || rawSt === '待支付' || rawSt === '待下单')
+        ? (own.mode === '直营' ? '待生产' : '待下单')
+        : rawSt;
       const isPreProdCancel = st === '已取消' && ['SCHOOL', 'AGENT'].includes(dk.cancelActor || '') && !hMp.mcNo;
       return {
         orderNo: String(dk.dkNo || dk.orderNo),
@@ -1082,7 +1068,7 @@
             modelName: cleanLegacyWord(dk.styleName || (cat === 'RFID点评卡' ? 'RFID标准点评卡' : '二维码标准点评卡')),
             cardName: cleanLegacyWord(dk.cardName || '德育点评卡'),
             dimension: dk.dimensionText || '德育-品德',
-            evalItem: dk.itemName && dk.itemName !== '通用' ? dk.itemName : '',
+            evalItem: dk.itemName && dk.itemName !== '--' && dk.itemName !== '通用' && dk.itemName !== '德育通用表扬' ? dk.itemName : '',
             growthScore: Number(dk.faceScore || 1),
             freeQty: freeQ,
             paidQty: paidQ,
@@ -1103,15 +1089,33 @@
       return state;
     }
 
-    // 1. 规范化本地退款单类型与残留旧词
+    // 1. 规范化本地订单无赠送（freeQty = 0, paidQty = totalQty；直营学校实付 ¥0.00）、退款单类型与残留旧词
+    (state.orders || []).forEach(o => {
+      (o.items || []).forEach(it => {
+        if (it.evalItem === '通用' || it.evalItem === '德育通用表扬' || it.evalItem === '--') it.evalItem = '';
+        const tot = Math.max(0, Number(it.paidQty || 0) + Number(it.freeQty || 0));
+        it.freeQty = 0;
+        it.paidQty = tot;
+        if (Number(it.refundQty || 0) > tot) it.refundQty = tot;
+        if (o.mode === '直营') it.unitPrice = 0;
+      });
+    });
     (state.refunds || []).forEach(r => {
       r.refundType = normalizeRefundType(r.refundType);
+      r.channel = '代理商预充值钱包';
       r.categories = (r.categories || []).map(cleanLegacyWord);
+      r.refundFreeQty = 0;
+      r.refundPaidQty = Number(r.refundQty || 0);
       if (Array.isArray(r.items)) {
         r.items.forEach(it => {
           it.category = cleanLegacyWord(it.category);
           it.modelName = cleanLegacyWord(it.modelName);
           it.cardName = cleanLegacyWord(it.cardName);
+          if (it.evalItem === '通用' || it.evalItem === '德育通用表扬') it.evalItem = '';
+          const q = Number(it.qty || it.paidQty || r.refundQty || 0);
+          it.qty = q;
+          it.paidQty = q;
+          it.freeQty = 0;
         });
       }
     });
@@ -1315,7 +1319,7 @@
           categories: (hr.categories || [hr.category || 'RFID点评卡']).map(cleanLegacyWord),
           refundQty: Number(hr.refundQty || 0),
           refundAmount: Number(hr.refundAmount || 0),
-          channel: '退回代理商钱包余额',
+          channel: '代理商预充值钱包',
           walletTxNo: hr.walletTxNo || hr.wlNo || '',
           refundType: normType,
           status: '退款成功',
@@ -1439,7 +1443,7 @@
     // 直营学校无需下单支付，直接进入「待生产」且价格按 ¥0.00 执行
     (state.orders || []).forEach(o => {
       if (o && o.mode === '直营') {
-        if (o.status === '待下单' || o.status === '待支付') o.status = '待生产';
+        if (o.status === '待下单' || o.status === '待支付' || o.status === '待确认') o.status = '待生产';
         (o.items || []).forEach(it => { it.unitPrice = 0; });
       }
     });
@@ -1491,40 +1495,20 @@
     return null;
   }
 
-  function getSchoolFreeQuotaInfo(state, school) {
-    const cfg = resolveSchoolPkgConfig(school);
-    const rfidLimit = Number.isInteger(Number(cfg?.rfidFreeLimit)) && Number(cfg?.rfidFreeLimit) >= 0 ? Number(cfg.rfidFreeLimit) : 0;
-    const qrLimit = Number.isInteger(Number(cfg?.qrFreeLimit)) && Number(cfg?.qrFreeLimit) >= 0 ? Number(cfg.qrFreeLimit) : 0;
-    let rfidUsed = 0;
-    let qrUsed = 0;
-    (state?.orders || []).forEach(o => {
-      if (o.excludedFromStats || o.status === '已取消' || o.schoolId !== school?.id) return;
-      (o.items || []).forEach(it => {
-        const freeQty = Number(it.freeQty || 0);
-        const paidQty = Number(it.paidQty || 0);
-        const refundQty = Number(it.refundQty || 0);
-        const refundedFree = Math.max(0, refundQty - paidQty);
-        const effectiveFree = Math.max(0, freeQty - refundedFree);
-        if (/RFID/i.test(String(it.category || ''))) rfidUsed += effectiveFree;
-        else qrUsed += effectiveFree;
-      });
-    });
+  function getSchoolFreeQuotaInfo() {
     return {
-      rfidLimit,
-      qrLimit,
-      rfidUsed,
-      qrUsed,
-      rfidRemain: Math.max(0, rfidLimit - rfidUsed),
-      qrRemain: Math.max(0, qrLimit - qrUsed),
+      rfidLimit: 0,
+      qrLimit: 0,
+      rfidUsed: 0,
+      qrUsed: 0,
+      rfidRemain: 0,
+      qrRemain: 0,
     };
   }
 
-  function splitOrderFreeAndPaid(totalQty, remainFree) {
+  function splitOrderFreeAndPaid(totalQty) {
     const qty = Math.max(0, Math.floor(Number(totalQty) || 0));
-    const rem = Math.max(0, Math.floor(Number(remainFree) || 0));
-    const freeQty = Math.min(qty, rem);
-    const paidQty = Math.max(0, qty - freeQty);
-    return { totalQty: qty, freeQty, paidQty };
+    return { totalQty: qty, freeQty: 0, paidQty: qty };
   }
 
   function syncAgentsFromCatalog(state) {
@@ -1616,6 +1600,7 @@
     '运营主管': [
       '德育点评卡', '德育点评卡/办理统计', '德育点评卡/办理统计/确认生产', '德育点评卡/办理统计/提交生产', '德育点评卡/办理统计/明细导出', '德育点评卡/办理统计/发货',
       '德育点评卡/办理明细', '德育点评卡/办理明细/导出', '德育点评卡/办理明细/退款', '德育点评卡/办理明细/取消办理',
+      '德育点评卡/退款单', '德育点评卡/退款单/导出',
       '德育点评卡/退款审核', '德育点评卡/退款审核/审核', '德育点评卡/退款审核/导出',
       '财务结算', '财务结算/代理商结算明细', '财务结算/代理商结算明细/导出', '财务结算/代理商结算明细/结清', '财务结算/代理商结算明细/充值审核',
       '财务结算/对账管理', '财务结算/对账管理/导出',
@@ -1623,18 +1608,20 @@
     '运营专员': [
       '德育点评卡', '德育点评卡/办理统计', '德育点评卡/办理统计/确认生产', '德育点评卡/办理统计/提交生产', '德育点评卡/办理统计/明细导出', '德育点评卡/办理统计/发货',
       '德育点评卡/办理明细', '德育点评卡/办理明细/导出', '德育点评卡/办理明细/退款', '德育点评卡/办理明细/取消办理',
+      '德育点评卡/退款单', '德育点评卡/退款单/导出',
       '德育点评卡/退款审核', '德育点评卡/退款审核/审核', '德育点评卡/退款审核/导出',
     ],
     '财务': [
       '德育点评卡/办理统计', '德育点评卡/办理统计/明细导出',
       '德育点评卡/办理明细', '德育点评卡/办理明细/导出',
+      '德育点评卡/退款单', '德育点评卡/退款单/导出',
       '德育点评卡/退款审核', '德育点评卡/退款审核/审核', '德育点评卡/退款审核/导出',
       '财务结算', '财务结算/代理商结算明细', '财务结算/代理商结算明细/导出', '财务结算/代理商结算明细/结清', '财务结算/代理商结算明细/充值审核',
       '财务结算/对账管理', '财务结算/对账管理/导出',
     ],
     '出纳': [],
-    '客服': ['德育点评卡/办理明细', '德育点评卡/退款审核', '德育点评卡/退款审核/审核'],
-    '数据分析': ['德育点评卡/办理统计', '德育点评卡/办理统计/明细导出', '德育点评卡/办理明细', '德育点评卡/办理明细/导出'],
+    '客服': ['德育点评卡/办理明细', '德育点评卡/退款单', '德育点评卡/退款审核', '德育点评卡/退款审核/审核'],
+    '数据分析': ['德育点评卡/办理统计', '德育点评卡/办理统计/明细导出', '德育点评卡/办理明细', '德育点评卡/办理明细/导出', '德育点评卡/退款单', '德育点评卡/退款单/导出'],
   };
 
   function hasOpsPerm(permId) {
@@ -1714,10 +1701,11 @@
     recordOpsTodoHandled(payload);
   }
 
-  function mirrorOpsLog(type, target, detail) {
+  function mirrorOpsLog(type, target, detail, bizNo = '') {
     try {
       const u = currentOpsUser();
       const list = JSON.parse(localStorage.getItem(LIVE_LOG_KEY) || '[]');
+      const inferredNo = bizNo || (/^(MC|MCR|MCA|MP|DK|WRA|WP|WL|TX|CO|CU)\d+/i.test(String(target || '')) ? String(target) : '');
       list.unshift({
         time: nowStr(),
         actorKey: u.id,
@@ -1727,6 +1715,7 @@
         org: '平台运营',
         type: cleanLegacyWord(type),
         target: String(target),
+        bizNo: inferredNo,
         detail: cleanLegacyWord(detail),
         ip: '115.236.92.14',
       });

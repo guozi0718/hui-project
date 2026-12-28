@@ -823,9 +823,8 @@
           {
             title: '基础设置与套餐启用校验（v0.5 PRD 定稿）',
             items: [
-              { t: '分品类免费赠送上限非负整数校验', msg: 'RFID点评卡与二维码点评卡免费赠送上限均须填写大于等于 0 的整数', lv: 'warn' },
-              { t: '单次最少购买大于单次最多购买', msg: '单次最少购买张数不能大于单次最多购买张数', lv: 'warn' },
-              { t: '默认单次超出最少/最多范围', msg: '每种点评卡默认单次张数须不少于单次最少购买数（300张）且不超过单次最多购买数（100000张）', lv: 'warn' },
+              { t: '单次最少定制大于单次最多定制', msg: '单次最少定制张数不能大于单次最多定制张数', lv: 'warn' },
+              { t: '默认单次超出最少/最多范围', msg: '每种点评卡默认单次张数须不少于单次最少定制数且不超过单次最多定制数', lv: 'warn' },
               { t: '办理起始日大于结束日', msg: '办理起始日期不能晚于结束日期', lv: 'warn' },
               { t: '套餐含已停用款式保存拦截', msg: '套餐关联的款式在产品型号管理中处于停用状态，禁止提交，请修改或删除后再保存', lv: 'err' },
               { t: '开启状态未配置任何套餐', msg: '开启德育点评卡办理时，请至少新增 1 个点评卡套餐', lv: 'warn' },
@@ -848,18 +847,19 @@
         allowEmpty: !overlay,
         groups: [
           {
-            title: '产品类型与价格校验（二期 PRD 原文）',
+            title: '产品类型与动态渠道价兜底校验（v0.5 PRD 定稿）',
             items: [
               { t: '未选择产品类型', msg: '请选择产品类型', lv: 'warn' },
               { t: '编辑时产品类型不可修改', msg: '产品类型创建后不可修改', lv: 'warn' },
-              { t: '产品类别与产品类型不匹配', msg: '请选择当前产品类型对应的产品类别', lv: 'warn' },
               { t: '型号编码重复', msg: '该产品型号编码已存在，请修改后重试', lv: 'warn' },
-              { t: '基准供货价高于最高销售价', msg: '最高销售价不能低于基准供货价', lv: 'warn' },
-              { t: '型号已被套餐引用不可删除', msg: '该产品型号已被授权或套餐引用，不可删除，仅支持停用', lv: 'err' },
+              { t: '基准拿货价高于最高销售价', msg: '最高销售价不能低于代理拿货基准价', lv: 'warn' },
+              { t: '调价导致折后渠道拿货价超出最高销售价阻断', msg: '无法保存：A级代理按系数 2.50 折算型号「二维码标准点评卡（MC-QR-01）」渠道拿货价 ¥6.25 高于最高销售价 ¥5.00，请同步调整', lv: 'err' },
+              { t: '调价导致折后渠道拿货价低于 ¥0.01 阻断', msg: '无法保存：按系数 0.10 折算型号「二维码标准点评卡（MC-QR-01）」渠道拿货价 ¥0.00 低于 ¥0.01，请重新调整基准价', lv: 'err' },
+              { t: '型号已被授权或套餐引用不可删除', msg: '该产品型号已被授权或套餐引用，不可删除，仅支持停用', lv: 'err' },
             ],
           },
           {
-            title: '权限与并发拦截（二期 PRD 原文）',
+            title: '权限与并发拦截（v0.5 PRD 定稿）',
             items: [
               { t: '无产品型号维护权限', msg: '暂无产品型号管理权限', lv: 'perm' },
               { t: '已被他人修改', msg: '数据已更新，请重新打开后重试', lv: 'err' },
@@ -875,15 +875,17 @@
         allowEmpty: !overlay,
         groups: [
           {
-            title: '树形产品授权校验（二期 PRD 原文）',
+            title: '双代理系数（0.10～9.99）与动态兜底校验（v0.5 PRD 定稿）',
             items: [
-              { t: '未勾选任何授权产品类别款式', msg: '请至少选择1个启用中的产品型号', lv: 'warn' },
-              { t: '勾选了已停用产品型号拦截', msg: '所选产品包含已停用或不可用型号，请取消勾选后再提交', lv: 'err' },
-              { t: '等级折扣系数超出范围', msg: '渠道供货折扣系数须在 0.01 至 1.00 之间', lv: 'warn' },
+              { t: '校徽/点评卡代理系数超出 0.10～9.99 范围', msg: '校徽代理系数与点评卡代理系数均须在 0.10～9.99 之间（最多两位小数）', lv: 'warn' },
+              { t: '折后渠道拿货价超出最高销售价阻断', msg: '型号「二维码标准点评卡（MC-QR-01）」按点评卡代理系数 5.00 折算渠道拿货价（¥6.00）超出最高销售价（¥5.00），请调低系数或先上调最高销售价', lv: 'err' },
+              { t: '折后渠道拿货价低于 ¥0.01 阻断', msg: '型号「二维码标准点评卡（MC-QR-01）」按点评卡代理系数折算渠道拿货价低于 ¥0.01，请重新调整系数', lv: 'err' },
+              { t: '未勾选任何授权产品型号', msg: '请至少选择 1 个启用中的产品型号', lv: 'warn' },
+              { t: '勾选了已停用产品型号拦截', msg: '所选产品包含已停用型号，请取消勾选后再提交', lv: 'err' },
             ],
           },
           {
-            title: '权限与并发拦截（二期 PRD 原文）',
+            title: '权限与并发拦截（v0.5 PRD 定稿）',
             items: [
               { t: '无代理等级策略权限', msg: '暂无代理等级策略维护权限', lv: 'perm' },
               { t: '已被他人修改', msg: '数据已更新，请刷新后重试', lv: 'err' },
@@ -899,11 +901,11 @@
         allowEmpty: !overlay || !!overlay.el.querySelector('table'),
         groups: [
           {
-            title: '交互模拟与快照一致性校验（v0.5 PRD 定稿）',
+            title: '交互模拟、快照一致性与制卡包（含 18 位卡号 & 二维码地址）',
             items: [
               { t: '模拟确认生产前明细并发变更（点确认生产触发快照拦截）', frameAct: 'simulateBatchChanged', lv: 'info' },
-              { t: '确认下单快照不一致拦截', msg: '订单有变化，请刷新后重试', lv: 'err' },
-              { t: '直营学校未维护收货地址拦截', msg: '学校收货地址未完善，请联系学校维护收货地址后再确认下单', lv: 'err' },
+              { t: '确认生产快照不一致拦截', msg: '订单有变化，请刷新后重试', lv: 'err' },
+              { t: '直营学校未维护收货地址拦截', msg: '学校收货地址未完善，请联系学校维护收货地址后再确认生产', lv: 'err' },
               { t: '下单时间开始晚于结束', msg: '开始日期不能晚于结束日期', lv: 'warn' },
               { t: '发货未填写物流单号', msg: '请输入有效的物流单号（至少 6 位字母或数字）', lv: 'warn' },
               { t: '已被同事抢先发货', msg: '该批次刚被其他人员登记发货，请刷新后查看', lv: 'err' },
@@ -913,7 +915,7 @@
             title: '权限拦截（v0.5 PRD 定稿）',
             items: [
               { t: '无点评卡办理统计查看权限', msg: '暂无德育点评卡办理统计权限', lv: 'perm' },
-              { t: '无确认下单权限', msg: '暂无确认下单权限', lv: 'perm' },
+              { t: '无确认生产权限', msg: '暂无确认生产权限', lv: 'perm' },
               { t: '无制作包导出权限', msg: '暂无明细导出权限', lv: 'perm' },
               { t: '无批次发货权限', msg: '暂无发货权限', lv: 'perm' },
             ],
@@ -925,27 +927,27 @@
     if (active === 'moralCard.orders') {
       const isDetailSub = subpage === 'moralCard.orderDetail';
       return {
-        label: '德育点评卡 · 办理明细' + (isDetailSub ? ' · 订单详情子页面' : '') + (ovTitle ? ' · ' + ovTitle : ''),
+        label: '德育点评卡 · 办理明细（5 态）' + (isDetailSub ? ' · 订单详情子页面' : '') + (ovTitle ? ' · ' + ovTitle : ''),
         allowEmpty: !overlay || !!overlay.el.querySelector('table'),
         groups: [
           {
-            title: isDetailSub ? '单笔取消、MCA互斥与发起退款校验（v0.5 PRD）' : '模拟提单、单笔取消与MCA互斥校验（v0.5 PRD）',
+            title: isDetailSub ? '直接退款（部分/全额）、售前退单销毁与 MCA 互斥校验' : '模拟提单、部分张数退款与 MCA 互斥校验（v0.5 PRD）',
             items: isDetailSub ? [
               { t: '存在待审核退款申请时禁取消办理', msg: '当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', lv: 'err' },
               { t: '取消办理未填写取消说明', msg: '请填写取消说明', lv: 'warn' },
-              { t: '发起退款未填写退款说明', msg: '请填写退款说明', lv: 'warn' },
-              { t: '未勾选可退付费点评卡', msg: '请至少选择 1 张可退付费点评卡', lv: 'warn' },
-              { t: '已确认收货不支持取消或退款', msg: '当前记录状态不支持取消办理', lv: 'err' },
+              { t: '直接退款未填写退款说明（1～100字）', msg: '请填写退款说明', lv: 'warn' },
+              { t: '未勾选可退点评卡', msg: '请至少选择 1 张可退点评卡', lv: 'warn' },
+              { t: '已收货不支持取消或线上退款', msg: '当前记录状态不支持取消办理', lv: 'err' },
             ] : [
-              { t: '模拟学校/代理商采购下单（生成新办理记录）', frameAct: 'openNewOrderModal', lv: 'info' },
-              { t: '模拟存在待审核MCA退款时点击取消（触发互斥阻断）', frameAct: 'simulateMcaBlockCancel', lv: 'info' },
+              { t: '模拟学校提交点评卡办理记录（二维码点评卡排首位，面值 1～999）', frameAct: 'openNewOrderModal', lv: 'info' },
+              { t: '模拟存在待审核 MCA 退款时点击取消（触发互斥阻断）', frameAct: 'simulateMcaBlockCancel', lv: 'info' },
               { t: '存在待审核退款申请时禁取消办理', msg: '当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', lv: 'err' },
               { t: '点评卡名称为空', msg: '请输入点评卡名称', lv: 'warn' },
-              { t: '所选点评卡款式已停用拦截', msg: '所选款式在产品型号管理中处于停用状态，禁止提交订单', lv: 'err' },
-              { t: '代理商钱包可用余额不足拦截', msg: '代理商钱包余额不足，请先完成充值后再操作', lv: 'err' },
+              { t: '点评面值超出 1～999 正整数范围', msg: '点评面值须为 1～999 的正整数', lv: 'warn' },
+              { t: '所选点评卡款式已停用拦截', msg: '所选款式在产品型号管理中处于停用状态，禁止提交', lv: 'err' },
               { t: '取消办理未填写取消说明', msg: '请填写取消说明', lv: 'warn' },
-              { t: '发起退款未填写退款说明', msg: '请填写退款说明', lv: 'warn' },
-              { t: '已确认收货不支持取消或退款', msg: '当前记录状态不支持取消办理', lv: 'err' },
+              { t: '直接退款未填写退款说明', msg: '请填写退款说明', lv: 'warn' },
+              { t: '已收货不支持取消或线上退款', msg: '当前记录状态不支持取消办理', lv: 'err' },
             ],
           },
           {
@@ -953,7 +955,31 @@
             items: [
               { t: '无点评卡办理明细权限', msg: '暂无德育点评卡办理明细权限', lv: 'perm' },
               { t: '无取消办理/退款权限', msg: '暂无对应操作权限', lv: 'perm' },
-              { t: '记录状态已被他人更新', msg: '该记录状态已更新，请刷新列表后操作', lv: 'err' },
+              { t: '可退张数并发变更拦截', msg: '可退张数已发生变化，请刷新后重试', lv: 'err' },
+            ],
+          },
+        ],
+      };
+    }
+
+    if (active === 'moralCard.refunds') {
+      return {
+        label: '德育点评卡 · 退款单' + (ovTitle ? ' · ' + ovTitle : ''),
+        allowEmpty: !overlay,
+        groups: [
+          {
+            title: '退款单查询、导出与 640px 详情抽屉（v0.5 PRD）',
+            items: [
+              { t: '筛选结果为空点导出', msg: '当前筛选结果为空，无可导出记录', lv: 'warn' },
+              { t: '开始日期晚于结束日期', msg: '开始日期不能晚于结束日期', lv: 'warn' },
+              { t: '复制 MCR / DK / WL 编号成功', msg: '已复制单号', lv: 'ok' },
+            ],
+          },
+          {
+            title: '权限拦截（v0.5 PRD）',
+            items: [
+              { t: '无德育点评卡退款单查看权限', msg: '暂无德育点评卡退款单查看权限', lv: 'perm' },
+              { t: '无德育点评卡退款单导出权限', msg: '当前角色暂无导出权限', lv: 'perm' },
             ],
           },
         ],
@@ -966,18 +992,21 @@
         allowEmpty: !overlay,
         groups: [
           {
-            title: '退款申请审核校验（v0.5 PRD）',
+            title: '退款申请审核与顶栏待办/超时原地弹窗（v0.5 PRD）',
             items: [
+              { t: '模拟待审 MCA / WRA 超 1 个工作日（生成超时消息，点击原地弹窗不切页）', topAct: 'simulateOverdueAudit', lv: 'info' },
+              { t: '模拟同事正在处理首条待办（软认领）', topAct: 'simulateColleagueClaim', lv: 'info' },
+              { t: '清除全部待办处理中标记', topAct: 'clearAllClaims', lv: 'info' },
               { t: '驳回未填写原因', msg: '请填写驳回原因', lv: 'warn' },
-              { t: '筛选结果为空点导出', msg: '当前筛选结果为空，无可导出记录', lv: 'warn' },
-              { t: '已被其他审核人或代理商撤回处理', msg: '该退款申请已被其他人员处理，请刷新后查看', lv: 'err' },
+              { t: '退款金额或可退张数不符拦截', msg: '退款金额或可退张数不符，只能驳回', lv: 'err' },
+              { t: '审核瞬间代理商抢先撤回或同事已先审完', msg: '申请已处理', lv: 'err' },
             ],
           },
           {
             title: '权限拦截（v0.5 PRD）',
             items: [
               { t: '无退款审核查看权限', msg: '暂无退款审核权限', lv: 'perm' },
-              { t: '无退款申请审核权限', msg: '暂无退款申请审核权限', lv: 'perm' },
+              { t: '无退款申请审核权限', msg: '当前角色暂无退款审核权限', lv: 'perm' },
             ],
           },
         ],
@@ -1115,11 +1144,14 @@
       '</div>' +
       '<div class="unified-demo-ctx">当前位置：<b>' + esc(sc.label) + '</b></div>';
 
-    // 1. 状态切换区
-    bodyHtml += '<div class="unified-demo-sec"><div class="unified-demo-sec-t">页面状态</div><div class="unified-demo-acts">';
+    // 1. 状态切换与顶栏待办/消息原地弹窗模拟区
+    bodyHtml += '<div class="unified-demo-sec"><div class="unified-demo-sec-t">页面状态与顶栏待办/超时模拟</div><div class="unified-demo-acts">';
     if (sc.allowEmpty !== false) {
       bodyHtml += '<button type="button" data-ud-act="empty" class="' + (demoEmptyActive ? 'on' : '') + '">预览 · 无数据' + (demoEmptyActive ? ' ✓' : '') + '</button>';
     }
+    bodyHtml += '<button type="button" class="ud-lv-info" data-ud-top-act="simulateOverdueAudit">模拟待审 MCA / WRA 超 1 个工作日（点消息原地弹窗不切页）</button>';
+    bodyHtml += '<button type="button" class="ud-lv-info" data-ud-top-act="simulateColleagueClaim">模拟同事软认领首条待办</button>';
+    bodyHtml += '<button type="button" class="ud-lv-info" data-ud-top-act="clearAllClaims">清除软认领标记</button>';
     bodyHtml += '<button type="button" data-ud-act="reset">恢复默认</button></div></div>';
 
     // 2. 上下文校验 / 权限 / 并发轻提示区
@@ -1129,6 +1161,11 @@
         if (it.profile) {
           bodyHtml +=
             '<button type="button" class="ud-lv-info" data-ud-profile="' + esc(it.profile) + '">' +
+              esc(it.t) +
+            '</button>';
+        } else if (it.topAct) {
+          bodyHtml +=
+            '<button type="button" class="ud-lv-info" data-ud-top-act="' + esc(it.topAct) + '">' +
               esc(it.t) +
             '</button>';
         } else if (it.frameAct) {
@@ -1197,6 +1234,15 @@
       try {
         const { frame } = getActiveInfo();
         frame?.contentWindow?.PrototypeApp?.navigate?.('feedback.user-data', { view: 'person', id: btn.dataset.udProfile });
+        demoPop.classList.remove('show');
+        stopPoll();
+      } catch {}
+      return;
+    }
+    if (btn.dataset.udTopAct) {
+      try {
+        const fn = window.OpsTodoNotify?.[btn.dataset.udTopAct];
+        if (typeof fn === 'function') fn();
         demoPop.classList.remove('show');
         stopPoll();
       } catch {}

@@ -17,12 +17,13 @@ export const AGENT_PERMISSION_GROUPS = [
     ['办理统计', [['BADGE_STATS_VIEW', '查看办理统计及批次详情'], ['BADGE_STATS_EXPORT', '导出统计'], ['BADGE_ORDER_CONFIRM', '确认下单'], ['BADGE_BATCH_EXPORT', '批次明细导出'], ['BADGE_BATCH_SHIP', '批次发货']]],
     ['办理明细', [['BADGE_RECORD_VIEW', '查看办理明细及详情'], ['BADGE_RECORD_EXPORT', '导出办理明细'], ['BADGE_RECORD_CANCEL', '取消办理'], ['BADGE_REFUND_APPLY', '申请退款'], ['BADGE_REFUND_WITHDRAW', '撤回退款申请'], ['BADGE_PHOTO_VIEW', '查看证件照'], ['BADGE_VECTOR_DOWNLOAD', '下载矢量文件']]],
     ['退款流水', [['REFUND_FLOW_VIEW', '查看退款流水及详情'], ['REFUND_FLOW_EXPORT', '导出退款流水']]],
-    ['产品与价格', [['PRODUCT_PRICE_VIEW', '查看产品与价格']]],
+    ['产品与价格', [['PRODUCT_PRICE_VIEW', '查看产品与价格'], ['PRODUCT_PRICE_UPDATE', '编辑参考报价与备注']]],
   ]],
   ['德育点评卡', [
     ['产品与价格', [['MC_PRICE_VIEW', '查看产品与价格']]],
-    ['办理统计', [['MC_STAT_VIEW', '查看办理统计及详情'], ['MC_STAT_ORDER', '支付／确认生产'], ['MC_STAT_EXPORT', '明细导出'], ['MC_STAT_SHIP', '发货']]],
-    ['办理明细', [['MC_ORDER_VIEW', '查看办理明细及详情'], ['MC_ORDER_EXPORT', '导出'], ['MC_ORDER_CANCEL', '取消办理'], ['MC_REFUND_APPLY', '申请退款']]],
+    ['办理统计', [['MC_STAT_VIEW', '查看办理统计及详情'], ['MC_STAT_PAY', '支付'], ['MC_STAT_CONFIRM', '确认生产'], ['MC_STAT_CANCEL', '取消／退款'], ['MC_STAT_EXPORT', '明细导出'], ['MC_STAT_SHIP', '发货']]],
+    ['办理明细', [['MC_ORDER_VIEW', '查看办理明细及详情'], ['MC_ORDER_EXPORT', '导出'], ['MC_ORDER_CANCEL', '待支付／待生产取消与部分退款'], ['MC_REFUND_APPLY', '申请退款']]],
+    ['退款单', [['MC_REFUND_VIEW', '查看'], ['MC_REFUND_EXPORT', '导出']]],
     ['退款申请', [['MC_REFUND_APPLY_VIEW', '查看退款申请及详情'], ['MC_REFUND_WITHDRAW', '撤回'], ['MC_REFUND_APPLY_EXPORT', '导出']]],
   ]],
   ['设备管理', [
@@ -30,8 +31,7 @@ export const AGENT_PERMISSION_GROUPS = [
     ['考勤设备', [['ATTENDANCE_DEVICE_VIEW', '查看设备'], ['DEVICE_CONFIG', '配置设备'], ['DEVICE_VIDEO_VIEW', '视频预览']]],
   ]],
   ['财务管理', [
-    ['钱包管理', [['WALLET_VIEW', '查看钱包管理'], ['WALLET_RECHARGE', '线下充值申请'], ['WALLET_OFFLINE_APP_OP', '线下申请操作']]],
-    ['结算明细', [['SETTLEMENT_VIEW', '查看结算明细及关联单据'], ['SETTLEMENT_EXPORT', '导出结算明细']]],
+    ['钱包明细', [['SETTLEMENT_VIEW', '查看钱包明细及关联单据'], ['WALLET_RECHARGE', '钱包充值'], ['WALLET_OFFLINE_APP_OP', '线下充值撤回／重新申请'], ['SETTLEMENT_EXPORT', '导出钱包明细']]],
     ['提现申请', [['WITHDRAWAL_VIEW', '查看提现申请及详情'], ['WITHDRAWAL_CREATE', '申请提现'], ['WITHDRAWAL_WITHDRAW', '撤回提现申请'], ['WITHDRAWAL_EXPORT', '导出提现申请']]],
     ['收款账户', [['PAYEE_ACCOUNT_VIEW', '查看收款账户'], ['PAYEE_ACCOUNT_CREATE', '新增收款账户'], ['PAYEE_ACCOUNT_DELETE', '删除收款账户']]],
   ]],
@@ -44,15 +44,17 @@ export const AGENT_PERMISSION_GROUPS = [
 export const AGENT_CONTRACT_PERMISSIONS = AGENT_PERMISSION_GROUPS.flatMap(([, pages]) => pages.flatMap(([, leaves]) => leaves.map(([id, name]) => ({ id, name }))));
 // 批次发货（智能校徽与德育点评卡）保留在可选目录，默认关闭，由运管明确勾选后授权。
 export const AGENT_DEFAULT_PERMISSION_IDS = AGENT_CONTRACT_PERMISSIONS.map(item => item.id).filter(id => id !== 'BADGE_BATCH_SHIP' && id !== 'MC_STAT_SHIP');
-const V05_MORAL_DEFAULT_IDS = [
+export const V05_DEFAULT_ADDED_PERMISSION_IDS = [
   'AGENT_PROFILE_VIEW', 'AGENT_ADDRESS_MANAGE', 'SCHOOL_MORAL_CARD_PKG',
-  'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_STAT_ORDER', 'MC_STAT_EXPORT',
+  'MC_PRICE_VIEW', 'MC_STAT_VIEW', 'MC_STAT_PAY', 'MC_STAT_CONFIRM', 'MC_STAT_CANCEL', 'MC_STAT_EXPORT',
   'MC_ORDER_VIEW', 'MC_ORDER_EXPORT', 'MC_ORDER_CANCEL', 'MC_REFUND_APPLY',
+  'MC_REFUND_VIEW', 'MC_REFUND_EXPORT',
   'MC_REFUND_APPLY_VIEW', 'MC_REFUND_WITHDRAW', 'MC_REFUND_APPLY_EXPORT',
-  'WALLET_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP',
+  'SETTLEMENT_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP', 'SETTLEMENT_EXPORT',
 ];
+const V05_MORAL_DEFAULT_IDS = V05_DEFAULT_ADDED_PERMISSION_IDS;
 const legacy = {
-  SCHOOL_VIEW: ['SCHOOL_VIEW', 'SCHOOL_APPLICATION_VIEW', 'SCHOOL_APPLICATION_WITHDRAW', 'SCHOOL_CONTRACT_VIEW', 'SCHOOL_CONTRACT_PERMISSION_VIEW', 'SCHOOL_ACCOUNT_VIEW', 'PRODUCT_PRICE_VIEW'],
+  SCHOOL_VIEW: ['SCHOOL_VIEW', 'SCHOOL_APPLICATION_VIEW', 'SCHOOL_APPLICATION_WITHDRAW', 'SCHOOL_CONTRACT_VIEW', 'SCHOOL_CONTRACT_PERMISSION_VIEW', 'SCHOOL_ACCOUNT_VIEW', 'PRODUCT_PRICE_VIEW', 'PRODUCT_PRICE_UPDATE'],
   SCHOOL_CUSTOMER_EDIT: ['SCHOOL_CUSTOMER_UPDATE', 'SCHOOL_CUSTOMER_DELETE'],
   SCHOOL_CONTRACT_MANAGE: ['SCHOOL_CONTRACT_CREATE', 'SCHOOL_CONTRACT_UPDATE', 'SCHOOL_CONTRACT_DELETE', 'SCHOOL_CONTRACT_PERMISSION', 'SCHOOL_CONTRACT_DESCRIPTION'],
   SCHOOL_ACCOUNT_OPEN: ['SCHOOL_ACCOUNT_CREATE', 'SCHOOL_ACCOUNT_UPDATE', 'SCHOOL_ACCOUNT_ATTENDANCE', 'SCHOOL_ACCOUNT_PASSWORD', 'SCHOOL_ACCOUNT_DELETE'],
@@ -61,18 +63,27 @@ const legacy = {
   DEVICE_VIEW: ['BADGE_DEVICE_VIEW', 'ATTENDANCE_DEVICE_VIEW', 'DEVICE_VIDEO_VIEW'],
   TEAM_ROLE_MANAGE: ['TEAM_ROLE_VIEW', 'TEAM_ROLE_CREATE', 'TEAM_ROLE_UPDATE', 'TEAM_ROLE_DELETE'],
   TEAM_ACCOUNT_MANAGE: ['TEAM_ACCOUNT_VIEW', 'TEAM_ACCOUNT_CREATE', 'TEAM_ACCOUNT_UPDATE', 'TEAM_ACCOUNT_PASSWORD', 'TEAM_ACCOUNT_TOGGLE', 'TEAM_ACCOUNT_DELETE'],
+  MORAL_PKG_VIEW: ['SCHOOL_MORAL_CARD_PKG'],
+  MORAL_PKG_UPDATE: ['SCHOOL_MORAL_CARD_PKG'],
+  MC_STAT_ORDER: ['MC_STAT_PAY', 'MC_STAT_CONFIRM', 'MC_STAT_CANCEL'],
+  WALLET_VIEW: ['SETTLEMENT_VIEW'],
 };
 // 同事代理商端新增能力只进入目录，不扩展旧合并权限的映射。
 export const AGENT_PERMISSION_DEPENDENCIES = Object.fromEntries(AGENT_PERMISSION_GROUPS.flatMap(([, pages]) => pages.flatMap(([, leaves]) => leaves.slice(1).map(([id]) => [id, leaves[0][0]]))));
 Object.assign(AGENT_PERMISSION_DEPENDENCIES, { SCHOOL_APPLICATION_WITHDRAW: 'SCHOOL_APPLICATION_VIEW', BADGE_REFUND_APPLY: 'BADGE_RECORD_VIEW', BADGE_ACTIVITY_VIEW: 'SCHOOL_ACCOUNT_VIEW', SCHOOL_MORAL_CARD_PKG: 'SCHOOL_ACCOUNT_VIEW', MC_REFUND_APPLY: 'MC_ORDER_VIEW', MC_REFUND_WITHDRAW: 'MC_REFUND_APPLY_VIEW', SCHOOL_CONTRACT_PERMISSION: 'SCHOOL_CONTRACT_PERMISSION_VIEW', SCHOOL_CONTRACT_DESCRIPTION: 'SCHOOL_CONTRACT_PERMISSION_VIEW' });
 export function normalizeAgentPermissions(ids = [], version = 1) {
+  const ver = Number(version) || 1;
   const all = new Set(AGENT_CONTRACT_PERMISSIONS.map(x => x.id));
-  // 未标按钮版本的旧默认快照不自动获得发货；v3之前快照自动补齐v0.5德育点评卡/钱包/档案默认开启项（不含发货MC_STAT_SHIP）；显式保存的v3授权保持。
-  const selected = new Set(ids.flatMap(id => Number(version) >= 2 ? [id] : legacy[id] || [id]).filter(id => all.has(id) && (Number(version) >= 2 || id !== 'BADGE_BATCH_SHIP') && (Number(version) >= 3 || id !== 'MC_STAT_SHIP')));
-  if (Number(version) < 3 && selected.has('SCHOOL_VIEW')) {
+  const rawList = Array.isArray(ids) ? ids : [];
+  // 未标按钮版本的旧默认快照不自动获得发货；v3之前快照自动补齐v0.5德育点评卡/钱包/档案默认开启项（不含发货MC_STAT_SHIP）；v4之前快照自动补齐新增的退款单权限点并拆分MC_STAT_ORDER。
+  const selected = new Set(rawList.flatMap(id => legacy[id] || [id]).filter(id => all.has(id) && (ver >= 2 || id !== 'BADGE_BATCH_SHIP') && (ver >= 3 || id !== 'MC_STAT_SHIP')));
+  if (ver < 3 && (selected.has('SCHOOL_VIEW') || rawList.length > 0)) {
     V05_MORAL_DEFAULT_IDS.forEach(id => { if (all.has(id)) selected.add(id); });
   }
-  for (const id of selected) { const required = AGENT_PERMISSION_DEPENDENCIES[id]; if (required) selected.add(required); }
+  if (ver < 4 && (selected.has('MC_ORDER_VIEW') || selected.has('MC_REFUND_APPLY_VIEW') || selected.has('SCHOOL_VIEW'))) {
+    ['MC_REFUND_VIEW', 'MC_REFUND_EXPORT'].forEach(id => { if (all.has(id)) selected.add(id); });
+  }
+  for (const id of [...selected]) { const required = AGENT_PERMISSION_DEPENDENCIES[id]; if (required) selected.add(required); }
   return AGENT_CONTRACT_PERMISSIONS.map(x => x.id).filter(id => selected.has(id));
 }
 export function portalActionPermission(action, context = {}) {

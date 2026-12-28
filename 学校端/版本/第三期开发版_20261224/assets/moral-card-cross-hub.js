@@ -104,6 +104,21 @@
     return { ok: true, valid: true, raw: raw, value: v, error: '', message: '', msg: '' };
   }
 
+  function validateRawCoefficient(rawInput, fieldLabel) {
+    var raw = String(rawInput == null ? '' : rawInput).trim();
+    var label = fieldLabel || '代理系数';
+    var fail = function (err) { return { ok: false, valid: false, raw: raw, value: NaN, error: err, message: err, msg: err }; };
+    if (!raw) return fail('请输入' + label);
+    if (!/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(raw)) {
+      return fail(label + '须为 0.10～9.99 的数字（最多两位小数）');
+    }
+    var num = Number(raw);
+    if (!Number.isFinite(num) || num < 0.10 - 1e-9 || num > 9.99 + 1e-9) {
+      return fail(label + '须在 0.10～9.99 之间（最多两位小数）');
+    }
+    return { ok: true, valid: true, raw: raw, value: Number(num.toFixed(2)), error: '', message: '', msg: '' };
+  }
+
   /* ================= 2. 真实文件非空与二进制 Magic Number 文件头校验 ================= */
   function checkMagicBytes(u8, allowImage, allowPdf) {
     if (!u8 || u8.length < 4) return { ok: false, detected: '' };
@@ -208,7 +223,7 @@
     });
   }
 
-  /* ================= 3. 标准代理商、等级折扣、产品型号与学校归属注册表 ================= */
+  /* ================= 3. 标准代理商、双代理系数（0.10～9.99）、产品型号与学校归属注册表 ================= */
   var DEFAULT_AGENTS = [
     {
       id: 'agent-hangzhou-approved-demo',
@@ -220,10 +235,11 @@
       phone: '13805718801',
       levelId: 'level-a',
       levelName: 'A级代理',
-      supplyPriceCoefficient: 0.9,
+      supplyPriceCoefficient: 0.90,
+      moralCardCoefficient: 0.90,
       moralCardDiscountPct: 90,
       actualRegions: ['浙江省 / 杭州市'],
-      authorizedProductIds: ['product-mc-rfid-1', 'product-mc-qr-1']
+      authorizedProductIds: ['product-mc-qr-1', 'product-mc-rfid-1']
     },
     {
       id: 'agent-ningbo-yunqi',
@@ -235,10 +251,11 @@
       phone: '13905746612',
       levelId: 'level-b',
       levelName: 'B级代理',
-      supplyPriceCoefficient: 1.0,
+      supplyPriceCoefficient: 1.00,
+      moralCardCoefficient: 1.00,
       moralCardDiscountPct: 100,
       actualRegions: ['浙江省 / 宁波市'],
-      authorizedProductIds: ['product-mc-rfid-1', 'product-mc-qr-1']
+      authorizedProductIds: ['product-mc-qr-1', 'product-mc-rfid-1']
     },
     {
       id: 'agent-suzhou-borui',
@@ -250,10 +267,11 @@
       phone: '13705129903',
       levelId: 'level-b',
       levelName: 'B级代理',
-      supplyPriceCoefficient: 1.0,
+      supplyPriceCoefficient: 1.00,
+      moralCardCoefficient: 1.00,
       moralCardDiscountPct: 100,
       actualRegions: ['江苏省 / 苏州市'],
-      authorizedProductIds: ['product-mc-rfid-1', 'product-mc-qr-1']
+      authorizedProductIds: ['product-mc-qr-1', 'product-mc-rfid-1']
     },
     {
       id: 'agent-jinhua-zhihui',
@@ -265,10 +283,11 @@
       phone: '13605797721',
       levelId: 'level-a',
       levelName: 'A级代理',
-      supplyPriceCoefficient: 0.9,
+      supplyPriceCoefficient: 0.90,
+      moralCardCoefficient: 0.90,
       moralCardDiscountPct: 90,
       actualRegions: ['浙江省 / 金华市'],
-      authorizedProductIds: ['product-mc-rfid-1', 'product-mc-qr-1']
+      authorizedProductIds: ['product-mc-qr-1', 'product-mc-rfid-1']
     }
   ];
 
@@ -405,15 +424,26 @@
     }
   ];
 
-  function deriveDiscountPctFromCoeff(coeff, explicitPct) {
-    if (explicitPct !== undefined && explicitPct !== null && String(explicitPct).trim() !== '') {
-      var p = Number(explicitPct);
-      if (Number.isFinite(p) && p >= 0.01 && p <= 100) return Number(p.toFixed(2));
+  function deriveMoralCardCoefficient(explicitCoeff, fallbackBadgeCoeff, legacyDiscountPct) {
+    if (explicitCoeff !== undefined && explicitCoeff !== null && String(explicitCoeff).trim() !== '') {
+      var c = Number(explicitCoeff);
+      if (Number.isFinite(c) && c >= 0.10 && c <= 9.99) return Number(c.toFixed(2));
     }
-    var c = Number(coeff);
-    if (!Number.isFinite(c) || c <= 0) return 100;
-    if (c > 1) return 100;
-    return Number(Math.max(0.01, Math.min(100, c * 100)).toFixed(2));
+    if (legacyDiscountPct !== undefined && legacyDiscountPct !== null && String(legacyDiscountPct).trim() !== '') {
+      var p = Number(legacyDiscountPct);
+      if (Number.isFinite(p) && p > 0) {
+        var fromPct = p > 10 ? (p / 100) : p;
+        if (fromPct >= 0.10 && fromPct <= 9.99) return Number(fromPct.toFixed(2));
+      }
+    }
+    var bc = Number(fallbackBadgeCoeff);
+    if (Number.isFinite(bc) && bc >= 0.10 && bc <= 9.99) return Number(bc.toFixed(2));
+    return 1.00;
+  }
+
+  function deriveDiscountPctFromCoeff(coeff, explicitPct) {
+    var mcCoeff = deriveMoralCardCoefficient(null, coeff, explicitPct);
+    return Number((mcCoeff * 100).toFixed(2));
   }
 
   function resolveAgentProfile(agentIdOrName) {
@@ -446,10 +476,19 @@
       catLvl = cat.levels.find(function (l) { return l && l.id === levelId; }) || null;
     }
 
-    var discountPct = deriveDiscountPctFromCoeff(
-      catLvl ? catLvl.supplyPriceCoefficient : (catAg ? catAg.supplyPriceCoefficient : (base ? base.supplyPriceCoefficient : 1)),
+    var badgeCoeff = Number(
+      (catLvl && catLvl.supplyPriceCoefficient != null) ? catLvl.supplyPriceCoefficient
+        : ((catAg && catAg.supplyPriceCoefficient != null) ? catAg.supplyPriceCoefficient : (base ? base.supplyPriceCoefficient : 1.00))
+    );
+    if (!Number.isFinite(badgeCoeff) || badgeCoeff < 0.10 || badgeCoeff > 9.99) badgeCoeff = 1.00;
+    badgeCoeff = Number(badgeCoeff.toFixed(2));
+
+    var moralCoeff = deriveMoralCardCoefficient(
+      catLvl && catLvl.moralCardCoefficient != null ? catLvl.moralCardCoefficient : (catAg && catAg.moralCardCoefficient != null ? catAg.moralCardCoefficient : (base ? base.moralCardCoefficient : null)),
+      badgeCoeff,
       catLvl && catLvl.moralCardDiscountPct != null ? catLvl.moralCardDiscountPct : (catAg && catAg.moralCardDiscountPct != null ? catAg.moralCardDiscountPct : (base ? base.moralCardDiscountPct : null))
     );
+    var discountPct = Number((moralCoeff * 100).toFixed(2));
 
     // 严格只读开户主体联系人与电话，绝对禁止读取收货地址列表补齐！缺失固定返回 '--'
     var contactName = String((catAg && catAg.contactName) || (base && base.contactName) || '').trim() || '--';
@@ -458,6 +497,18 @@
     var regions = (catAg && Array.isArray(catAg.actualRegions) && catAg.actualRegions.length)
       ? catAg.actualRegions.map(function (r) { return String(r || '').replace(/·/g, ' / '); })
       : ((base && base.actualRegions) || ['浙江省 / 杭州市']);
+
+    var authIds = (catAg && Array.isArray(catAg.authorizedProductIds) && catAg.authorizedProductIds.length)
+      ? catAg.authorizedProductIds.slice()
+      : ((base && base.authorizedProductIds) ? base.authorizedProductIds.slice() : ['product-mc-qr-1', 'product-mc-rfid-1']);
+    authIds.sort(function (a, b) {
+      var rank = function (id) {
+        if (/qr/i.test(String(id))) return 1;
+        if (/rfid/i.test(String(id))) return 2;
+        return 0;
+      };
+      return rank(a) - rank(b);
+    });
 
     return {
       id: (catAg && catAg.id) || (base && base.id) || q,
@@ -468,11 +519,11 @@
       phone: phone,
       levelId: levelId,
       levelName: (catLvl && catLvl.name) || (base && base.levelName) || 'A级代理',
+      supplyPriceCoefficient: badgeCoeff,
+      moralCardCoefficient: moralCoeff,
       moralCardDiscountPct: discountPct,
       regionText: regions.join('、') || '--',
-      authorizedProductIds: (catAg && Array.isArray(catAg.authorizedProductIds) && catAg.authorizedProductIds.length)
-        ? catAg.authorizedProductIds.slice()
-        : ((base && base.authorizedProductIds) ? base.authorizedProductIds.slice() : ['product-mc-rfid-1', 'product-mc-qr-1'])
+      authorizedProductIds: authIds
     };
   }
 
@@ -565,8 +616,8 @@
 
   function getMoralCatalogModels() {
     var defaults = [
-      { id: 'product-mc-rfid-1', modelCode: 'MC-RFID-01', modelName: 'RFID标准点评卡', category: 'RFID点评卡', supplyPrice: 3.50, maxPrice: 10.00, status: '启用' },
-      { id: 'product-mc-qr-1', modelCode: 'MC-QR-01', modelName: '二维码标准点评卡', category: '二维码点评卡', supplyPrice: 1.20, maxPrice: 5.00, status: '启用' }
+      { id: 'product-mc-qr-1', modelCode: 'MC-QR-01', modelName: '二维码标准点评卡', category: '二维码点评卡', supplyPrice: 1.20, maxPrice: 5.00, status: '启用' },
+      { id: 'product-mc-rfid-1', modelCode: 'MC-RFID-01', modelName: 'RFID标准点评卡', category: 'RFID点评卡', supplyPrice: 3.50, maxPrice: 10.00, status: '启用' }
     ];
     var cat = readJson(KEYS.CATALOG, null);
     if (!cat || !Array.isArray(cat.products)) return defaults;
@@ -583,17 +634,45 @@
         status: p.status || '启用'
       };
     });
+    moral.sort(function (a, b) {
+      var rk = function (x) { return /二维码/.test(String(x.category || '')) ? 0 : 1; };
+      var d = rk(a) - rk(b);
+      return d !== 0 ? d : String(a.modelCode || '').localeCompare(String(b.modelCode || ''));
+    });
     return moral.length ? moral : defaults;
   }
 
+  function validateCoeffAgainstModels(coeff, modelIds) {
+    var c = Number(coeff);
+    if (!Number.isFinite(c) || c < 0.10 - 1e-9 || c > 9.99 + 1e-9) {
+      return { ok: false, error: '点评卡代理系数须在 0.10～9.99 之间（最多两位小数）' };
+    }
+    var models = getMoralCatalogModels();
+    var targetModels = (Array.isArray(modelIds) && modelIds.length)
+      ? models.filter(function (m) { return modelIds.indexOf(m.id) >= 0 || modelIds.indexOf(m.modelCode) >= 0; })
+      : models.filter(function (m) { return m.status === '启用'; });
+    for (var i = 0; i < targetModels.length; i++) {
+      var m = targetModels[i];
+      if (!Number.isFinite(m.supplyPrice) || m.supplyPrice <= 0) continue;
+      var unit = Number((m.supplyPrice * c).toFixed(2));
+      if (unit < 0.01) {
+        return { ok: false, error: '型号「' + m.modelName + '」按系数 ' + c.toFixed(2) + ' 折算渠道拿货价（¥' + unit.toFixed(2) + '）低于 ¥0.01，请重新调整系数' };
+      }
+      if (Number.isFinite(m.maxPrice) && m.maxPrice > 0 && unit > m.maxPrice + 1e-9) {
+        return { ok: false, error: '型号「' + m.modelName + '」按系数 ' + c.toFixed(2) + ' 折算渠道拿货价（¥' + unit.toFixed(2) + '）超出最高销售价（¥' + m.maxPrice.toFixed(2) + '），请调低系数或先上调最高销售价' };
+      }
+    }
+    return { ok: true, error: '' };
+  }
+
   function resolveChannelUnitPrice(categoryOrModelId, mode, agentId) {
-    if (mode === '直营') return { ok: true, unitPrice: 0, benchmarkPrice: 0, discountPct: 0 };
+    if (mode === '直营') return { ok: true, unitPrice: 0, benchmarkPrice: 0, moralCardCoefficient: 0, discountPct: 0 };
     var models = getMoralCatalogModels();
     var normCat = String(categoryOrModelId || '').replace(/积分卡/g, '点评卡');
     var m = models.find(function (x) {
       return x.id === categoryOrModelId || x.modelCode === categoryOrModelId || x.modelName === normCat || x.category === normCat ||
-        (normCat.indexOf('RFID') >= 0 && x.category === 'RFID点评卡') ||
-        (normCat.indexOf('二维码') >= 0 && x.category === '二维码点评卡');
+        (normCat.indexOf('二维码') >= 0 && x.category === '二维码点评卡') ||
+        (normCat.indexOf('RFID') >= 0 && x.category === 'RFID点评卡');
     });
     if (!m || !Number.isFinite(m.supplyPrice) || m.supplyPrice <= 0) {
       return { ok: false, error: '产品型号基准价缺失或无效' };
@@ -605,9 +684,13 @@
     if (Array.isArray(ag.authorizedProductIds) && ag.authorizedProductIds.length && ag.authorizedProductIds.indexOf(m.id) < 0) {
       return { ok: false, error: '当前代理商未获得型号「' + m.modelName + '」授权' };
     }
-    var unit = Number(((m.supplyPrice * ag.moralCardDiscountPct) / 100).toFixed(2));
+    var coeff = Number(ag.moralCardCoefficient != null ? ag.moralCardCoefficient : 1.00);
+    var unit = Number((m.supplyPrice * coeff).toFixed(2));
     if (unit < 0.01) {
-      return { ok: false, error: '折后渠道单价低于 ¥0.01，无法结算' };
+      return { ok: false, error: '型号「' + m.modelName + '」折后渠道单价低于 ¥0.01，无法结算' };
+    }
+    if (Number.isFinite(m.maxPrice) && m.maxPrice > 0 && unit > m.maxPrice + 1e-9) {
+      return { ok: false, error: '型号「' + m.modelName + '」折后渠道单价（¥' + unit.toFixed(2) + '）超出最高销售价（¥' + m.maxPrice.toFixed(2) + '），无法结算' };
     }
     return {
       ok: true,
@@ -616,7 +699,9 @@
       modelName: m.modelName,
       category: m.category,
       benchmarkPrice: m.supplyPrice,
-      discountPct: ag.moralCardDiscountPct,
+      maxPrice: m.maxPrice,
+      moralCardCoefficient: coeff,
+      discountPct: Number((coeff * 100).toFixed(2)),
       unitPrice: unit
     };
   }
@@ -649,8 +734,9 @@
       var pr = resolveChannelUnitPrice(dk.modelId || cat, own.mode, own.agentId);
       var uPrice = pr.ok ? pr.unitPrice : (isRfid ? 3.15 : 1.08);
       var qty = Math.max(0, Number(dk.qty != null ? dk.qty : dk.count) || 0);
-      var giftQty = Math.max(0, Number(dk.giftQty != null ? dk.giftQty : dk.freeQty) || 0);
-      var paidQty = Math.max(0, qty - giftQty);
+      // 全局默认付费无赠送
+      var giftQty = 0;
+      var paidQty = qty;
       var paidAmt = own.mode === '直营' ? 0 : Number((paidQty * uPrice).toFixed(2));
       var stMap = {
         WAIT_ORDER: '待下单',
@@ -688,9 +774,11 @@
         secondDimensionName: String(dk.secondDimensionName || ''),
         dimensionText: String(dk.dimensionText || dk.dimension || ''),
         itemId: String(dk.itemId || ''),
-        itemName: dk.isGeneralCard ? (dk.itemName || '通用') : String(dk.itemName || dk.praiseItem || '通用'),
-        isGeneralCard: Boolean(dk.isGeneralCard),
-        faceScore: Number(dk.faceScore != null ? dk.faceScore : dk.scoreValue) || 1,
+        itemName: (!dk.itemId && (dk.isGeneralCard || !dk.itemName || /^(通用|--|未指定)/.test(String(dk.itemName || dk.praiseItem || '').trim())))
+          ? '--'
+          : (String(dk.itemName || dk.praiseItem || '').trim() || '--'),
+        isGeneralCard: Boolean(dk.isGeneralCard || !dk.itemId),
+        faceScore: Math.min(999, Math.max(1, Number(dk.faceScore != null ? dk.faceScore : dk.scoreValue) || 1)),
         qty: qty,
         giftQty: giftQty,
         paidQty: paidQty,
@@ -806,8 +894,9 @@
         errMsg = pr.error;
         return;
       }
-      var gq = Math.min(q, Math.max(0, Number(dk.giftQty) || 0));
-      var pq = Math.max(0, q - gq);
+      // 全局默认付费无赠送
+      var gq = 0;
+      var pq = q;
       var lineCents = own.mode === '直营' ? 0 : Math.round(pq * pr.unitPrice * 100);
       totalQty += q;
       freeQty += gq;
@@ -1015,7 +1104,10 @@
     writeJson: writeJson,
     validateRawPositiveInt: validateRawPositiveInt,
     validateRawMoney: validateRawMoney,
+    validateRawCoefficient: validateRawCoefficient,
+    validateCoeffAgainstModels: validateCoeffAgainstModels,
     validateUploadFileBinary: validateUploadFileBinary,
+    deriveMoralCardCoefficient: deriveMoralCardCoefficient,
     deriveDiscountPctFromCoeff: deriveDiscountPctFromCoeff,
     resolveAgentProfile: resolveAgentProfile,
     resolveCanonicalSchoolId: resolveCanonicalSchoolId,

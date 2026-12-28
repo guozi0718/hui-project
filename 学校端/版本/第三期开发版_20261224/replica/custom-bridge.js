@@ -33,11 +33,14 @@
     'morality-reports': '/qualityRecord',
     'morality-items': '/commentManagement',
     'moral-card-manage': '/moralCardManage',
+    'moral-card-type': '/moralCardManage',
     'moral-card-detail': '/moralCardDetail',
-    'moral-card-generate': '/moralCardGenerate',
+    'moral-card-stats': '/moralCardDetail',
     'moral-card-usage': '/moralCardUsage',
-    'moral-card-reset': '/moralCardReset',
-    'moral-card-void': '/moralCardVoid',
+    'moral-card-records': '/moralCardUsage',
+    'moral-card-generate': '/moralCardManage?tab=orders',
+    'moral-card-reset': '/moralCardUsage?tab=reset',
+    'moral-card-void': '/moralCardUsage?tab=toggle',
     'class-summary': '/classEvaluationOverview',
     'class-records': '/classEvaluationRecord',
     'inspection-items': '/checkManagement',
@@ -53,7 +56,7 @@
   };
 
   var ROUTE_OVERLAY_MAP = [
-    { match: '/operationLog', kind: 'op-log', src: 'op-log-content.html?page=op-log&content=1', expectedPage: '' },
+    { match: '/operationLog', kind: 'op-log', src: 'op-log-content.html?page=op-log&content=1&v=p2-20261226-v05', expectedPage: '' },
     { match: '/gradeMgmt', kind: 'org-grades', src: 'org-pages/index.html?page=grades&embedded=1&v=p2-20261214-2', expectedPage: 'grades' },
     { match: '/classMgmt', kind: 'org-classes', src: 'org-pages/index.html?page=classes&embedded=1&v=p2-20261214-2', expectedPage: 'classes' },
     { match: '/teacherMgmt', kind: 'org-teachers', src: 'org-pages/index.html?page=teachers&embedded=1&v=p2-20261214-2', expectedPage: 'teachers' },
@@ -77,7 +80,7 @@
         _routerHooked = true;
         r.afterEach(function (to) {
           if (to && to.path && to.path !== '/') {
-            try { history.replaceState(history.state || {}, '', '#' + to.path); } catch (e) {}
+            try { history.replaceState(history.state || {}, '', '#' + (to.fullPath || to.path)); } catch (e) {}
           }
           setTimeout(function () {
             syncRouteOverlay();
@@ -493,8 +496,8 @@
     if (activeKind === 'op-log' || /(^|\/)operationLog$/.test(h)) {
       return {
         key: 'op-log',
-        t: '操作日志',
-        d: '【本校三端留痕与多校硬隔离】汇聚展示当前学校在学校端、教师端、家长端的操作流水账，严格按 schoolId 隔离外校记录。\n【5 列无详情框架】列表展示「时间 / 操作人 / 操作类型 / 操作对象 / 变更内容」5 列，变更内容直接完整换行展示。\n【操作人展示规则】学校端操作人仅展示姓名；教师端与家长端展示「姓名（来源端）」。',
+        t: '操作日志（OL-01 / OL-02 标准审计版）',
+        d: '【本校三端留痕与多校硬隔离】实时汇聚当前学校在学校端、教师端、家长端的全部生效写操作与导出日志，严格按 schoolId 隔离外校记录。\n【OL-01 标准 7 列与 5 项筛选】支持关键词、分组可搜索操作类型、按「学校账号 / 教师账号 / 家长账号」分组的操作人、默认近 30 天时间筛选及右对齐导出 UTF-8 BOM CSV；操作人列采用主行姓名 + 副行「学校端/教师端/家长端 {学校名}」展示。\n【OL-02 右侧 640px 详情抽屉】点击任意行或「详情」滑出 640px 抽屉（仅右上角 × 关闭），支持 DP/DK 业务单号一键复制与浅灰圆角框完整流水/变更对比。',
         acts: tenantActs
       };
     }
@@ -534,7 +537,7 @@
       return {
         key: 'dossierMgmt',
         t: '学校档案 · 收货信息',
-        d: '【主体信息只读】当前学校名称、所在区域、运营模式（代理 / 直营）只读展示。\n【收货地址维护规则】\n1. 默认地址始终置顶排首行；首条新增自动设为默认，删除默认地址后顺位下一条补位，全部删空后无默认地址。\n2. 严格校验：收货人去首尾空格 1～20 字、手机号 11 位 1[3-9]\\d{9}、详细地址去首尾空格 1～50 字。\n3. 学校提报生卡时不校验收货地址；提交瞬间若失去维护权留在当前弹窗并提示「权限已变更，请重新查看」。',
+        d: '【主体信息只读】当前学校名称、所在区域、运营模式（代理 / 直营）只读展示。\n【默认地址保护规则】\n1. 默认收货地址固定置顶首行；默认地址不可直接删除（「删除」按钮置灰），需先将其他地址设为默认后方可删除。\n2. 严格校验：收货人去首尾空格 1～20 字、手机号 11 位 1[3-9]\\d{9}、详细地址去首尾空格 1～50 字。\n3. 学校端发起生成点评卡时不校验收货地址；提交瞬间若失去维护权留在当前弹窗并提示「权限已变更，请重新查看」。',
         acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button>'
       };
     }
@@ -542,64 +545,40 @@
       return {
         key: 'commentManagement',
         t: '评价项管理',
-        d: '【通用表扬项与不可变 itemId 匹配】每个二级维度预设通用表扬项带「通用」标签；卡片与在途生卡订单严格按不可变评价项 id 匹配（如不同维度下同名「拾金不昧」互不串连）。\n【删除三级前置复核】\n1. 存在待确认/待生产未取消订单（DK）：弹出「无法删除点评项」阻断并列出涉及订单编号，支持一键前往「生卡记录」。\n2. 存在生产中/已发货未取消订单（DK）：弹出「无法删除点评项」阻断。\n3. 仅存量实体卡或无关联：展示「确认删除点评项」二次确认（删除后关联点评卡无法正常使用，历史评价与已得积分不变）。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'remove_general_praise\')">模拟：切换二级维度通用表扬项缺失/恢复</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
+        d: '【不可变唯一 ID 精确核验】\n1. 删除一/二级指标维度时，弹窗提示关联该维度的点评卡将无法正常使用（如登记积分、兑换商品）；扫码登记时拦截提示「关联的指标维度已删除」。\n2. 删除单个指定点评项后，关联点评卡仍可正常登记积分（点评项目展示为 --），历史评价与学生已得积分永久保留不变。\n【删除三级前置复核】\n1. 存在待确认/待生产未取消制卡订单（DK）：弹出纯阻断框并支持一键「前往制卡订单」。\n2. 存在生产中/已发货未取消制卡订单（DK）：弹出纯阻断框拦截。\n3. 无在途阻断订单（无关联或仅存量实卡）：弹出删除确认弹窗确认。',
+        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
     if (/(^|\/)commentRecord$/.test(h)) {
       return {
         key: 'commentRecord',
-        t: '评价记录（常规点评 + 德育点评卡融合）',
-        d: '【常规点评完整能力 + 点评卡行级只读保护】\n1. 筛选支持所在年级、所在班级、学生姓名、指标维度、点评项、点评老师、点评类型、评价来源（全部 / 常规点评 / 德育点评卡）及点评时间。\n2. 常规点评行支持勾选、批量删除、导入点评、查看图文点评与单条删除；德育点评卡行复选框禁选、提供只读「查看详情」且「删除」按钮置灰保护（仅限授权教师在教师端撤销）。\n3. 毕业/离校 30 天补登记录在班级列保留原班级快照并带只读「补登归档」标签；外校扫码记录按 schoolId 100% 硬隔离。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_scan_and_recycle\')">模拟：小程序本校扫码登记并回收</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_teacher_revoke\')">模拟：小程序教师撤销一条点评</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
+        t: '评价记录（三类评价来源统一承载）',
+        d: '【三类标准评价来源】筛选与列表统一为「教师点评」「点评卡手机充值」「点评卡积分柜充值」三类（全部为本校在读学生，未选具体点评项固定显示 --，点评老师均回显真实老师姓名）。\n【统一原生详情弹窗】点击「查看图文点评」采用学校端原生右对齐标题表单弹窗，点评卡充值记录展示 18 位 DP 卡号（支持复制，全站 100% 禁显任何二维码图片与地址）、登记人/身份，并实时同步回显教师小程序补充/编辑的「老师评语」与「点评图片」。\n【删除撤销联动】删除点评卡评价记录后仅扣回本次分值，实体卡保持已使用，对应使用记录自动标为「点评已撤销」。',
+        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_phone_recharge\')">模拟：家长手机扫码充值（点评卡手机充值）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_teacher_edit_comment\')">模拟：教师小程序补充/编辑评语与照片同步</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_teacher_revoke\')">模拟：教师小程序撤销一条点评卡评价</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
-    if (/(^|\/)moralCardManage$/.test(h)) {
+    if (/(^|\/)(moralCardManage|moralCardType|moralCardGenerate)$/.test(h)) {
       return {
         key: 'moralCardManage',
-        t: '德育点评卡 › 卡片管理',
-        d: '【建卡与原始数值校验】积分面值与生卡张数均原样保留用户输入并实时行内校验正整数范围；存在有效生卡订单或已制卡时核心信息锁定不可编辑。\n【生卡与批量生卡】学校端不选收货地址、不展示单价/金额/赠送额度/钱包；多款批量生卡任一行非法即阻断整批提交，提交成功生成生卡订单（状态：待确认）并可在「生卡记录」查看进度。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'remove_general_praise\')">模拟：当前维度未配置通用表扬项</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'toggle_out_of_window\')">模拟：切换不在每月允许办理日期内</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'colleague_modified_tpl\')">模拟：同事抢先提报未锁定模板</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'ops_lower_min_qty\')">模拟：运营调低单款起订张数至100张</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
+        t: '德育点评卡 › 卡片类型（卡片类型 + 制卡订单）',
+        d: '【页签① 卡片类型】\n1. 二维码点评卡全站固定排首位（新建默认选中）；指定点评项选填，不选不告警且固定显示 --；面值 1～999 正整数原值保留校验。\n2. 全部关联制卡订单均已取消且有效张数为 0 时，模板自动解锁恢复可编辑/删除；点击张数或「查看卡片」直达「卡片统计」。\n3. 点击「生成点评卡」前必须先在列表中勾选至少一种点评卡类型（未勾选拦截提示「请先勾选需要生成的点评卡类型」），弹窗按二维码点评卡在前、RFID点评卡在后分组统计，全局默认付费无赠送。\n【页签② 制卡订单】\n10 列扁平订单表（订单状态 6 态：待确认 / 待生产 / 生产中 / 已发货 / 已收货 / 已取消）；仅待确认、待生产可点「取消」；物流签收后自动流转为「已收货」。',
+        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'toggle_out_of_window\')">模拟：切换不在每月允许办理日期窗口内</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'colleague_modified_tpl\')">模拟：同事提报锁定模板（取消订单后自动解锁）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'ops_lower_min_qty\')">模拟：运营调低单款起订张数至100张</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'toggle_mca_block\')">模拟：待生产订单存在待审核售后拦截取消</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'logistics_signed_auto_received\')">模拟：已发货订单物流签收自动转已收货</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
-    if (/(^|\/)moralCardDetail$/.test(h)) {
+    if (/(^|\/)(moralCardDetail|moralCardStats)$/.test(h)) {
       return {
         key: 'moralCardDetail',
-        t: '德育点评卡 › 卡片明细',
-        d: '【制作完成即待使用 & 作废状态保留】\n1. 订单生产制卡完成后实体卡即入库为「待使用」。\n2. 作废精确保存「作废前状态（待使用/已使用）」；点击「重新启用」严格还原作废前状态（原已使用恢复后仍为已使用，轮次不变）。\n3. 批量回收/作废/重新启用单次最多 500 张，并执行整批原子状态核验，任一卡状态变化即整批暂停提示核对。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'batch_concurrent_diff\')">模拟：批量提交瞬间有1张卡刚被扫码（整批暂停）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_scan_and_recycle\')">模拟：小程序本校扫码核销+教师回收</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
+        t: '德育点评卡 › 卡片统计（全校单卡资产台账）',
+        d: '【1 卡 1 行单卡台账 & 100% 禁显二维码】顶部 4 张汇总筛选卡（副标题固定按二维码点评卡在前、RFID点评卡在后分布展示），点击快捷筛选状态；实物收发纯线下管理，线上无任何回收/清点流程。\n【三态与停用/启用/重置硬规则】\n1. 卡片仅「待使用 / 已使用 / 已停用」三态；停用必填 1～100 字停用原因并保存停用前原状态；启用严格恢复停用前状态且轮次不变。\n2. 「已使用」与「已停用」状态均支持重置（仅「待使用」状态的重置按钮置灰，批量混选待使用卡拦截提示「仅已使用或已停用状态的点评卡支持重置」）；确认重置后轮次 +1、恢复待使用并清空使用学生与班级，并与教师端小程序「点评卡重置」实时互通。',
+        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_non_used_intercept\')">模拟：对待使用卡执行重置拦截</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'batch_concurrent_diff\')">模拟：批量提交瞬间卡片状态并发变化（乐观锁整批拦截）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_phone_recharge\')">模拟：家长手机扫码充值一张待使用卡</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
-    if (/(^|\/)moralCardGenerate$/.test(h)) {
-      return {
-        key: 'moralCardGenerate',
-        t: '德育点评卡 › 生卡记录',
-        d: '【生卡订单查询与取消】\n1. 支持按点评卡名称、订单编号（DK）、指标维度、订单状态及生成时间筛选。\n2. 仅「待确认 / 待生产」状态支持点击「取消」填写取消说明（1～200 字）取消订单。\n3. 实时检查跨端待审核售后申请，存在待审核取消申请时拦截重复取消。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'toggle_mca_block\')">模拟：切换待生产订单存在待审核取消申请</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
-      };
-    }
-    if (/(^|\/)moralCardUsage$/.test(h)) {
+    if (/(^|\/)(moralCardUsage|moralCardRecords|moralCardReset|moralCardVoid)$/.test(h)) {
       return {
         key: 'moralCardUsage',
-        t: '德育点评卡 › 使用记录',
-        d: '【只读全量扫码审计流水 & schoolId 硬隔离】仅汇聚本校实体点评卡的扫码登记流水（外校记录 100% 隔离）；教师在小程序撤销单条点评后本表保留原记录并标为「点评已撤销」。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_scan_and_recycle\')">模拟：小程序本校家长扫码登记</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_teacher_revoke\')">模拟：小程序教师撤销一条点评</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
-      };
-    }
-    if (/(^|\/)moralCardReset$/.test(h)) {
-      return {
-        key: 'moralCardReset',
-        t: '德育点评卡 › 重置记录',
-        d: '【回收清点双向闭环 & RESET_DONE 永久持久化】\n1. 仅拉取本校未清点（非 RESET_DONE）的回收记录，单次批量重置最多支持 500 张。\n2. 确认重置瞬间将共享回收记录永久标为 RESET_DONE（教师小程序实时回显「学校已清点重置」），同时卡片轮次 +1 并回到「待使用」（刷新绝不重回待清点）。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'batch_concurrent_diff\')">模拟：清点重置提交瞬间1张卡刚被扫码（整批暂停）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_scan_and_recycle\')">模拟：小程序教师扫码回收本校卡入池</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
-      };
-    }
-    if (/(^|\/)moralCardVoid$/.test(h)) {
-      return {
-        key: 'moralCardVoid',
-        t: '德育点评卡 › 作废记录',
-        d: '【作废与重新启用】\n1. 新增作废登记精确保存每张卡的「作废前状态（待使用 / 已使用）」，不清除已有待清点回收记录；单次批量操作最多支持 500 张。\n2. 重新启用严格恢复为各卡保存的作废前状态（原已使用卡恢复后仍为已使用，轮次不变）。',
-        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'batch_concurrent_diff\')">模拟：批量操作瞬间卡片状态并发变化</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'perm_revoked_once\')">模拟：提交瞬间权限被收回</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
+        t: '德育点评卡 › 卡片记录（使用 / 停用启用 / 重置）',
+        d: '【三页签只读审计流水 & 多校硬隔离】\n1. 使用记录：按轮次完整追溯每次充值流水（点评老师均为真实姓名，未选具体点评项显示 --），工具栏右侧支持导出带斑马纹、防科学计数法且列宽自适应的 .xls。\n2. 停用/启用记录：逐卡记录停用与启用的变更前后状态、停用原因（启用显示 --）、操作人与操作时间。\n3. 重置记录：精简 3 项筛选 + 5 列全居中扁平表（序号、点评卡号、点评卡名称、重置时间、操作人员）。',
+        acts: tenantActs + '<button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_phone_recharge\')">模拟：家长手机扫码充值生成使用记录</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'miniapp_teacher_revoke\')">模拟：教师小程序撤销评价（标记点评已撤销）</button><button type="button" onclick="window.__zxhSimMoralCardScenario(\'reset_demo\')">恢复默认演示数据</button>'
       };
     }
     if (/(^|\/)equipmentMgmt$/.test(h)) {

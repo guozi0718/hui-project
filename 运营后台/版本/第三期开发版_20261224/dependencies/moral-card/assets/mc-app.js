@@ -656,6 +656,7 @@
             <span>付费金额：<b>${fmtMoney(sum.paidAmt)}</b></span>
             <span>退款张数：<b>${fmtNum(sum.ref)}</b> 张</span>
             <span>退款金额：<b>${fmtMoney(sum.refAmt)}</b></span>
+            <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button></span>
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
@@ -723,6 +724,7 @@
             <span>付费金额：<b>${fmtMoney(sum.paidAmt)}</b></span>
             <span>退款张数：<b>${fmtNum(sum.ref)}</b> 张</span>
             <span>退款金额：<b>${fmtMoney(sum.refAmt)}</b></span>
+            <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button></span>
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
@@ -790,6 +792,9 @@
               <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
               <button type="button" class="btn" data-act="reset:${scope}">重置</button>
             </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
+            <button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button>
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
@@ -1588,6 +1593,9 @@
               <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
               <button type="button" class="btn" data-act="reset:${scope}">重置</button>
             </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
+            <button type="button" class="btn sm" data-act="exportRechargeAuditXlsx">导出当前结果</button>
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
@@ -2946,7 +2954,12 @@
   }
 
   function buildSimpleXlsxBytes(sheetTitle, headers, rows) {
-    return buildMultiSheetXlsxBytes([{ name: sheetTitle, headers, rows }]);
+    return buildMultiSheetXlsxBytes([{
+      name: sheetTitle,
+      titleRows: [{ text: sheetTitle, style: 1, height: 28 }],
+      headers,
+      rows,
+    }]);
   }
 
   function buildCardVectorPdfBytes(batchNo, categoryCode) {
@@ -5540,6 +5553,45 @@
         break;
       case 'previewTxVoucher': previewLedgerVoucher(p1); break;
       case 'previewWithdrawTx': previewWithdrawModal(p1); break;
+      case 'exportStatXlsx': {
+        const batches = buildBatches();
+        if (UI.statTab === 'sum') {
+          const map = {};
+          batches.forEach(b => {
+            if (!map[b.schoolName]) map[b.schoolName] = { region: b.region, schoolName: b.schoolName, mode: b.mode, agentName: b.mode === '直营' ? '--' : (b.agentName || '--'), qrQty: 0, rfidQty: 0, totalQty: 0, paidAmount: 0, refundQty: 0, refundAmount: 0 };
+            const r = map[b.schoolName];
+            r.qrQty += b.qrQty; r.rfidQty += b.rfidQty; r.totalQty += b.totalQty;
+            r.paidAmount += (b.mode === '直营' ? 0 : b.paidAmount); r.refundQty += b.refundQty; r.refundAmount += (b.mode === '直营' ? 0 : b.refundAmount);
+          });
+          const rows = Object.values(map).map(r => [r.region, r.schoolName, r.mode, r.agentName, r.qrQty, r.rfidQty, r.totalQty, r.paidAmount.toFixed(2), r.refundQty, r.refundAmount.toFixed(2)]);
+          if (!rows.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+          downloadBlob(buildSimpleXlsxBytes('德育点评卡办理汇总', ['所在区域', '学校名称', '运营模式', '所属代理商', '二维码点评卡(张)', 'RFID点评卡(张)', '办理张数', '付费金额(元)', '退款张数', '退款金额(元)'], rows), '德育点评卡办理汇总.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          D.mirrorOpsLog('导出数据', '德育点评卡 › 办理统计', `导出办理汇总报表共 ${rows.length} 条记录`);
+          toast('已导出德育点评卡办理汇总.xlsx', 'ok');
+        } else {
+          const tabStatusMap = { waitProd: '待生产', making: '生产中', shipped: '已发货', received: '已收货' };
+          const targetSt = tabStatusMap[UI.statTab] || '';
+          const list = targetSt ? batches.filter(b => b.status === targetSt) : batches;
+          if (!list.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+          const headers = ['订单批次号', '所在区域', '学校名称', '运营模式', '所属代理商', '类型总数', '二维码点评卡(张)', 'RFID点评卡(张)', '办理张数', '付费金额(元)', '退款张数', '退款金额(元)', '状态'];
+          const rows = list.map(b => [b.mcNo || '--', b.region, b.schoolName, b.mode, b.mode === '直营' ? '--' : (b.agentName || '--'), b.orderCount, b.qrQty, b.rfidQty, b.totalQty, (b.mode === '直营' ? 0 : b.paidAmount).toFixed(2), b.refundQty, (b.mode === '直营' ? 0 : b.refundAmount).toFixed(2), b.status]);
+          const title = `德育点评卡办理统计（${targetSt || '全部订单'}）`;
+          downloadBlob(buildSimpleXlsxBytes(title, headers, rows), `${title}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          D.mirrorOpsLog('导出数据', '德育点评卡 › 办理统计', `导出${title}共 ${rows.length} 条记录`);
+          toast(`已导出 ${title}.xlsx`, 'ok');
+        }
+        break;
+      }
+      case 'exportRechargeAuditXlsx': {
+        const list = (BIZ.rechargeApps || []);
+        if (!list.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+        const headers = ['充值申请单号', '代理商名称', '申请充值金额(元)', '打款方式', '付款户名', '付款开户行', '付款账号', '银行流水号', '提交时间', '状态', '审核人'];
+        const rows = list.map(r => [r.appNo, r.agentName, Number(r.amount || 0).toFixed(2), r.payMethod || '--', r.payerName || '--', r.payerBankName || '--', r.payerAccountNo || '--', r.bankSerial || '--', r.submitTime || '--', r.status || '--', r.auditor || '--']);
+        downloadBlob(buildSimpleXlsxBytes('代理商线下充值审核明细', headers, rows), '代理商线下充值审核明细.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        D.mirrorOpsLog('导出数据', '财务结算 › 充值审核', `导出代理商线下充值审核明细共 ${rows.length} 条记录`);
+        toast('已导出代理商线下充值审核明细.xlsx', 'ok');
+        break;
+      }
       case 'exportOrdersXlsx': {
         if (!D.hasOpsPerm('德育点评卡/办理明细/导出')) { toast('当前角色暂无导出权限', 'err'); break; }
         const { list } = getFilteredOpsOrders();

@@ -82546,6 +82546,26 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       })
                     ]
                   : [],
+                "approval-right": () => [
+                  h(Vg2, {
+                    variant: "outline",
+                    onClick: async () => {
+                      const isTypes = activeTab.value === "TYPES";
+                      const qs = new URLSearchParams(isTypes ? (tplQuery.value.condition || {}) : (orderQuery.value.condition || {})).toString();
+                      const url = (isTypes ? "/api/scMoralCard/template/export" : "/api/scMoralCard/order/export") + (qs ? "?" + qs : "");
+                      const resp = await fetch(url);
+                      const blob = await resp.blob();
+                      const a = document.createElement("a");
+                      a.href = URL.createObjectURL(blob);
+                      a.download = isTypes ? "德育点评卡类型台账.xls" : "德育点评卡生卡记录.xls";
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+                      $message.success(isTypes ? "已导出点评卡类型台账（.xls）" : "已导出生卡记录（.xls）");
+                    }
+                  }, {
+                    default: () => [h("span", { class: "iconfont icon-daochu", style: { marginRight: "6px" } }), "导出"]
+                  })
+                ],
                 default: () => activeTab.value === "TYPES"
                   ? [
                       h(Ms2, {
@@ -83497,6 +83517,24 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     ]
                   })
                 ],
+                "approval-right": () => [
+                  h(Vg2, {
+                    variant: "outline",
+                    onClick: async () => {
+                      const qs = new URLSearchParams(query.value.condition || {}).toString();
+                      const resp = await fetch("/api/scMoralCard/instance/export" + (qs ? "?" + qs : ""));
+                      const blob = await resp.blob();
+                      const a = document.createElement("a");
+                      a.href = URL.createObjectURL(blob);
+                      a.download = "德育点评卡单卡统计台账.xls";
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+                      $message.success("已导出点评卡单卡统计台账（.xls）");
+                    }
+                  }, {
+                    default: () => [h("span", { class: "iconfont icon-daochu", style: { marginRight: "6px" } }), "导出"]
+                  })
+                ],
                 default: () => [
                   h(Ms2, {
                     class: "mc-table",
@@ -84157,7 +84195,30 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         ]
                       })
                     ]
-                  : [],
+                  : [
+                      h(Vg2, {
+                        variant: "outline",
+                        disabled: !canExport,
+                        onClick: async () => {
+                          const isToggle = activeTab.value === "TOGGLE";
+                          const qs = new URLSearchParams(isToggle ? (toggleQuery.value.condition || {}) : (resetQuery.value.condition || {})).toString();
+                          const url = (isToggle ? "/api/scMoralCard/toggle/export" : "/api/scMoralCard/reset/export") + (qs ? "?" + qs : "");
+                          const resp = await fetch(url);
+                          const blob = await resp.blob();
+                          const a = document.createElement("a");
+                          a.href = URL.createObjectURL(blob);
+                          a.download = isToggle ? "德育点评卡停用启用记录.xls" : "德育点评卡重置记录.xls";
+                          a.click();
+                          setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+                          $message.success(isToggle ? "已导出停用/启用记录（.xls）" : "已导出重置记录（.xls）");
+                        }
+                      }, {
+                        default: () => [
+                          h("span", { class: "iconfont icon-daochu", style: { marginRight: "6px" } }),
+                          "导出"
+                        ]
+                      })
+                    ],
                 default: () => activeTab.value === "USAGE"
                   ? [
                       h(Ms2, {

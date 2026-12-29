@@ -6758,6 +6758,112 @@
       return { status: 200, body: '', blob: new Blob([xlsHtml], { type: 'application/vnd.ms-excel;charset=utf-8' }), contentType: 'application/vnd.ms-excel;charset=utf-8' };
     }
 
+    function buildStyledSchoolXlsBlob(sheetTitle, headers, rows, textCols) {
+      var escH = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+      var visU = function (txt) { var s = String(txt == null ? '' : txt), w = 0; for (var i = 0; i < s.length; i++) w += (s.charCodeAt(i) > 255 ? 2 : 1); return w; };
+      var widths = headers.map(function (hTitle, ci) {
+        var maxU = visU(hTitle);
+        rows.forEach(function (r) { var u = visU(r[ci]); if (u > maxU) maxU = u; });
+        return Math.min(300, Math.max(82, Math.round((maxU + 4) * 8.4)));
+      });
+      var cg = '<colgroup>' + widths.map(function (px) { return '<col width="' + px + '" style="width:' + px + 'px">'; }).join('') + '</colgroup>';
+      var titleRow = '<thead><tr style="height:34px"><th colspan="' + headers.length + '" style="background:#0052D9;color:#FFFFFF;font-weight:700;font-size:14px;border:1px solid #0052D9;text-align:center;vertical-align:middle;padding:6px 10px">' + escH(sheetTitle) + '</th></tr>';
+      var th = '<tr style="height:32px">' + headers.map(function (hTitle) {
+        return '<th style="background:#EFF5FF;color:#1F2937;font-weight:700;font-size:13px;border:1px solid #CBD5E1;text-align:center;vertical-align:middle;padding:6px 10px;white-space:nowrap">' + escH(hTitle) + '</th>';
+      }).join('') + '</tr></thead>';
+      var tSet = {}; (textCols || []).forEach(function (i) { tSet[i] = true; });
+      var tb = '<tbody>' + (rows.length ? rows.map(function (r, ri) {
+        var bg = ri % 2 === 1 ? '#F8FAFC' : '#FFFFFF';
+        return '<tr style="height:28px;background:' + bg + '">' + r.map(function (cell, ci) {
+          var nf = tSet[ci] ? "mso-number-format:'\\@';" : '';
+          return '<td style="border:1px solid #E2E8F0;text-align:center;vertical-align:middle;padding:5px 10px;font-size:12.5px;white-space:nowrap;color:#334155;' + nf + '">' + escH(cell) + '</td>';
+        }).join('') + '</tr>';
+      }).join('') : '<tr><td colspan="' + headers.length + '" style="border:1px solid #E2E8F0;text-align:center;padding:18px;color:#94A3B8">暂无符合条件的数据</td></tr>') + '</tbody>';
+      var html = '\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;}</style></head><body><table>' + cg + titleRow + th + tb + '</table></body></html>';
+      return { status: 200, body: '', blob: new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8' }), contentType: 'application/vnd.ms-excel;charset=utf-8' };
+    }
+
+    if (p === '/api/scMoralCard/template/export') {
+      syncCrossEndMoralCardState();
+      recalcMoralCardStats();
+      var tList = (DB.moralCardTemplates || []).filter(function (t) {
+        if (params.cardTemplateName && String(t.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(t.cardMedium) !== String(params.cardMedium)) return false;
+        return true;
+      });
+      var tHeaders = ['点评卡名称', '卡片类型', '指标维度', '点评项', '面值', '生成总张数', '已制张数', '已使用张数', '已停用张数', '创建时间'];
+      var tRows = tList.map(function (t) {
+        return [t.cardTemplateName || '--', t.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', (t.firstDimensionName || '--') + '-' + (t.secondDimensionName || '--'), t.isGeneralCard || !t.itemName ? '--' : t.itemName, '+' + (t.scoreValue || 0), t.totalOrderedCount || 0, t.madeCount || 0, t.usedCount || 0, t.voidCount || 0, t.createTime || '--'];
+      });
+      appendOpLog('导出数据', '卡片类型 › 卡片类型', '导出点评卡类型台账 Excel（共 ' + tRows.length + ' 条）');
+      return buildStyledSchoolXlsBlob('德育点评卡类型台账', tHeaders, tRows, [9]);
+    }
+
+    if (p === '/api/scMoralCard/order/export') {
+      syncCrossEndMoralCardState();
+      var oList = (DB.moralCardOrders || []).filter(function (o) {
+        if (params.orderNo && String(o.orderNo || o.dkNo || '').toLowerCase().indexOf(String(params.orderNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardTemplateName && String(o.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(o.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.orderStatus && String(o.orderStatus || '') !== String(params.orderStatus)) return false;
+        return true;
+      });
+      var oHeaders = ['订单编号', '点评卡名称', '卡片类型', '指标维度', '点评项', '面值', '办理张数', '订单状态', '下单人', '下单时间'];
+      var oRows = oList.map(function (o) {
+        return [o.dkNo || o.orderNo || '--', o.cardTemplateName || '--', o.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', (o.firstDimensionName || '--') + '-' + (o.secondDimensionName || '--'), !o.itemName || /通用表扬/.test(o.itemName) ? '--' : o.itemName, '+' + (o.scoreValue || 0), o.orderQty || o.quantity || 0, o.orderStatusName || o.orderStatus || '--', o.submitterName || o.operatorName || '--', o.submitTime || o.createTime || '--'];
+      });
+      appendOpLog('导出数据', '卡片类型 › 生卡记录', '导出生卡记录 Excel（共 ' + oRows.length + ' 条）');
+      return buildStyledSchoolXlsBlob('德育点评卡生卡记录', oHeaders, oRows, [0, 9]);
+    }
+
+    if (p === '/api/scMoralCard/instance/export') {
+      syncCrossEndMoralCardState();
+      recalcMoralCardStats();
+      var iList = (DB.moralCardInstances || []).filter(function (c) {
+        if (params.cardNo && String(c.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardTemplateName && String(c.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(c.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.status && String(c.status) !== String(params.status)) return false;
+        return true;
+      }).map(enrichCardForView);
+      var iHeaders = ['点评卡号', '点评卡名称', '卡片类型', '指标维度', '点评项', '面值', '卡片轮次', '当前状态', '使用学生', '就读年级', '就读班级', '生成时间'];
+      var iRows = iList.map(function (c) {
+        return [c.cardNo || '--', c.cardTemplateName || '--', c.cardMediumName || (c.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡'), (c.firstDimensionName || '--') + '-' + (c.secondDimensionName || '--'), c.isGeneralCard || !c.itemName ? '--' : c.itemName, '+' + (c.scoreValue || 0), '第' + (c.cycleCount || 1) + '轮', c.statusName || c.status || '--', c.lastStudentName || '--', c.lastGradeName || '--', c.lastClassName || '--', c.madeTime || c.createdTime || '--'];
+      });
+      appendOpLog('导出数据', '德育点评卡 › 卡片统计', '导出点评卡单卡统计台账 Excel（共 ' + iRows.length + ' 条，不含二维码）');
+      return buildStyledSchoolXlsBlob('德育点评卡单卡统计台账', iHeaders, iRows, [0, 11]);
+    }
+
+    if (p === '/api/scMoralCard/toggle/export') {
+      syncCrossEndMoralCardState();
+      var gList = (DB.moralCardToggleLogs || []).filter(function (g) {
+        if (params.cardNo && String(g.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
+        if (params.actionType && String(g.actionType) !== String(params.actionType)) return false;
+        return true;
+      });
+      var gHeaders = ['点评卡号', '点评卡名称', '卡片类型', '动作类型', '变更前状态', '变更后状态', '停用原因', '操作人', '操作时间'];
+      var gRows = gList.map(function (g) {
+        return [g.cardNo || '--', g.cardTemplateName || '--', g.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', g.actionType === 'ENABLE' ? '启用' : '停用', g.beforeStatusName || g.beforeStatus || '--', g.afterStatusName || g.afterStatus || '--', g.actionType === 'ENABLE' ? '--' : (g.reason || '--'), g.operatorName || '--', g.operateTime || '--'];
+      });
+      appendOpLog('导出数据', '卡片记录 › 停用/启用记录', '导出停用/启用记录 Excel（共 ' + gRows.length + ' 条）');
+      return buildStyledSchoolXlsBlob('德育点评卡停用/启用记录', gHeaders, gRows, [0, 8]);
+    }
+
+    if (p === '/api/scMoralCard/reset/export') {
+      syncCrossEndMoralCardState();
+      var rRows = [];
+      (DB.moralCardResetBatches || []).forEach(function (rb) {
+        (rb.items || []).forEach(function (it) {
+          if (params.cardNo && String(it.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return;
+          if (params.cardTemplateName && String(it.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return;
+          rRows.push([it.cardNo || '--', it.cardTemplateName || '--', it.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', it.beforeStatusName || '已使用', '待使用', '第' + (it.afterCycle || ((it.beforeCycle || 1) + 1)) + '轮', rb.sourceEnd || '学校端', rb.operatorName || '--', rb.resetTime || '--']);
+        });
+      });
+      var rHeaders = ['点评卡号', '点评卡名称', '卡片类型', '重置前状态', '重置后状态', '重置后轮次', '操作端', '操作人', '重置时间'];
+      appendOpLog('导出数据', '卡片记录 › 重置记录', '导出重置记录 Excel（共 ' + rRows.length + ' 条）');
+      return buildStyledSchoolXlsBlob('德育点评卡重置记录', rHeaders, rRows, [0, 8]);
+    }
+
     // ④ 重置执行与卡片记录 Tab③ 重置记录（严格仅「已使用」状态支持重置！）
     if (p === '/api/scMoralCard/reset/execute' || p === '/api/scMoralCard/instance/reset') {
       if (consumeSimPermRevoked()) return fail('权限已变更，请重新查看', 'PERM_REVOKED');

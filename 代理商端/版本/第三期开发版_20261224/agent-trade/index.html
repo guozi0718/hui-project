@@ -3867,8 +3867,7 @@ function slReset(){SL={q:'',tp:'',sc:'',dt:'m'};setVal('sl-q','');setVal('sl-tp'
 const slAmt=v=>v===0?'<span style="color:var(--color-text-secondary)">'+fmtK(0)+'</span>':'<span style="color:'+(v>0?'#389e0d':'var(--color-text-primary)')+'">'+(v>0?'+':'−')+fmtK(Math.abs(v))+'</span>';
 const slWdSt=r=>tag(r.st,T_WD)+(r.st==='已打款'&&r.payAt?'<span class="sub2" style="display:inline;margin-left:6px">'+r.payAt.slice(0,16)+' 打款</span>':'');
 function renderSettle(){
-  const badgeAll=settleLedger(ME.agent,WDS);
-  const mcSum=window.getMcWalletSummaryCents?window.getMcWalletSummaryCents():{availCents:0};
+  const mergedAll=slAll();
   const rcBtn=document.getElementById('sl-recharge-btn');
   if(rcBtn)rcBtn.style.display=(opCan('slRecharge')&&(!window.hasLiveMcPerm||window.hasLiveMcPerm('WALLET_RECHARGE')))?'':'none';
   const rows=slRows();
@@ -3879,11 +3878,11 @@ function renderSettle(){
   const ded=rows.filter(x=>x.type==='退款扣减');
   const cuts=WDS.filter(r=>(r.agent||'AG01')===ME.agent&&['待审核','待打款','已打款'].includes(r.st));
   const ing=cuts.filter(r=>r.st!=='已打款').reduce((s,r)=>s+wdCut(r),0),paid=cuts.filter(r=>r.st==='已打款').reduce((s,r)=>s+wdCut(r),0);
-  const pend=lgPending(ME.agent),bal=badgeAll.length?badgeAll[badgeAll.length-1].bal:0,done=agNoSchool(ME.agent)&&agSettles(ME.agent).length;
+  const pend=lgPending(ME.agent),bal=mergedAll.length?mergedAll[mergedAll.length-1].bal:0,done=agNoSchool(ME.agent)&&agSettles(ME.agent).length;
   agTermBar('sl-term');
   const card=(ic,label,v,color,sub)=>'<div class="card kpi"><div class="kpi-label"><span class="kpi-ic '+ic+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg></span>'+label+'</div><div class="kpi-value" style="color:'+color+'">'+v+'</div><div class="kpi-sub">'+sub+'</div></div>';
   document.getElementById('sl-kpis').innerHTML=
-    card('c3','钱包余额',fmtK(mcSum.availCents),'var(--color-primary)',done?'预充值可用 '+fmtK(mcSum.availCents)+' · 校徽已结清':'预充值可用 '+fmtK(mcSum.availCents)+' · 校徽可提现 '+fmtK(agAvail(bal,ME.agent))+'（预留金 '+fmtK(agReserve(ME.agent))+'）')+
+    card('c3','钱包余额',fmtK(bal),'var(--color-primary)',done?'已结清 · 预留金 '+fmtK(agReserve(ME.agent)):'可提现 '+fmtK(agAvail(bal,ME.agent))+' · 预留金 '+fmtK(agReserve(ME.agent)))+
     card('c1','待入账',fmtK(pend.reduce((s,x)=>s+x.amt,0)),'var(--color-primary)','今日支付 '+pend.length+' 单，次日计入')+
     card('c2','累计入账',fmtK(sumR(isInc)),'#52c41a','共 '+inc.length+' 笔')+
     card('c6','累计付款',fmtK(-sumR(x=>x.type==='点评卡支付')),'#13c2c2','共 '+mcPay.length+' 笔')+

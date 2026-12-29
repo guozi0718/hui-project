@@ -1600,23 +1600,20 @@
     openDrawer('退款单详情', mkTag('退款成功', T_MC_RF), h, '');
   };
 
-  // 合并智能校徽、德育点评卡与钱包充值流水（资金池严格隔离：校徽行保留原结算余额，钱包充值与点评卡行保留对应时刻预充值钱包余额）
+  // 统一单钱包余额池合并流水：按时间升序逐行累加计算变动后钱包余额（最新一行即当前钱包余额，不随筛选变化）
   window.getMergedSettleLedger = function (agent, wds) {
     var base = (typeof origSettleLedger === 'function')
       ? origSettleLedger(agent, wds)
       : ((typeof window.settleLedger === 'function') ? window.settleLedger(agent, wds) : []);
     var badgeRows = (base || []).map(function (r) {
-      return Object.assign({}, r, { prod: '智能校徽' });
+      return Object.assign({}, r);
     });
     var mcRows = [];
     if (!agent || agent === getBadgeAgentId()) {
       try {
         var mcData = buildMcSettleRows();
         mcRows = (mcData && mcData.allRows ? mcData.allRows : []).map(function (r) {
-          return Object.assign({}, r, {
-            prod: r.prod || '德育点评卡',
-            stu: ''
-          });
+          return Object.assign({}, r, { stu: '' });
         });
       } catch (e) {}
     }
@@ -1629,6 +1626,11 @@
       var rb = MC_RANK[b.type] != null ? MC_RANK[b.type] : 0;
       if (ra !== rb) return ra - rb;
       return String(a.no || a.orderNo || '').localeCompare(String(b.no || b.orderNo || ''));
+    });
+    var runBal = 0;
+    merged.forEach(function (row) {
+      runBal += Number(row.amt || 0);
+      row.bal = runBal;
     });
     return merged;
   };

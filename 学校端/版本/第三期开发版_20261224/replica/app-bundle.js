@@ -82554,6 +82554,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       const qs = new URLSearchParams(isTypes ? (tplQuery.value.condition || {}) : (orderQuery.value.condition || {})).toString();
                       const url = (isTypes ? "/api/scMoralCard/template/export" : "/api/scMoralCard/order/export") + (qs ? "?" + qs : "");
                       const resp = await fetch(url);
+                      if ((resp.headers.get("content-type") || "").includes("application/json")) {
+                        const j = await resp.json();
+                        $message.warning((j && j.message) || "当前筛选条件下暂无可导出数据");
+                        return;
+                      }
                       const blob = await resp.blob();
                       const a = document.createElement("a");
                       a.href = URL.createObjectURL(blob);
@@ -83523,6 +83528,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     onClick: async () => {
                       const qs = new URLSearchParams(query.value.condition || {}).toString();
                       const resp = await fetch("/api/scMoralCard/instance/export" + (qs ? "?" + qs : ""));
+                      if ((resp.headers.get("content-type") || "").includes("application/json")) {
+                        const j = await resp.json();
+                        $message.warning((j && j.message) || "当前筛选条件下暂无可导出数据");
+                        return;
+                      }
                       const blob = await resp.blob();
                       const a = document.createElement("a");
                       a.href = URL.createObjectURL(blob);

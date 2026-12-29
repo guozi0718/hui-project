@@ -901,7 +901,7 @@ window.UB_PROFILE_KEY='zxh_agent_profile_v3';   // v3：角色显示为「基础
         <input type="date" id="sl-d1" style="display:none" onchange="dtDate('sl',1,this.value)">
         <input type="date" id="sl-d2" style="display:none" onchange="dtDate('sl',2,this.value)">
       </div>
-      <div style="display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-border-light);background:#fafbfe"><button class="btn btn-primary" id="sl-recharge-btn" onclick="openAgentWalletRechargeModal(0)">钱包充值</button><span id="sl-exp"></span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-border-light);background:#fafbfe"><button class="btn btn-primary" id="sl-recharge-btn" onclick="openAgentWalletRechargeModal(0)">钱包充值</button><span id="sl-exp" style="margin-left:auto"></span></div>
       <span class="fb-active-tip" id="sl-tip" style="display:none"><span id="sl-tip-txt"></span><i onclick="slReset()" title="清除全部筛选">×</i></span>
       <table>
         <thead><tr><th>流水时间</th><th>变动类型</th><th>关联单据</th><th>学校 / 学生</th><th class="amt">变动金额</th><th class="amt">变动后余额<span class="qm" data-tip="该笔变动后的钱包余额；按时间逐行加减，最新一行即当前结算余额，不随筛选变化" aria-label="说明：该笔变动后的钱包余额；按时间逐行加减，最新一行即当前结算余额，不随筛选变化">?</span></th><th>说明</th><th>操作</th></tr></thead>
@@ -1481,7 +1481,8 @@ const docLink=(pg,fn,html)=>pageCan(pg)?'<button class="act" onclick="'+fn+'">'+
 const viewGuard=pg=>{if(pageCan(pg))return false;toast('没有「'+titles[pg][1]+'」的查看权限');return true};
 /* 各页的导出按钮按当前账号的「导出」权限渲染，没有时不显示（未办学生明细的「导出」对应办理统计的「未办学生明细导出」） */
 const EXPORT_PERM={od:OP_PERM.odExport,rq:OP_PERM.rqExport,sl:OP_PERM.slExport,wd:OP_PERM.wdExport,lg:OP_PERM.lgExport,un:OP_PERM.stUnExport};
-const EXPORT_BTN={un:['btn su-btn','导出']};   // 默认为筛选栏右侧的「导出当前结果」
+const EXPORT_ICON_SVG='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M9.5 2.5h4V6.5"/><path d="M7.5 8.5L13.5 2.5"/><path d="M13.5 9.5v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3"/></svg>';
+const EXPORT_BTN={un:['btn su-btn',EXPORT_ICON_SVG+'导出'],sl:['btn sm',EXPORT_ICON_SVG+'导出']};   // 默认为筛选栏右侧的「导出」
 function expDraw(){
   Object.keys(EXPORT_PERM).forEach(k=>{
     const el=document.getElementById(k+'-exp'),b=EXPORT_BTN[k]||['btn sm','导出当前结果'];

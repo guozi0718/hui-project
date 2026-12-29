@@ -2,6 +2,8 @@
   'use strict';
 
   const D = window.MCAgentData;
+  const EXPORT_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M9.5 2.5h4V6.5"/><path d="M7.5 8.5L13.5 2.5"/><path d="M13.5 9.5v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3"/></svg>';
+  const EXPORT_BTN_LABEL = EXPORT_ICON_SVG + '导出';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtMoney = n => '¥' + Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtNum = n => Number(n || 0).toLocaleString('zh-CN');
@@ -1664,7 +1666,7 @@
         freshSt.walletTxns.push({
           txNo: walletTxNo,
           type: '消费',
-          bizType: '点评卡付款',
+          bizType: '点评卡支付',
           method: '代理商钱包余额扣款',
           amount: -totalPayable,
           time: t,
@@ -1818,7 +1820,7 @@
           <span>办理张数：<b class="hl">${fmtNum(sum.total)}</b> 张</span>
           <span>实付：<b>${fmtMoney(sum.paidAmt)}</b></span>
           <span>退款：<b>${fmtNum(sum.ref)}</b> 张（<b>${fmtMoney(sum.refAmt)}</b>）</span>
-          <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button></span>
+          <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">${EXPORT_BTN_LABEL}</button></span>
         </div>
         <div>
           <div class="at-tbl-scroll">
@@ -1881,7 +1883,7 @@
           <span>办理张数：<b class="hl">${fmtNum(sum.total)}</b> 张</span>
           <span>实付：<b>${fmtMoney(sum.paidAmt)}</b></span>
           <span>退款：<b>${fmtNum(sum.ref)}</b> 张（<b>${fmtMoney(sum.refAmt)}</b>）</span>
-          <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button></span>
+          <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">${EXPORT_BTN_LABEL}</button></span>
         </div>
         <div>
           <div class="at-tbl-scroll">
@@ -1934,8 +1936,8 @@
             <button type="button" class="btn" data-act="reset:${scope}">重置</button>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
-          <button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button>
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
+          <button type="button" class="btn sm" data-act="exportStatXlsx">${EXPORT_BTN_LABEL}</button>
         </div>
         <div>
           <div class="at-tbl-scroll">
@@ -1988,8 +1990,8 @@
             <button type="button" class="btn" data-act="reset:${scope}">重置</button>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
-          <button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button>
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
+          <button type="button" class="btn sm" data-act="exportStatXlsx">${EXPORT_BTN_LABEL}</button>
         </div>
         <div>
           <div class="at-tbl-scroll">
@@ -2412,8 +2414,8 @@
           <button type="button" class="btn" data-act="reset:${scope}">重置</button>
         </div>
       </div>
-      <div class="action-bar-left">
-        <button type="button" class="btn ${canExport ? '' : 'is-perm-disabled'}" ${canExport ? '' : 'disabled'} data-act="exportOrdersXlsx">导出当前结果</button>
+      <div class="action-bar-left" style="display:flex;align-items:center;justify-content:flex-end">
+        <button type="button" class="btn ${canExport ? '' : 'is-perm-disabled'}" ${canExport ? '' : 'disabled'} data-act="exportOrdersXlsx">${EXPORT_BTN_LABEL}</button>
       </div>
       <div class="card flush">
         <div class="at-tbl-scroll">
@@ -2541,8 +2543,8 @@
           <button type="button" class="btn pri sm" data-act="applyRfFilters">查询</button>
           <button type="button" class="btn sm" data-act="resetRfFilters">重置</button>
         </div>
-        <div class="action-bar-left" style="padding:10px 16px;border-bottom:1px solid var(--color-divider);margin-bottom:0">
-          <button type="button" class="btn sm ${canExport ? '' : 'is-perm-disabled'}" ${canExport ? '' : 'disabled'} data-act="exportRefundsXlsx">导出当前结果</button>
+        <div class="action-bar-left" style="padding:10px 16px;border-bottom:1px solid var(--color-divider);margin-bottom:0;display:flex;align-items:center;justify-content:flex-end">
+          <button type="button" class="btn sm ${canExport ? '' : 'is-perm-disabled'}" ${canExport ? '' : 'disabled'} data-act="exportRefundsXlsx">${EXPORT_BTN_LABEL}</button>
         </div>
         ${tipParts.length ? `<span class="fb-active-tip"><span>已筛选：${esc(tipParts.join(' · '))}</span><i data-act="resetRfFilters" title="清除全部筛选">×</i></span>` : ''}
         <div class="at-tbl-scroll">
@@ -2647,8 +2649,8 @@
           <button type="button" class="btn pri sm" data-act="applyRaFilters">查询</button>
           <button type="button" class="btn sm" data-act="resetRaFilters">重置</button>
         </div>
-        <div class="action-bar-left" style="padding:10px 16px;border-bottom:1px solid var(--color-divider);margin-bottom:0">
-          <button type="button" class="btn sm ${canExport ? '' : 'is-perm-disabled'}" ${canExport ? '' : 'disabled'} data-act="exportRefundApplyXlsx">导出当前结果</button>
+        <div class="action-bar-left" style="padding:10px 16px;border-bottom:1px solid var(--color-divider);margin-bottom:0;display:flex;align-items:center;justify-content:flex-end">
+          <button type="button" class="btn sm ${canExport ? '' : 'is-perm-disabled'}" ${canExport ? '' : 'disabled'} data-act="exportRefundApplyXlsx">${EXPORT_BTN_LABEL}</button>
         </div>
         ${tipParts.length ? `<span class="fb-active-tip"><span>已筛选：${esc(tipParts.join(' · '))}</span><i data-act="resetRaFilters" title="清除全部筛选">×</i></span>` : ''}
         <div class="at-tbl-scroll">
@@ -3055,7 +3057,7 @@
             txNo,
             time: now,
             type: '退款退回',
-            bizType: '点评卡退款退回',
+            bizType: '点评卡退款',
             method: '代理商待生产整批取消退回预充值钱包',
             amount: m.paidAmount,
             payBatchNo: o.payBatchNo || '',
@@ -3868,7 +3870,7 @@
         freshSt.walletTxns.push({
           txNo: walletTxNo,
           type: '退款退回',
-          bizType: '点评卡退款退回',
+          bizType: '点评卡退款',
           method: '未生产取消/退卡退回预充值钱包',
           amount: refundAmt,
           time: t,
@@ -6792,23 +6794,44 @@
       case 'exportStatXlsx': {
         const batches = buildBatches();
         if (UI.statTab === 'sum') {
+          const a = getA('stat_sum');
+          const filtered = batches.filter(b =>
+            (!a.academicYear || (b.orders[0] && orderAcademicYear(b.orders[0]) === a.academicYear)) &&
+            (!a.prov || b.province === a.prov) &&
+            (!a.city || b.city === a.city) &&
+            (!a.dist || b.district === a.dist) &&
+            (!a.school || b.schoolName.includes(a.school.trim()))
+          );
           const map = {};
-          batches.forEach(b => {
+          filtered.forEach(b => {
             if (!map[b.schoolName]) map[b.schoolName] = { region: b.region, schoolName: b.schoolName, qrQty: 0, rfidQty: 0, totalQty: 0, paidAmount: 0, refundQty: 0, refundAmount: 0 };
             const r = map[b.schoolName];
             r.qrQty += b.qrQty || 0; r.rfidQty += b.rfidQty || 0; r.totalQty += b.totalQty || 0;
             r.paidAmount += b.paidAmount || 0; r.refundQty += b.refundQty || 0; r.refundAmount += b.refundAmount || 0;
           });
           const rows = Object.values(map).map(r => [r.region, r.schoolName, r.qrQty, r.rfidQty, r.totalQty, r.paidAmount.toFixed(2), r.refundQty, r.refundAmount.toFixed(2)]);
-          if (!rows.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+          if (!rows.length) { toast('当前筛选条件下暂无可导出数据', 'err'); break; }
           downloadBlob(buildSimpleXlsxBytes('代理商德育点评卡办理汇总', ['所在区域', '学校名称', '二维码点评卡(张)', 'RFID点评卡(张)', '办理张数', '实付金额(元)', '退款张数', '退款金额(元)'], rows), '德育点评卡办理汇总.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
           D.pushAgentOpLog('导出数据', '德育点评卡 › 办理统计', `导出办理汇总 Excel（共 ${rows.length} 条）`);
           toast('已导出 德育点评卡办理汇总.xlsx', 'ok');
         } else {
           const statusMap = { unpaid: '待支付', wait: '待生产', prod: '生产中', ship: '已发货', done: '已收货' };
           const targetSt = statusMap[UI.statTab] || '';
-          const list = targetSt ? batches.filter(b => (targetSt === '待支付' ? (b.status === '待支付' || b.status === '待下单') : b.status === targetSt)) : batches;
-          if (!list.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+          const scope = UI.statTab === 'all' ? 'stat_all' : ('stat_' + UI.statTab);
+          const a = getA(scope);
+          const list = batches.filter(b =>
+            (!targetSt || (targetSt === '待支付' ? (b.status === '待支付' || b.status === '待下单') : b.status === targetSt)) &&
+            (!a.academicYear || (b.orders[0] && orderAcademicYear(b.orders[0]) === a.academicYear)) &&
+            (!a.prov || b.province === a.prov) &&
+            (!a.city || b.city === a.city) &&
+            (!a.dist || b.district === a.dist) &&
+            (!a.school || b.schoolName.includes(a.school.trim())) &&
+            (!a.category || b.categories.includes(a.category)) &&
+            (!a.batchNo || ((b.batchNo || '').toLowerCase().includes(a.batchNo.trim().toLowerCase()))) &&
+            (!a.status || b.status === a.status) &&
+            matchDateRange(b.confirmTime || b.submitTime || b.sortTime, a.d1, a.d2)
+          );
+          if (!list.length) { toast('当前筛选条件下暂无可导出数据', 'err'); break; }
           const headers = ['订单批次号', '所在区域', '学校名称', '类型总数', '二维码点评卡(张)', 'RFID点评卡(张)', '办理张数', '实付/订单金额(元)', '退款张数', '退款金额(元)', '状态'];
           const rows = list.map(b => [b.batchNo || '--', b.region, b.schoolName, b.itemCount || 0, b.qrQty || 0, b.rfidQty || 0, b.totalQty || 0, Number(b.paidAmount || b.dueAmount || 0).toFixed(2), b.refundQty || 0, Number(b.refundAmount || 0).toFixed(2), b.status === '待下单' ? '待支付' : b.status]);
           const title = `德育点评卡办理统计（${targetSt || '全部订单'}）`;

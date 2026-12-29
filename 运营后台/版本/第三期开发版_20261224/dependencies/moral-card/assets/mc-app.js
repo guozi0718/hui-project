@@ -4,6 +4,8 @@
   const D = window.MCData;
   const HUB = window.ZXHMoralCrossHub;
   const LEGACY_WORD = '\u79ef\u5206\u5361';
+  const EXPORT_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M9.5 2.5h4V6.5"/><path d="M7.5 8.5L13.5 2.5"/><path d="M13.5 9.5v3a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3"/></svg>';
+  const EXPORT_BTN_LABEL = EXPORT_ICON_SVG + '导出';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtMoney = n => '¥' + Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtNum = n => Number(n || 0).toLocaleString('zh-CN');
@@ -656,7 +658,7 @@
             <span>付费金额：<b>${fmtMoney(sum.paidAmt)}</b></span>
             <span>退款张数：<b>${fmtNum(sum.ref)}</b> 张</span>
             <span>退款金额：<b>${fmtMoney(sum.refAmt)}</b></span>
-            <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button></span>
+            <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">${EXPORT_BTN_LABEL}</button></span>
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
@@ -724,7 +726,7 @@
             <span>付费金额：<b>${fmtMoney(sum.paidAmt)}</b></span>
             <span>退款张数：<b>${fmtNum(sum.ref)}</b> 张</span>
             <span>退款金额：<b>${fmtMoney(sum.refAmt)}</b></span>
-            <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button></span>
+            <span style="margin-left:auto"><button type="button" class="btn sm" data-act="exportStatXlsx">${EXPORT_BTN_LABEL}</button></span>
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
@@ -793,8 +795,8 @@
               <button type="button" class="btn" data-act="reset:${scope}">重置</button>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
-            <button type="button" class="btn sm" data-act="exportStatXlsx">导出当前结果</button>
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
+            <button type="button" class="btn sm" data-act="exportStatXlsx">${EXPORT_BTN_LABEL}</button>
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
@@ -1190,8 +1192,8 @@
             <button type="button" class="btn" data-act="reset:${scope}">重置</button>
           </div>
         </div>
-        <div class="at-filter-bar" style="padding:8px 16px;border-bottom:1px solid var(--color-border-light);display:flex;align-items:center;gap:8px">
-          <button type="button" class="btn sm" data-act="exportOrdersXlsx">导出当前结果</button>
+        <div class="at-filter-bar" style="padding:8px 16px;border-bottom:1px solid var(--color-border-light);display:flex;align-items:center;justify-content:flex-end;gap:8px">
+          <button type="button" class="btn sm" data-act="exportOrdersXlsx">${EXPORT_BTN_LABEL}</button>
         </div>
         <div class="at-tbl-scroll">
           <table class="mc-tbl">
@@ -1335,8 +1337,8 @@
             <button type="button" class="btn" data-act="resetRfFilters">重置</button>
           </div>
         </div>
-        <div class="at-filter-bar" style="padding:8px 16px;border-top:1px solid var(--color-border-light)">
-          <button type="button" class="btn sm" data-act="exportRefundsXlsx">导出当前结果</button>
+        <div class="at-filter-bar" style="padding:8px 16px;border-top:1px solid var(--color-border-light);display:flex;align-items:center;justify-content:flex-end;gap:8px">
+          <button type="button" class="btn sm" data-act="exportRefundsXlsx">${EXPORT_BTN_LABEL}</button>
         </div>
         ${tipParts.length ? `<span class="fb-active-tip"><span>已筛选：${esc(tipParts.join(' · '))}</span><i data-act="resetRfFilters" title="清除全部筛选">×</i></span>` : ''}
         <div class="at-tbl-scroll">
@@ -1445,8 +1447,8 @@
             <button type="button" class="btn" data-act="resetRaFilters">重置</button>
           </div>
         </div>
-        <div class="at-filter-bar" style="padding:8px 16px;border-top:1px solid var(--color-border-light)">
-          <button type="button" class="btn sm" data-act="exportAuditsXlsx">导出当前结果</button>
+        <div class="at-filter-bar" style="padding:8px 16px;border-top:1px solid var(--color-border-light);display:flex;align-items:center;justify-content:flex-end;gap:8px">
+          <button type="button" class="btn sm" data-act="exportAuditsXlsx">${EXPORT_BTN_LABEL}</button>
         </div>
         ${tipParts.length ? `<span class="fb-active-tip"><span>已筛选：${esc(tipParts.join(' · '))}</span><i data-act="resetRaFilters" title="清除全部筛选">×</i></span>` : ''}
         <div class="at-tbl-scroll">
@@ -1594,8 +1596,8 @@
               <button type="button" class="btn" data-act="reset:${scope}">重置</button>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
-            <button type="button" class="btn sm" data-act="exportRechargeAuditXlsx">导出当前结果</button>
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;border-bottom:1px solid var(--color-divider);background:#fafbfe">
+            <button type="button" class="btn sm" data-act="exportRechargeAuditXlsx">${EXPORT_BTN_LABEL}</button>
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
@@ -2510,7 +2512,7 @@
         wlNo: walletTxNo,
         agentId: latestB.agentId,
         type: '消费',
-        bizType: '点评卡付款',
+        bizType: '点评卡支付',
         amount: -freshSnap.payableYuan,
         time: t,
         orderNo: firstActiveOrder?.orderNo || '',
@@ -3533,7 +3535,7 @@
         wlNo: walletTxNo,
         agentId: o.agentId,
         type: '退款退回',
-        bizType: '点评卡退款退回',
+        bizType: '点评卡退款',
         amount: addRefundAmt,
         time: t,
         orderNo: o.orderNo,
@@ -3824,7 +3826,7 @@
         wlNo: walletTxNo,
         agentId: o.agentId,
         type: '退款退回',
-        bizType: '点评卡退款退回',
+        bizType: '点评卡退款',
         amount: addRefundAmt,
         time: t,
         orderNo: o.orderNo,
@@ -4322,7 +4324,7 @@
       wlNo: walletTxNo,
       agentId: a.agentId,
       type: '退款退回',
-      bizType: '点评卡退款退回',
+      bizType: '点评卡退款',
       amount: Number(a.refundAmount),
       time: t,
       orderNo: a.orderNo,
@@ -5556,23 +5558,47 @@
       case 'exportStatXlsx': {
         const batches = buildBatches();
         if (UI.statTab === 'sum') {
+          const a = getA('stat_sum');
+          const filtered = batches.filter(b =>
+            (!a.prov || b.province === a.prov) &&
+            (!a.city || b.city === a.city) &&
+            (!a.dist || b.district === a.dist) &&
+            (!a.school || b.schoolName.includes(a.school.trim())) &&
+            (!a.mode || b.mode === a.mode) &&
+            (!a.agentId || b.agentId === a.agentId)
+          );
           const map = {};
-          batches.forEach(b => {
+          filtered.forEach(b => {
             if (!map[b.schoolName]) map[b.schoolName] = { region: b.region, schoolName: b.schoolName, mode: b.mode, agentName: b.mode === '直营' ? '--' : (b.agentName || '--'), qrQty: 0, rfidQty: 0, totalQty: 0, paidAmount: 0, refundQty: 0, refundAmount: 0 };
             const r = map[b.schoolName];
             r.qrQty += b.qrQty; r.rfidQty += b.rfidQty; r.totalQty += b.totalQty;
             r.paidAmount += (b.mode === '直营' ? 0 : b.paidAmount); r.refundQty += b.refundQty; r.refundAmount += (b.mode === '直营' ? 0 : b.refundAmount);
           });
           const rows = Object.values(map).map(r => [r.region, r.schoolName, r.mode, r.agentName, r.qrQty, r.rfidQty, r.totalQty, r.paidAmount.toFixed(2), r.refundQty, r.refundAmount.toFixed(2)]);
-          if (!rows.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+          if (!rows.length) { toast('当前筛选条件下暂无可导出数据', 'err'); break; }
           downloadBlob(buildSimpleXlsxBytes('德育点评卡办理汇总', ['所在区域', '学校名称', '运营模式', '所属代理商', '二维码点评卡(张)', 'RFID点评卡(张)', '办理张数', '付费金额(元)', '退款张数', '退款金额(元)'], rows), '德育点评卡办理汇总.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
           D.mirrorOpsLog('导出数据', '德育点评卡 › 办理统计', `导出办理汇总报表共 ${rows.length} 条记录`);
           toast('已导出德育点评卡办理汇总.xlsx', 'ok');
         } else {
           const tabStatusMap = { waitProd: '待生产', making: '生产中', shipped: '已发货', received: '已收货' };
           const targetSt = tabStatusMap[UI.statTab] || '';
-          const list = targetSt ? batches.filter(b => b.status === targetSt) : batches;
-          if (!list.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+          const scope = UI.statTab === 'all' ? 'stat_all' : ('stat_' + UI.statTab);
+          const a = getA(scope);
+          const kwNo = (a.batchNo || '').trim().toLowerCase();
+          const list = batches.filter(b =>
+            (!targetSt || b.status === targetSt) &&
+            (!a.prov || b.province === a.prov) &&
+            (!a.city || b.city === a.city) &&
+            (!a.dist || b.district === a.dist) &&
+            (!a.school || b.schoolName.includes(a.school.trim())) &&
+            (!a.category || b.categories.includes(dispCat(a.category))) &&
+            (!kwNo || (b.mcNo || '').toLowerCase().includes(kwNo)) &&
+            (!a.status || b.status === a.status) &&
+            (!a.mode || b.mode === a.mode) &&
+            (!a.agentId || b.agentId === a.agentId) &&
+            matchDateRange(b.sortTime, a.d1, a.d2)
+          );
+          if (!list.length) { toast('当前筛选条件下暂无可导出数据', 'err'); break; }
           const headers = ['订单批次号', '所在区域', '学校名称', '运营模式', '所属代理商', '类型总数', '二维码点评卡(张)', 'RFID点评卡(张)', '办理张数', '付费金额(元)', '退款张数', '退款金额(元)', '状态'];
           const rows = list.map(b => [b.mcNo || '--', b.region, b.schoolName, b.mode, b.mode === '直营' ? '--' : (b.agentName || '--'), b.orderCount, b.qrQty, b.rfidQty, b.totalQty, (b.mode === '直营' ? 0 : b.paidAmount).toFixed(2), b.refundQty, (b.mode === '直营' ? 0 : b.refundAmount).toFixed(2), b.status]);
           const title = `德育点评卡办理统计（${targetSt || '全部订单'}）`;
@@ -5583,8 +5609,15 @@
         break;
       }
       case 'exportRechargeAuditXlsx': {
-        const list = (BIZ.rechargeApps || []);
-        if (!list.length) { toast('当前筛选结果为空，无可导出记录', 'err'); break; }
+        const a = getA('wallet_apps');
+        const kw = (a.kw || '').trim().toLowerCase();
+        const list = (BIZ.rechargeApps || []).filter(r =>
+          (!kw || String(r.appNo || '').toLowerCase().includes(kw) || String(r.agentName || '').toLowerCase().includes(kw) || String(r.bankSerial || '').toLowerCase().includes(kw)) &&
+          (!a.payMethod || r.payMethod === a.payMethod) &&
+          (!a.status || r.status === a.status) &&
+          matchDateRange(r.submitTime, a.d1, a.d2)
+        );
+        if (!list.length) { toast('当前筛选条件下暂无可导出数据', 'err'); break; }
         const headers = ['充值申请单号', '代理商名称', '申请充值金额(元)', '打款方式', '付款户名', '付款开户行', '付款账号', '银行流水号', '提交时间', '状态', '审核人'];
         const rows = list.map(r => [r.appNo, r.agentName, Number(r.amount || 0).toFixed(2), r.payMethod || '--', r.payerName || '--', r.payerBankName || '--', r.payerAccountNo || '--', r.bankSerial || '--', r.submitTime || '--', r.status || '--', r.auditor || '--']);
         downloadBlob(buildSimpleXlsxBytes('代理商线下充值审核明细', headers, rows), '代理商线下充值审核明细.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

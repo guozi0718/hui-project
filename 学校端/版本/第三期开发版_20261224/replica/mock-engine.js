@@ -5411,8 +5411,12 @@
     if (p === '/api/comment/record/export') {
       var expCr = filterCommentRecordsV05(DB.commentRecords, params);
       if (expCr.error) return fail(expCr.error);
-      var crCsv = ['\uFEFF学年学期,学生姓名,年级,班级,一级维度,二级维度,点评项,评价来源,关联卡号,点评类型,奖励分值,点评老师,登记人,登记身份,老师评语,点评时间'];
+      if (!expCr.list.length) return fail('当前筛选条件下暂无可导出数据');
+      var crCsv = ['\uFEFF学年学期,学生姓名,年级,班级,一级维度,二级维度,点评项,评价来源,关联卡号,点评类型,奖励分值,点评老师,充值渠道,登记人,老师评语,点评时间'];
       expCr.list.forEach(function (r) {
+        var isCabCr = r.evalMethod === 'CARD_CABINET';
+        var chCr = r.evalMethod === 'TEACHER' ? '--' : (isCabCr ? '积分柜' : (r.registrantRole === 'PARENT' ? '家长小程序' : '教师小程序'));
+        var regCr = r.evalMethod === 'TEACHER' ? '--' : (isCabCr ? (r.cabinetName || (r.registrantName && /积分柜/.test(r.registrantName) ? r.registrantName : '教学楼一楼积分柜')) : (r.registrantName || '--'));
         crCsv.push([
           (r.schoolYear || '2026-2027学年') + (r.semester || ''),
           r.studentName || '--',
@@ -5426,8 +5430,8 @@
           r.commentType === 'IMPROVE' ? '待改进' : '表扬',
           (r.commentType === 'IMPROVE' ? '-' : '+') + (r.starDelta || '0'),
           r.issuerTeacherName || r.teacherName || '--',
-          (r.evalMethod === 'TEACHER') ? '--' : (r.registrantName || '--'),
-          (r.evalMethod === 'TEACHER') ? '--' : (r.registrantRoleName || '教师'),
+          chCr,
+          regCr,
           r.teacherComment || '无评语',
           r.createTime || '--'
         ].map(function (cell) { return '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"'; }).join(','));
@@ -6699,6 +6703,7 @@
       syncCrossEndMoralCardState();
       var uExp = filterUsageRecordsV05(params);
       if (uExp.error) return fail(uExp.error);
+      if (!uExp.list.length) return fail('当前筛选条件下暂无可导出数据');
       var escHtml = function (v) {
         return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       };
@@ -6795,6 +6800,7 @@
       var tRows = tList.map(function (t) {
         return [t.cardTemplateName || '--', t.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', (t.firstDimensionName || '--') + '-' + (t.secondDimensionName || '--'), t.isGeneralCard || !t.itemName ? '--' : t.itemName, '+' + (t.scoreValue || 0), t.totalOrderedCount || 0, t.madeCount || 0, t.usedCount || 0, t.voidCount || 0, t.createTime || '--'];
       });
+      if (!tRows.length) return fail('当前筛选条件下暂无可导出数据');
       appendOpLog('导出数据', '卡片类型 › 卡片类型', '导出点评卡类型台账 Excel（共 ' + tRows.length + ' 条）');
       return buildStyledSchoolXlsBlob('德育点评卡类型台账', tHeaders, tRows, [9]);
     }
@@ -6812,6 +6818,7 @@
       var oRows = oList.map(function (o) {
         return [o.dkNo || o.orderNo || '--', o.cardTemplateName || '--', o.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', (o.firstDimensionName || '--') + '-' + (o.secondDimensionName || '--'), !o.itemName || /通用表扬/.test(o.itemName) ? '--' : o.itemName, '+' + (o.scoreValue || 0), o.orderQty || o.quantity || 0, o.orderStatusName || o.orderStatus || '--', o.submitterName || o.operatorName || '--', o.submitTime || o.createTime || '--'];
       });
+      if (!oRows.length) return fail('当前筛选条件下暂无可导出数据');
       appendOpLog('导出数据', '卡片类型 › 生卡记录', '导出生卡记录 Excel（共 ' + oRows.length + ' 条）');
       return buildStyledSchoolXlsBlob('德育点评卡生卡记录', oHeaders, oRows, [0, 9]);
     }
@@ -6830,6 +6837,7 @@
       var iRows = iList.map(function (c) {
         return [c.cardNo || '--', c.cardTemplateName || '--', c.cardMediumName || (c.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡'), (c.firstDimensionName || '--') + '-' + (c.secondDimensionName || '--'), c.isGeneralCard || !c.itemName ? '--' : c.itemName, '+' + (c.scoreValue || 0), '第' + (c.cycleCount || 1) + '轮', c.statusName || c.status || '--', c.lastStudentName || '--', c.lastGradeName || '--', c.lastClassName || '--', c.madeTime || c.createdTime || '--'];
       });
+      if (!iRows.length) return fail('当前筛选条件下暂无可导出数据');
       appendOpLog('导出数据', '德育点评卡 › 卡片统计', '导出点评卡单卡统计台账 Excel（共 ' + iRows.length + ' 条，不含二维码）');
       return buildStyledSchoolXlsBlob('德育点评卡单卡统计台账', iHeaders, iRows, [0, 11]);
     }
@@ -6845,6 +6853,7 @@
       var gRows = gList.map(function (g) {
         return [g.cardNo || '--', g.cardTemplateName || '--', g.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', g.actionType === 'ENABLE' ? '启用' : '停用', g.beforeStatusName || g.beforeStatus || '--', g.afterStatusName || g.afterStatus || '--', g.actionType === 'ENABLE' ? '--' : (g.reason || '--'), g.operatorName || '--', g.operateTime || '--'];
       });
+      if (!gRows.length) return fail('当前筛选条件下暂无可导出数据');
       appendOpLog('导出数据', '卡片记录 › 停用/启用记录', '导出停用/启用记录 Excel（共 ' + gRows.length + ' 条）');
       return buildStyledSchoolXlsBlob('德育点评卡停用/启用记录', gHeaders, gRows, [0, 8]);
     }
@@ -6859,6 +6868,7 @@
           rRows.push([it.cardNo || '--', it.cardTemplateName || '--', it.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', it.beforeStatusName || '已使用', '待使用', '第' + (it.afterCycle || ((it.beforeCycle || 1) + 1)) + '轮', rb.sourceEnd || '学校端', rb.operatorName || '--', rb.resetTime || '--']);
         });
       });
+      if (!rRows.length) return fail('当前筛选条件下暂无可导出数据');
       var rHeaders = ['点评卡号', '点评卡名称', '卡片类型', '重置前状态', '重置后状态', '重置后轮次', '操作端', '操作人', '重置时间'];
       appendOpLog('导出数据', '卡片记录 › 重置记录', '导出重置记录 Excel（共 ' + rRows.length + ' 条）');
       return buildStyledSchoolXlsBlob('德育点评卡重置记录', rHeaders, rRows, [0, 8]);

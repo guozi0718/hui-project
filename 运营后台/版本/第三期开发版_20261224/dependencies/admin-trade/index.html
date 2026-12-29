@@ -4830,10 +4830,10 @@ function slMcFlowRows(k){
   const ag=AGENTS[k];if(!ag)return [];
   const sc0=(ag.schools&&ag.schools[0])||'—';
   const base=k==='AG01'
-    ? [{day:6,hh:'09:30:15',type:'钱包充值',amt:1800000,bal:2680000,wraNo:'WRA20261215093001',sc:'—',note:'公对公打款审核入账 · 银行流水 CMB2026121509200018'},
+    ? [{day:6,hh:'09:30:15',type:'钱包充值',amt:1800000,bal:2680000,wraNo:'WR2026121509300100',sc:'—',note:'公对公打款审核入账 · 银行流水 CMB2026121509200018'},
        {day:4,hh:'14:15:22',type:'点评卡支付',amt:-211500,bal:2468500,orderNo:'DK2026121714152201',sc:sc0,note:'德育点评卡批次支付，办理 1000 张'},
-       {day:2,hh:'11:08:40',type:'点评卡退款',amt:31500,bal:2500000,orderNo:'DK2026121714152201',rfNo:'MCR2026121911084001',sc:sc0,note:'点评卡售后退款到账，退卡 100 张'}]
-    : [{day:5,hh:'10:12:08',type:'钱包充值',amt:1000000,bal:1500000,wraNo:'WRA20261216101202',sc:'—',note:'公对公打款审核入账 · 银行流水 ICBC2026121610050092'},
+       {day:2,hh:'11:08:40',type:'点评卡退款',amt:31500,bal:2500000,orderNo:'DK2026121714152201',rfNo:'MR2026121911084001',sc:sc0,note:'点评卡售后退款到账，退卡 100 张'}]
+    : [{day:5,hh:'10:12:08',type:'钱包充值',amt:1000000,bal:1500000,wraNo:'WR2026121610120200',sc:'—',note:'公对公打款审核入账 · 银行流水 ICBC2026121610050092'},
        {day:3,hh:'16:20:30',type:'点评卡支付',amt:-141750,bal:1358250,orderNo:'DK2026121816203001',sc:sc0,note:'德育点评卡批次支付，办理 500 张'}];
   return base.map(r=>{const t=agoFull(r.day,r.hh);return Object.assign({agent:k,t:t,stu:'',mcFlow:true,no:t+'|'+r.type+'|'+(r.rfNo||r.wraNo||r.orderNo)},r)});
 }

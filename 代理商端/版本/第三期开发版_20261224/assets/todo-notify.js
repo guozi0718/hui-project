@@ -912,9 +912,9 @@
         type: 'OFFLINE_RECHARGE_REJECT',
         category: '充值审核结果',
         title: '线下充值审核驳回',
-        body: '充值申请 WRA2026121316201804 已驳回，请查看原因。',
-        summary: '充值申请 WRA2026121316201804 已驳回，请查看原因。',
-        bizNo: 'WRA2026121316201804',
+        body: '充值申请 WR2026121316201804 已驳回，请查看原因。',
+        summary: '充值申请 WR2026121316201804 已驳回，请查看原因。',
+        bizNo: 'WR2026121316201804',
         agentId: 'agent-hangzhou-approved-demo',
         agentName: '杭州启航教育',
         applicantId: 'agent-user-hangzhou-lin',
@@ -925,7 +925,7 @@
       };
       if (Array.isArray(existing)) {
         let patched = false;
-        if (!existing.some(x => x && (x.id === 'shn-seed-wra-rej-01' || x.bizNo === 'WRA2026121316201804'))) {
+        if (!existing.some(x => x && (x.id === 'shn-seed-wra-rej-01' || x.bizNo === 'WR2026121316201804'))) {
           existing.splice(1, 0, wraRejSeed);
           patched = true;
         }
@@ -938,9 +938,9 @@
           type: 'OFFLINE_RECHARGE_PASS',
           category: '充值审核结果',
           title: '线下充值审核通过',
-          body: '充值申请 WRA2026120714152002 已通过，¥5,000.00 已入账。',
-          summary: '充值申请 WRA2026120714152002 已通过，¥5,000.00 已入账。',
-          bizNo: 'WRA2026120714152002',
+          body: '充值申请 WR2026120714152002 已通过，¥5,000.00 已入账。',
+          summary: '充值申请 WR2026120714152002 已通过，¥5,000.00 已入账。',
+          bizNo: 'WR2026120714152002',
           agentId: 'agent-hangzhou-approved-demo',
           agentName: '杭州启航教育',
           applicantId: 'agent-user-hangzhou-lin',
@@ -955,9 +955,9 @@
           type: 'MC_REFUND_REJECT',
           category: '退款审核结果',
           title: '退款审核驳回',
-          body: '退款申请 MCA2026120115120803 已驳回，请查看原因。',
-          summary: '退款申请 MCA2026120115120803 已驳回，请查看原因。',
-          bizNo: 'MCA2026120115120803',
+          body: '退款申请 MA2026120115120803 已驳回，请查看原因。',
+          summary: '退款申请 MA2026120115120803 已驳回，请查看原因。',
+          bizNo: 'MA2026120115120803',
           agentId: 'agent-hangzhou-approved-demo',
           agentName: '杭州启航教育',
           applicantId: 'agent-user-hangzhou-lin',
@@ -971,9 +971,9 @@
           type: 'MC_REFUND_PASS',
           category: '退款审核结果',
           title: '退款审核通过',
-          body: '退款申请 MCA2026120210501102 已通过，¥108.00 已退回钱包。',
-          summary: '退款申请 MCA2026120210501102 已通过，¥108.00 已退回钱包。',
-          bizNo: 'MCA2026120210501102',
+          body: '退款申请 MA2026120210501102 已通过，¥108.00 已退回钱包。',
+          summary: '退款申请 MA2026120210501102 已通过，¥108.00 已退回钱包。',
+          bizNo: 'MA2026120210501102',
           agentId: 'agent-hangzhou-approved-demo',
           agentName: '杭州启航教育',
           applicantId: '__owner__',
@@ -3919,7 +3919,7 @@
         auditTime: formatDateTime(notifyItem.createdAt, true),
         reason: '定制张数调整，申请部分退回预充值钱包',
         auditRemark: notifyItem.title.includes('驳回') ? '该定制项已完成芯片写码与覆膜封装，不支持部分核减退款' : '核实尚未签收，准予退回至代理商钱包余额',
-        refundNo: notifyItem.title.includes('驳回') ? '' : 'MCR2026113014153001',
+        refundNo: notifyItem.title.includes('驳回') ? '' : 'MR2026113014153001',
       };
       const ord = (mcSt?.orders || []).find(o => o && o.orderNo === a.orderNo);
       const ordIt = (ord?.items || []).find(it => !a.itemId || it.itemId === a.itemId) || ord?.items?.[0] || {};

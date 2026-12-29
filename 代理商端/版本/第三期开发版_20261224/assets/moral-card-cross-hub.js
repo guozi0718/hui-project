@@ -935,7 +935,7 @@
     };
   }
 
-  /* ================= 5. 充值 WRA / 线上支付 WP / 退款申请 MCA / 退款单 MCR / 钱包流水 WL 同源账本中心 ================= */
+  /* ================= 5. 充值 WRA / 线上支付 WP / 退款申请 MA / 退款单 MR / 钱包流水 WL 同源账本中心 ================= */
   function readFinHub() {
     var fin = readJson(KEYS.FIN_HUB, null);
     if (!fin || typeof fin !== 'object') {

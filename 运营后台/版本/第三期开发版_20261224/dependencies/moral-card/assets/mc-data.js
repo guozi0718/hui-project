@@ -461,7 +461,7 @@
     // 退款单严格采用 6 种标准退款类型（REFUND_TYPES_6），退回渠道统一固定为「代理商预充值钱包」
     const refunds = [
       {
-        refundNo: 'MCR2026121308351201',
+        refundNo: 'MR2026121308351201',
         orderNo: 'DK2026121308201905',
         mpNo: 'MP2026121308201908',
         batchNo: '',
@@ -490,7 +490,7 @@
         ],
       },
       {
-        refundNo: 'MCR2026121016204502',
+        refundNo: 'MR2026121016204502',
         orderNo: 'DK2026120916501209',
         mpNo: 'MP2026120914200011',
         batchNo: 'MC2026121014053303',
@@ -517,11 +517,11 @@
         ],
       },
       {
-        refundNo: 'MCR2026120411153003',
+        refundNo: 'MR2026120411153003',
         orderNo: 'DK2026120210150012',
         mpNo: 'MP2026120210150014',
         batchNo: 'MC2026120309001806',
-        auditNo: 'MCA2026120410501103',
+        auditNo: 'MA2026120410501103',
         applicant: '吴敏（sz_borui）',
         schoolName: '市实验一小',
         mode: '代理',
@@ -550,7 +550,7 @@
 
     const refundAudits = [
       {
-        auditNo: 'MCA2026121409201501',
+        auditNo: 'MA2026121409201501',
         orderNo: 'DK2026120711083310',
         mpNo: 'MP2026120711083312',
         batchNo: 'MC2026120809301204',
@@ -576,7 +576,7 @@
         auditRemark: '',
       },
       {
-        auditNo: 'MCA2026121317054002',
+        auditNo: 'MA2026121317054002',
         orderNo: 'DK2026121216102515',
         mpNo: 'MP2026121215301009',
         batchNo: 'MC2026121309152801',
@@ -602,7 +602,7 @@
         auditRemark: '',
       },
       {
-        auditNo: 'MCA2026121110152205',
+        auditNo: 'MA2026121110152205',
         orderNo: 'DK2026120914200023',
         mpNo: 'MP2026120914200011',
         batchNo: 'MC2026121014053303',
@@ -629,7 +629,7 @@
         auditRemark: '',
       },
       {
-        auditNo: 'MCA2026120410501103',
+        auditNo: 'MA2026120410501103',
         orderNo: 'DK2026120210150012',
         mpNo: 'MP2026120210150014',
         batchNo: 'MC2026120309001806',
@@ -653,10 +653,10 @@
         auditor: '于洛（admin）',
         auditTime: '2026-12-04 11:15:30',
         auditRemark: '核实尚未签收，同意退回代理商钱包余额',
-        refundNo: 'MCR2026120411153003',
+        refundNo: 'MR2026120411153003',
       },
       {
-        auditNo: 'MCA2026120316300504',
+        auditNo: 'MA2026120316300504',
         orderNo: 'DK2026112815401913',
         mpNo: 'MP2026112815401915',
         batchNo: 'MC2026112915120907',
@@ -699,13 +699,13 @@
       // 苏州博睿校园服务
       { txNo: 'WL2026120109300001', agentId: 'agent-suzhou-borui', type: '充值', bizType: '线下充值', amount: 20000.00, time: '2026-12-01 09:30:00', payMethod: '对公银行转账', payerName: '苏州博睿校园服务有限公司', payerBankName: '江苏银行苏州姑苏支行', payerAccountNo: '030200188001190', payerBank: '江苏银行苏州姑苏支行 030200188001190', bankSerial: 'CMB20261201092811042', voucherUrl: makeBankReceiptSvg('苏州博睿校园服务有限公司', 20000, 'CMB20261201092811042', '2026-12-01 09:28:11'), refNo: 'CMB20261201092811042', summary: '对公银行转账预存充值入账', operator: '于洛（admin）' },
       { txNo: 'WL2026120210150012', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -490.00, time: '2026-12-02 10:20:00', orderNo: 'DK2026120210150012', mpNo: 'MP2026120210150014', refNo: 'MP2026120210150014', summary: '点评卡付款 · 市实验一小（二维码150张、RFID100张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026120411153003', agentId: 'agent-suzhou-borui', type: '退款退回', bizType: '点评卡退款退回', amount: 70.00, time: '2026-12-04 11:15:30', orderNo: 'DK2026120210150012', refundNo: 'MCR2026120411153003', refNo: 'MCR2026120411153003', summary: '点评卡退款退回 · 市实验一小（50张）', operator: '于洛（admin）' },
+      { txNo: 'WL2026120411153003', agentId: 'agent-suzhou-borui', type: '退款退回', bizType: '点评卡退款退回', amount: 70.00, time: '2026-12-04 11:15:30', orderNo: 'DK2026120210150012', refundNo: 'MR2026120411153003', refNo: 'MR2026120411153003', summary: '点评卡退款退回 · 市实验一小（50张）', operator: '于洛（admin）' },
       { txNo: 'WL2026120615000090', agentId: 'agent-suzhou-borui', type: '提现', bizType: '余额提现', amount: -3000.00, time: '2026-12-06 15:00:00', withdrawNo: 'TX2026120615000001', payerBank: '江苏银行苏州姑苏支行 030200188001190', refNo: 'TX2026120615000001', summary: '代理商钱包可用余额提现至对公账户', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026120711083310', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -700.00, time: '2026-12-07 11:20:00', orderNo: 'DK2026120711083310', mpNo: 'MP2026120711083312', refNo: 'MP2026120711083312', summary: '点评卡付款 · 滨江二小（二维码100张、RFID200张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121215301006', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -728.00, time: '2026-12-12 16:15:00', orderNo: 'DK2026121215301006', mpNo: 'MP2026121215301009', refNo: 'MP2026121215301009', summary: '点评卡付款 · 市实验一小（RFID点评卡260张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121216102515', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -420.00, time: '2026-12-12 16:15:05', orderNo: 'DK2026121216102515', mpNo: 'MP2026121215301009', refNo: 'MP2026121215301009', summary: '点评卡付款 · 市实验一小（二维码点评卡300张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121308201905', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -210.00, time: '2026-12-13 08:20:19', orderNo: 'DK2026121308201905', mpNo: 'MP2026121308201908', refNo: 'MP2026121308201908', summary: '点评卡付款 · 滨江二小（二维码点评卡150张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121308351201', agentId: 'agent-suzhou-borui', type: '退款退回', bizType: '点评卡退款退回', amount: 210.00, time: '2026-12-13 08:35:12', orderNo: 'DK2026121308201905', refundNo: 'MCR2026121308351201', refNo: 'MCR2026121308351201', summary: '点评卡退款退回 · 滨江二小（代理商取消退款）', operator: '吴敏（sz_borui）' },
+      { txNo: 'WL2026121308351201', agentId: 'agent-suzhou-borui', type: '退款退回', bizType: '点评卡退款退回', amount: 210.00, time: '2026-12-13 08:35:12', orderNo: 'DK2026121308201905', refundNo: 'MR2026121308351201', refNo: 'MR2026121308351201', summary: '点评卡退款退回 · 滨江二小（代理商取消退款）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121314100804', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -224.00, time: '2026-12-13 14:10:08', orderNo: 'DK2026121314100804', mpNo: 'MP2026121314100807', refNo: 'MP2026121314100807', summary: '点评卡付款 · 滨江二小（二维码点评卡160张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121316421002', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -840.00, time: '2026-12-13 16:42:10', orderNo: 'DK2026121316421002', mpNo: 'MP2026121316421006', refNo: 'MP2026121316421006', summary: '点评卡付款 · 市实验一小（RFID点评卡300张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121409152201', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -420.00, time: '2026-12-14 09:15:22', orderNo: 'DK2026121409152201', mpNo: 'MP2026121409152205', refNo: 'MP2026121409152205', summary: '点评卡付款 · 市实验一小（二维码点评卡300张）', operator: '吴敏（sz_borui）' },
@@ -714,7 +714,7 @@
       { txNo: 'WL2026120510000021', agentId: 'agent-jinhua-zhihui', type: '充值', bizType: '线下充值', amount: 12000.00, time: '2026-12-05 10:00:00', payMethod: '对公银行转账', payerName: '金华智汇校园服务有限公司', payerBankName: '中国建设银行金华分行', payerAccountNo: '033050161002209', payerBank: '中国建设银行金华分行 033050161002209', bankSerial: 'CCB20261205095519088', voucherUrl: makeBankReceiptSvg('金华智汇校园服务有限公司', 12000, 'CCB20261205095519088', '2026-12-05 09:55:19'), refNo: 'CCB20261205095519088', summary: '对公银行转账充值申请审核入账', operator: '于洛（admin）' },
       { txNo: 'WL2026120914200008', agentId: 'agent-jinhua-zhihui', type: '消费', bizType: '点评卡付款', amount: -840.00, time: '2026-12-09 15:00:00', orderNo: 'DK2026120914200008', mpNo: 'MP2026120914200011', refNo: 'MP2026120914200011', summary: '点评卡付款 · 运河实验学校（二维码200张、RFID200张）', operator: '郑凯（jh_zhihui）' },
       { txNo: 'WL2026120916501209', agentId: 'agent-jinhua-zhihui', type: '消费', bizType: '点评卡付款', amount: -280.00, time: '2026-12-09 17:00:00', orderNo: 'DK2026120916501209', mpNo: 'MP2026120914200011', refNo: 'DK2026120916501209', summary: '点评卡付款 · 运河实验学校（RFID点评卡100张）', operator: '郑凯（jh_zhihui）' },
-      { txNo: 'WL2026121016204502', agentId: 'agent-jinhua-zhihui', type: '退款退回', bizType: '点评卡退款退回', amount: 280.00, time: '2026-12-10 16:20:45', orderNo: 'DK2026120916501209', refundNo: 'MCR2026121016204502', refNo: 'MCR2026121016204502', summary: '点评卡退款退回 · 运河实验学校（运营全额退款）', operator: '于洛（admin）' },
+      { txNo: 'WL2026121016204502', agentId: 'agent-jinhua-zhihui', type: '退款退回', bizType: '点评卡退款退回', amount: 280.00, time: '2026-12-10 16:20:45', orderNo: 'DK2026120916501209', refundNo: 'MR2026121016204502', refNo: 'MR2026121016204502', summary: '点评卡退款退回 · 运河实验学校（运营全额退款）', operator: '于洛（admin）' },
 
       // 台州启明校园服务
       { txNo: 'WL2026051509200031', agentId: 'agent-taizhou-qiming', type: '充值', bizType: '线下充值', amount: 8000.00, time: '2026-05-15 09:20:00', payMethod: '线下银行汇款', payerName: '台州启明校园服务有限公司', payerBankName: '宁波银行台州分行', payerAccountNo: '075010122006105', payerBank: '宁波银行台州分行 075010122006105', bankSerial: 'NBCB20260515091244019', voucherUrl: makeBankReceiptSvg('台州启明校园服务有限公司', 8000, 'NBCB20260515091244019', '2026-05-15 09:12:44'), refNo: 'NBCB20260515091244019', summary: '线下银行汇款人工录入充值', operator: '于洛（admin）' },
@@ -735,7 +735,7 @@
 
     const rechargeApps = [
       {
-        appNo: 'WRA2026121409051201',
+        appNo: 'WR2026121409051201',
         agentId: 'agent-suzhou-borui',
         agentName: '苏州博睿校园服务',
         applicant: '吴敏（sz_borui）',
@@ -758,7 +758,7 @@
         auditRemark: '',
       },
       {
-        appNo: 'WRA2026121318124502',
+        appNo: 'WR2026121318124502',
         agentId: 'agent-taizhou-qiming',
         agentName: '台州启明校园服务',
         applicant: '徐涛（tz_qiming）',
@@ -781,7 +781,7 @@
         auditRemark: '',
       },
       {
-        appNo: 'WRA2026120509581003',
+        appNo: 'WR2026120509581003',
         agentId: 'agent-jinhua-zhihui',
         agentName: '金华智汇校园服务',
         applicant: '郑凯（jh_zhihui）',
@@ -805,7 +805,7 @@
         walletTxNo: 'WL2026120510000021',
       },
       {
-        appNo: 'WRA2026120214200004',
+        appNo: 'WR2026120214200004',
         agentId: 'agent-taizhou-qiming',
         agentName: '台州启明校园服务',
         applicant: '徐涛（tz_qiming）',

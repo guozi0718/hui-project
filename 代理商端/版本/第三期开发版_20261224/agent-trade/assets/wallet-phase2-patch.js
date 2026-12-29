@@ -1,5 +1,5 @@
 /* 代理商端二期：钱包明细统一台账补丁（wallet-phase2-patch.js）
-   1. 将原「钱包管理」线下打款充值申请（WRA）与「德育点评卡」预充值钱包流水、「智能校徽」分润结算流水融合至「钱包明细」9 列主框架；
+   1. 将原「钱包管理」线下打款充值申请（WR）与「德育点评卡」预充值钱包流水、「智能校徽」分润结算流水融合至「钱包明细」9 列主框架；
    2. 严格保持双资金池物理隔离：智能校徽行回显结算余额，钱包充值与德育点评卡行回显对应时刻预充值钱包余额；
    3. 原生提供页内《钱包充值》与《钱包充值（重新申请）》线下打款审核弹窗、《充值申请详情》640px 右侧抽屉（仅右上角 × 关闭，支持回单放大预览）、撤回与乐观锁防已审拦截；
    4. 德育点评卡全局统一按付费执行、无免费赠送额度与赠送/付费拆分展示。
@@ -1199,7 +1199,7 @@
     var now = nowFullStr();
     var newNo = (window.MCAgentData && typeof window.MCAgentData.genNo === 'function')
       ? window.MCAgentData.genNo('WRA', (st.rechargeOrders || []).length + 1)
-      : ('WRA' + todayYmdIso(0).replace(/-/g, '') + String(Math.floor(10000000 + Math.random() * 90000000)));
+      : ('WR' + todayYmdIso(0).replace(/-/g, '') + String(Math.floor(10000000 + Math.random() * 90000000)));
     var prof = (window.MCAgentData && typeof window.MCAgentData.getActiveAgentProfile === 'function')
       ? window.MCAgentData.getActiveAgentProfile()
       : { id: 'agent-hangzhou-approved-demo', name: '杭州启航教育科技有限公司' };
@@ -1374,7 +1374,7 @@
     for (var i = 0; i < need; i++) {
       var no = (window.MCAgentData && typeof window.MCAgentData.genNo === 'function')
         ? window.MCAgentData.genNo('WRA', st.rechargeOrders.length + 10 + i)
-        : ('WRA' + todayYmdIso(0).replace(/-/g, '') + String(Math.floor(10000000 + Math.random() * 90000000)));
+        : ('WR' + todayYmdIso(0).replace(/-/g, '') + String(Math.floor(10000000 + Math.random() * 90000000)));
       var ser = 'CMB' + todayYmdIso(0).replace(/-/g, '') + String(880100 + st.rechargeOrders.length + i);
       var amt = 1000 * (i + 1);
       st.rechargeOrders.unshift({

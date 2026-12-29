@@ -1080,7 +1080,7 @@
     // 退款单台账（严格 6 类标准退款类型）
     const refunds = [
       {
-        refundNo: 'MCR2026121210480503',
+        refundNo: 'MR2026121210480503',
         applyNo: '',
         orderNo: 'DK2026121210201903',
         payBatchNo: 'MP2026121210201903',
@@ -1106,7 +1106,7 @@
         ],
       },
       {
-        refundNo: 'MCR2026121016204502',
+        refundNo: 'MR2026121016204502',
         applyNo: '',
         orderNo: 'DK2026120815301206',
         payBatchNo: 'MP2026120815301206',
@@ -1132,8 +1132,8 @@
         ],
       },
       {
-        refundNo: 'MCR2026113014153001',
-        applyNo: 'MCA2026120210501102',
+        refundNo: 'MR2026113014153001',
+        applyNo: 'MA2026120210501102',
         orderNo: 'DK2026112810150009',
         payBatchNo: 'MP2026112810150008',
         batchNo: 'MC2026112909001804',
@@ -1162,7 +1162,7 @@
 
     const refundApplies = [
       {
-        applyNo: 'MCA2026121509201501',
+        applyNo: 'MA2026121509201501',
         orderNo: 'DK2026120510083307',
         payBatchNo: 'MP2026120510083307',
         batchNo: 'MC2026120609301203',
@@ -1190,7 +1190,7 @@
         refundNo: '',
       },
       {
-        applyNo: 'MCA2026120210501102',
+        applyNo: 'MA2026120210501102',
         orderNo: 'DK2026112810150009',
         payBatchNo: 'MP2026112810150008',
         batchNo: 'MC2026112909001804',
@@ -1215,10 +1215,10 @@
         auditor: '平台运营审核',
         auditTime: agoFull(4, '14:15:30'),
         auditRemark: '核实批次尚未签收，准予退回 ¥108.00 至代理商钱包余额',
-        refundNo: 'MCR2026113014153001',
+        refundNo: 'MR2026113014153001',
       },
       {
-        applyNo: 'MCA2026120115120803',
+        applyNo: 'MA2026120115120803',
         orderNo: 'DK2026112810150008',
         payBatchNo: 'MP2026112810150008',
         batchNo: 'MC2026112909001804',
@@ -1246,7 +1246,7 @@
         refundNo: '',
       },
       {
-        applyNo: 'MCA2026120911200004',
+        applyNo: 'MA2026120911200004',
         orderNo: 'DK2026120811100005',
         payBatchNo: 'MP2026120811100005',
         batchNo: 'MC2026120914053302',
@@ -1278,7 +1278,7 @@
 
     const rechargeOrders = [
       {
-        payOrderNo: 'WRA2026050108581001',
+        payOrderNo: 'WR2026050108581001',
         channelType: 'OFFLINE_AUDIT',
         channelLabel: '线下打款后台审核',
         subMethod: '公对公打款',
@@ -1306,7 +1306,7 @@
         remark: '春季德育点评卡对公预充值入账',
       },
       {
-        payOrderNo: 'WRA2026112808301201',
+        payOrderNo: 'WR2026112808301201',
         channelType: 'OFFLINE_AUDIT',
         channelLabel: '线下打款后台审核',
         subMethod: '公对公打款',
@@ -1334,7 +1334,7 @@
         remark: '冬季德育点评卡对公预充值入账',
       },
       {
-        payOrderNo: 'WRA2026120714152002',
+        payOrderNo: 'WR2026120714152002',
         channelType: 'OFFLINE_AUDIT',
         channelLabel: '线下打款后台审核',
         subMethod: '公对公打款',
@@ -1363,7 +1363,7 @@
         remark: '秋季德育点评卡备货充值',
       },
       {
-        payOrderNo: 'WRA2026121316201804',
+        payOrderNo: 'WR2026121316201804',
         channelType: 'OFFLINE_AUDIT',
         channelLabel: '线下打款后台审核',
         subMethod: '公对公打款',
@@ -1392,7 +1392,7 @@
         remark: '补充对公预充值，待核验银行回单',
       },
       {
-        payOrderNo: 'WRA2026121408503003',
+        payOrderNo: 'WR2026121408503003',
         channelType: 'OFFLINE_AUDIT',
         channelLabel: '线下打款后台审核',
         subMethod: '公对公打款',
@@ -1430,9 +1430,9 @@
         method: '线下对公打款（后台审核入账）',
         amount: 5000.00,
         time: '2026-05-01 09:00:00',
-        payOrderNo: 'WRA2026050108581001',
+        payOrderNo: 'WR2026050108581001',
         bankSerial: 'CMB202605010900008812',
-        refNo: 'WRA2026050108581001',
+        refNo: 'WR2026050108581001',
         summary: '线下对公打款充值审核通过入账（银行流水 CMB202605010900008812）',
         operator: '周启航（ag_zhou）',
       },
@@ -1458,9 +1458,9 @@
         method: '线下对公打款（后台审核入账）',
         amount: 8000.00,
         time: agoFull(17, '08:31:05'),
-        payOrderNo: 'WRA2026112808301201',
+        payOrderNo: 'WR2026112808301201',
         bankSerial: 'CMB202611280831059921',
-        refNo: 'WRA2026112808301201',
+        refNo: 'WR2026112808301201',
         summary: '线下对公打款充值审核通过入账（银行流水 CMB202611280831059921）',
         operator: '周启航（ag_zhou）',
       },
@@ -1501,9 +1501,9 @@
         method: '线下对公打款（后台审核入账）',
         amount: 5000.00,
         time: agoFull(8, '15:40:12'),
-        payOrderNo: 'WRA2026120714152002',
+        payOrderNo: 'WR2026120714152002',
         bankSerial: 'ICBC2026120714108832',
-        refNo: 'WRA2026120714152002',
+        refNo: 'WR2026120714152002',
         summary: '线下对公打款审核通过入账（银行流水 ICBC2026120714108832）',
         operator: '林佳怡（ag_lin）',
       },
@@ -1562,8 +1562,8 @@
         payBatchNo: 'MP2026120815301206',
         batchNo: 'MC2026120914053302',
         orderNo: 'DK2026120815301206',
-        refundNo: 'MCR2026121016204502',
-        refNo: 'MCR2026121016204502',
+        refundNo: 'MR2026121016204502',
+        refNo: 'MR2026121016204502',
         schoolName: '杭州市采荷第二小学',
         summary: '运营取消退款退回钱包 · 杭州市采荷第二小学（课堂思辨星卡 300张）',
         operator: '平台运营审核',
@@ -1578,8 +1578,8 @@
         payBatchNo: 'MP2026112810150008',
         batchNo: 'MC2026112909001804',
         orderNo: 'DK2026112810150009',
-        refundNo: 'MCR2026113014153001',
-        refNo: 'MCR2026113014153001',
+        refundNo: 'MR2026113014153001',
+        refNo: 'MR2026113014153001',
         schoolName: '市实验一小',
         summary: '代理商申请退款审核通过退回钱包 · 市实验一小（值日劳动标兵 100张）',
         operator: '平台运营审核',
@@ -1607,8 +1607,8 @@
         time: agoFull(3, '10:48:05'),
         payBatchNo: 'MP2026121210201903',
         orderNo: 'DK2026121210201903',
-        refundNo: 'MCR2026121210480503',
-        refNo: 'MCR2026121210480503',
+        refundNo: 'MR2026121210480503',
+        refNo: 'MR2026121210480503',
         schoolName: '曲水一中',
         summary: '代理商取消退款退回钱包 · 曲水一中（晨读诵读标兵 300张）',
         operator: '林佳怡（ag_lin）',
@@ -1718,7 +1718,7 @@
       ];
       const rechargeOrders = [
         {
-          payOrderNo: 'WRA2026120110000011',
+          payOrderNo: 'WR2026120110000011',
           channelType: 'OFFLINE_AUDIT',
           channelLabel: '线下打款后台审核',
           subMethod: '公对公打款',
@@ -1754,9 +1754,9 @@
           method: '线下对公打款（后台审核入账）',
           amount: 3500.00,
           time: agoFull(12, '10:00:12'),
-          payOrderNo: 'WRA2026120110000011',
+          payOrderNo: 'WR2026120110000011',
           bankSerial: 'ICBCNB2026120110001290',
-          refNo: 'WRA2026120110000011',
+          refNo: 'WR2026120110000011',
           summary: '线下对公打款充值审核通过入账（银行流水 ICBCNB2026120110001290）',
           operator: '林志远（nb_yunqi）',
         },
@@ -1966,9 +1966,9 @@
     });
 
     if (prof.id === 'agent-hangzhou-approved-demo' && Array.isArray(st.rechargeOrders)) {
-      if (!st.rechargeOrders.some(r => r && r.payOrderNo === 'WRA2026121316201804')) {
+      if (!st.rechargeOrders.some(r => r && r.payOrderNo === 'WR2026121316201804')) {
         st.rechargeOrders.push({
-          payOrderNo: 'WRA2026121316201804',
+          payOrderNo: 'WR2026121316201804',
           channelType: 'OFFLINE_AUDIT',
           channelLabel: '线下打款后台审核',
           subMethod: '公对公打款',

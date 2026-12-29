@@ -108,7 +108,7 @@
     const s = String(tp || '').trim();
     if (/RFID/i.test(s)) return 'RFID点评卡';
     if (/二维码/.test(s)) return '二维码点评卡';
-    /* 18 位卡号第 13 位（索引 12）：2=二维码点评卡，1=RFID点评卡 */
+    /* 19 位卡号第 13 位（索引 12）：2=二维码点评卡，1=RFID点评卡 */
     const no = String(cardNo || '');
     if (no.length === 18 && no[12] === '1') return 'RFID点评卡';
     return '二维码点评卡';
@@ -156,7 +156,7 @@
     return [
       /* 1. 二维码点评卡（排首位） */
       {
-        cardNo: 'DP2612101001200029',
+        cardNo: 'DP02612108606753068',
         cardUid: 'UID-9F2A81C0E4120029',
         secToken: 'SEC-V1-C1-29A8F2',
         cardType: '二维码点评卡',
@@ -171,7 +171,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001100029',
+        cardNo: 'DP12612105370815923',
         cardUid: 'UID-9F2A81C0E4110029',
         secToken: 'SEC-V1-C1-29A8F1',
         cardType: '二维码点评卡',
@@ -186,7 +186,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001200031',
+        cardNo: 'DP02612102770076399',
         cardUid: 'UID-9F2A81C0E4110031',
         secToken: 'SEC-V1-C1-31D4E9',
         cardType: '二维码点评卡',
@@ -201,7 +201,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001200033',
+        cardNo: 'DP02612107000513916',
         cardUid: 'UID-9F2A81C0E4110033',
         secToken: 'SEC-V1-C1-33F1B8',
         cardType: '二维码点评卡',
@@ -216,7 +216,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001200034',
+        cardNo: 'DP02612108891824783',
         cardUid: 'UID-9F2A81C0E4110034',
         secToken: 'SEC-V1-C1-34C9D4',
         cardType: '二维码点评卡',
@@ -231,7 +231,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001200037',
+        cardNo: 'DP02612108124445583',
         cardUid: 'UID-9F2A81C0E4120037',
         secToken: 'SEC-V1-C1-37B5C3',
         cardType: '二维码点评卡',
@@ -248,7 +248,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612051001200352',
+        cardNo: 'DP02612059398130964',
         cardUid: 'UID-9F2A81C0E4138352',
         secToken: 'SEC-V1-C1-38352B',
         cardType: '二维码点评卡',
@@ -275,7 +275,7 @@
         }
       },
       {
-        cardNo: 'DP2612051001200307',
+        cardNo: 'DP02612058504471487',
         cardUid: 'UID-9F2A81C0E4120307',
         secToken: 'SEC-V1-C1-20307D',
         cardType: '二维码点评卡',
@@ -292,7 +292,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612051001100307',
+        cardNo: 'DP12612056589148040',
         cardUid: 'UID-9F2A81C0E4138307',
         secToken: 'SEC-V1-C1-38307V',
         cardType: '二维码点评卡',
@@ -309,7 +309,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001200036',
+        cardNo: 'DP02612108170291255',
         cardUid: 'UID-9F2A81C0E4120036',
         secToken: 'SEC-V1-C1-36A4B2',
         cardType: '二维码点评卡',
@@ -326,7 +326,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612051001200358',
+        cardNo: 'DP02612058897871853',
         cardUid: 'UID-9F2A81C0E4120358',
         secToken: 'SEC-V1-C1-20358R',
         cardType: '二维码点评卡',
@@ -353,7 +353,7 @@
         }
       },
       {
-        cardNo: 'DP2612101007200018',
+        cardNo: 'DP02612104157938230',
         cardUid: 'UID-8B1C220000000018',
         secToken: 'SEC-V1-C1-200218',
         cardType: '二维码点评卡',
@@ -368,7 +368,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101008200012',
+        cardNo: 'DP02612106004359078',
         cardUid: 'UID-7C3D330000000012',
         secToken: 'SEC-V1-C1-300312',
         cardType: '二维码点评卡',
@@ -383,7 +383,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612109009200088',
+        cardNo: 'DP02612103105168224',
         cardUid: 'UID-6E9F990000000088',
         secToken: 'SEC-V1-C1-900988',
         cardType: '二维码点评卡',
@@ -399,7 +399,7 @@
       },
       /* 2. RFID点评卡（排在二维码点评卡之后） */
       {
-        cardNo: 'DP2612101001200030',
+        cardNo: 'DP02612107605955838',
         cardUid: 'UID-9F2A81C0E4110030',
         secToken: 'SEC-V1-C1-30B7C2',
         cardType: 'RFID点评卡',
@@ -414,7 +414,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001100032',
+        cardNo: 'DP12612103496944690',
         cardUid: 'UID-9F2A81C0E4110032',
         secToken: 'SEC-V1-C1-32E5A3',
         cardType: 'RFID点评卡',
@@ -429,7 +429,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612101001100035',
+        cardNo: 'DP12612105051858225',
         cardUid: 'UID-9F2A81C0E4110035',
         secToken: 'SEC-V1-C1-35E2A7',
         cardType: 'RFID点评卡',
@@ -444,7 +444,7 @@
         cycleCount: 1
       },
       {
-        cardNo: 'DP2612051001100351',
+        cardNo: 'DP12612052285875647',
         cardUid: 'UID-9F2A81C0E4138351',
         secToken: 'SEC-V1-C1-38351A',
         cardType: 'RFID点评卡',
@@ -471,7 +471,7 @@
         }
       },
       {
-        cardNo: 'DP2612141001100399',
+        cardNo: 'DP12612147948230021',
         cardUid: 'UID-9F2A81C0E4138399',
         secToken: 'SEC-V1-C1-38399P',
         cardType: 'RFID点评卡',
@@ -533,13 +533,13 @@
         c.schoolId = resolveCanonicalSchoolId(c.school || DEFAULT_SCHOOL);
         changed = true;
       }
-      if (c.cardNo === 'DP2612101001200036' && (!c.dimDeleted || !c.contentDeleted || !c.secToken)) {
+      if (c.cardNo === 'DP02612108170291255' && (!c.dimDeleted || !c.contentDeleted || !c.secToken)) {
         c.dimDeleted = true;
         c.contentDeleted = true;
         c.secToken = c.secToken || 'SEC-V1-C1-36A4B2';
         changed = true;
       }
-      if (c.cardNo === 'DP2612101001200037' && (!c.itemDeleted || !c.secToken)) {
+      if (c.cardNo === 'DP02612108124445583' && (!c.itemDeleted || !c.secToken)) {
         c.itemDeleted = true;
         c.dimDeleted = false;
         c.contentDeleted = false;
@@ -608,7 +608,7 @@
       {
         id: 'rst-seed-1',
         resetBatchNo: 'RS20261226001',
-        cardNo: 'DP2612101001200029',
+        cardNo: 'DP02612108606753068',
         cardName: '志愿服务表扬卡',
         cardTemplateName: '志愿服务表扬卡',
         cardType: '二维码点评卡',
@@ -638,7 +638,7 @@
       {
         id: 'rst-seed-2',
         resetBatchNo: 'RS20261225001',
-        cardNo: 'DP2612101001200033',
+        cardNo: 'DP02612107000513916',
         cardName: '劳动小能手卡',
         cardTemplateName: '劳动小能手卡',
         cardType: '二维码点评卡',
@@ -1557,7 +1557,7 @@
     if (opts.unlogged) {
       cardScanMode = false;
       regState.pendingColdStart = {
-        cardNo: cardNo || 'DP2612101001200029',
+        cardNo: cardNo || 'DP02612108606753068',
         opts: { ...opts, unlogged: false, from: backTo },
         accountId: getAccountId()
       };
@@ -3739,7 +3739,7 @@
           ev.stopPropagation();
           ev.preventDefault();
           const nextRst = firstResettableCard();
-          window.scanMoralCardForReset(nextRst ? nextRst.cardNo : 'DP2612051001200352', {
+          window.scanMoralCardForReset(nextRst ? nextRst.cardNo : 'DP02612059398130964', {
             from: 'sc-cardreset'
           });
           return;
@@ -3748,7 +3748,7 @@
           ev.stopPropagation();
           ev.preventDefault();
           const nextCard = firstUnusedCard(cardScanAppend ? regState.listSchool : undefined);
-          window.scanMoralCard(nextCard ? nextCard.cardNo : 'DP2612101001200029', {
+          window.scanMoralCard(nextCard ? nextCard.cardNo : 'DP02612108606753068', {
             from: cardScanReturn || 'sc-eval',
             append: cardScanAppend,
             framework: true
@@ -4381,9 +4381,9 @@
       regState.forceNonSchool = false;
       syncFeaturePermButtons();
       const cards = loadCards();
-      let targetNo = 'DP2612051001200352';
+      let targetNo = 'DP02612059398130964';
       if (mode === 'used') {
-        targetNo = 'DP2612051001200352';
+        targetNo = 'DP02612059398130964';
         const hit = cards.find(c => c.cardNo === targetNo);
         if (hit) {
           hit.status = 'used';
@@ -4402,7 +4402,7 @@
           saveCards(cards);
         }
       } else if (mode === 'disabled') {
-        targetNo = 'DP2612051001200307';
+        targetNo = 'DP02612058504471487';
         const hit = cards.find(c => c.cardNo === targetNo);
         if (hit) {
           hit.status = 'disabled';
@@ -4423,17 +4423,17 @@
       regState.forceNonSchool = false;
       syncFeaturePermButtons();
       const cards = loadCards();
-      const u1 = cards.find(c => c.cardNo === 'DP2612051001200352');
+      const u1 = cards.find(c => c.cardNo === 'DP02612059398130964');
       if (u1) {
         u1.status = 'used';
         u1.usedInfo = { studentName: '林晓乐', clsKey: 'c32', clsName: '3年级-2班', teacherName: '王瑶', dimFullText: '智育-课堂学习与作业表现', itemName: '朗读流利', cycleCount: u1.cycleCount || 1, usedAt: '今天 11:15' };
       }
-      const u2 = cards.find(c => c.cardNo === 'DP2612051001100351');
+      const u2 = cards.find(c => c.cardNo === 'DP12612052285875647');
       if (u2) {
         u2.status = 'used';
         u2.usedInfo = { studentName: '王梓豪', clsKey: 'c32', clsName: '3年级-2班', teacherName: '冯磊', dimFullText: '德育-日常品行与诚实守信', itemName: '拾金不昧', cycleCount: u2.cycleCount || 1, usedAt: '今天 14:20' };
       }
-      const d1 = cards.find(c => c.cardNo === 'DP2612051001200307');
+      const d1 = cards.find(c => c.cardNo === 'DP02612058504471487');
       if (d1) {
         d1.status = 'disabled';
         d1.preDisableStatus = 'unused';
@@ -4441,9 +4441,9 @@
       }
       saveCards(cards);
       resetState.pendingList = [
-        { cardNo: 'DP2612051001200352', scannedStatus: 'used', scannedCycle: (u1 && u1.cycleCount) || 1 },
-        { cardNo: 'DP2612051001200307', scannedStatus: 'disabled', scannedCycle: (d1 && d1.cycleCount) || 1 },
-        { cardNo: 'DP2612051001100351', scannedStatus: 'used', scannedCycle: (u2 && u2.cycleCount) || 1 }
+        { cardNo: 'DP02612059398130964', scannedStatus: 'used', scannedCycle: (u1 && u1.cycleCount) || 1 },
+        { cardNo: 'DP02612058504471487', scannedStatus: 'disabled', scannedCycle: (d1 && d1.cycleCount) || 1 },
+        { cardNo: 'DP12612052285875647', scannedStatus: 'used', scannedCycle: (u2 && u2.cycleCount) || 1 }
       ];
       resetState.viewMode = 'pending';
       if (typeof closeDemo === 'function') closeDemo();
@@ -4457,37 +4457,37 @@
       if (kind === 'unused') {
         resetState.simNoResetPerm = false;
         const cards = loadCards();
-        const c = cards.find(x => x.cardNo === 'DP2612101001200029');
+        const c = cards.find(x => x.cardNo === 'DP02612108606753068');
         if (c) { c.status = 'unused'; delete c.usedInfo; saveCards(cards); }
-        window.scanMoralCardForReset('DP2612101001200029', { from: 'sc-cardreset' });
+        window.scanMoralCardForReset('DP02612108606753068', { from: 'sc-cardreset' });
         return;
       }
       if (kind === 'dup') {
         window.demoResetScanSingle('used');
-        window.scanMoralCardForReset('DP2612051001200352', { from: 'sc-cardreset' });
+        window.scanMoralCardForReset('DP02612059398130964', { from: 'sc-cardreset' });
         return;
       }
       if (kind === 'non-school') {
         resetState.simNoResetPerm = false;
-        window.scanMoralCardForReset('DP2612101007200018', { from: 'sc-cardreset' });
+        window.scanMoralCardForReset('DP02612104157938230', { from: 'sc-cardreset' });
         return;
       }
       if (kind === 'out-of-class') {
         resetState.simNoResetPerm = false;
         regState.extraScopeGrades = [];
         const cards = loadCards();
-        const c = cards.find(x => x.cardNo === 'DP2612051001200358');
+        const c = cards.find(x => x.cardNo === 'DP02612058897871853');
         if (c) {
           c.status = 'used';
           c.usedInfo = { studentName: '周子轩', clsKey: 'c51', clsName: '5年级-1班', teacherName: '郑凯', dimFullText: '智育-课外阅读与人文素养', itemName: '阅读打卡满勤', cycleCount: c.cycleCount || 1, usedAt: '今天 10:05' };
           saveCards(cards);
         }
-        window.scanMoralCardForReset('DP2612051001200358', { from: 'sc-cardreset' });
+        window.scanMoralCardForReset('DP02612058897871853', { from: 'sc-cardreset' });
         return;
       }
       if (kind === 'invalid') {
         resetState.simNoResetPerm = false;
-        window.scanMoralCardForReset('DP2612141001100399', { from: 'sc-cardreset' });
+        window.scanMoralCardForReset('DP12612147948230021', { from: 'sc-cardreset' });
         return;
       }
       if (kind === 'other-qr') {
@@ -4697,7 +4697,7 @@
     regState.simResetCardBeforeSubmit = false;
 
     const cards = loadCards();
-    ['DP2612101001200029', 'DP2612101001200033', 'DP2612101001100032'].forEach(no => {
+    ['DP02612108606753068', 'DP02612107000513916', 'DP12612103496944690'].forEach(no => {
       const c = cards.find(x => x.cardNo === no);
       if (c) {
         c.status = 'unused';
@@ -4722,24 +4722,24 @@
 
     regState.cardList = [
       {
-        cardNo: 'DP2612101001200029',
-        scannedCycle: (getCard('DP2612101001200029')?.cycleCount || 1),
+        cardNo: 'DP02612108606753068',
+        scannedCycle: (getCard('DP02612108606753068')?.cycleCount || 1),
         teacherId: ROLE === 'teacher' ? defTch.teacherId : parentDefaultTchId,
         teacherName: ROLE === 'teacher' ? defTch.teacherName : parentDefaultTch,
         inlineError: '',
         missingTeacher: false
       },
       {
-        cardNo: 'DP2612101001200033', /* 未指定点评项（显示 --）的二维码点评卡 */
-        scannedCycle: (getCard('DP2612101001200033')?.cycleCount || 1),
+        cardNo: 'DP02612107000513916', /* 未指定点评项（显示 --）的二维码点评卡 */
+        scannedCycle: (getCard('DP02612107000513916')?.cycleCount || 1),
         teacherId: 't10',
         teacherName: '冯磊',
         inlineError: '',
         missingTeacher: false
       },
       {
-        cardNo: 'DP2612101001100032', /* RFID点评卡（+15★） */
-        scannedCycle: (getCard('DP2612101001100032')?.cycleCount || 1),
+        cardNo: 'DP12612103496944690', /* RFID点评卡（+15★） */
+        scannedCycle: (getCard('DP12612103496944690')?.cycleCount || 1),
         teacherId: ROLE === 'teacher' ? defTch.teacherId : (scenario === 'missing-teacher' ? '' : 't6'),
         teacherName: ROLE === 'teacher' ? defTch.teacherName : (scenario === 'missing-teacher' ? '' : '王丽'),
         inlineError: '',
@@ -4771,7 +4771,7 @@
       msg = '已挂载冲突「提交瞬间登记权限被收回」：请点击「提交登记」验证提示「权限已变更，请重新查看」';
     } else if (scenario === 'partial-conflict') {
       const latest = loadCards();
-      const c33 = latest.find(x => x.cardNo === 'DP2612101001200033');
+      const c33 = latest.find(x => x.cardNo === 'DP02612107000513916');
       if (c33) {
         c33.status = 'used';
         c33.usedInfo = {
@@ -4791,7 +4791,7 @@
       msg = '已挂载冲突「其中 1 张卡刚被他人抢先登记」：请点击「提交登记」验证部分成功结果页';
     } else if (scenario === 'disabled-before-submit') {
       regState.simDisableCardBeforeSubmit = true;
-      msg = '已挂载冲突「提交前学校后台将首张卡停用」：请点击「提交登记」验证提示「卡号 DP2612101001200029 已被学校停用」';
+      msg = '已挂载冲突「提交前学校后台将首张卡停用」：请点击「提交登记」验证提示「卡号 DP02612108606753068 已被学校停用」';
     } else if (scenario === 'reset-before-submit') {
       regState.simResetCardBeforeSubmit = true;
       msg = '已挂载冲突「提交前卡片被重置开启新轮次」：请点击「提交登记」验证提示「卡片已重置，请重新扫码」';
@@ -4805,15 +4805,15 @@
 
   window.cardRegCrossSchoolAppendDemo = function () {
     if (!regState.cardList.length) {
-      window.demoScanFreshCard('DP2612101001200029', 'sc-cardreg');
+      window.demoScanFreshCard('DP02612108606753068', 'sc-cardreg');
     }
     if (typeof closeDemo === 'function') closeDemo();
-    window.scanMoralCard('DP2612109009200088', { from: 'sc-cardreg', append: true, framework: true });
+    window.scanMoralCard('DP02612103105168224', { from: 'sc-cardreg', append: true, framework: true });
   };
 
   window.cardRegDupScanDemo = function () {
     if (!regState.cardList.length) {
-      window.demoScanFreshCard('DP2612101001200029', 'sc-cardreg');
+      window.demoScanFreshCard('DP02612108606753068', 'sc-cardreg');
     }
     const firstNo = regState.cardList[0].cardNo;
     if (typeof closeDemo === 'function') closeDemo();
@@ -4838,7 +4838,7 @@
     if (mode === 'content-deleted') {
       regState.metaSim = '';
       const cards = loadCards();
-      const c36 = cards.find(c => c.cardNo === 'DP2612101001200036');
+      const c36 = cards.find(c => c.cardNo === 'DP02612108170291255');
       if (c36) {
         c36.status = 'unused';
         c36.school = targetSch;
@@ -4849,16 +4849,16 @@
         delete c36.usedInfo;
         saveCards(cards);
       }
-      regState.cardList = regState.cardList.filter(x => x.cardNo !== 'DP2612101001200036');
+      regState.cardList = regState.cardList.filter(x => x.cardNo !== 'DP02612108170291255');
       if (typeof closeDemo === 'function') closeDemo();
-      window.scanMoralCard('DP2612101001200036', { from: 'sc-cardreg', framework: true });
+      window.scanMoralCard('DP02612108170291255', { from: 'sc-cardreg', framework: true });
       return;
     }
 
     if (mode === 'item-deleted') {
       regState.metaSim = '';
       const cards = loadCards();
-      const c37 = cards.find(c => c.cardNo === 'DP2612101001200037');
+      const c37 = cards.find(c => c.cardNo === 'DP02612108124445583');
       if (c37) {
         c37.status = 'unused';
         c37.school = targetSch;
@@ -4870,16 +4870,16 @@
         delete c37.usedInfo;
         saveCards(cards);
       }
-      regState.cardList = regState.cardList.filter(x => x.cardNo !== 'DP2612101001200037');
+      regState.cardList = regState.cardList.filter(x => x.cardNo !== 'DP02612108124445583');
       if (typeof closeDemo === 'function') closeDemo();
-      window.scanMoralCard('DP2612101001200037', { from: 'sc-cardreg', framework: true });
+      window.scanMoralCard('DP02612108124445583', { from: 'sc-cardreg', framework: true });
       return;
     }
 
     if (mode === 'renamed') {
       regState.metaSim = 'renamed';
       if (!regState.cardList.length) {
-        window.demoScanFreshCard('DP2612101001200029', 'sc-cardreg');
+        window.demoScanFreshCard('DP02612108606753068', 'sc-cardreg');
       } else {
         renderCardReg();
       }
@@ -4928,7 +4928,7 @@
         delete c.usedInfo;
       }
     }
-    const card21 = cards.find(x => x.cardNo === 'DP2612101001200029');
+    const card21 = cards.find(x => x.cardNo === 'DP02612108606753068');
     if (card21) {
       card21.status = 'unused';
       delete card21.usedInfo;
@@ -4955,7 +4955,7 @@
     if (typeof closeDemo === 'function') closeDemo();
     renderCardReg();
     window.go('sc-cardreg');
-    window.scanMoralCard('DP2612101001200029', { from: 'sc-cardreg', append: true, framework: true });
+    window.scanMoralCard('DP02612108606753068', { from: 'sc-cardreg', append: true, framework: true });
   };
 
   window.cardRegParentUnbindOnSubmitDemo = function () {
@@ -4965,7 +4965,7 @@
     regState.forceNonSchool = false;
     saveUnboundKids(loadUnboundKids().filter(n => n !== '林晓乐'));
     const cards = loadCards();
-    const c = cards.find(x => x.cardNo === 'DP2612101001200029');
+    const c = cards.find(x => x.cardNo === 'DP02612108606753068');
     if (c) {
       c.status = 'unused';
       delete c.usedInfo;
@@ -4978,7 +4978,7 @@
     regState.clsKey = 'c32';
     regState.clsName = '3年级-2班';
     regState.cardList = [{
-      cardNo: 'DP2612101001200029',
+      cardNo: 'DP02612108606753068',
       scannedCycle: (c && c.cycleCount) || 1,
       teacherId: 't26',
       teacherName: '王瑶',
@@ -5005,8 +5005,8 @@
       sourceType: '点评卡手机充值',
       evalSource: '点评卡手机充值',
       evalMethod: 'CARD_SCAN',
-      cardNo: issuerType === 'me' ? 'DP2612101001200029' : 'DP2612101001200033',
-      relatedCardNo: issuerType === 'me' ? 'DP2612101001200029' : 'DP2612101001200033',
+      cardNo: issuerType === 'me' ? 'DP02612108606753068' : 'DP02612107000513916',
+      relatedCardNo: issuerType === 'me' ? 'DP02612108606753068' : 'DP02612107000513916',
       cardName: issuerType === 'me' ? '志愿服务表扬卡' : '劳动小能手卡',
       cardType: '二维码点评卡',
       cardCycle: 1,
@@ -5149,8 +5149,8 @@
         sourceType: '点评卡手机充值',
         evalSource: '点评卡手机充值',
         evalMethod: 'CARD_SCAN',
-        cardNo: 'DP2612101001200029',
-        relatedCardNo: 'DP2612101001200029',
+        cardNo: 'DP02612108606753068',
+        relatedCardNo: 'DP02612108606753068',
         cardName: '志愿服务表扬卡',
         cardType: '二维码点评卡',
         cardCycle: 1,
@@ -5208,7 +5208,7 @@
 
     if (!target) {
       const cards = loadCards();
-      const c = cards.find(x => x.cardNo === 'DP2612101001100032') || cards[0];
+      const c = cards.find(x => x.cardNo === 'DP12612103496944690') || cards[0];
       const timeText = nextEvalTimeText();
       c.status = 'used';
       c.usedInfo = {
@@ -5297,7 +5297,7 @@
   window.cardRegCrossCycleRevokeIsolationDemo = function () {
     const cards = loadCards();
     const evals = loadCardEvals();
-    const c = cards.find(x => x.cardNo === 'DP2612101001200031');
+    const c = cards.find(x => x.cardNo === 'DP02612102770076399');
     if (!c) return;
 
     const recCycle1 = {
@@ -5506,27 +5506,27 @@
 
   /* ---------- 右侧 ⓘ 演示说明面板配置（分场景隔离，100% 对齐 v0.5 定稿） ---------- */
   function getCardRegScanActions() {
-    const dualRoleIsoCard = ROLE === 'teacher' ? 'DP2612101007200018' : 'DP2612101008200012';
+    const dualRoleIsoCard = ROLE === 'teacher' ? 'DP02612104157938230' : 'DP02612106004359078';
     const noIdentityLabel = ROLE === 'teacher'
       ? '无本校在职身份（扫仅持家长身份的二小卡 → Toast「无权登记本校点评卡」）'
       : '无本校在读绑定孩子（扫无在读绑定孩子的红旗小学卡 → Toast「无权登记本校点评卡」）';
 
     return [
       ['空清单框架页（不自动拉起扫码，空清单隐藏右上角添加按钮）', 'demoOpenEmptyFramework()'],
-      ['扫码正常 · 二维码点评卡（自动复位待使用 DP2612101001200029 +5★）', "demoScanFreshCard('DP2612101001200029','sc-cardreg')"],
-      ['扫码正常 · 未指定点评项卡（显示 -- 正常登记 DP2612101001200033 +2★）', "demoScanFreshCard('DP2612101001200033','sc-cardreg')"],
-      ['扫码正常 · RFID点评卡（1～999 面值示例 DP2612101001100032 +15★）', "demoScanFreshCard('DP2612101001100032','sc-cardreg')"],
+      ['扫码正常 · 二维码点评卡（自动复位待使用 DP02612108606753068 +5★）', "demoScanFreshCard('DP02612108606753068','sc-cardreg')"],
+      ['扫码正常 · 未指定点评项卡（显示 -- 正常登记 DP02612107000513916 +2★）', "demoScanFreshCard('DP02612107000513916','sc-cardreg')"],
+      ['扫码正常 · RFID点评卡（1～999 面值示例 DP12612103496944690 +15★）', "demoScanFreshCard('DP12612103496944690','sc-cardreg')"],
       ['其他业务码（留在相机页提示「请扫描点评卡二维码」）', "scanMoralCard('OTHER_QR',{otherQr:true,from:'sc-cardreg',framework:true})"],
-      ['防伪不通过（Toast「二维码防伪校验未通过」）', "scanMoralCard('DP2612109009200088',{forged:true,from:'sc-cardreg',framework:true})"],
-      ['未制作完成（Toast「该点评卡暂不可用」DP2612141001100399）', "scanMoralCard('DP2612141001100399',{from:'sc-cardreg',framework:true})"],
+      ['防伪不通过（Toast「二维码防伪校验未通过」）', "scanMoralCard('DP02612103105168224',{forged:true,from:'sc-cardreg',framework:true})"],
+      ['未制作完成（Toast「该点评卡暂不可用」DP12612147948230021）', "scanMoralCard('DP12612147948230021',{from:'sc-cardreg',framework:true})"],
       [noIdentityLabel, `scanMoralCard('${dualRoleIsoCard}',{from:'sc-cardreg',framework:true})`],
       ['外校卡（清单已有卡时扫外校卡 → Toast「请扫描同一学校的点评卡」）', 'cardRegCrossSchoolAppendDemo()'],
       ['同卡重复扫码（Toast「该卡已在清单中」）', 'cardRegDupScanDemo()'],
       ['连扫超 20 张上限（Toast「单次最多登记 20 张点评卡，请先提交当前清单」）', 'cardRegMax20Demo()'],
-      ['已使用（Toast「该点评卡已登记使用」DP2612051001100351）', "scanMoralCard('DP2612051001100351',{from:'sc-cardreg',framework:true})"],
-      ['已停用（留在框架页 Toast「该点评卡已停用」DP2612051001100307）', "scanMoralCard('DP2612051001100307',{from:'sc-cardreg',framework:true})"],
-      ['关联点评项已删 → 仍可正常登记（点评项目显示 -- · DP2612101001200037）', "cardRegMetaSimDemo('item-deleted')"],
-      ['关联指标维度已删（Toast「关联的指标维度已删除」DP2612101001200036）', "cardRegMetaSimDemo('content-deleted')"]
+      ['已使用（Toast「该点评卡已登记使用」DP12612052285875647）', "scanMoralCard('DP12612052285875647',{from:'sc-cardreg',framework:true})"],
+      ['已停用（留在框架页 Toast「该点评卡已停用」DP12612056589148040）', "scanMoralCard('DP12612056589148040',{from:'sc-cardreg',framework:true})"],
+      ['关联点评项已删 → 仍可正常登记（点评项目显示 -- · DP02612108124445583）', "cardRegMetaSimDemo('item-deleted')"],
+      ['关联指标维度已删（Toast「关联的指标维度已删除」DP02612108170291255）', "cardRegMetaSimDemo('content-deleted')"]
     ];
   }
 
@@ -5534,8 +5534,8 @@
     if (ROLE !== 'teacher') return [];
     return [
       ['返回重置记录列表（默认展示本人有权限查看的倒序记录）', 'cardResetBackToList()'],
-      ['正常扫码 · 已使用单卡（DP2612051001200352 课堂朗读表扬卡 +3★）', "demoResetScanSingle('used')"],
-      ['正常扫码 · 已停用单卡（DP2612051001200307 文明礼仪点评卡 +5★）', "demoResetScanSingle('disabled')"],
+      ['正常扫码 · 已使用单卡（DP02612059398130964 课堂朗读表扬卡 +3★）', "demoResetScanSingle('used')"],
+      ['正常扫码 · 已停用单卡（DP02612058504471487 文明礼仪点评卡 +5★）', "demoResetScanSingle('disabled')"],
       ['正常连扫 · 多卡加入待重置清单（已使用 + 已停用共 3 张）', 'demoResetScanBatch()'],
       ['异常拦截 · 待使用卡（Toast「该点评卡为待使用状态，无需重置」）', "demoResetException('unused')"],
       ['异常拦截 · 重复扫码已在清单（Toast「该点评卡已在待重置清单中」）', "demoResetException('dup')"],
@@ -5572,13 +5572,13 @@
         a: getCardRegScanActions()
       };
     } else {
-      const dualCard = ROLE === 'teacher' ? 'DP2612101007200018' : 'DP2612101008200012';
+      const dualCard = ROLE === 'teacher' ? 'DP02612104157938230' : 'DP02612106004359078';
       const homeCardEntry = [
-        ['【点评卡 v0.5】扫到本校待使用德育点评卡（DP2612101001200029，进登记框架页）', "demoScanFreshCard('DP2612101001200029','sc-home')"],
+        ['【点评卡 v0.5】扫到本校待使用德育点评卡（DP02612108606753068，进登记框架页）', "demoScanFreshCard('DP02612108606753068','sc-home')"],
         ['【点评卡 v0.5】双身份隔离（扫另一身份校卡 → 提示「无权登记本校点评卡」）', `scanMoralCard('${dualCard}',{from:'sc-home'})`],
         ['【点评卡 v0.5】相机未授权（点「去设置」复查通过自动进扫码）', "cardRegCameraDeniedDemo(true,'sc-home')"],
         ['【点评卡 v0.5】相机未授权（复查未开/点「返回」回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],
-        ['【点评卡 v0.5】未登录扫码 → 登录后返回续接核验（不自动提交）', "scanMoralCard('DP2612101001200029',{unlogged:true,from:'sc-home'})"]
+        ['【点评卡 v0.5】未登录扫码 → 登录后返回续接核验（不自动提交）', "scanMoralCard('DP02612108606753068',{unlogged:true,from:'sc-home'})"]
       ];
       demoInfo['sc-scan'] = {
         t: baseHomeScanDemo.t,
@@ -5662,11 +5662,11 @@
 
     /* 首页 01 扫一扫演示说明 */
     if (demoInfo['sc-home'] && Array.isArray(demoInfo['sc-home'].a)) {
-      const dualCard = ROLE === 'teacher' ? 'DP2612101007200018' : 'DP2612101008200012';
+      const dualCard = ROLE === 'teacher' ? 'DP02612104157938230' : 'DP02612106004359078';
       const homeAdd = [
         ['【点评卡 v0.5】首页扫一扫 · 相机未授权（去设置复查通过）', "cardRegCameraDeniedDemo(true,'sc-home')"],
         ['【点评卡 v0.5】首页扫一扫 · 相机未授权（返回回首页）', "cardRegCameraDeniedDemo(false,'sc-home')"],
-        ['【点评卡 v0.5】首页扫一扫 · 登录后返回续接核验', "scanMoralCard('DP2612101001200029',{unlogged:true,from:'sc-home'})"],
+        ['【点评卡 v0.5】首页扫一扫 · 登录后返回续接核验', "scanMoralCard('DP02612108606753068',{unlogged:true,from:'sc-home'})"],
         ['【点评卡 v0.5】首页扫一扫 · 双身份隔离（提示「无权登记本校点评卡」）', `scanMoralCard('${dualCard}',{from:'sc-home'})`]
       ];
       demoInfo['sc-home'].a = homeAdd.concat(demoInfo['sc-home'].a.filter(x => !String(x[0]).includes('【点评卡')));

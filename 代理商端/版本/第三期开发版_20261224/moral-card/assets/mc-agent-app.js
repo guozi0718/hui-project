@@ -290,33 +290,39 @@
   function resolveUnifiedSchoolCode(schoolName) {
     const s = String(schoolName || '').trim();
     const map = {
-      '市实验一小': '1001',
-      '曲水一中': '1002',
-      '杭州市采荷第二小学': '1003',
-      '城南外国语': '1004',
-      '运河实验学校': '1005',
-      '启明中学': '1006',
-      '市实验二小': '1007',
-      '滨江实验中学': '1008',
+      '市实验一小': '10001',
+      '曲水一中': '10002',
+      '杭州市采荷第二小学': '10003',
+      '城南外国语': '10004',
+      '运河实验学校': '10005',
+      '启明中学': '10006',
+      '市实验二小': '10007',
+      '滨江实验中学': '10008',
     };
     if (map[s]) return map[s];
     let h = 0;
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 7000;
-    return String(2000 + h);
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 70000;
+    return String(20000 + h);
   }
 
   function formatUnifiedCardNo(o, it, seq) {
     const dtMatch = /^\D*(\d{8})/.exec(o.orderNo || '') || /^(\d{4})-(\d{2})-(\d{2})/.exec(o.submitTime || '');
     const yyyymmdd = dtMatch ? (dtMatch.length >= 4 ? (dtMatch[1] + dtMatch[2] + dtMatch[3]) : dtMatch[1]) : '20261214';
     const yymmdd = yyyymmdd.slice(2, 8);
-    const schoolCode = resolveUnifiedSchoolCode(o.schoolName);
-    const typeCode = /RFID/i.test(String(it.category || it.modelName || '')) ? '1' : '2';
-    const orderOffset = (Number(String(o.orderNo || '').replace(/\D/g, '').slice(-2)) || 0) % 90;
-    const seq5 = String((orderOffset * 1000 + seq) % 100000).padStart(5, '0');
-    return `DP${yymmdd}${schoolCode}${typeCode}${seq5}`;
+    const typeCode = /RFID/i.test(String(it.category || it.modelName || '')) ? '1' : '0';
+    const seedStr = `${o.orderNo || ''}|${o.schoolName || ''}|${typeCode}|${seq}`;
+    let h1 = 2166136261, h2 = 16777619;
+    for (let i = 0; i < seedStr.length; i++) {
+      const ch = seedStr.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 16777619) >>> 0;
+      h2 = Math.imul(h2 ^ (ch + i * 17), 2246822519) >>> 0;
+    }
+    const hi5 = String((h1 % 90000) + 10000);
+    const lo5 = String((h2 % 90000) + 10000);
+    return `DP${typeCode}${yymmdd}${hi5}${lo5}`;
   }
 
-  // 构建订单下全量点评卡卡号（统一 18 位 DP 规则）与明细
+  // 构建订单下全量点评卡卡号（统一 19 位 DP 规则）与明细
   function buildOrderCards(o) {
     const out = [];
     let seq = 1;
@@ -2615,7 +2621,7 @@
       <div class="kpi-bar cols-5">${kpisHtml}</div>
       <div class="card flush">
         <div class="at-filter-bar">
-          <input class="at-search" id="ra-q-input" value="${esc(st.q || '')}" placeholder="申请编号 MCA / 办理编号 DK / 学校名称">
+          <input class="at-search" id="ra-q-input" value="${esc(st.q || '')}" placeholder="申请编号 MA / 办理编号 DK / 学校名称">
           <select id="ra-st-sel" title="按申请状态筛选">
             <option value="" ${!st.kpi ? 'selected' : ''}>全部状态</option>
             ${['待审核', '已通过', '已驳回', '已撤回'].map(s => `<option value="${s}" ${st.kpi === s ? 'selected' : ''}>${s}</option>`).join('')}
@@ -2639,7 +2645,7 @@
         ${tipParts.length ? `<span class="fb-active-tip"><span>已筛选：${esc(tipParts.join(' · '))}</span><i data-act="resetRaFilters" title="清除全部筛选">×</i></span>` : ''}
         <div class="at-tbl-scroll">
           <table class="at-table">
-            <thead><tr><th>申请编号 MCA</th><th>办理编号 DK</th><th>学校</th><th class="amt">申请金额</th><th>退款张数</th><th>申请状态</th><th>申请人</th><th>申请时间</th><th>驳回原因</th><th>操作</th></tr></thead>
+            <thead><tr><th>申请编号 MA</th><th>办理编号 DK</th><th>学校</th><th class="amt">申请金额</th><th>退款张数</th><th>申请状态</th><th>申请人</th><th>申请时间</th><th>驳回原因</th><th>操作</th></tr></thead>
             <tbody>
               ${pg.slice.length ? pg.slice.map(a => {
                 let rejectHtml = '--';
@@ -2702,7 +2708,7 @@
             ${['待审核', '已入账', '已驳回', '已撤回'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </div>
-        <div class="f-item"><label>关键词</label><input class="ipt" style="width:240px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="申请编号 WRA / 银行流水号 / 付款户名"></div>
+        <div class="f-item"><label>关键词</label><input class="ipt" style="width:240px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="申请编号 WR / 银行流水号 / 付款户名"></div>
         ${dateRangeHtml(scope, f, '申请时间')}
         <div class="f-actions">
           <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
@@ -2717,7 +2723,7 @@
       <div class="card flush">
         <div class="at-tbl-scroll">
           <table class="mc-tbl">
-            <thead><tr><th>申请编号 WRA</th><th>打款方式</th><th class="amt">打款金额</th><th>付款户名</th><th>银行流水号</th><th>实际打款日期</th><th>申请状态</th><th>申请人</th><th>申请时间</th><th>操作</th></tr></thead>
+            <thead><tr><th>申请编号 WR</th><th>打款方式</th><th class="amt">打款金额</th><th>付款户名</th><th>银行流水号</th><th>实际打款日期</th><th>申请状态</th><th>申请人</th><th>申请时间</th><th>操作</th></tr></thead>
             <tbody>
               ${pg.slice.length ? pg.slice.map(r => `<tr>
                 <td><span class="mono"><b>${esc(r.payOrderNo)}</b></span></td>
@@ -4474,7 +4480,7 @@
     if (!res) return toast('未找到该批次', 'err');
     const { cache, batch } = res;
     if (regen) {
-      D.pushAgentOpLog('明细导出', batch.batchNo, `重新生成制卡包：学校=${batch.schoolName}；文件=${cache.fileName}；总张数=${batch.totalQty}张（二维码在前/RFID在后，逐卡展开含18位卡号与二维码地址）`);
+      D.pushAgentOpLog('明细导出', batch.batchNo, `重新生成制卡包：学校=${batch.schoolName}；文件=${cache.fileName}；总张数=${batch.totalQty}张（二维码在前/RFID在后，逐卡展开含19位卡号与二维码地址）`);
       toast('已重新生成最新制作包', 'ok');
     }
     const body = `
@@ -4582,7 +4588,7 @@
       { name: rfidPdfName, data: buildCardVectorPdfBytes(batch.batchNo, 'RFID') },
     ]);
     downloadBlob(zipBytes, cache.fileName, 'application/zip');
-    D.pushAgentOpLog('明细导出', batch.batchNo, `下载制卡包 ${cache.fileName}：学校=${batch.schoolName}；总张数=${qrRows.length + rfidRows.length}张（二维码点评卡 ${qrRows.length}张 / RFID点评卡 ${rfidRows.length}张，逐卡展开含18位卡号与二维码地址）`);
+    D.pushAgentOpLog('明细导出', batch.batchNo, `下载制卡包 ${cache.fileName}：学校=${batch.schoolName}；总张数=${qrRows.length + rfidRows.length}张（二维码点评卡 ${qrRows.length}张 / RFID点评卡 ${rfidRows.length}张，逐卡展开含19位卡号与二维码地址）`);
     toast(`正在下载 ${cache.fileName}`, 'ok');
   }
 
@@ -5490,11 +5496,11 @@
     },
     mcOrder: {
       t: '德育点评卡 · 办理明细',
-      d: '按单条办理记录（DK）展示、导出、执行单条 DK 取消/退款（待支付/待生产）及提交单条 DK 售后退款申请（生产中/已发货）。\n【关键边界】1. 待生产单条 DK 存在待审核退款申请 MCA 时禁止取消并提示先撤回或等审核完结；2. 售后退款弹窗固定提示「售后退款申请通过后仅退回款项，不自动作废已制成的实体点评卡」；3. 提交瞬间剩余可退张数变小保留原输入提示最新上限。',
+      d: '按单条办理记录（DK）展示、导出、执行单条 DK 取消/退款（待支付/待生产）及提交单条 DK 售后退款申请（生产中/已发货）。\n【关键边界】1. 待生产单条 DK 存在待审核退款申请 MA 时禁止取消并提示先撤回或等审核完结；2. 售后退款弹窗固定提示「售后退款申请通过后仅退回款项，不自动作废已制成的实体点评卡」；3. 提交瞬间剩余可退张数变小保留原输入提示最新上限。',
     },
     mcRefundApply: {
       t: '德育点评卡 · 退款申请',
-      d: '展示本代理商提交的全部退款申请（MCA），待审核状态支持「撤回」。\n【已收货不可逆撤回防呆警示】若等待审核期间所属批次已变为已收货，点击撤回时升级警示：「当前订单已收货，撤回后将无法再次提交退款申请，确认撤回吗？」。',
+      d: '展示本代理商提交的全部退款申请（MA），待审核状态支持「撤回」。\n【已收货不可逆撤回防呆警示】若等待审核期间所属批次已变为已收货，点击撤回时升级警示：「当前订单已收货，撤回后将无法再次提交退款申请，确认撤回吗？」。',
     },
     walletMgmt: {
       t: '财务管理 · 钱包管理',
@@ -6626,7 +6632,7 @@
           });
           const fn = `${ord.orderNo}_${ord.schoolName}_点评卡卡号明细.xlsx`;
           downloadBlob(buildSimpleXlsxBytes('点评卡卡号明细', headers, rows), fn, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-          D.pushAgentOpLog('导出数据', ord.orderNo, `导出本单卡号明细（共 ${rows.length} 张，仅含18位卡号不含二维码链接）`);
+          D.pushAgentOpLog('导出数据', ord.orderNo, `导出本单卡号明细（共 ${rows.length} 张，仅含19位卡号不含二维码链接）`);
           toast(`已导出 ${fn}`, 'ok');
         }
         break;

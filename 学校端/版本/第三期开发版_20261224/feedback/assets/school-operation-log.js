@@ -316,14 +316,14 @@
     return `通知类型：${kind}；发布名义：${identity}；查收方式：${ack}；定时发送：${schedStr}；正文：${blockDesc}；附件：${attDesc}；发布对象：学生${stuCnt}人，教师${teaCnt}人。`;
   }
 
-  // 构建本校 v0.5 全场景种子日志（覆盖学校端、教师端、家长端，18 位 DP 卡号与 DK 订单号，0 二维码地址，0 回收旧词）
+  // 构建本校 v0.5 全场景种子日志（覆盖学校端、教师端、家长端，19 位 DP 卡号与 DK 订单号，0 二维码地址，0 回收旧词）
   function buildSeeds() {
     const curSid = getActiveSchoolId();
     const curSchoolName = getActiveSchoolName();
     const sc4 = getSchoolCode4(curSid);
-    const dpQr1 = `DP261210${sc4}200008`;
-    const dpQr2 = `DP261210${sc4}200015`;
-    const dpRfid1 = `DP261210${sc4}100003`;
+    const dpQr1 = 'DP02612107394820165';
+    const dpQr2 = 'DP02612106524918304';
+    const dpRfid1 = 'DP12612105819204736';
     const dkNo1 = curSid === 'sc-sy1x' ? 'DK202612140101' : 'DK202612140008';
     const dkNo2 = curSid === 'sc-sy1x' ? 'DK202612120102' : 'DK202612120005';
 

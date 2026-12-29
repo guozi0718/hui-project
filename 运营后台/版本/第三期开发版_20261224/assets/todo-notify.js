@@ -415,8 +415,8 @@
 
   // 实时合并读取 ZXHMoralCrossHub（MP_HUB + FIN_HUB）与 MC_BIZ_KEY 中的德育点评卡及代理商钱包待办：
   // 1) 直营学校点评卡待下单：严格按每条 mode === '直营' 且 status === '待下单' 的提报批次 MP 逐批生成 1 条独立待办（严禁按 schoolId 合并，严禁混入待生产！）
-  // 2) 退款审核（MCA）：实时合并 FIN_HUB.mcaList 与 biz.refundAudits
-  // 3) 充值审核（WRA）：实时合并 FIN_HUB.wraList 与 biz.rechargeApps
+  // 2) 退款审核（MA）：实时合并 FIN_HUB.mcaList 与 biz.refundAudits
+  // 3) 充值审核（WR）：实时合并 FIN_HUB.wraList 与 biz.rechargeApps
   function liveMoralCardTodos() {
     const out = [];
     try {

@@ -241,30 +241,36 @@
   function resolveUnifiedSchoolCode(schoolName) {
     const s = String(schoolName || '').trim();
     const map = {
-      '市实验一小': '1001',
-      '曲水一中': '1002',
-      '杭州市采荷第二小学': '1003',
-      '城南外国语': '1004',
-      '运河实验学校': '1005',
-      '启明中学': '1006',
-      '市实验二小': '1007',
-      '滨江实验中学': '1008',
+      '市实验一小': '10001',
+      '曲水一中': '10002',
+      '杭州市采荷第二小学': '10003',
+      '城南外国语': '10004',
+      '运河实验学校': '10005',
+      '启明中学': '10006',
+      '市实验二小': '10007',
+      '滨江实验中学': '10008',
     };
     if (map[s]) return map[s];
     let h = 0;
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 7000;
-    return String(2000 + h);
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 70000;
+    return String(20000 + h);
   }
 
   function formatUnifiedCardNo(o, it, seq) {
     const dtMatch = /^\D*(\d{8})/.exec(o.orderNo || '') || /^(\d{4})-(\d{2})-(\d{2})/.exec(o.submitTime || '');
     const yyyymmdd = dtMatch ? (dtMatch.length >= 4 ? (dtMatch[1] + dtMatch[2] + dtMatch[3]) : dtMatch[1]) : '20261214';
     const yymmdd = yyyymmdd.slice(2, 8);
-    const schoolCode = resolveUnifiedSchoolCode(o.schoolName);
-    const typeCode = /RFID/i.test(String(it.category || it.modelName || '')) ? '1' : '2';
-    const orderOffset = (Number(String(o.orderNo || '').replace(/\D/g, '').slice(-2)) || 0) % 90;
-    const seq5 = String((orderOffset * 1000 + seq) % 100000).padStart(5, '0');
-    return `DP${yymmdd}${schoolCode}${typeCode}${seq5}`;
+    const typeCode = /RFID/i.test(String(it.category || it.modelName || '')) ? '1' : '0';
+    const seedStr = `${o.orderNo || ''}|${o.schoolName || ''}|${typeCode}|${seq}`;
+    let h1 = 2166136261, h2 = 16777619;
+    for (let i = 0; i < seedStr.length; i++) {
+      const ch = seedStr.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 16777619) >>> 0;
+      h2 = Math.imul(h2 ^ (ch + i * 17), 2246822519) >>> 0;
+    }
+    const hi5 = String((h1 % 90000) + 10000);
+    const lo5 = String((h2 % 90000) + 10000);
+    return `DP${typeCode}${yymmdd}${hi5}${lo5}`;
   }
 
   function buildOrderCards(o) {
@@ -3005,7 +3011,7 @@
     if (!res) return toast('未找到该生产批次', 'err');
     const { cache, batch } = res;
     if (regen) {
-      D.mirrorOpsLog('重新生成制卡包', batch.mcNo, `学校：${batch.schoolName}；批次：${batch.mcNo}；有效制作张数：${batch.totalQty} 张（按单卡展开含 18 位卡号与二维码地址）`);
+      D.mirrorOpsLog('重新生成制卡包', batch.mcNo, `学校：${batch.schoolName}；批次：${batch.mcNo}；有效制作张数：${batch.totalQty} 张（按单卡展开含 19 位卡号与二维码地址）`);
       toast('制作包已重新生成', 'ok');
     }
     const body = `
@@ -3135,7 +3141,7 @@
 
     const zipBytes = buildZipBytes(zipEntries);
     downloadBlob(zipBytes, cache.fileName, 'application/zip');
-    D.mirrorOpsLog('导出制卡包', batch.mcNo, `学校：${batch.schoolName}；有效制作张数：${qrRows.length + rfidRows.length} 张（二维码点评卡 ${qrRows.length} 张、RFID点评卡 ${rfidRows.length} 张，含 18 位卡号与二维码地址列）`);
+    D.mirrorOpsLog('导出制卡包', batch.mcNo, `学校：${batch.schoolName}；有效制作张数：${qrRows.length + rfidRows.length} 张（二维码点评卡 ${qrRows.length} 张、RFID点评卡 ${rfidRows.length} 张，含 19 位卡号与二维码地址列）`);
     toast(`正在下载 ${cache.fileName}`, 'ok');
   }
 
@@ -4534,7 +4540,7 @@
     toast(`已为「${d.agentName}」充值入账 ${fmtMoney(amt)}`, 'ok');
   }
 
-  // 10. 线下充值申请审核（WRA）与回单预览
+  // 10. 线下充值申请审核（WR）与回单预览
   function previewVoucherByApp(appNo) {
     BIZ = D.loadBiz();
     const a = BIZ.rechargeApps.find(x => x.appNo === appNo);

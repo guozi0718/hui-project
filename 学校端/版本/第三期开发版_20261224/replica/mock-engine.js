@@ -1446,22 +1446,22 @@
   function resolveUnifiedSchoolCode(schoolName, schoolId) {
     var s = String(schoolName || '').trim();
     var map = {
-      '市实验一小': '1001',
-      '曲水一中': '1002',
-      '杭州市采荷第二小学': '1003',
-      '城南外国语': '1004',
-      '运河实验学校': '1005',
-      '启明中学': '1006',
-      '市实验二小': '1007',
-      '滨江实验中学': '1008'
+      '市实验一小': '10001',
+      '曲水一中': '10002',
+      '杭州市采荷第二小学': '10003',
+      '城南外国语': '10004',
+      '运河实验学校': '10005',
+      '启明中学': '10006',
+      '市实验二小': '10007',
+      '滨江实验中学': '10008'
     };
     if (map[s]) return map[s];
-    if (String(schoolId || '') === 'sc-sy1x') return '1001';
-    if (String(schoolId || '') === 'sc-qsyz') return '1002';
+    if (String(schoolId || '') === 'sc-sy1x') return '10001';
+    if (String(schoolId || '') === 'sc-qsyz') return '10002';
     var h = 0;
-    var src = s || String(schoolId || '1002');
-    for (var i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) % 7000;
-    return String(2000 + h);
+    var src = s || String(schoolId || '10002');
+    for (var i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) % 70000;
+    return String(20000 + h);
   }
 
   function createPhysicalCardsForDk(tpl, mpNo, mcNo, dkNo, count, createdTime, customCardNos) {
@@ -1471,20 +1471,34 @@
     }
     var isRfid = tpl.cardMedium === 'RFID_QR';
     var curSid = getCurrentCanonicalSchoolId();
-    var schoolCode = resolveUnifiedSchoolCode(getCurrentSchoolName(), curSid);
     var dtRaw = String(createdTime || nowStr()).replace(/\D/g, '');
     var yymmdd = dtRaw.length >= 8 ? dtRaw.slice(2, 8) : '261214';
-    var typeCode = isRfid ? '1' : '2';
-    var seqKey = yymmdd + '_' + schoolCode + '_' + typeCode;
+    var typeCode = isRfid ? '1' : '0';
+    var seqKey = typeCode + '_' + yymmdd + '_' + curSid;
+    var existingSet = {};
+    (DB.moralCardInstances || []).forEach(function (ec) { if (ec && ec.cardNo) existingSet[ec.cardNo] = true; });
     var out = [];
     for (var i = 0; i < count; i++) {
       var cardNo;
       if (Array.isArray(customCardNos) && customCardNos[i]) {
         cardNo = String(customCardNos[i]);
       } else {
-        DB.moralCardSeq[seqKey] = (Number(DB.moralCardSeq[seqKey]) || 0) + 1;
-        cardNo = 'DP' + yymmdd + schoolCode + typeCode + String(DB.moralCardSeq[seqKey]).padStart(5, '0');
+        var attempt = 0;
+        do {
+          DB.moralCardSeq[seqKey] = (Number(DB.moralCardSeq[seqKey]) || 0) + 1;
+          var seedStr = curSid + '|' + dkNo + '|' + typeCode + '|' + yymmdd + '|' + DB.moralCardSeq[seqKey] + '|' + attempt;
+          var h1 = 2166136261, h2 = 16777619;
+          for (var si = 0; si < seedStr.length; si++) {
+            var ch = seedStr.charCodeAt(si);
+            h1 = Math.imul(h1 ^ ch, 16777619) >>> 0;
+            h2 = Math.imul(h2 ^ (ch + si * 17), 2246822519) >>> 0;
+          }
+          var rand10 = String((h1 % 90000) + 10000) + String((h2 % 90000) + 10000);
+          cardNo = 'DP' + typeCode + yymmdd + rand10;
+          attempt++;
+        } while (existingSet[cardNo] && attempt < 20);
       }
+      existingSet[cardNo] = true;
       var uidSeed = mpNo + '|' + dkNo + '|' + cardNo + '|' + tpl.id;
       var cardUid = makeMoralCardUid(uidSeed);
       var inst = {
@@ -2448,38 +2462,38 @@
         receiverDetailAddr: '浙江省杭州市西湖区文三路128号市实验一小德育处'
       };
 
-      var c029 = createPhysicalCardsForDk(stVol, 'MP202612020100', 'MC20261203091100', 'DK202612020101', 2, '2026-12-03 14:00:00', ['DP2612101001100029', 'DP2612051001100210']);
+      var c029 = createPhysicalCardsForDk(stVol, 'MP202612020100', 'MC20261203091100', 'DK202612020101', 2, '2026-12-03 14:00:00', ['DP12612105370815923', 'DP12612053765738894']);
       c029[0].cardUid = 'UID-9F2A81C0E4110029'; c029[0].secToken = 'SEC-V1-C1-29A8F1';
       c029[1].status = 'USED'; c029[1].statusName = '已使用'; c029[1].totalUsedTimes = 1;
       c029[1].lastStudentName = '陈思源'; c029[1].lastGradeName = '三年级'; c029[1].lastClassName = '1班'; c029[1].lastUsedTime = '2026-12-13 16:10:00';
 
-      var c030 = createPhysicalCardsForDk(stGen, 'MP202612020100', 'MC20261203091100', 'DK202612020102', 2, '2026-12-03 14:00:00', ['DP2612101001200030', 'DP2612051001100196']);
+      var c030 = createPhysicalCardsForDk(stGen, 'MP202612020100', 'MC20261203091100', 'DK202612020102', 2, '2026-12-03 14:00:00', ['DP02612107605955838', 'DP12612055002018435']);
       c030[0].cardUid = 'UID-9F2A81C0E4110030'; c030[0].secToken = 'SEC-V1-C1-30B7C2';
       c030[1].cycleCount = 2; c030[1].totalUsedTimes = 1; c030[1].status = 'UNUSED'; c030[1].statusName = '待使用';
 
-      var c031 = createPhysicalCardsForDk(stStudy, 'MP202612020100', 'MC20261203091100', 'DK202612020103', 1, '2026-12-03 14:00:00', ['DP2612101001200031']);
+      var c031 = createPhysicalCardsForDk(stStudy, 'MP202612020100', 'MC20261203091100', 'DK202612020103', 1, '2026-12-03 14:00:00', ['DP02612102770076399']);
       c031[0].cardUid = 'UID-9F2A81C0E4110031'; c031[0].secToken = 'SEC-V1-C1-31D4E9';
 
-      var c032 = createPhysicalCardsForDk(stSport, 'MP202612020100', 'MC20261203091100', 'DK202612020104', 1, '2026-12-03 14:00:00', ['DP2612101001100032']);
+      var c032 = createPhysicalCardsForDk(stSport, 'MP202612020100', 'MC20261203091100', 'DK202612020104', 1, '2026-12-03 14:00:00', ['DP12612103496944690']);
       c032[0].cardUid = 'UID-9F2A81C0E4110032'; c032[0].secToken = 'SEC-V1-C1-32E5A3';
 
-      var c033 = createPhysicalCardsForDk(stLabor, 'MP202612020100', 'MC20261203091100', 'DK202612020105', 1, '2026-12-03 14:00:00', ['DP2612101001200033']);
+      var c033 = createPhysicalCardsForDk(stLabor, 'MP202612020100', 'MC20261203091100', 'DK202612020105', 1, '2026-12-03 14:00:00', ['DP02612107000513916']);
       c033[0].cardUid = 'UID-9F2A81C0E4110033'; c033[0].secToken = 'SEC-V1-C1-33F1B8';
 
-      var c035 = createPhysicalCardsForDk(stHelp, 'MP202612020100', 'MC20261203091100', 'DK202612020106', 1, '2026-12-03 14:00:00', ['DP2612101001100035']);
+      var c035 = createPhysicalCardsForDk(stHelp, 'MP202612020100', 'MC20261203091100', 'DK202612020106', 1, '2026-12-03 14:00:00', ['DP12612105051858225']);
       c035[0].cardUid = 'UID-9F2A81C0E4110035'; c035[0].secToken = 'SEC-V1-C1-35E2A7';
 
-      var c351 = createPhysicalCardsForDk(stHon, 'MP202612020100', 'MC20261203091100', 'DK202612020107', 1, '2026-12-03 14:00:00', ['DP2612051001100351']);
+      var c351 = createPhysicalCardsForDk(stHon, 'MP202612020100', 'MC20261203091100', 'DK202612020107', 1, '2026-12-03 14:00:00', ['DP12612052285875647']);
       c351[0].cardUid = 'UID-9F2A81C0E4138351'; c351[0].secToken = 'SEC-V1-C1-38351A';
       c351[0].status = 'USED'; c351[0].statusName = '已使用'; c351[0].totalUsedTimes = 1;
       c351[0].lastStudentName = '王梓豪'; c351[0].lastGradeName = '三年级'; c351[0].lastClassName = '2班'; c351[0].lastUsedTime = '2026-12-13 14:20:00';
 
-      var c352 = createPhysicalCardsForDk(stRead, 'MP202612020100', 'MC20261203091100', 'DK202612020108', 1, '2026-12-03 14:00:00', ['DP2612051001200352']);
+      var c352 = createPhysicalCardsForDk(stRead, 'MP202612020100', 'MC20261203091100', 'DK202612020108', 1, '2026-12-03 14:00:00', ['DP02612059398130964']);
       c352[0].cardUid = 'UID-9F2A81C0E4138352'; c352[0].secToken = 'SEC-V1-C1-38352B';
       c352[0].status = 'USED'; c352[0].statusName = '已使用'; c352[0].totalUsedTimes = 1;
       c352[0].lastStudentName = '林晓乐'; c352[0].lastGradeName = '三年级'; c352[0].lastClassName = '2班'; c352[0].lastUsedTime = '2026-12-13 11:15:00';
 
-      var c307 = createPhysicalCardsForDk(stCiv, 'MP202612020100', 'MC20261203091100', 'DK202612020109', 1, '2026-12-03 14:00:00', ['DP2612051001100307']);
+      var c307 = createPhysicalCardsForDk(stCiv, 'MP202612020100', 'MC20261203091100', 'DK202612020109', 1, '2026-12-03 14:00:00', ['DP12612056589148040']);
       c307[0].cardUid = 'UID-9F2A81C0E4138307'; c307[0].secToken = 'SEC-V1-C1-38307V';
       c307[0].prevStatusBeforeVoid = 'UNUSED'; c307[0].status = 'VOID'; c307[0].statusName = '已停用';
       c307[0].voidReason = '领卡清点发现卡面磨损，学校后台停用冻结'; c307[0].activeVoidRecordId = 'TOG-SY1X-001';
@@ -2594,7 +2608,7 @@
           resetCount: 1,
           items: [
             {
-              cardNo: 'DP2612051001100196',
+              cardNo: 'DP12612055002018435',
               cardTemplateName: '德育日常表扬卡',
               cardMedium: 'RFID_QR',
               cardMediumName: 'RFID点评卡',
@@ -2612,7 +2626,7 @@
       DB.moralCardToggleRecords = [
         {
           id: 'TOG-SY1X-001',
-          cardNo: 'DP2612051001100307',
+          cardNo: 'DP12612056589148040',
           templateId: stCiv.id,
           cardTemplateName: stCiv.cardTemplateName,
           cardMedium: stCiv.cardMedium,
@@ -2632,7 +2646,7 @@
       [
         { card: c352[0], stu: '林晓乐', g: '三年级', cls: '2班', tch: '王瑶', reg: '王瑶', role: 'TEACHER', method: 'CARD_PHONE', tm: '2026-12-13 11:15:00', comment: '早读课领读声音洪亮、感情充沛，王瑶老师补充现场表扬评语。', imgs: [{ url: samplePhoto2, originalFilename: '课堂朗读表扬.svg' }] },
         { card: c351[0], stu: '王梓豪', g: '三年级', cls: '2班', tch: '冯磊', reg: '王梓豪家长', role: 'PARENT', method: 'CARD_PHONE', tm: '2026-12-13 14:20:00', comment: '', imgs: [] },
-        { card: c029[1], stu: '陈思源', g: '三年级', cls: '1班', tch: '周文', reg: '陈思源', role: 'STUDENT', method: 'CARD_CABINET', tm: '2026-12-13 16:10:00', comment: '午休主动协助整理校园志愿服务物资，通过校园积分柜刷卡充值登记。', imgs: [{ url: samplePhoto1, originalFilename: '志愿服务留影.svg' }] }
+        { card: c029[1], stu: '陈思源', g: '三年级', cls: '1班', tch: '周文', reg: '图书馆一楼积分柜', cabinetName: '图书馆一楼积分柜', role: 'CABINET', method: 'CARD_CABINET', tm: '2026-12-13 16:10:00', comment: '午休主动协助整理校园志愿服务物资，通过校园积分柜刷卡充值登记。', imgs: [{ url: samplePhoto1, originalFilename: '志愿服务留影.svg' }] }
       ].forEach(function (su, idx) {
         DB.moralCardUsageRecords.push({
           id: 'USE-SY1X-' + (idx + 1),
@@ -3129,8 +3143,9 @@
         card: mp1CardsA[1],
         stu: pickStu(2, '周子轩', '初一', '1班'),
         teacher: '王立柱',
-        regName: '周子轩',
-        regRole: 'STUDENT',
+        regName: '教学楼一楼积分柜',
+        cabinetName: '教学楼一楼积分柜',
+        regRole: 'CABINET',
         method: 'CARD_CABINET',
         useTime: '2026-12-14 10:15:30',
         revoked: false,
@@ -6548,13 +6563,31 @@
         if (params.templateId && String(c.templateId) !== String(params.templateId)) return false;
         return true;
       });
-      var unusedArr = baseCards.filter(function (c) { return c.status === 'UNUSED'; });
-      var usedArr = baseCards.filter(function (c) { return c.status === 'USED'; });
-      var voidArr = baseCards.filter(function (c) { return c.status === 'VOID'; });
+      var summaryBase = baseCards.filter(function (c) {
+        if (params.cardNo && String(c.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
+        if (params.cardTemplateName && String(c.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
+        if (params.cardMedium && String(c.cardMedium) !== String(params.cardMedium)) return false;
+        if (params.firstDimensionId && String(c.firstDimensionId) !== String(params.firstDimensionId)) return false;
+        if (params.secondDimensionId && String(c.secondDimensionId) !== String(params.secondDimensionId)) return false;
+        if (params.dimensionId) {
+          var cdid = String(params.dimensionId);
+          if (String(c.firstDimensionId) !== cdid && String(c.secondDimensionId) !== cdid) return false;
+        }
+        if (params.startDate && String(c.madeTime || c.createdTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return false;
+        if (params.endDate && String(c.madeTime || c.createdTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return false;
+        return true;
+      });
+      var filteredCards = summaryBase.filter(function (c) {
+        if (params.status && String(c.status) !== String(params.status)) return false;
+        return true;
+      }).map(enrichCardForView);
+      var unusedArr = summaryBase.filter(function (c) { return c.status === 'UNUSED'; });
+      var usedArr = summaryBase.filter(function (c) { return c.status === 'USED'; });
+      var voidArr = summaryBase.filter(function (c) { return c.status === 'VOID'; });
       var summary = {
-        madeTotal: baseCards.length,
-        madeQr: baseCards.filter(function (c) { return c.cardMedium === 'PAPER_QR'; }).length,
-        madeRfid: baseCards.filter(function (c) { return c.cardMedium === 'RFID_QR'; }).length,
+        madeTotal: summaryBase.length,
+        madeQr: summaryBase.filter(function (c) { return c.cardMedium === 'PAPER_QR'; }).length,
+        madeRfid: summaryBase.filter(function (c) { return c.cardMedium === 'RFID_QR'; }).length,
         unusedTotal: unusedArr.length,
         unusedQr: unusedArr.filter(function (c) { return c.cardMedium === 'PAPER_QR'; }).length,
         unusedRfid: unusedArr.filter(function (c) { return c.cardMedium === 'RFID_QR'; }).length,
@@ -6565,21 +6598,6 @@
         voidQr: voidArr.filter(function (c) { return c.cardMedium === 'PAPER_QR'; }).length,
         voidRfid: voidArr.filter(function (c) { return c.cardMedium === 'RFID_QR'; }).length
       };
-      var filteredCards = baseCards.filter(function (c) {
-        if (params.cardNo && String(c.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
-        if (params.cardTemplateName && String(c.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
-        if (params.cardMedium && String(c.cardMedium) !== String(params.cardMedium)) return false;
-        if (params.firstDimensionId && String(c.firstDimensionId) !== String(params.firstDimensionId)) return false;
-        if (params.secondDimensionId && String(c.secondDimensionId) !== String(params.secondDimensionId)) return false;
-        if (params.dimensionId) {
-          var cdid = String(params.dimensionId);
-          if (String(c.firstDimensionId) !== cdid && String(c.secondDimensionId) !== cdid) return false;
-        }
-        if (params.status && String(c.status) !== String(params.status)) return false;
-        if (params.startDate && String(c.madeTime || c.createdTime || '').slice(0, 10) < String(params.startDate).slice(0, 10)) return false;
-        if (params.endDate && String(c.madeTime || c.createdTime || '').slice(0, 10) > String(params.endDate).slice(0, 10)) return false;
-        return true;
-      }).map(enrichCardForView);
       var pg = paginate(filteredCards, params);
       pg.summary = summary;
       return ok(pg);
@@ -6633,7 +6651,14 @@
           var tReal = String(u.issuerTeacherName || u.teacherName || '').toLowerCase();
           if (tReal.indexOf(tKw) < 0) return false;
         }
-        if (q.registrantRole && String(u.registrantRole || 'TEACHER') !== String(q.registrantRole)) return false;
+        if (q.registrantRole) {
+          var isCabRow = u.evalMethod === 'CARD_CABINET' || u.registrantRole === 'CABINET' || u.registrantRole === 'STUDENT';
+          if (q.registrantRole === 'CABINET' || q.registrantRole === 'STUDENT') {
+            if (!isCabRow) return false;
+          } else {
+            if (isCabRow || String(u.registrantRole || 'TEACHER') !== String(q.registrantRole)) return false;
+          }
+        }
         if (q.evalStatus && String(u.evalStatus || 'VALID') !== String(q.evalStatus)) return false;
         if (q.startDate && String(u.usedTime || '').slice(0, 10) < String(q.startDate).slice(0, 10)) return false;
         if (q.endDate && String(u.usedTime || '').slice(0, 10) > String(q.endDate).slice(0, 10)) return false;
@@ -6642,15 +6667,19 @@
         var rawIt = String(u.itemName || '').trim();
         var cleanIt = (!rawIt || rawIt === '通用' || /通用表扬/.test(rawIt)) ? '--' : rawIt;
         var realT = (u.issuerTeacherName && u.issuerTeacherName !== '--') ? u.issuerTeacherName : ((u.teacherName && u.teacherName !== '--') ? u.teacherName : '王立柱');
-        var roleLabel = u.registrantRole === 'STUDENT' ? '学生' : (u.registrantRole === 'PARENT' ? '家长' : '教师');
+        var isCab = u.evalMethod === 'CARD_CABINET' || u.registrantRole === 'CABINET' || u.registrantRole === 'STUDENT';
+        var channelLabel = isCab ? '积分柜' : (u.registrantRole === 'PARENT' ? '家长小程序' : '教师小程序');
+        var cabDisplay = u.cabinetName || (u.registrantName && /积分柜/.test(String(u.registrantName)) ? u.registrantName : ((u.cycleNo || 1) > 1 || /2000/.test(String(u.cardNo || '')) ? '图书馆一楼积分柜' : '教学楼一楼积分柜'));
         return Object.assign({}, u, {
           isGraceArchive: false,
           itemName: cleanIt,
           cardMediumName: u.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡',
           issuerTeacherName: realT,
           teacherName: realT,
-          registrantName: u.registrantName || realT,
-          registrantRoleName: roleLabel,
+          cabinetName: isCab ? cabDisplay : '',
+          registrantName: isCab ? cabDisplay : (u.registrantName || realT),
+          rechargeChannelName: channelLabel,
+          registrantRoleName: channelLabel,
           evalStatus: u.evalStatus === 'REVOKED' ? 'REVOKED' : 'VALID',
           evalStatusName: u.evalStatus === 'REVOKED' ? '点评已撤销' : '有效'
         });
@@ -6679,7 +6708,7 @@
         for (var i = 0; i < s.length; i++) w += (s.charCodeAt(i) > 255 ? 2 : 1);
         return w;
       };
-      var headers = ['学生姓名', '年级', '班级', '点评卡名称', '卡片类型', '点评卡号', '一级维度', '二级维度', '指定点评项', '获得积分', '点评老师', '登记人', '登记身份', '卡片轮次', '使用时间', '关联点评状态'];
+      var headers = ['学生姓名', '年级', '班级', '点评卡名称', '卡片类型', '点评卡号', '一级维度', '二级维度', '点评项', '面值', '获得积分', '点评老师', '充值渠道', '登记人', '卡片轮次', '使用时间', '关联点评状态'];
       var rows = uExp.list.map(function (u) {
         return [
           u.studentName || '--',
@@ -6691,10 +6720,11 @@
           u.firstDimensionName || '--',
           u.secondDimensionName || '--',
           u.itemName || '--',
+          '+' + (u.faceScore || u.scoreValue || 0),
           '+' + (u.scoreValue || 0),
           u.issuerTeacherName || '--',
+          u.rechargeChannelName || '教师小程序',
           u.registrantName || '--',
-          u.registrantRoleName || '教师',
           '第' + (u.cycleNo || 1) + '轮',
           u.usedTime || '--',
           u.evalStatus === 'REVOKED' ? '点评已撤销' : '有效'

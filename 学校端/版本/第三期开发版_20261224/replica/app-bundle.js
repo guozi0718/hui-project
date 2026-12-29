@@ -83402,8 +83402,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           onClick: () => onClickSummaryCard(sc.key)
                         }, [
                           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } }, [
-                            h("span", { style: { fontSize: "13px", fontWeight: "600", color: active ? sc.accent : "#4B5563" } }, sc.title),
-                            active ? renderBadge("当前筛选", sc.key === "UNUSED" ? "green" : (sc.key === "VOID" ? "red" : "blue")) : null
+                            h("span", { style: { fontSize: "13px", fontWeight: "600", whiteSpace: "nowrap", color: active ? sc.accent : "#4B5563" } }, sc.title)
                           ]),
                           h("div", { style: { fontSize: "24px", fontWeight: "700", color: sc.accent, lineHeight: "1.3", fontVariantNumeric: "tabular-nums" } }, String(sc.total)),
                           h("div", { style: { fontSize: "11.5px", color: "#6B7280", lineHeight: "1.4" } },
@@ -83850,8 +83849,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "面值", colKey: "faceScore", align: "center", width: 84, cell: "faceScore" },
             { title: "获得积分", colKey: "scoreValue", align: "center", width: 90, cell: "scoreValue" },
             { title: "点评老师", colKey: "issuerTeacherName", align: "center", width: 105, cell: (_h, { row }) => row.issuerTeacherName || row.teacherName || "--" },
-            { title: "登记人", colKey: "registrantName", align: "center", width: 105, cell: (_h, { row }) => row.evalMethod === "CARD_CABINET" ? "System" : (row.registrantName || "--") },
-            { title: "登记身份", colKey: "registrantRoleName", align: "center", width: 90, cell: (_h, { row }) => row.evalMethod === "CARD_CABINET" ? "--" : (row.registrantRoleName || "--") },
+            { title: "充值渠道", colKey: "rechargeChannelName", align: "center", width: 108, cell: (_h, { row }) => row.rechargeChannelName || (row.evalMethod === "CARD_CABINET" ? "积分柜" : (row.registrantRole === "PARENT" ? "家长小程序" : "教师小程序")) },
+            { title: "登记人", colKey: "registrantName", align: "center", width: 132, ellipsis: true, cell: (_h, { row }) => row.evalMethod === "CARD_CABINET" ? (row.cabinetName || (row.registrantName && row.registrantName !== "System" ? row.registrantName : "教学楼一楼积分柜")) : (row.registrantName || "--") },
             { title: "卡片轮次", colKey: "cycleNo", align: "center", width: 92, cell: (_h, { row }) => "第" + (row.cycleNo || 1) + "轮" },
             { title: "使用时间", colKey: "usedTime", align: "center", width: 168 },
             { title: "关联点评状态", colKey: "evalStatus", align: "center", fixed: "right", width: 118, cell: "evalStatus" }
@@ -84015,15 +84014,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                                 clearable: true
                               })]
                             }),
-                            h(dr4, { label: "登记身份" }, {
+                            h(dr4, { label: "充值渠道" }, {
                               default: () => [h(xt2, {
-                                class: "!w-130px",
+                                class: "!w-135px",
                                 modelValue: usageQuery.value.condition.registrantRole,
                                 "onUpdate:modelValue": (v) => { usageQuery.value.condition.registrantRole = v || ""; },
                                 options: [
-                                  { label: "教师", value: "TEACHER" },
-                                  { label: "家长", value: "PARENT" },
-                                  { label: "学生", value: "STUDENT" }
+                                  { label: "教师小程序", value: "TEACHER" },
+                                  { label: "家长小程序", value: "PARENT" },
+                                  { label: "积分柜", value: "CABINET" }
                                 ],
                                 placeholder: "全部",
                                 clearable: true

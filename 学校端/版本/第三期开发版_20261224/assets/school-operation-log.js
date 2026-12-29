@@ -303,11 +303,33 @@
       ? `预定 ${String(p.schedule || '').replace(/^预定\s*/, '').trim() || agoTs(-1, 9, 0, 0).slice(0, 16)}`
       : '关闭（立即发送）';
     const blocks = Array.isArray(s.blocks) ? s.blocks : [];
-    const imgCount = blocks.filter(b => b.kind === 'image').length;
-    const blockDesc = imgCount > 0 ? `${blocks.length || 1}块（含${imgCount}图）` : `${blocks.length || 1}块（纯文字）`;
+    const txtCnt = blocks.filter(b => (b.kind || b.type) === 'text').length;
+    const imgCnt = blocks.filter(b => (b.kind || b.type) === 'image').length;
+    const vidCnt = blocks.filter(b => (b.kind || b.type) === 'video').length;
+    const lnkBlocks = blocks.filter(b => (b.kind || b.type) === 'link');
+    const blkParts = [];
+    if (txtCnt) blkParts.push(`${txtCnt}个文字块`);
+    if (imgCnt) blkParts.push(`${imgCnt}个图片块`);
+    if (vidCnt) blkParts.push(`${vidCnt}个视频块`);
+    if (lnkBlocks.length) {
+      const urls = lnkBlocks.map(b => b.url || b.title || '').filter(Boolean);
+      blkParts.push(`${lnkBlocks.length}个链接块${urls.length ? '（' + urls.join('、') + '）' : ''}`);
+    }
+    const blockDesc = blocks.length ? `${blocks.length}块${blkParts.length ? '，' + blkParts.join('、') : ''}` : '0块';
     const atts = Array.isArray(s.attachments) ? s.attachments : [];
-    const attNames = atts.map(a => a.name || a.title || a.url).filter(Boolean);
-    const attDesc = atts.length ? `${atts.length}份（${attNames.join('、')}）` : '0份';
+    const attImg = atts.filter(a => (a.kind || a.type) === 'image').length;
+    const attVid = atts.filter(a => (a.kind || a.type) === 'video').length;
+    const attLnk = atts.filter(a => (a.kind || a.type) === 'link');
+    const attOther = atts.length - attImg - attVid - attLnk.length;
+    const attParts = [];
+    if (attImg) attParts.push(`${attImg}个图片`);
+    if (attVid) attParts.push(`${attVid}个视频`);
+    if (attLnk.length) {
+      const aUrls = attLnk.map(a => a.url || a.name || a.title || '').filter(Boolean);
+      attParts.push(`${attLnk.length}个链接${aUrls.length ? '（' + aUrls.join('、') + '）' : ''}`);
+    }
+    if (attOther > 0) attParts.push(`${attOther}个文件`);
+    const attDesc = atts.length ? `${atts.length}份${attParts.length ? '，' + attParts.join('、') : ''}` : '0份';
     const rawAud = String(p.audienceSummary || '');
     const stuMatch = rawAud.match(/学生\s*(\d+)\s*人/);
     const teaMatch = rawAud.match(/教师\s*(\d+)\s*人/);
@@ -316,14 +338,14 @@
     return `通知类型：${kind}；发布名义：${identity}；查收方式：${ack}；定时发送：${schedStr}；正文：${blockDesc}；附件：${attDesc}；发布对象：学生${stuCnt}人，教师${teaCnt}人。`;
   }
 
-  // 构建本校 v0.5 全场景种子日志（覆盖学校端、教师端、家长端，18 位 DP 卡号与 DK 订单号，0 二维码地址，0 回收旧词）
+  // 构建本校 v0.5 全场景种子日志（覆盖学校端、教师端、家长端，19 位 DP 卡号与 DK 订单号，0 二维码地址，0 回收旧词）
   function buildSeeds() {
     const curSid = getActiveSchoolId();
     const curSchoolName = getActiveSchoolName();
     const sc4 = getSchoolCode4(curSid);
-    const dpQr1 = `DP261210${sc4}200008`;
-    const dpQr2 = `DP261210${sc4}200015`;
-    const dpRfid1 = `DP261210${sc4}100003`;
+    const dpQr1 = 'DP02612107394820165';
+    const dpQr2 = 'DP02612106524918304';
+    const dpRfid1 = 'DP12612105819204736';
     const dkNo1 = curSid === 'sc-sy1x' ? 'DK202612140101' : 'DK202612140008';
     const dkNo2 = curSid === 'sc-sy1x' ? 'DK202612120102' : 'DK202612120005';
 
@@ -435,7 +457,7 @@
         end: '学校端',
         type: '发布通知',
         target: `${curSchoolName} - 关于开展2026年秋季校园开放日的通知`,
-        detail: `通知类型：美文通知；发布名义：${curSchoolName}（学校名义）；查收方式：签字；定时发送：关闭（立即发送）；正文：3块（含1图）；附件：2份（校园平面导览图.png、开放日日程安排链接）；发布对象：学生212人，教师28人。`,
+        detail: `通知类型：美文通知；发布名义：${curSchoolName}（学校名义）；查收方式：签字；定时发送：关闭（立即发送）；正文：11块，2个文字块、3个图片块、4个视频块、2个链接块（https://edu.zhixiaohui.com/open-day、https://edu.zhixiaohui.com/campus-map）；附件：7份，2个图片、3个视频、2个链接（https://edu.zhixiaohui.com/schedule、https://edu.zhixiaohui.com/signup）；发布对象：学生212人，教师28人。`,
         ip: '115.236.92.16'
       },
       {
@@ -457,7 +479,7 @@
         end: '教师端',
         type: '发布通知',
         target: `${curSchoolName} - 三年级2班语文默写及周末阅读打卡提醒`,
-        detail: '通知类型：普通通知；发布名义：王芳老师（个人名义）；查收方式：普通；定时发送：关闭（立即发送）；正文：1块（纯文字）；附件：0份；发布对象：学生42人，教师0人。',
+        detail: '通知类型：普通通知；发布名义：王芳老师（个人名义）；查收方式：普通；定时发送：关闭（立即发送）；正文：1块，1个文字块；附件：0份；发布对象：学生42人，教师0人。',
         ip: '223.104.212.88'
       },
       {

@@ -720,7 +720,7 @@
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
-              <thead><tr><th>订单批次号</th><th>状态</th><th>所在区域</th><th>学校名称</th><th>所属代理商</th><th>产品类别</th><th>款式项数</th><th>办理张数</th><th class="amt">付费金额</th><th>退款张数</th><th class="amt">退款金额</th><th>确认生产时间</th><th>操作</th></tr></thead>
+              <thead><tr><th>订单批次号</th><th>状态</th><th>所在区域</th><th>学校名称</th><th>所属代理商</th><th>产品类别</th><th>类型总数</th><th>办理张数</th><th class="amt">付费金额</th><th>退款张数</th><th class="amt">退款金额</th><th>确认生产时间</th><th>操作</th></tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(b => `<tr>
                   <td>${b.mcNo ? `<span class="mono">${esc(b.mcNo)}</span>` : '--'}</td>
@@ -793,7 +793,7 @@
                 <th>学校名称</th>
                 <th>所属代理商</th>
                 ${hasMc ? `<th>${esc(timeColLabel)}</th>` : ''}
-                <th>款式数</th>
+                <th>类型总数</th>
                 <th>二维码点评卡（张）</th>
                 <th>RFID点评卡（张）</th>
                 <th>办理张数</th>
@@ -2365,7 +2365,6 @@
     const body = `
       ${permBanner}
       <div class="kv-grid" style="margin-bottom:14px">
-        <div class="kv-item"><span>提报批次号</span><span class="mono">${esc(b.mpNo)}</span></div>
         <div class="kv-item"><span>学校名称</span><span>${modeSchoolCell(b.mode, b.schoolName, b.agentName)}</span></div>
         <div class="kv-item"><span>有效生卡明细</span><span><b>${snap.validSpeciesCount || 0}</b> 款 · 办理张数 <b>${fmtNum(snap.totalQty)}</b> 张</span></div>
         <div class="kv-item"><span>本批应付金额</span><span><b style="color:var(--color-primary)">${fmtMoney(snap.payableYuan)}</b></span></div>
@@ -3098,7 +3097,7 @@
 
     const makeTitleRows = (catLabel, itemCnt, cardQty) => [
       { text: `${batch.schoolName} · ${catLabel}制卡明细（规格 85.5mm × 54mm）`, style: 1, height: 26 },
-      { text: `订单批次号:${batch.mcNo} | 款式数:${itemCnt} | 有效制卡张数:${cardQty}`, style: 4, height: 22 },
+      { text: `订单批次号:${batch.mcNo} | 类型总数:${itemCnt} | 有效制卡张数:${cardQty}`, style: 4, height: 22 },
     ];
 
     const qrSheet = {

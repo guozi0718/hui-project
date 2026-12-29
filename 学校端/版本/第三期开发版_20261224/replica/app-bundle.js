@@ -81131,27 +81131,30 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               "onUpdate:visible": (v) => { t7.value = v; }
             }, {
               default: () => [
-                h(fr5, { "label-width": "108px", colon: true, class: "pt-6px pb-6px", data: r10, "label-align": "right" }, {
+                h(fr5, { "label-width": "108px", colon: true, class: "mc-compact-detail-form", data: r10, "label-align": "right" }, {
                   default: () => [
-                    h(dr4, { label: "学生", class: "!mb-10px" }, {
+                    h(dr4, { label: "学生" }, {
                       default: () => [h("span", { style: { color: "#1D2129", fontWeight: "500" } }, r10.studentName || "--")]
                     }),
-                    h(dr4, { label: "年级 / 班级", class: "!mb-10px" }, {
-                      default: () => [h("span", { style: { color: "#1D2129" } }, (r10.gradeName || "--") + " / " + (r10.className || "--"))]
+                    h(dr4, { label: "年级" }, {
+                      default: () => [h("span", { style: { color: "#1D2129" } }, r10.gradeName || "--")]
                     }),
-                    h(dr4, { label: "指标维度", class: "!mb-10px" }, {
+                    h(dr4, { label: "班级" }, {
+                      default: () => [h("span", { style: { color: "#1D2129" } }, r10.className || "--")]
+                    }),
+                    h(dr4, { label: "指标维度" }, {
                       default: () => [h("span", { style: { color: "#1D2129" } }, (r10.firstDimensionName || "--") + "-" + (r10.secondDimensionName || "--"))]
                     }),
-                    h(dr4, { label: "点评项", class: "!mb-10px" }, {
+                    h(dr4, { label: "点评项" }, {
                       default: () => [h("span", { style: { color: "#1D2129" } }, cleanItem)]
                     }),
-                    h(dr4, { label: "奖励分值", class: "!mb-10px" }, {
+                    h(dr4, { label: "奖励分值" }, {
                       default: () => [
                         h("span", { style: { fontWeight: "600", color: isImprove ? "#D54941" : "#009848" } },
                           (isImprove ? "-" : "+") + (r10.starDelta || "0"))
                       ]
                     }),
-                    h(dr4, { label: "评价来源", class: "!mb-10px" }, {
+                    h(dr4, { label: "评价来源" }, {
                       default: () => [
                         h(TagComp, {
                           theme: mCode === "CARD_CABINET" ? "warning" : (mCode === "CARD_PHONE" ? "primary" : "success"),
@@ -81161,7 +81164,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       ]
                     }),
                     isCardRecharge
-                      ? h(dr4, { label: "关联卡号", class: "!mb-10px" }, {
+                      ? h(dr4, { label: "关联卡号" }, {
                           default: () => [
                             h("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } }, [
                               h("span", { style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontWeight: "600", color: "#1D2129" } }, r10.cardNo || "--"),
@@ -81183,21 +81186,23 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           ]
                         })
                       : null,
-                    h(dr4, { label: "点评老师", class: "!mb-10px" }, {
+                    h(dr4, { label: "点评老师" }, {
                       default: () => [h("span", { style: { color: "#1D2129" } }, realTeacher)]
                     }),
                     isCardRecharge
-                      ? h(dr4, { label: "登记人 / 身份", class: "!mb-10px" }, {
+                      ? h(dr4, { label: "登记人 / 身份" }, {
                           default: () => [
                             h("span", { style: { color: "#1D2129" } },
-                              (r10.registrantName || realTeacher || "--") + " / " + (r10.registrantRoleName || "教师"))
+                              mCode === "CARD_CABINET"
+                                ? "System / --"
+                                : ((r10.registrantName || realTeacher || "--") + " / " + (r10.registrantRoleName || "教师")))
                           ]
                         })
                       : null,
-                    h(dr4, { label: "点评时间", class: "!mb-10px" }, {
+                    h(dr4, { label: "点评时间" }, {
                       default: () => [h("span", { style: { color: "#1D2129" } }, r10.createTime || "--")]
                     }),
-                    h(dr4, { label: "老师评语", class: "!mb-10px" }, {
+                    h(dr4, { label: "老师评语" }, {
                       default: () => [
                         r10.teacherComment && String(r10.teacherComment).trim()
                           ? h("span", { style: { color: "#1D2129", lineHeight: "1.6", whiteSpace: "pre-wrap", wordBreak: "break-word" } }, String(r10.teacherComment))
@@ -81567,6 +81572,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           ".mc-copy-btn { border: none; background: transparent; color: #8B95A5; border-radius: 3px; padding: 0; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: color .15s ease, background .15s ease; }",
           ".mc-copy-btn:hover { color: #0052D9; background: #ECF2FE; }",
           ".mc-score-input input { text-align: right !important; }",
+          ".mc-compact-detail-form .t-form__item { margin-bottom: 4px !important; min-height: 26px !important; }",
+          ".mc-compact-detail-form .t-form__label, .mc-compact-detail-form .t-form__controls, .mc-compact-detail-form .t-form__controls-content { line-height: 24px !important; min-height: 24px !important; }",
           ".mc-form-row { display: flex; align-items: flex-start; width: 100%; }",
           ".mc-form-row.is-center { align-items: center; }",
           ".mc-form-label { width: 104px; flex-shrink: 0; text-align: right; padding-right: 12px; font-size: 13.5px; color: #374151; line-height: 32px; box-sizing: border-box; white-space: nowrap; }",
@@ -82568,11 +82575,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         ],
                         scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
                         generatedCount: ({ row }) => [
-                          h("a", {
-                            style: { color: "#0052D9", cursor: "pointer", fontWeight: "600", textDecoration: "underline" },
-                            title: "点击跳转卡片统计查看",
-                            onClick: () => goCardStats(row, "")
-                          }, String(row.generatedCount != null ? row.generatedCount : ((Number(row.madeCount) || 0) + (Number(row.pendingMakeCount) || 0))))
+                          h("span", { style: { color: "#111827", fontWeight: "500" } }, String(row.generatedCount != null ? row.generatedCount : ((Number(row.madeCount) || 0) + (Number(row.pendingMakeCount) || 0))))
                         ],
                         madeCount: ({ row }) => [
                           h("a", {
@@ -82633,6 +82636,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       }, {
                         dimensionText: ({ row }) => [h("span", null, formatDimSlash(row))],
                         itemName: ({ row }) => [h("span", null, formatSpecifiedItemText(row))],
+                        faceScore: ({ row }) => [h("span", { style: { color: "#111827", fontWeight: "500" } }, "+" + (row.faceScore != null ? row.faceScore : row.scoreValue))],
                         scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
                         count: ({ row }) => [
                           row.dkStatus !== "CANCELED" && Number(row.canceledCount) > 0
@@ -83569,6 +83573,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         "已选 " + bd.total + " 张点评卡（待使用 " + bd.unusedCnt + " 张，已使用 " + bd.usedCnt + " 张），确认停用这些点评卡吗？确认后将冻结，不可扫码登记。"
                       ),
                       single ? renderFormRow("点评卡号", false, h("span", { style: { fontFamily: "monospace", fontWeight: "600" } }, single.cardNo), true) : null,
+                      single ? renderFormRow("点评卡名称", false, single.cardTemplateName || "--", true) : null,
                       single ? renderFormRow("当前状态", false, renderCardStatusTag(single.status, single.statusName), true) : null,
                       renderFormRow("停用原因", true, [
                         h("textarea", {
@@ -83606,6 +83611,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         "确认启用所选 " + bd.total + " 张点评卡吗？确认后将恢复点评卡的停用前状态。其中，待使用状态的点评卡仍可继续登记积分。"
                       ),
                       single ? renderFormRow("点评卡号", false, h("span", { style: { fontFamily: "monospace", fontWeight: "600" } }, single.cardNo), true) : null,
+                      single ? renderFormRow("点评卡名称", false, single.cardTemplateName || "--", true) : null,
                       renderFormRow("恢复状态明细", false, "恢复为「待使用」 " + bd.prevUnused + " 张，恢复为「已使用」 " + bd.prevUsed + " 张（卡片轮次保持不变）", true)
                     ])
                   ];
@@ -83635,7 +83641,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       single ? renderFormRow("点评卡名称", false, single.cardTemplateName || "--", true) : null,
                       single ? renderFormRow("当前状态", false, renderCardStatusTag(single.status, single.statusName), true) : null,
                       single ? renderFormRow("轮次变更", false, "第" + (Number(single.cycleCount) || 1) + "轮 → 第" + ((Number(single.cycleCount) || 1) + 1) + "轮", true) : null,
-                      single ? renderFormRow("本轮使用学生", false, (single.useStudentText || "--") + (single.useClassText && single.useClassText !== "--" ? ("（" + single.useClassText + "）") : ""), true) : null
+                      single ? renderFormRow("本轮使用学生", false, (single.useStudentText || "--") + (single.useGradeText && single.useGradeText !== "--" ? ("（" + single.useGradeText + (single.useClassText && single.useClassText !== "--" ? single.useClassText : "") + "）") : ""), true)
+                        : renderFormRow("本轮使用学生", false, (() => {
+                            const names = [...new Set(resetTargets.value.map((x) => x.useStudentText).filter((n) => n && n !== "--"))];
+                            return names.length ? names.join("、") : "--";
+                          })(), true)
                     ])
                   ];
                 }
@@ -83837,10 +83847,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "一级维度", colKey: "firstDimensionName", align: "center", width: 96 },
             { title: "二级维度", colKey: "secondDimensionName", align: "center", width: 106 },
             { title: "点评项", colKey: "itemName", align: "center", minWidth: 125, cell: "itemName" },
+            { title: "面值", colKey: "faceScore", align: "center", width: 84, cell: "faceScore" },
             { title: "获得积分", colKey: "scoreValue", align: "center", width: 90, cell: "scoreValue" },
             { title: "点评老师", colKey: "issuerTeacherName", align: "center", width: 105, cell: (_h, { row }) => row.issuerTeacherName || row.teacherName || "--" },
-            { title: "登记人", colKey: "registrantName", align: "center", width: 105, cell: (_h, { row }) => row.registrantName || "--" },
-            { title: "登记身份", colKey: "registrantRoleName", align: "center", width: 90 },
+            { title: "登记人", colKey: "registrantName", align: "center", width: 105, cell: (_h, { row }) => row.evalMethod === "CARD_CABINET" ? "System" : (row.registrantName || "--") },
+            { title: "登记身份", colKey: "registrantRoleName", align: "center", width: 90, cell: (_h, { row }) => row.evalMethod === "CARD_CABINET" ? "--" : (row.registrantRoleName || "--") },
             { title: "卡片轮次", colKey: "cycleNo", align: "center", width: 92, cell: (_h, { row }) => "第" + (row.cycleNo || 1) + "轮" },
             { title: "使用时间", colKey: "usedTime", align: "center", width: 168 },
             { title: "关联点评状态", colKey: "evalStatus", align: "center", fixed: "right", width: 118, cell: "evalStatus" }
@@ -83860,13 +83871,17 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "操作时间", colKey: "operateTime", align: "center", width: 168 }
           ];
 
-          // Tab③ 重置记录 5 列全居中扁平表（序号 / 点评卡号 / 点评卡名称 / 重置时间 / 操作人员）
+          // Tab③ 重置记录 9 列全居中扁平表
           const resetColumns = [
-            { title: "序号", colKey: "serial-number", align: "center", width: 76 },
-            { title: "点评卡号", colKey: "cardNo", align: "center", minWidth: 228, cell: "cardNo" },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 180 },
-            { title: "重置时间", colKey: "resetTime", align: "center", width: 200 },
-            { title: "操作人员", colKey: "operatorName", align: "center", width: 140 }
+            { title: "序号", colKey: "serial-number", align: "center", width: 64 },
+            { title: "点评卡号", colKey: "cardNo", align: "center", minWidth: 215, cell: "cardNo" },
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 150 },
+            { title: "重置前状态", colKey: "beforeStatusName", align: "center", width: 104, cell: "beforeStatusName" },
+            { title: "重置后状态", colKey: "afterStatusName", align: "center", width: 104, cell: "afterStatusName" },
+            { title: "重置后轮次", colKey: "nextCycleText", align: "center", width: 104 },
+            { title: "重置时间", colKey: "resetTime", align: "center", width: 170 },
+            { title: "操作人员", colKey: "operatorName", align: "center", width: 110 },
+            { title: "操作端", colKey: "operateEnd", align: "center", width: 112 }
           ];
 
           const syncRouteTab = (r) => {
@@ -84163,6 +84178,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         cardMedium: ({ row }) => [renderMediumTag(row.cardMedium, row.cardMediumName)],
                         cardNo: ({ row }) => [renderCardNoCell(row.cardNo)],
                         itemName: ({ row }) => [h("span", null, formatSpecifiedItemText(row))],
+                        faceScore: ({ row }) => [h("span", { style: { color: "#111827", fontWeight: "500" } }, "+" + (row.faceScore != null ? row.faceScore : row.scoreValue))],
                         scoreValue: ({ row }) => [h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + row.scoreValue)],
                         evalStatus: ({ row }) => [
                           row.evalStatus === "REVOKED"
@@ -84213,7 +84229,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           "max-height": tableCardRef.value ? tableCardRef.value.tableHeight + 10 : 0,
                           onPageChange: onResetPageChange
                         }, {
-                          cardNo: ({ row }) => [renderCardNoCell(row.cardNo)]
+                          cardNo: ({ row }) => [renderCardNoCell(row.cardNo)],
+                          beforeStatusName: ({ row }) => [renderCardStatusTag(row.beforeStatusName === "已停用" ? "VOID" : "USED", row.beforeStatusName || "已使用")],
+                          afterStatusName: ({ row }) => [renderCardStatusTag("UNUSED", row.afterStatusName || "待使用")]
                         })
                       ]
               })

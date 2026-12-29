@@ -63,10 +63,8 @@
 
   var MC_RANK = {
     '钱包充值': 0,
-    '点评卡付款': 1,
-    '点评卡退款申请': 2,
-    '点评卡退款失败': 3,
-    '点评卡退款退回': 4
+    '点评卡支付': 1,
+    '点评卡退款': 2
   };
 
   function esc(s) {
@@ -227,7 +225,7 @@
     } catch (e) {}
   }
 
-  // 构建预充值钱包流水（线下打款充值申请 WRA + 德育点评卡付款 / 退款申请 / 退款失败 / 退款退回）
+  // 构建预充值钱包流水（钱包充值 / 点评卡支付 / 点评卡退款）
   function buildMcSettleRows() {
     var st = loadMoralCardState();
     var wl = (window.MCAgentData && typeof window.MCAgentData.computeUnifiedWallet === 'function')
@@ -301,7 +299,7 @@
       });
     });
 
-    // 1) 点评卡付款：按已付款 MP 批次（与 WL 扣款流水 1:1 对应）
+    // 1) 点评卡支付：按已付款 MP 批次（与 WL 扣款流水 1:1 对应）
     var paidMpGroups = {};
     (st.orders || []).forEach(function (ord) {
       if (!ord || !ord.walletPaid) return;
@@ -336,8 +334,7 @@
         : walletBalAtTimeCents(g.payTime);
       rows.push({
         t: String(g.payTime || ''),
-        type: '点评卡付款',
-        prod: '德育点评卡',
+        type: '点评卡支付',
         amt: -paidCents,
         bal: balCents,
         sc: g.schoolName,
@@ -346,56 +343,12 @@
         orderNo: g.orders[0].orderNo,
         wlNo: g.walletTxNo,
         mcKind: 'pay',
-        note: '德育点评卡批次付款，办理 ' + totalQty + ' 张' + (cardNames.length ? ' · ' + cardNames.join('、') : ''),
+        note: '德育点评卡批次支付，办理 ' + totalQty + ' 张' + (cardNames.length ? ' · ' + cardNames.join('、') : ''),
         no: g.payTime + '|PAY|' + (g.walletTxNo || g.mpNo)
       });
     });
 
-    // 2) 点评卡退款申请 & 点评卡退款失败
-    (st.refundApplies || []).forEach(function (a) {
-      if (!a || !a.applyNo) return;
-      var applyCents = Math.round(Number(a.refundAmount || 0) * 100);
-      var stBadge = mkTag(a.status, T_MC_RA) +
-        (a.status === '已撤回' && a.withdrawTime ? '<span class="sub2" style="display:inline;margin-left:6px">' + esc(a.withdrawTime.slice(0, 16)) + ' 撤回</span>' : '');
-      rows.push({
-        t: String(a.applyTime || ''),
-        type: '点评卡退款申请',
-        prod: '德育点评卡',
-        amt: 0,
-        bal: walletBalAtTimeCents(a.applyTime),
-        sc: a.schoolName || '--',
-        stu: '',
-        mpNo: a.payBatchNo || '',
-        orderNo: a.orderNo,
-        raNo: a.applyNo,
-        mcKind: 'apply',
-        note: '提交点评卡退款申请，退卡 ' + Number(a.applyQty || 0) + ' 张 · ' + (a.cardName || a.modelName || '德育点评卡') + '，申请金额 ' + formatCents(applyCents),
-        mcStHtml: stBadge,
-        no: a.applyTime + '|APPLY|' + a.applyNo
-      });
-
-      if (a.status === '已驳回') {
-        var failTs = String(a.auditTime || a.applyTime || '');
-        rows.push({
-          t: failTs,
-          type: '点评卡退款失败',
-          prod: '德育点评卡',
-          amt: 0,
-          bal: walletBalAtTimeCents(failTs),
-          sc: a.schoolName || '--',
-          stu: '',
-          mpNo: a.payBatchNo || '',
-          orderNo: a.orderNo,
-          raNo: a.applyNo,
-          mcKind: 'fail',
-          note: '点评卡退款申请驳回（申请金额 ' + formatCents(applyCents) + '），原因：' + (a.auditRemark || '不符合退款条件'),
-          mcStHtml: mkTag('已驳回', T_MC_RA),
-          no: failTs + '|FAIL|' + a.applyNo
-        });
-      }
-    });
-
-    // 3) 点评卡退款退回（MCR 对应 WL 入账）
+    // 2) 点评卡退款（MCR 对应 WL 入账；退款仅记到账流水，不列退款申请/失败过程态）
     (st.refunds || []).forEach(function (r) {
       if (!r || !r.refundNo) return;
       var rfCents = Math.round(Number(r.refundAmount || 0) * 100);
@@ -409,8 +362,7 @@
         : (r.refundType || '代理商申请退款');
       rows.push({
         t: rfTs,
-        type: '点评卡退款退回',
-        prod: '德育点评卡',
+        type: '点评卡退款',
         amt: rfCents,
         bal: balCents,
         sc: r.schoolName || '--',
@@ -421,7 +373,7 @@
         raNo: r.applyNo || '',
         wlNo: r.walletTxNo || '',
         mcKind: 'refund',
-        note: rfType + '，退卡 ' + Number(r.refundQty || 0) + ' 张，货款退回预充值钱包',
+        note: rfType + '，退卡 ' + Number(r.refundQty || 0) + ' 张，货款退回钱包',
         mcStHtml: mkTag('退款成功', T_MC_RF),
         no: rfTs + '|REFUND|' + r.refundNo
       });
@@ -711,6 +663,7 @@
   var WRA_FORM = null;
 
   function getCorpBankAccountOptions() {
+    if (typeof SIM_NO_ACCT !== 'undefined' && SIM_NO_ACCT) return [];
     var list = [];
     var seenNo = {};
     // 优先读取本页「财务管理 · 收款账户」实时维护的对公账户
@@ -902,20 +855,20 @@
         WRA_FORM.payerBank = '';
         WRA_FORM.payerAccount = '';
       }
+      var hasAcctAddPerm = typeof pageCan === 'function' && pageCan('acct') && (typeof opCan !== 'function' || opCan('acAdd'));
       var noAcctGuide = !accts.length
-        ? (typeof pageCan === 'function' && pageCan('acct')
-            ? '<span class="cf-hint" style="margin-left:8px">暂无对公账户，可前往<button type="button" class="act" onclick="closeWraRcModal();switchPage(\'acct\')">收款账户</button>新增</span>'
-            : '<span class="cf-hint" style="margin-left:8px">暂无对公账户，请联系管理员在「收款账户」中添加</span>')
+        ? (hasAcctAddPerm
+            ? '<span class="cf-hint" style="margin-left:8px">暂无收款账户，请先<button type="button" class="act" style="padding:0 2px" onclick="wraGoAcct()">新增收款账户</button></span>'
+            : '<span class="cf-hint" style="margin-left:8px">暂无收款账户，请联系管理员添加</span>')
         : '';
       wrap.innerHTML =
         '<div class="cf-row"><div class="cf-l"><i class="rq">*</i>选择对公账户</div><div class="cf-c">' +
           '<select class="fsel" id="wra-in-corp" onchange="onWraCorpAcctChange(this.value)">' +
-            (accts.length
-              ? accts.map(function (a) {
-                  return '<option value="' + esc(a.id) + '"' + (a.id === WRA_FORM.corpAcctId ? ' selected' : '') + '>' +
-                    esc(a.bankName + '（尾号 ' + String(a.accountNo).slice(-4) + '）') + '</option>';
-                }).join('')
-              : '<option value="">暂无可选对公账户</option>') +
+            '<option value="" hidden>请选择</option>' +
+            accts.map(function (a) {
+              return '<option value="' + esc(a.id) + '"' + (a.id === WRA_FORM.corpAcctId ? ' selected' : '') + '>' +
+                esc(a.bankName + '（尾号 ' + String(a.accountNo).slice(-4) + '）') + '</option>';
+            }).join('') +
           '</select>' + noAcctGuide +
           '<div class="ferr" id="wra-err-corp"></div>' +
         '</div></div>' +
@@ -1082,6 +1035,7 @@
       voucherDataUrl: origRec ? (origRec.voucherDataUrl || buildBankReceiptSvgDataUrl(origRec)) : '',
       remark: origRec ? (origRec.remark || '') : ''
     };
+    window.WRA_FORM = WRA_FORM;
 
     var plat = (window.MCAgentData && window.MCAgentData.PLATFORM_BANK_INFO) || {
       accountName: '厦门智小徽教育科技有限公司',
@@ -1136,7 +1090,7 @@
           '<div class="ferr" id="wra-err-amt"></div>' +
         '</div></div>' +
         '<div class="cf-row"><div class="cf-l"><i class="rq">*</i>银行流水号</div><div class="cf-c">' +
-          '<input class="fin mono" id="wra-in-serial" maxlength="40" value="' + esc(WRA_FORM.bankSerial) + '" placeholder="请输入 6～40 位字母或数字银行回单流水号" oninput="this.value=this.value.replace(/[^0-9A-Za-z]/g,\'\').slice(0,40);WRA_FORM.bankSerial=this.value;setWraErr(\'serial\',\'\')">' +
+          '<input class="fin mono" id="wra-in-serial" maxlength="32" value="' + esc(WRA_FORM.bankSerial) + '" placeholder="请输入 12～32 位字母或数字银行回单流水号" oninput="this.value=this.value.replace(/[^0-9A-Za-z]/g,\'\').toUpperCase().slice(0,32);WRA_FORM.bankSerial=this.value;setWraErr(\'serial\',\'\')">' +
           '<div class="ferr" id="wra-err-serial"></div>' +
         '</div></div>' +
         '<div class="cf-row"><div class="cf-l"><i class="rq">*</i>实际打款日期</div><div class="cf-c">' +
@@ -1215,9 +1169,10 @@
       fail('amt', '');
     }
 
-    var serial = String(WRA_FORM.bankSerial || '').trim();
-    if (!/^[0-9A-Za-z]{6,40}$/.test(serial)) {
-      fail('serial', '请输入 6～40 位字母或数字的银行流水号');
+    var serial = String(WRA_FORM.bankSerial || '').trim().toUpperCase();
+    WRA_FORM.bankSerial = serial;
+    if (!/^[0-9A-Z]{12,32}$/.test(serial) || /^(.)\1+$/.test(serial)) {
+      fail('serial', '请输入 12～32 位有效字母或数字银行回单流水号（不支持纯重复字符）');
     } else if (isBankSerialOccupied(serial, WRA_FORM.reapplyFromNo)) {
       fail('serial', '该银行流水号已存在有效或待审充值记录，请勿重复提交');
     } else {
@@ -1340,6 +1295,17 @@
     setWraErr('voucher', '');
     renderWraVoucherBox();
     if (typeof toast === 'function') toast('已填入示例银行电子回单凭证');
+  };
+
+  window.wraGoAcct = function () {
+    var go = function () {
+      closeWraRcModal();
+      if (typeof switchPage === 'function') switchPage('acct');
+      if (typeof openAcct === 'function') openAcct();
+    };
+    var filled = WRA_FORM && (WRA_FORM.amountStr || WRA_FORM.bankSerial || WRA_FORM.voucherDataUrl || WRA_FORM.remark);
+    if (!filled || typeof confirmBox !== 'function') { go(); return; }
+    confirmBox('放弃本次钱包充值申请？', '前往收款账户页新增账户，已填写的内容不会保存。', '放弃并前往', true, go, true);
   };
 
   window.demoAuditPendingWra = function (pass) {

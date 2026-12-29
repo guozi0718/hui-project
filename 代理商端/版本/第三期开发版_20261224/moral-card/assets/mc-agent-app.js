@@ -1504,7 +1504,7 @@
               <th>产品类别</th>
               <th>款式</th>
               <th>点评卡名称</th>
-              <th>两级维度</th>
+              <th>指标维度</th>
               <th>点评项</th>
               <th>面值</th>
               <th>办理张数</th>
@@ -1868,7 +1868,7 @@
           </div>
         </div>
         <div class="sum-strip" style="margin:0;border:none;border-bottom:1px solid var(--color-divider);border-radius:0">
-          <span>批次记录数：<b>${filtered.length}</b></span>
+          <span>批次总数：<b>${filtered.length}</b></span>
           <span>二维码点评卡：<b>${fmtNum(sum.qr)}</b> 张</span>
           <span>RFID点评卡：<b>${fmtNum(sum.rfid)}</b> 张</span>
           <span>办理张数：<b class="hl">${fmtNum(sum.total)}</b> 张</span>
@@ -1878,7 +1878,7 @@
         <div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
-              <thead><tr><th>订单批次号</th><th>状态</th><th>学校</th><th>产品类别</th><th>有效种数</th><th>办理张数</th><th class="amt">订单金额</th><th class="amt">实付</th><th>退款张数</th><th class="amt">退款金额</th><th>提报时间</th><th>确认生产时间</th><th>操作</th></tr></thead>
+              <thead><tr><th>订单批次号</th><th>状态</th><th>学校</th><th>产品类别</th><th>类型总数</th><th>办理张数</th><th class="amt">订单金额</th><th class="amt">实付</th><th>退款张数</th><th class="amt">退款金额</th><th>提报时间</th><th>确认生产时间</th><th>操作</th></tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(b => {
                   const isUnpaid = b.status === '待下单' || b.status === '待支付';
@@ -1930,7 +1930,7 @@
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
               <thead><tr>
-                <th>所在区域</th><th>学校名称</th><th>提报时间</th><th>有效种数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">订单金额</th><th>操作</th>
+                <th>所在区域</th><th>学校名称</th><th>提报时间</th><th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">订单金额</th><th>操作</th>
               </tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(b => `<tr>
@@ -1983,8 +1983,8 @@
               <thead><tr>
                 ${!isWait ? '<th>订单批次号</th>' : ''}
                 <th>所在区域</th><th>学校名称</th>
-                ${!isWait ? '<th>收货方</th><th>确认生产时间</th>' : ''}
-                <th>记录数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">实付金额</th>
+                ${!isWait ? '<th>确认生产时间</th>' : ''}
+                <th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">实付金额</th>
                 ${!isWait ? '<th>退款张数</th><th class="amt">退款金额</th>' : ''}
                 <th>操作</th>
               </tr></thead>
@@ -1993,7 +1993,7 @@
                   ${!isWait ? `<td><span class="mono"><b>${esc(b.batchNo)}</b></span></td>` : ''}
                   <td>${esc(b.region)}</td>
                   <td><b>${esc(b.schoolName)}</b></td>
-                  ${!isWait ? `<td>${b.shipAddrType === 'AGENT' ? '<span class="tag tag-blue">代理商地址</span>' : '<span class="tag tag-gray">学校地址</span>'}</td><td>${esc(b.confirmTime || '--')}</td>` : ''}
+                  ${!isWait ? `<td>${esc(b.confirmTime || '--')}</td>` : ''}
                   <td>${b.orderCount}</td>
                   <td>${fmtNum(b.qrQty)}</td>
                   <td>${fmtNum(b.rfidQty)}</td>
@@ -2001,7 +2001,7 @@
                   <td class="amt">${fmtMoney(b.paidAmount)}</td>
                   ${!isWait ? `<td>${b.refundQty}</td><td class="amt">${fmtMoney(b.refundAmount)}</td>` : ''}
                   <td>${batchRowActions(b)}</td>
-                </tr>`).join('') : `<tr><td colspan="${isWait ? 8 : 13}" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="${isWait ? 8 : 12}" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -2132,7 +2132,7 @@
         <div class="sec-t">点评卡明细 <span class="sub">共 ${sortedItems.length} 项</span></div>
         <div class="at-tbl-scroll">
           <table class="sub-table">
-            <thead><tr><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>两级维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th class="amt">渠道单价</th><th class="amt">实付小计</th><th>已退张数</th></tr></thead>
+            <thead><tr><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>指标维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th class="amt">渠道单价</th><th class="amt">实付小计</th><th>已退张数</th></tr></thead>
             <tbody>
               ${sortedItems.map(it => {
                 const lineQty = Number(it.freeQty || 0) + Number(it.paidQty || 0);
@@ -2404,7 +2404,7 @@
       <div class="card flush">
         <div class="at-tbl-scroll">
           <table class="mc-tbl">
-            <thead><tr><th>办理编号 DK</th><th>学校名称</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>两级维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th>退款张数</th><th class="amt">实付</th><th class="amt">已退金额</th><th>订单批次号 MC</th><th>状态</th><th>提报时间</th><th>操作</th></tr></thead>
+            <thead><tr><th>办理编号 DK</th><th>学校名称</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>指标维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th>退款张数</th><th class="amt">实付</th><th class="amt">已退金额</th><th>订单批次号 MC</th><th>状态</th><th>提报时间</th><th>操作</th></tr></thead>
             <tbody>
               ${pg.slice.length ? pg.slice.map(o => {
                 const m = calcOrderMetrics(o);
@@ -2876,12 +2876,12 @@
       ${shipStripHtml}
       <div class="at-tbl-scroll" style="border:1px solid var(--color-divider);border-radius:8px">
         <table class="mc-tbl" style="min-width:900px">
-          <thead><tr><th>办理编号 DK</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>两级维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th>退款张数</th><th class="amt">单价</th><th class="amt">实付</th><th>状态</th></tr></thead>
+          <thead><tr><th>办理编号 DK</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>指标维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th>退款张数</th><th class="amt">单价</th><th class="amt">应付</th><th>状态</th></tr></thead>
           <tbody>
             ${rows.map(r => {
               const up = Number(r.unitPrice || 0);
               const totQty = Number(r.freeQty || 0) + Number(r.paidQty || 0);
-              const paidAmt = r.walletPaid ? Number((totQty * up).toFixed(2)) : 0;
+              const payableAmt = Number((totQty * up).toFixed(2));
               return `<tr>
                 <td><button type="button" class="act" data-act="jumpOrderDetail:${esc(r.orderNo)}"><span class="mono">${esc(r.orderNo)}</span></button></td>
                 <td>${esc(D.normalizeCategory(r.category))}</td>
@@ -2893,7 +2893,7 @@
                 <td><b>${fmtNum(totQty)}</b></td>
                 <td>${fmtNum(Number(r.refundQty || 0) + Number(r.preProdRefundQty || 0))}</td>
                 <td class="amt">${fmtMoney(up)}</td>
-                <td class="amt">${fmtMoney(paidAmt)}</td>
+                <td class="amt">${fmtMoney(payableAmt)}</td>
                 <td>${statusTag(r.orderStatus === '待下单' ? '待支付' : r.orderStatus)}</td>
               </tr>`;
             }).join('')}
@@ -6793,7 +6793,7 @@
             const stNorm = o.status === '待支付' ? '待下单' : o.status;
             return stNorm === activeSt;
           });
-        const headers = ['办理编号 DK', '学校名称', '产品类别', '款式', '点评卡名称', '两级维度', '点评项', '面值', '办理张数', '退款张数', '实付金额', '已退金额', '订单批次号 MC', '状态', '提报时间'];
+        const headers = ['办理编号 DK', '学校名称', '产品类别', '款式', '点评卡名称', '指标维度', '点评项', '面值', '办理张数', '退款张数', '实付金额', '已退金额', '订单批次号 MC', '状态', '提报时间'];
         const rows = filteredOrders.map(o => {
           const m = calcOrderMetrics(o);
           const it = o.items?.[0] || {};

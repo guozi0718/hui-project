@@ -178,6 +178,10 @@ window.UnifiedPages={
           "t": "代理商结算明细"
         },
         {
+          "id": "adminTrade.rechargeAudit",
+          "t": "充值审核"
+        },
+        {
           "id": "adminTrade.withdrawAudit",
           "t": "提现审核"
         }
@@ -662,6 +666,20 @@ window.UnifiedPages={
         "embedded": "1",
         "page": "settle",
         "v": "20261228v06"
+      },
+      "readiness": "zxh-content-v1"
+    },
+    "adminTrade.rechargeAudit": {
+      "title": "充值审核",
+      "owner": "财务结算",
+      "url": "dependencies/moral-card/index.html",
+      "self": false,
+      "parameters": {
+        "embedded": "1",
+        "page": "agentWallet",
+        "walletTab": "rechargeAudit",
+        "onlyAudit": "1",
+        "v": "20261228v07"
       },
       "readiness": "zxh-content-v1"
     },

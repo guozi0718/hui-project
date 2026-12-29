@@ -2174,6 +2174,7 @@
             resetTime: rTime,
             operatorName: rOp,
             source: 'MINIAPP_TEACHER',
+            operateEnd: '教师小程序',
             resetCount: batchItems.length,
             items: batchItems
           });
@@ -6837,9 +6838,13 @@
             id: (rb.resetBatchNo || 'RS') + '_' + String(it.cardNo || idx) + '_' + idx,
             cardNo: it.cardNo,
             cardTemplateName: it.cardTemplateName || '--',
+            beforeStatusName: it.beforeStatusName || '已使用',
+            afterStatusName: it.afterStatusName || '待使用',
             nextCycleNo: it.nextCycleNo || 2,
+            nextCycleText: '第' + (it.nextCycleNo || 2) + '轮',
             resetTime: rTime,
-            operatorName: rOp
+            operatorName: rOp,
+            operateEnd: it.operateEnd || rb.operateEnd || (rb.source === 'MINIAPP_TEACHER' || String(rb.id || '').indexOf('MINI') >= 0 ? '教师小程序' : '学校端')
           });
         });
       });

@@ -910,9 +910,7 @@
     }
     if (b.status === '待生产') {
       const cfmBtn = `<button type="button" class="lk ${canConfirm ? '' : 'is-perm-disabled'}" ${canConfirm ? '' : `disabled title="${!identReady ? '代理商身份未就绪' : '无确认生产权限'}"`} data-act="confirmBatch:${esc(b.key)}">确认生产</button>`;
-      const cancelLabel = b.paidAmount > 0 ? '退款' : '取消';
-      const cancelBtn = `<button type="button" class="lk danger ${canBatchCancel ? '' : 'is-perm-disabled'}" ${canBatchCancel ? '' : 'disabled title="无取消/退款权限"'} data-act="cancelWaitProdBatch:${esc(b.key)}">${cancelLabel}</button>`;
-      return `<button type="button" class="lk" data-act="viewBatch:${esc(b.key)}">查看</button>${cfmBtn}${cancelBtn}`;
+      return `<button type="button" class="lk" data-act="viewBatch:${esc(b.key)}">查看</button>${cfmBtn}`;
     }
     if (b.status === '已取消') {
       return `<button type="button" class="lk" data-act="viewBatch:${esc(b.key)}">查看</button>`;
@@ -2046,7 +2044,7 @@
    * 页面 2：德育点评卡 -> 办理明细 + 独立双栏《办理记录详情》子页面（对齐运营后台，无所属代理商/运营模式）
    * ========================================================================= */
   function getOrderApplyRefundGate(o) {
-    if (!o || !['生产中', '已发货'].includes(o.status)) {
+    if (!o || !['生产中', '已发货', '已收货'].includes(o.status)) {
       return { ok: false, reason: '当前状态不支持申请退款' };
     }
     const m = calcOrderMetrics(o);
@@ -2301,7 +2299,7 @@
 
     const preBtnLabel = (stNorm === '待生产' && m.paidAmount > 0) ? '退款' : '取消';
     const topActionsHtml = [
-      ['生产中', '已发货'].includes(stNorm) ? `<button type="button" class="btn pri ${canPostRefund ? '' : 'is-perm-disabled'}" ${canPostRefund ? '' : `disabled title="${esc(postGate.reason || '无申请退款权限')}"`} data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : '',
+      ['生产中', '已发货', '已收货'].includes(stNorm) ? `<button type="button" class="btn pri ${canPostRefund ? '' : 'is-perm-disabled'}" ${canPostRefund ? '' : `disabled title="${esc(postGate.reason || '无申请退款权限')}"`} data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : '',
       (stNorm === '待下单' || stNorm === '待生产') ? `<button type="button" class="btn danger ${canPreCancel ? '' : 'is-perm-disabled'}" ${canPreCancel ? '' : 'disabled title="无取消/退款权限"'} data-act="agentCancelOrder:${esc(o.orderNo)}">${preBtnLabel}</button>` : '',
     ].filter(Boolean).join('');
 
@@ -2450,7 +2448,7 @@
                     ${isUnpaid ? `<button type="button" class="act danger ${canCancel ? '' : 'is-perm-disabled'}" ${canCancel ? '' : 'disabled title="无取消权限"'} data-act="agentCancelOrder:${esc(o.orderNo)}">取消</button>` : ''}
                     ${(!isUnpaid && stNorm === '待生产' && m.paidAmount <= 0) ? `<button type="button" class="act danger ${canCancel ? '' : 'is-perm-disabled'}" ${canCancel ? '' : 'disabled title="无取消权限"'} data-act="agentCancelOrder:${esc(o.orderNo)}">取消</button>` : ''}
                     ${(!isUnpaid && stNorm === '待生产' && m.paidAmount > 0) ? `<button type="button" class="act danger ${canCancel ? '' : 'is-perm-disabled'}" ${canCancel ? '' : 'disabled title="无退款权限"'} data-act="agentCancelOrder:${esc(o.orderNo)}">退款</button>` : ''}
-                    ${(!isUnpaid && ['生产中', '已发货'].includes(stNorm)) ? `<button type="button" class="act ${(rfGate.ok && canApplyRf) ? '' : 'is-perm-disabled'}" ${(rfGate.ok && canApplyRf) ? '' : 'disabled'} title="${esc(!rfGate.ok ? rfGate.reason : (!canApplyRf ? '无申请退款权限' : ''))}" data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : ''}
+                    ${(!isUnpaid && ['生产中', '已发货', '已收货'].includes(stNorm)) ? `<button type="button" class="act ${(rfGate.ok && canApplyRf) ? '' : 'is-perm-disabled'}" ${(rfGate.ok && canApplyRf) ? '' : 'disabled'} title="${esc(!rfGate.ok ? rfGate.reason : (!canApplyRf ? '无申请退款权限' : ''))}" data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : ''}
                   </td>
                 </tr>`;
               }).join('') : `<tr><td colspan="16" style="text-align:center;color:var(--color-text-muted);padding:40px 0">暂无对应数据</td></tr>`}
@@ -3921,8 +3919,7 @@
     ST = D.loadState();
     const o = ST.orders.find(x => x.orderNo === orderNo);
     if (!o) return;
-    if (o.status === '已收货') return toast('该批次已收货，无法新申请退款', 'err');
-    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+    if (['生产中', '已发货', '已收货'].includes(o.status) && getOrderUsedCount(o) > 0) {
       return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
     }
     const gate = getOrderApplyRefundGate(o);
@@ -4019,13 +4016,7 @@
     const freshSt = D.loadState();
     const o = freshSt.orders.find(x => x.orderNo === refundDraft.orderNo);
     if (!o) return;
-    if (o.status === '已收货') {
-      ST = freshSt;
-      closeModal();
-      render();
-      return toast('该批次已收货，无法新申请退款', 'err');
-    }
-    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+    if (['生产中', '已发货', '已收货'].includes(o.status) && getOrderUsedCount(o) > 0) {
       ST = freshSt;
       closeModal();
       render();

@@ -3400,7 +3400,7 @@
   }
 
   function canRefundOrder(o) {
-    if (!o || !['待生产', '生产中', '已发货'].includes(o.status) || o.mode !== '代理') return false;
+    if (!o || !['待生产', '生产中', '已发货', '已收货'].includes(o.status) || o.mode !== '代理') return false;
     const m = calcOrderMetrics(o);
     if (m.paidAmount <= 0) return false;
     return (o.items || []).some(it => getItemRefundableTotalQty(o.orderNo, it) > 0);
@@ -3412,7 +3412,7 @@
 
   function canCancelOrder(o) {
     if (!o) return false;
-    if (!['待生产', '生产中', '已发货'].includes(o.status)) return false;
+    if (!['待生产', '生产中', '已发货', '已收货'].includes(o.status)) return false;
     return calcOrderMetrics(o).paidAmount <= 0;
   }
 
@@ -3425,7 +3425,7 @@
       return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
     }
     if (!canCancelOrder(o)) return toast('当前记录状态不支持取消办理', 'err');
-    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+    if (['生产中', '已发货', '已收货'].includes(o.status) && getOrderUsedCount(o) > 0) {
       return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
     }
     const m = calcOrderMetrics(o);
@@ -3517,7 +3517,7 @@
     o.cancelTime = t;
     o.cancelReason = reason;
     o.excludedFromStats = isPreProd;
-    if (['生产中', '已发货'].includes(prevSt)) {
+    if (['生产中', '已发货', '已收货'].includes(prevSt)) {
       o.voidReason = 'PRESALE_DESTROY';
       o.voidCount = (o.items || []).reduce((s, it) => s + Number(it.freeQty || 0) + Number(it.paidQty || 0), 0);
     }
@@ -3630,7 +3630,7 @@
       return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
     }
     if (!canRefundOrder(o)) return toast('当前记录无可退点评卡', 'err');
-    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+    if (['生产中', '已发货', '已收货'].includes(o.status) && getOrderUsedCount(o) > 0) {
       return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
     }
     const m = calcOrderMetrics(o);
@@ -3708,7 +3708,7 @@
     BIZ = D.loadBiz();
     const o = BIZ.orders.find(x => x.orderNo === orderNo);
     if (!o || !opsRefundDraft || opsRefundDraft.orderNo !== orderNo) return;
-    if (!['待生产', '生产中', '已发货'].includes(o.status)) {
+    if (!['待生产', '生产中', '已发货', '已收货'].includes(o.status)) {
       closeModal();
       render();
       return toast('该记录状态已变更，不支持线上退款', 'err');
@@ -3716,7 +3716,7 @@
     if (hasPendingRefundAudit(o.orderNo)) {
       return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
     }
-    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+    if (['生产中', '已发货', '已收货'].includes(o.status) && getOrderUsedCount(o) > 0) {
       closeModal();
       render();
       return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
@@ -3761,7 +3761,7 @@
     });
 
     const isCancelFull = prevSt === '待生产';
-    if (['生产中', '已发货'].includes(prevSt)) {
+    if (['生产中', '已发货', '已收货'].includes(prevSt)) {
       o.voidReason = 'PRESALE_DESTROY';
       o.voidCount = (o.items || []).reduce((s, it) => s + Number(it.refundQty || 0), 0);
     }
@@ -4247,7 +4247,7 @@
       return;
     }
 
-    if (approve && order && ['生产中', '已发货'].includes(order.status) && getOrderUsedCount(order) > 0) {
+    if (approve && order && ['生产中', '已发货', '已收货'].includes(order.status) && getOrderUsedCount(order) > 0) {
       return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
     }
 
@@ -4266,7 +4266,7 @@
         item.paidQty = tot;
         item.refundQty = Math.min(tot, Number(item.refundQty || 0) + applyQtyNum);
       }
-      if (['生产中', '已发货'].includes(prevSt)) {
+      if (['生产中', '已发货', '已收货'].includes(prevSt)) {
         order.voidReason = 'PRESALE_DESTROY';
         order.voidCount = (order.items || []).reduce((s, it) => s + Number(it.paidQty || 0) + Number(it.freeQty || 0), 0);
       }

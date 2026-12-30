@@ -4822,7 +4822,7 @@
             sort: '7',
             name: '点评卡重置',
             code: 'quality.MORAL_CARD_RESET',
-            tip: '开启后，可在教师端小程序「素质评价 › 点评卡重置」中扫码重置本校已使用或已停用的德育点评卡（仅限本人管辖班级）'
+            tip: '开启后，可在教师端小程序「素质评价 › 点评卡重置」中扫码重置本校已使用或已停用的德育点评卡（校级资产，按本校范围生效）'
           });
         }
       }
@@ -4863,14 +4863,20 @@
           pos._moralCardPermSeededV05 = 1;
           changed = true;
         }
-        if (!pos._moralCardPermSeededV06) {
-          if (!isAttendanceOnly && pos.permissionCodes.indexOf('quality.MORAL_CARD_RESET') < 0) {
-            pos.permissionCodes.push('quality.MORAL_CARD_RESET');
-          }
-          if (Array.isArray(pos.defaultPermissionCodes) && !isAttendanceOnly && pos.defaultPermissionCodes.indexOf('quality.MORAL_CARD_RESET') < 0) {
-            pos.defaultPermissionCodes.push('quality.MORAL_CARD_RESET');
+        if (!pos._moralCardPermSeededV07) {
+          if (canManageClassMoral) {
+            if (pos.permissionCodes.indexOf('quality.MORAL_CARD_RESET') < 0) pos.permissionCodes.push('quality.MORAL_CARD_RESET');
+            if (Array.isArray(pos.defaultPermissionCodes) && pos.defaultPermissionCodes.indexOf('quality.MORAL_CARD_RESET') < 0) {
+              pos.defaultPermissionCodes.push('quality.MORAL_CARD_RESET');
+            }
+          } else {
+            pos.permissionCodes = pos.permissionCodes.filter(function (c) { return c !== 'quality.MORAL_CARD_RESET'; });
+            if (Array.isArray(pos.defaultPermissionCodes)) {
+              pos.defaultPermissionCodes = pos.defaultPermissionCodes.filter(function (c) { return c !== 'quality.MORAL_CARD_RESET'; });
+            }
           }
           pos._moralCardPermSeededV06 = 1;
+          pos._moralCardPermSeededV07 = 1;
           changed = true;
         }
         pos.permissionCount = String(pos.permissionCodes.length);

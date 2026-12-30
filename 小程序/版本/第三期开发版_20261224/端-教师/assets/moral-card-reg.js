@@ -3917,23 +3917,13 @@
     if (normSt !== 'used' && normSt !== 'disabled') {
       return { ok: false, code: 'invalid', msg: '该点评卡暂不可用' };
     }
-    /* 6. 已使用卡归属学生所在班级不在当前教师权限班级范围内 */
-    if (!checkTeacherCardResetClassScope(card)) {
-      return { ok: false, code: 'out-of-class', msg: '无权重置该班级点评卡' };
-    }
+    /* 6. 方案 1：点评卡属校级流通资产，拥有职务「点评卡重置」功能开关即按本校范围生效，不限班级范围 */
     return { ok: true, card, status: normSt };
   }
 
   function getVisibleResetRecords() {
     const curSch = regState.activeTeacherSchool || DEFAULT_SCHOOL;
-    const meName = getCurrentLoginTeacherName();
-    const scoped = getTeacherScopedClasses();
-    return loadCardResets().filter(r => {
-      if (!r || (r.school || r.schoolName || DEFAULT_SCHOOL) !== curSch) return false;
-      if (r.operatorName === meName) return true;
-      if (!r.clsKey && !r.clsName) return true;
-      return scoped.some(c => c.k === r.clsKey || c.full === r.clsName);
-    });
+    return loadCardResets().filter(r => r && (r.school || r.schoolName || DEFAULT_SCHOOL) === curSch);
   }
 
   function renderCardReset() {
@@ -4226,11 +4216,6 @@
         }
         if (normSt !== 'used' && normSt !== 'disabled') {
           showToast('该点评卡暂不可用');
-          return;
-        }
-        if (!checkTeacherCardResetClassScope(liveCard)) {
-          resetState.simResetOutScopeOnSubmit = false;
-          showToast('无权重置该班级点评卡');
           return;
         }
       }
@@ -5540,7 +5525,6 @@
       ['异常拦截 · 待使用卡（Toast「该点评卡为待使用状态，无需重置」）', "demoResetException('unused')"],
       ['异常拦截 · 重复扫码已在清单（Toast「该点评卡已在待重置清单中」）', "demoResetException('dup')"],
       ['异常拦截 · 非本校卡（Toast「无权操作本校以外的点评卡」）', "demoResetException('non-school')"],
-      ['异常拦截 · 非权限班级已使用卡（5年级-1班 → Toast「无权重置该班级点评卡」）', "demoResetException('out-of-class')"],
       ['异常拦截 · 无效卡/未制作完成（Toast「该点评卡暂不可用」）', "demoResetException('invalid')"],
       ['异常拦截 · 非点评卡二维码（Toast「请扫描点评卡二维码」）', "demoResetException('other-qr')"],
       ['异常拦截 · 提交前重置权限被收回（Toast「权限已变更，请重新查看」）', "demoResetException('perm-revoked-submit')"],
@@ -5562,7 +5546,7 @@
     if (mode === 'cardreset' && ROLE === 'teacher') {
       demoInfo['sc-scan'] = {
         t: '扫一扫（教师端 · 点评卡重置）',
-        d: '【扫码重置双重核验规则】\n仅允许扫描当前登录教师所属学校的「已使用」（且归属学生所在班级在教师权限班级范围内）或「已停用」实体点评卡，支持单张或多张连续扫码加入待重置清单；确认重置后卡片恢复为「待使用」（轮次 +1），并实时同步至重置记录、学校端卡片记录/统计及操作日志。',
+        d: '【扫码重置核验规则】\n仅允许扫描当前登录教师所属学校的「已使用」或「已停用」实体点评卡（校级资产，有职务重置权即按本校范围生效，不限班级范围），支持单张或多张连续扫码加入待重置清单；确认重置后卡片恢复为「待使用」（轮次 +1），并实时同步至重置记录、学校端卡片记录/统计及操作日志。',
         a: getCardResetDemoActions()
       };
     } else if (mode === 'cardreg') {

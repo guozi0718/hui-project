@@ -83954,8 +83954,131 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             window.removeEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
 
+          // Tab③ 重置记录：新增「重置」选卡弹窗状态与方法（仅筛选已使用/已停用卡片）
+          const resetPickVisible = te(false);
+          const resetPickLoading = te(false);
+          const resetPickSubmitting = te(false);
+          const resetPickPermDisabled = te(false);
+          const resetPickDiffMsg = te("");
+          const resetPickAllRows = te([]);
+          const resetPickSelectedKeys = te([]);
+          const resetPickFilter = te({
+            cardNo: "",
+            cardTemplateName: "",
+            dimensionId: "",
+            itemName: ""
+          });
+
+          const loadResetPickCards = async () => {
+            resetPickLoading.value = true;
+            try {
+              await loadMeta();
+              const res = await cr4({
+                url: "/scMoralCard/instance/page",
+                method: "post",
+                data: {
+                  current: 1,
+                  size: 500,
+                  condition: {
+                    cardNo: (resetPickFilter.value.cardNo || "").trim(),
+                    cardTemplateName: (resetPickFilter.value.cardTemplateName || "").trim(),
+                    dimensionId: resetPickFilter.value.dimensionId || "",
+                    status: ""
+                  }
+                }
+              });
+              const rawList = (res && res.code === "00000" && res.data && Array.isArray(res.data.records)) ? res.data.records : [];
+              const itemKw = (resetPickFilter.value.itemName || "").trim().toLowerCase();
+              resetPickAllRows.value = rawList.filter((r) => {
+                if (!r || (r.status !== "USED" && r.status !== "VOID")) return false;
+                if (itemKw) {
+                  const itemTxt = String(r.itemName || "--").toLowerCase();
+                  if (itemTxt.indexOf(itemKw) < 0) return false;
+                }
+                return true;
+              });
+              const validKeys = new Set(resetPickAllRows.value.map((r) => String(r.cardNo)));
+              resetPickSelectedKeys.value = (resetPickSelectedKeys.value || []).filter((k) => validKeys.has(String(k)));
+            } finally {
+              resetPickLoading.value = false;
+            }
+          };
+
+          const openResetPickModal = () => {
+            resetPickFilter.value = { cardNo: "", cardTemplateName: "", dimensionId: "", itemName: "" };
+            resetPickSelectedKeys.value = [];
+            resetPickDiffMsg.value = "";
+            resetPickPermDisabled.value = false;
+            resetPickVisible.value = true;
+            loadResetPickCards();
+          };
+
+          const onResetPickFilterReset = () => {
+            resetPickFilter.value = { cardNo: "", cardTemplateName: "", dimensionId: "", itemName: "" };
+            loadResetPickCards();
+          };
+
+          const submitResetPick = async () => {
+            if (resetPickPermDisabled.value) return;
+            const keySet = new Set((resetPickSelectedKeys.value || []).map(String));
+            const chosen = (resetPickAllRows.value || []).filter((r) => keySet.has(String(r.cardNo)));
+            if (!chosen.length) {
+              $message.warning("请先勾选需要重置的点评卡");
+              return;
+            }
+            if (chosen.length > 500) {
+              $message.warning("单次批量操作最多支持 500 张点评卡");
+              return;
+            }
+            resetPickSubmitting.value = true;
+            try {
+              const res = await cr4({
+                url: "/scMoralCard/reset/execute",
+                method: "post",
+                data: {
+                  cardNos: chosen.map((r) => r.cardNo),
+                  snapshots: chosen.map((r) => ({ cardNo: r.cardNo, status: r.status, cycleCount: r.cycleCount }))
+                }
+              });
+              if (isPermRevokedResp(res)) {
+                resetPickPermDisabled.value = true;
+                $message.error(res.message || "权限已变更，请重新查看");
+                return;
+              }
+              if (res && res.code === "BATCH_STATE_CHANGED") {
+                resetPickDiffMsg.value = res.message || "所选卡片状态已发生变化，请刷新后重试";
+                $message.warning(resetPickDiffMsg.value);
+                loadResetPickCards();
+                return;
+              }
+              if (res && res.code === "00000") {
+                $message.success("已重置 " + chosen.length + " 张点评卡（轮次 +1，已恢复为待使用）");
+                resetPickVisible.value = false;
+                fetchReset();
+                window.dispatchEvent(new CustomEvent("zxh-moral-card-refresh"));
+              } else {
+                $message.error((res && res.message) || "重置失败");
+              }
+            } finally {
+              resetPickSubmitting.value = false;
+            }
+          };
+
+          const resetPickColumns = [
+            { colKey: "row-select", type: "multiple", width: 46, align: "center" },
+            { title: "点评卡号", colKey: "cardNo", align: "center", width: 200 },
+            { title: "卡片名称", colKey: "cardTemplateName", align: "center", minWidth: 130, ellipsis: true },
+            { title: "指标维度", colKey: "dimensionText", align: "center", minWidth: 140, cell: "dimensionText" },
+            { title: "点评项", colKey: "itemName", align: "center", minWidth: 115, cell: "itemName" },
+            { title: "面值", colKey: "scoreValue", align: "center", width: 72, cell: "scoreValue" },
+            { title: "当前轮次", colKey: "cycleText", align: "center", width: 88 },
+            { title: "当前状态", colKey: "status", align: "center", width: 92, cell: "status" },
+            { title: "使用学生", colKey: "useStudentText", align: "center", width: 96 }
+          ];
+
           return () => {
             const canExport = hasPermCode("MoralCardUsage-Export");
+            const canResetCards = hasPermCode("MoralCardDetail-Reset");
 
             return h(Re, null, [
               h(N9, { ref: tableCardRef, searchSpaceBetween: false, newSearchFormBar: true }, {
@@ -84196,6 +84319,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           })
                   ])
                 ],
+                approval: () => activeTab.value === "RESET"
+                  ? [
+                      h(Vg2, {
+                        theme: "primary",
+                        disabled: !canResetCards,
+                        onClick: openResetPickModal
+                      }, { default: () => "重置" })
+                    ]
+                  : [],
                 "approval-right": () => activeTab.value === "USAGE"
                   ? [
                       h(Vg2, { variant: "outline", disabled: !canExport, onClick: exportUsageXls }, {
@@ -84304,6 +84436,93 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           afterStatusName: ({ row }) => [renderCardStatusTag("UNUSED", row.afterStatusName || "待使用")]
                         })
                       ]
+              }),
+              h(K17, {
+                visible: resetPickVisible.value,
+                "onUpdate:visible": (v) => { resetPickVisible.value = v; },
+                header: "重置点评卡",
+                width: "960px",
+                confirmBtn: { content: "确认重置", theme: "primary", loading: resetPickSubmitting.value, disabled: resetPickPermDisabled.value || !resetPickSelectedKeys.value.length },
+                cancelBtn: "取消",
+                onConfirm: submitResetPick,
+                onClose: () => { resetPickVisible.value = false; }
+              }, {
+                default: () => [
+                  h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } }, [
+                    h(fr5, { layout: "inline", labelWidth: "auto", labelAlign: "right", class: "mc-inline-search-form" }, {
+                      default: () => [
+                        h(dr4, { label: "卡号" }, {
+                          default: () => [h(ut3, {
+                            class: "!w-170px",
+                            modelValue: resetPickFilter.value.cardNo,
+                            "onUpdate:modelValue": (v) => { resetPickFilter.value.cardNo = v; },
+                            placeholder: "请输入卡号",
+                            clearable: true
+                          })]
+                        }),
+                        h(dr4, { label: "卡片名称" }, {
+                          default: () => [h(ut3, {
+                            class: "!w-150px",
+                            modelValue: resetPickFilter.value.cardTemplateName,
+                            "onUpdate:modelValue": (v) => { resetPickFilter.value.cardTemplateName = v; },
+                            placeholder: "请输入卡片名称",
+                            clearable: true
+                          })]
+                        }),
+                        h(dr4, { label: "指标维度" }, {
+                          default: () => [h(St15, {
+                            class: "!w-165px",
+                            modelValue: resetPickFilter.value.dimensionId,
+                            "onUpdate:modelValue": (v) => { resetPickFilter.value.dimensionId = v || ""; },
+                            options: dimTree.value,
+                            keys: { label: "dimensionName", value: "id" },
+                            filterable: true,
+                            clearable: true,
+                            placeholder: "请选择指标维度"
+                          })]
+                        }),
+                        h(dr4, { label: "点评项" }, {
+                          default: () => [h(ut3, {
+                            class: "!w-145px",
+                            modelValue: resetPickFilter.value.itemName,
+                            "onUpdate:modelValue": (v) => { resetPickFilter.value.itemName = v; },
+                            placeholder: "请输入点评项",
+                            clearable: true
+                          })]
+                        }),
+                        h("div", { class: "mc-filter-actions" }, [
+                          h(Vg2, { theme: "primary", onClick: loadResetPickCards }, { default: () => "查询" }),
+                          h(Vg2, { variant: "outline", onClick: onResetPickFilterReset }, { default: () => "重置" })
+                        ])
+                      ]
+                    }),
+                    resetPickDiffMsg.value
+                      ? h("div", { style: { padding: "8px 12px", borderRadius: "6px", background: "#FFF1F0", color: "#D54941", fontSize: "13px" } }, resetPickDiffMsg.value)
+                      : null,
+                    h("div", { style: { fontSize: "13px", color: "#4E5969", display: "flex", justifyContent: "space-between", alignItems: "center" } }, [
+                      h("span", null, "仅展示可重置的「已使用 / 已停用」点评卡（共 " + resetPickAllRows.value.length + " 张），重置后轮次自动 +1 并恢复为「待使用」"),
+                      h("span", { style: { color: "#0052D9", fontWeight: "600" } }, "已选 " + resetPickSelectedKeys.value.length + " 张")
+                    ]),
+                    h(Ms2, {
+                      key: "tbl-reset-pick",
+                      class: "mc-table",
+                      stripe: false,
+                      rowKey: "cardNo",
+                      data: resetPickAllRows.value,
+                      columns: resetPickColumns,
+                      loading: resetPickLoading.value,
+                      bordered: true,
+                      maxHeight: 360,
+                      selectedRowKeys: resetPickSelectedKeys.value,
+                      onSelectChange: (keys) => { resetPickSelectedKeys.value = Array.isArray(keys) ? keys : []; }
+                    }, {
+                      dimensionText: ({ row }) => [h("span", null, formatDimensionText(row))],
+                      itemName: ({ row }) => [h("span", null, formatSpecifiedItemText(row))],
+                      scoreValue: ({ row }) => [h("span", { style: { color: "#111827", fontWeight: "500" } }, "+" + row.scoreValue)],
+                      status: ({ row }) => [renderCardStatusTag(row.status, row.statusName)]
+                    })
+                  ])
+                ]
               })
             ]);
           };

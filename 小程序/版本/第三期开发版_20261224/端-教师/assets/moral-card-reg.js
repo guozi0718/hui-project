@@ -4023,6 +4023,7 @@
                 <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(r.dimFullText || '--')}</span></div>
                 <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(r.itemName || '--')}</span></div>
                 <div class="cr-item-kv"><span class="k">重置前状态</span><span class="v">${esc(preSt)}</span></div>
+                <div class="cr-item-kv"><span class="k">重置后状态</span><span class="v">${esc(r.afterStatusName || '待使用')}</span></div>
                 <div class="cr-item-kv"><span class="k">重置人</span><span class="v">${esc(r.operatorName || '--')}</span></div>
                 <div class="cr-item-kv"><span class="k">重置时间</span><span class="v" style="font-variant-numeric:tabular-nums">${esc(r.resetTime || '--')}</span></div>
               </div>

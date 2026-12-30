@@ -7185,10 +7185,21 @@
           if (params.cardTemplateName && String(it.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return;
           if (params.startDate && String(rTime).slice(0, 10) < String(params.startDate).slice(0, 10)) return;
           if (params.endDate && String(rTime).slice(0, 10) > String(params.endDate).slice(0, 10)) return;
+          var instMatch = (DB.moralCardInstances || []).find(function (c) { return String(c.cardNo) === String(it.cardNo); }) || null;
+          var tplMatch = (DB.moralCardTemplates || []).find(function (t) {
+            return (instMatch && String(t.id) === String(instMatch.templateId)) || (it.cardTemplateName && String(t.cardName) === String(it.cardTemplateName));
+          }) || null;
+          var dimText = it.dimensionText || it.dimFullText || (instMatch && (instMatch.dimensionText || ((instMatch.firstDimensionName || '') + (instMatch.secondDimensionName ? ('-' + instMatch.secondDimensionName) : '')))) || (tplMatch && (tplMatch.dimensionText || ((tplMatch.firstDimensionName || '') + (tplMatch.secondDimensionName ? ('-' + tplMatch.secondDimensionName) : '')))) || '--';
+          var rawItem = it.itemName || (instMatch && instMatch.itemName) || (tplMatch && tplMatch.itemName) || '';
+          var itemDisp = (!rawItem || rawItem === '通用' || /通用表扬/.test(rawItem)) ? '--' : rawItem;
+          var scVal = it.scoreValue != null ? it.scoreValue : (it.score != null ? it.score : (instMatch && instMatch.scoreValue != null ? instMatch.scoreValue : (tplMatch && tplMatch.scoreValue != null ? tplMatch.scoreValue : 5)));
           flatDone.push({
             id: (rb.resetBatchNo || 'RS') + '_' + String(it.cardNo || idx) + '_' + idx,
             cardNo: it.cardNo,
-            cardTemplateName: it.cardTemplateName || '--',
+            cardTemplateName: it.cardTemplateName || (instMatch && instMatch.cardTemplateName) || '--',
+            dimensionText: dimText || '--',
+            itemName: itemDisp,
+            scoreValue: scVal,
             beforeStatusName: it.beforeStatusName || '已使用',
             afterStatusName: it.afterStatusName || '待使用',
             nextCycleNo: it.nextCycleNo || 2,

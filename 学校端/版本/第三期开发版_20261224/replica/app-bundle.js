@@ -83994,17 +83994,20 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "操作时间", colKey: "operateTime", align: "center", width: 168 }
           ];
 
-          // Tab③ 重置记录 9 列全居中扁平表
+          // Tab③ 重置记录 12 列全居中扁平表（对齐教师小程序重置记录卡片字段，保留重置后状态、重置后轮次、操作端）
           const resetColumns = [
             { title: "序号", colKey: "serial-number", align: "center", width: 64 },
             { title: "点评卡号", colKey: "cardNo", align: "center", minWidth: 215, cell: "cardNo" },
-            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 150 },
-            { title: "重置前状态", colKey: "beforeStatusName", align: "center", width: 104, cell: "beforeStatusName" },
-            { title: "重置后状态", colKey: "afterStatusName", align: "center", width: 104, cell: "afterStatusName" },
-            { title: "重置后轮次", colKey: "nextCycleText", align: "center", width: 104 },
-            { title: "重置时间", colKey: "resetTime", align: "center", width: 170 },
-            { title: "操作人员", colKey: "operatorName", align: "center", width: 110 },
-            { title: "操作端", colKey: "operateEnd", align: "center", width: 112 }
+            { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 140, ellipsis: true },
+            { title: "指标维度", colKey: "dimensionText", align: "center", minWidth: 145, ellipsis: true },
+            { title: "点评项目", colKey: "itemName", align: "center", minWidth: 120, ellipsis: true },
+            { title: "面值", colKey: "scoreValue", align: "center", width: 80, cell: "scoreValue" },
+            { title: "重置前状态", colKey: "beforeStatusName", align: "center", width: 100, cell: "beforeStatusName" },
+            { title: "重置后状态", colKey: "afterStatusName", align: "center", width: 100, cell: "afterStatusName" },
+            { title: "重置后轮次", colKey: "nextCycleText", align: "center", width: 100 },
+            { title: "重置人", colKey: "operatorName", align: "center", width: 104 },
+            { title: "重置时间", colKey: "resetTime", align: "center", width: 168 },
+            { title: "操作端", colKey: "operateEnd", align: "center", width: 108 }
           ];
 
           const syncRouteTab = (r) => {
@@ -84510,6 +84513,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           onPageChange: onResetPageChange
                         }, {
                           cardNo: ({ row }) => [renderCardNoCell(row.cardNo)],
+                          scoreValue: ({ row }) => [h("span", { style: { color: "#111827", fontWeight: "500" } }, "+" + (row.scoreValue != null ? row.scoreValue : 5))],
                           beforeStatusName: ({ row }) => [renderCardStatusTag(row.beforeStatusName === "已停用" ? "VOID" : "USED", row.beforeStatusName || "已使用")],
                           afterStatusName: ({ row }) => [renderCardStatusTag("UNUSED", row.afterStatusName || "待使用")]
                         })

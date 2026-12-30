@@ -1886,10 +1886,12 @@
         <div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
-              <thead><tr><th>订单批次号</th><th>状态</th><th>学校</th><th>产品类别</th><th>类型总数</th><th>办理张数</th><th class="amt">订单金额</th><th class="amt">实付</th><th>退款张数</th><th class="amt">退款金额</th><th>提报时间</th><th>确认生产时间</th><th>操作</th></tr></thead>
+              <thead><tr><th>订单批次号</th><th>状态</th><th>学校</th><th>产品类别</th><th>类型总数</th><th>办理张数</th><th class="amt">单价</th><th class="amt">订单金额</th><th class="amt">实付</th><th>退款张数</th><th class="amt">退款金额</th><th>提报时间</th><th>确认生产时间</th><th>操作</th></tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(b => {
                   const isUnpaid = b.status === '待下单' || b.status === '待支付';
+                  const uPrices = [...new Set((b.orders || []).flatMap(o => (o.items || []).map(it => fmtMoney(Number(it.unitPrice || 0)))))];
+                  const unitText = uPrices.length ? uPrices.join(' / ') : '--';
                   return `<tr>
                     <td>${b.batchNo ? `<span class="mono"><b>${esc(b.batchNo)}</b></span>` : '<span style="color:var(--color-text-muted)">--</span>'}</td>
                     <td>${statusTag(isUnpaid ? '待支付' : b.status)}</td>
@@ -1897,6 +1899,7 @@
                     <td>${esc(b.categories.join('、') || '--')}</td>
                     <td>${b.itemCount} 种</td>
                     <td><b>${fmtNum(b.totalQty)}</b></td>
+                    <td class="amt">${esc(unitText)}</td>
                     <td class="amt">${fmtMoney(b.dueAmount)}</td>
                     <td class="amt">${isUnpaid ? '¥0.00' : fmtMoney(b.paidAmount)}</td>
                     <td>${b.refundQty}</td>
@@ -1905,7 +1908,7 @@
                     <td>${isUnpaid || b.status === '待生产' || b.status === '已取消' ? '<span style="color:var(--color-text-muted)">--</span>' : esc(b.confirmTime || '--')}</td>
                     <td>${batchRowActions(b)}</td>
                   </tr>`;
-                }).join('') : `<tr><td colspan="13" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                }).join('') : `<tr><td colspan="14" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1941,10 +1944,13 @@
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
               <thead><tr>
-                <th>所在区域</th><th>学校名称</th><th>提报时间</th><th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">订单金额</th><th>操作</th>
+                <th>所在区域</th><th>学校名称</th><th>提报时间</th><th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">单价</th><th class="amt">订单金额</th><th>操作</th>
               </tr></thead>
               <tbody>
-                ${pg.slice.length ? pg.slice.map(b => `<tr>
+                ${pg.slice.length ? pg.slice.map(b => {
+                  const uPrices = [...new Set((b.orders || []).flatMap(o => (o.items || []).map(it => fmtMoney(Number(it.unitPrice || 0)))))];
+                  const unitText = uPrices.length ? uPrices.join(' / ') : '--';
+                  return `<tr>
                   <td>${esc(b.region)}</td>
                   <td><b>${esc(b.schoolName)}</b></td>
                   <td>${esc(b.submitTime || '--')}</td>
@@ -1952,9 +1958,11 @@
                   <td>${fmtNum(b.qrQty)}</td>
                   <td>${fmtNum(b.rfidQty)}</td>
                   <td><b>${fmtNum(b.totalQty)}</b></td>
+                  <td class="amt">${esc(unitText)}</td>
                   <td class="amt"><b>${fmtMoney(b.dueAmount)}</b></td>
                   <td>${batchRowActions(b)}</td>
-                </tr>`).join('') : `<tr><td colspan="9" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`;
+                }).join('') : `<tr><td colspan="10" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1998,12 +2006,15 @@
                 ${!isWait ? '<th>订单批次号</th>' : ''}
                 <th>所在区域</th><th>学校名称</th>
                 ${!isWait ? '<th>确认生产时间</th>' : ''}
-                <th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">实付金额</th>
+                <th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">单价</th><th class="amt">实付金额</th>
                 ${!isWait ? '<th>退款张数</th><th class="amt">退款金额</th>' : ''}
                 <th>操作</th>
               </tr></thead>
               <tbody>
-                ${pg.slice.length ? pg.slice.map(b => `<tr>
+                ${pg.slice.length ? pg.slice.map(b => {
+                  const uPrices = [...new Set((b.orders || []).flatMap(o => (o.items || []).map(it => fmtMoney(Number(it.unitPrice || 0)))))];
+                  const unitText = uPrices.length ? uPrices.join(' / ') : '--';
+                  return `<tr>
                   ${!isWait ? `<td><span class="mono"><b>${esc(b.batchNo)}</b></span></td>` : ''}
                   <td>${esc(b.region)}</td>
                   <td><b>${esc(b.schoolName)}</b></td>
@@ -2012,10 +2023,12 @@
                   <td>${fmtNum(b.qrQty)}</td>
                   <td>${fmtNum(b.rfidQty)}</td>
                   <td><b>${fmtNum(b.totalQty)}</b></td>
+                  <td class="amt">${esc(unitText)}</td>
                   <td class="amt">${fmtMoney(b.paidAmount)}</td>
                   ${!isWait ? `<td>${b.refundQty}</td><td class="amt">${fmtMoney(b.refundAmount)}</td>` : ''}
                   <td>${batchRowActions(b)}</td>
-                </tr>`).join('') : `<tr><td colspan="${isWait ? 8 : 12}" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`;
+                }).join('') : `<tr><td colspan="${isWait ? 9 : 13}" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -2418,7 +2431,7 @@
       <div class="card flush">
         <div class="at-tbl-scroll">
           <table class="mc-tbl">
-            <thead><tr><th>办理编号 DK</th><th>学校名称</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>指标维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th>退款张数</th><th class="amt">实付</th><th class="amt">已退金额</th><th>订单批次号 MC</th><th>状态</th><th>提报时间</th><th>操作</th></tr></thead>
+            <thead><tr><th>办理编号 DK</th><th>学校名称</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>指标维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th>退款张数</th><th class="amt">单价</th><th class="amt">实付</th><th class="amt">已退金额</th><th>订单批次号 MC</th><th>状态</th><th>提报时间</th><th>操作</th></tr></thead>
             <tbody>
               ${pg.slice.length ? pg.slice.map(o => {
                 const m = calcOrderMetrics(o);
@@ -2438,6 +2451,7 @@
                   <td>${fmtFaceScore(firstIt.growthScore)}</td>
                   <td><b>${fmtNum(m.totalQty)}</b></td>
                   <td>${fmtNum(m.refundQty)}</td>
+                  <td class="amt">${fmtMoney(Number(firstIt.unitPrice || 0))}</td>
                   <td class="amt">${isUnpaid ? fmtMoney(0) : fmtMoney(m.paidAmount)}</td>
                   <td class="amt">${fmtMoney(m.refundAmount)}</td>
                   <td>${o.batchNo ? `<span class="mono">${esc(o.batchNo)}</span>` : '--'}</td>
@@ -2451,7 +2465,7 @@
                     ${(!isUnpaid && ['生产中', '已发货', '已收货'].includes(stNorm)) ? `<button type="button" class="act ${(rfGate.ok && canApplyRf) ? '' : 'is-perm-disabled'}" ${(rfGate.ok && canApplyRf) ? '' : 'disabled'} title="${esc(!rfGate.ok ? rfGate.reason : (!canApplyRf ? '无申请退款权限' : ''))}" data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : ''}
                   </td>
                 </tr>`;
-              }).join('') : `<tr><td colspan="16" style="text-align:center;color:var(--color-text-muted);padding:40px 0">暂无对应数据</td></tr>`}
+              }).join('') : `<tr><td colspan="17" style="text-align:center;color:var(--color-text-muted);padding:40px 0">暂无对应数据</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -3642,9 +3656,10 @@
     if (!d) return;
     const calc = calcPreCancelLiveAmount(d);
     const modalTitle = d.isDirectRefund ? '整单直接退款' : '整单取消办理';
+    const displayAmt = Number((d.remTotal * d.unitPrice).toFixed(2));
     const paidParts = [
-      `单价 ${fmtMoney(d.unitPrice)}/张`,
-      `本单全部 ${fmtNum(d.remTotal)} 张（仅支持整单操作）`,
+      `渠道单价 ${fmtMoney(d.unitPrice)}/张`,
+      `本单共 ${fmtNum(d.remTotal)} 张`,
     ];
 
     const body = `
@@ -3653,11 +3668,10 @@
         <span class="tag tag-cyan">代理</span>
         <span>${esc(d.schoolName)}</span>
         ${statusTag(d.isUnpaid ? '待支付' : '待生产')}
-        <span class="drf-paid">${d.isUnpaid ? '应付' : '实付'} <b>${fmtMoney(d.isUnpaid ? d.dueAmount : d.paidAmount)}</b></span>
       </div>
 
       <div class="drf-sec-row">
-        <span class="drf-sec-title">${d.isDirectRefund ? '整单退款明细（只读）' : '整单取消明细（只读）'}</span>
+        <span class="drf-sec-title">${d.isDirectRefund ? '整单退款明细' : '整单取消明细'}</span>
       </div>
 
       <div class="drf-card-box checked" id="drf-card-box">
@@ -3665,11 +3679,7 @@
           <div class="drf-card-title">${esc(d.category)} · ${esc(d.modelName)}（${esc(d.cardName)}）</div>
           <div class="drf-card-sub">${esc(paidParts.join(' · '))}</div>
         </div>
-        <div class="drf-card-ctrl" style="gap:6px">
-          <span class="drf-qty-lbl">${d.isDirectRefund ? '整单退款张数' : '整单取消张数'}</span>
-          <b style="font-size:13px;color:var(--color-text-primary)">${fmtNum(d.remTotal)} 张</b>
-        </div>
-        <span class="drf-live-amt" id="drf-live-amt">${fmtMoney(calc.refundAmt)}</span>
+        <span class="drf-live-amt" id="drf-live-amt">${fmtMoney(displayAmt)}</span>
       </div>
 
       <div class="drf-note-row">
@@ -3960,22 +3970,19 @@
 
   function renderApplyRefundModal(o, m) {
     if (!refundDraft) return;
-    const ctx = getIdentityContext();
-    const walletLabel = `${ctx.agentInfo?.customerName || ST.agentName}钱包`;
     const itemsHtml = refundDraft.entries.map(en => {
       const ok = en.refundable > 0;
-      const lineAmt = Number((en.remPaid * en.unitPrice).toFixed(2));
+      const lineAmt = Number((en.refundable * en.unitPrice).toFixed(2));
       return `<div style="padding:10px 12px;border:1px solid var(--color-border);border-radius:6px;margin-bottom:8px;background:${ok ? '#fff' : '#f7f8fa'}">
         <div style="display:flex;align-items:center;gap:10px">
           <div style="flex:1;min-width:0">
             <div style="font-size:13px;font-weight:600;color:var(--color-text-primary)">${esc(en.category)} · ${esc(en.modelName)}（${esc(en.cardName)}）</div>
             <div style="font-size:12px;color:var(--color-text-muted);margin-top:2px">
-              渠道单价 ${fmtMoney(en.unitPrice)}/张 · 本单全部 <b>${fmtNum(en.refundable)}</b> 张（仅支持整单全额申请退款）
+              渠道单价 ${fmtMoney(en.unitPrice)}/张 · 本单共 <b>${fmtNum(en.refundable)}</b> 张
             </div>
           </div>
           <div style="text-align:right;white-space:nowrap">
-            <div style="font-size:12px;color:var(--color-text-secondary)">整单退款张数：<b>${fmtNum(en.refundable)} 张</b></div>
-            <div style="font-size:13.5px;font-weight:700;color:var(--color-primary);margin-top:2px">${fmtMoney(lineAmt)}</div>
+            <div style="font-size:13.5px;font-weight:700;color:var(--color-primary)">${fmtMoney(lineAmt)}</div>
           </div>
         </div>
       </div>`;
@@ -3986,10 +3993,8 @@
         <span class="mono" style="font-weight:600">${esc(o.orderNo)}</span>
         <b>${esc(o.schoolName)}</b>
         ${statusTag(o.status)}
-        <span style="margin-left:auto;color:var(--color-text-primary)">原实付 <b>${fmtMoney(m.paidAmount)}</b> · 退回账户：<b>${esc(walletLabel)}</b></span>
       </div>
-      <div style="margin-bottom:10px;padding:8px 12px;background:#fff7e6;border:1px solid #ffd591;border-radius:6px;font-size:12.5px;color:#ad6800">仅支持整单全额退款申请；审核通过后资金原路退回本代理商钱包，整单卡号强制标为「售前退单销毁」并从学校端撤回隐藏。</div>
-      <div class="sec-hd" style="margin-top:0"><span>整单退款申请明细（只读）</span></div>
+      <div class="sec-hd" style="margin-top:0"><span>整单退款申请明细</span></div>
       ${itemsHtml}
       <div class="f-row" style="margin-top:12px;margin-bottom:0">
         <label class="req">退款原因：</label>
@@ -6438,6 +6443,7 @@
             <td>${esc(firstIt.cardName || '--')}</td>
             <td><b>${fmtNum(m.totalQty)}</b></td>
             <td>${fmtNum(m.refundQty)}</td>
+            <td class="amt">${fmtMoney(Number(firstIt.unitPrice || 0))}</td>
             <td class="amt">${fmtMoney(m.paidAmount)}</td>
             <td class="mono">${esc(o.batchNo || '--')}</td>
             <td>${statusTag(stDisp)}</td>
@@ -6454,8 +6460,8 @@
           </div>
           <div style="max-height:420px;overflow:auto;border:1px solid var(--color-border-light);border-radius:6px">
             <table class="mc-tbl">
-              <thead><tr><th>办理编号 DK</th><th>产品类别</th><th>点评卡名称</th><th>办理张数</th><th>退款张数</th><th class="amt">实付金额</th><th>订单批次号</th><th>状态</th><th>提报时间</th></tr></thead>
-              <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center;color:var(--color-text-muted);padding:28px 0">暂无办理明细记录</td></tr>'}</tbody>
+              <thead><tr><th>办理编号 DK</th><th>产品类别</th><th>点评卡名称</th><th>办理张数</th><th>退款张数</th><th class="amt">单价</th><th class="amt">实付金额</th><th>订单批次号</th><th>状态</th><th>提报时间</th></tr></thead>
+              <tbody>${rowsHtml || '<tr><td colspan="10" style="text-align:center;color:var(--color-text-muted);padding:28px 0">暂无办理明细记录</td></tr>'}</tbody>
             </table>
           </div>
         `;

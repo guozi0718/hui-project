@@ -81156,46 +81156,38 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     }),
                     h(dr4, { label: "评价来源" }, {
                       default: () => [
-                        h(TagComp, {
-                          theme: mCode === "CARD_CABINET" ? "warning" : (mCode === "CARD_PHONE" ? "primary" : "success"),
-                          variant: "light",
-                          size: "small"
-                        }, { default: () => evalMethodLabel(mCode) })
+                        h("div", { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } }, [
+                          h(TagComp, {
+                            theme: mCode === "CARD_CABINET" ? "warning" : (mCode === "CARD_PHONE" ? "primary" : "success"),
+                            variant: "light",
+                            size: "small"
+                          }, { default: () => evalMethodLabel(mCode) }),
+                          isCardRecharge && r10.cardNo
+                            ? h("span", { style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontWeight: "600", color: "#1D2129" } }, "（" + r10.cardNo + "）")
+                            : null
+                        ])
                       ]
                     }),
-                    isCardRecharge
-                      ? h(dr4, { label: "关联卡号" }, {
-                          default: () => [
-                            h("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } }, [
-                              h("span", { style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontWeight: "600", color: "#1D2129" } }, r10.cardNo || "--"),
-                              r10.cardNo
-                                ? h("button", {
-                                    type: "button",
-                                    title: "复制",
-                                    "aria-label": "复制",
-                                    style: { border: "none", background: "transparent", padding: "2px", color: "#8B95A5", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" },
-                                    onClick: () => copyNoText(r10.cardNo)
-                                  }, [
-                                    h("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }, [
-                                      h("rect", { x: "9", y: "9", width: "12", height: "12", rx: "2" }),
-                                      h("path", { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" })
-                                    ])
-                                  ])
-                                : null
-                            ])
-                          ]
-                        })
-                      : null,
                     h(dr4, { label: "点评老师" }, {
                       default: () => [h("span", { style: { color: "#1D2129" } }, realTeacher)]
                     }),
                     isCardRecharge
-                      ? h(dr4, { label: "登记人 / 身份" }, {
+                      ? h(dr4, { label: "充值渠道" }, {
                           default: () => [
                             h("span", { style: { color: "#1D2129" } },
                               mCode === "CARD_CABINET"
-                                ? "System / --"
-                                : ((r10.registrantName || realTeacher || "--") + " / " + (r10.registrantRoleName || "教师")))
+                                ? "积分柜"
+                                : (r10.rechargeChannelName || (r10.registrantRole === "PARENT" || r10.registrantRoleName === "家长" ? "家长小程序" : "教师小程序")))
+                          ]
+                        })
+                      : null,
+                    isCardRecharge
+                      ? h(dr4, { label: "登记人" }, {
+                          default: () => [
+                            h("span", { style: { color: "#1D2129" } },
+                              mCode === "CARD_CABINET"
+                                ? (r10.cabinetName || (r10.registrantName && r10.registrantName !== "System" ? r10.registrantName : "教学楼一楼积分柜"))
+                                : (r10.registrantName || realTeacher || "--"))
                           ]
                         })
                       : null,
@@ -81377,6 +81369,18 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           { title: "指标维度", colKey: "firstDimensionName", align: "center", width: 145, ellipsis: true, cell: "firstDimensionName" },
           { title: "点评项", colKey: "itemName", align: "center", width: 140, ellipsis: true, cell: (_o, { row: e10 }) => { const v = String((e10 && e10.itemName) || "").trim(); return (!v || v === "通用" || /通用表扬/.test(v)) ? "--" : v; } },
           { title: "评价来源", colKey: "evalMethod", align: "center", width: 148, cell: "evalMethod" },
+          { title: "充值渠道", colKey: "rechargeChannel", align: "center", width: 112, cell: (_o, { row: e10 }) => {
+            const m = e10.evalMethod || (e10.source === "MORAL_CARD" ? "CARD_PHONE" : "TEACHER_COMMENT");
+            if (m === "CARD_CABINET") return "积分柜";
+            if (m === "CARD_PHONE") return e10.rechargeChannelName || (e10.registrantRole === "PARENT" || e10.registrantRoleName === "家长" ? "家长小程序" : "教师小程序");
+            return "--";
+          } },
+          { title: "登记人", colKey: "registrantName", align: "center", width: 132, ellipsis: true, cell: (_o, { row: e10 }) => {
+            const m = e10.evalMethod || (e10.source === "MORAL_CARD" ? "CARD_PHONE" : "TEACHER_COMMENT");
+            if (m === "CARD_CABINET") return e10.cabinetName || (e10.registrantName && e10.registrantName !== "System" ? e10.registrantName : "教学楼一楼积分柜");
+            if (m === "CARD_PHONE") return e10.registrantName || e10.teacherName || "--";
+            return "--";
+          } },
           { title: "点评老师", colKey: "teacherName", align: "center", width: 120, ellipsis: true, cell: (_o, { row: e10 }) => (e10.issuerTeacherName && e10.issuerTeacherName !== "--") ? e10.issuerTeacherName : (e10.teacherName || "--") },
           { title: "点评类型", colKey: "commentType", align: "center", width: 95, cell: "commentType" },
           { title: "奖励/扣减星星", colKey: "starDelta", align: "center", width: 120, cell: "starDelta" },

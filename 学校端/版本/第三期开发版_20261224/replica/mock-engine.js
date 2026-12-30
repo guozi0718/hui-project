@@ -1162,7 +1162,7 @@
         cardMedium: 'PAPER_QR',
         cardMediumName: '二维码点评卡',
         styleName: '二维码标准点评卡',
-        packageName: '【二维码标准点评卡】环保覆膜标准款',
+        packageName: '二维码标准点评卡',
         previewUrl: makeStyleSampleSvg('二维码标准点评卡', 'PAPER_QR', '#009848', '350g 铜版纸双面覆膜 + 防伪编码'),
         pdfName: sName + '_二维码标准点评卡_85.5x54mm印刷版式.pdf',
         status: 'ENABLED'
@@ -1173,7 +1173,7 @@
         cardMedium: 'PAPER_QR',
         cardMediumName: '二维码点评卡',
         styleName: '二维码轻享书签卡',
-        packageName: '【二维码轻享书签卡】随堂激励便携款',
+        packageName: '二维码轻享书签卡',
         previewUrl: makeStyleSampleSvg('二维码轻享书签卡', 'PAPER_QR', '#00a870', '轻量化圆角书签卡 + 一卡一号防伪'),
         pdfName: sName + '_二维码轻享书签卡_85.5x54mm印刷版式.pdf',
         status: 'ENABLED'
@@ -1184,7 +1184,7 @@
         cardMedium: 'RFID_QR',
         cardMediumName: 'RFID点评卡',
         styleName: 'RFID标准点评卡',
-        packageName: '【RFID标准点评卡】校园高频循环款',
+        packageName: 'RFID标准点评卡',
         previewUrl: makeStyleSampleSvg('RFID标准点评卡', 'RFID_QR', '#0052d9', '双面哑膜 PVC + 13.56MHz 芯片'),
         pdfName: sName + '_RFID标准点评卡_85.5x54mm印刷版式.pdf',
         status: 'ENABLED'
@@ -1195,7 +1195,7 @@
         cardMedium: 'RFID_QR',
         cardMediumName: 'RFID点评卡',
         styleName: 'RFID星光荣誉卡',
-        packageName: '【RFID星光荣誉卡】珠光厚卡典藏款',
+        packageName: 'RFID星光荣誉卡',
         previewUrl: makeStyleSampleSvg('RFID星光荣誉卡', 'RFID_QR', '#2b5aed', '珠光磨砂厚卡 + 13.56MHz 芯片'),
         pdfName: sName + '_RFID星光荣誉卡_85.5x54mm印刷版式.pdf',
         status: 'ENABLED'
@@ -1205,17 +1205,22 @@
 
   function getEffectiveSchoolPackageConfig() {
     var schoolName = getCurrentSchoolName();
+    var schoolId = resolveCanonicalMoralSchoolId(getCurrentTenantId());
     var store = safeReadLsJson(SHARED_KEYS.PACKAGES_V3, null) || safeReadLsJson(SHARED_KEYS.PACKAGES_V2, null);
     var matched = null;
     if (store && typeof store === 'object') {
       if (store['SCHOOL_NAME:' + schoolName]) matched = store['SCHOOL_NAME:' + schoolName];
+      else if (schoolId && store['SCHOOL:' + schoolId]) matched = store['SCHOOL:' + schoolId];
+      else if (schoolId && store['SCHOOL_ID:' + schoolId]) matched = store['SCHOOL_ID:' + schoolId];
       else {
         var keys = Object.keys(store);
         for (var i = 0; i < keys.length; i++) {
           var item = store[keys[i]];
-          if (item && typeof item === 'object' && (item.ownerName === schoolName || item.ownerName === '市实验一小')) {
+          if (!item || typeof item !== 'object') continue;
+          if (item.ownerType && item.ownerType !== 'SCHOOL') continue;
+          if (item.ownerName === schoolName || (schoolId && String(item.ownerId || '') === String(schoolId))) {
             matched = item;
-            if (item.ownerName === schoolName) break;
+            break;
           }
         }
       }
@@ -1227,8 +1232,8 @@
         var catStr = String(p.category || p.cardMediumName || '');
         var isRfid = catStr.indexOf('RFID') >= 0 || p.cardMedium === 'RFID_QR';
         var med = isRfid ? 'RFID_QR' : 'PAPER_QR';
-        var styleNm = String(p.modelName || p.styleName || (isRfid ? 'RFID标准点评卡' : '二维码标准点评卡')).replace(/积分卡/g, '点评卡');
-        var pkgNm = String(p.name || p.packageName || ('【' + styleNm + '】德育点评卡')).replace(/积分卡/g, '点评卡');
+        var styleNm = String(p.modelName || p.styleName || (isRfid ? 'RFID标准点评卡' : '二维码标准点评卡')).replace(/积分卡/g, '点评卡').trim();
+        var pkgNm = String(p.packageName || p.name || styleNm).replace(/积分卡/g, '点评卡').trim() || styleNm;
         pkgs.push({
           packageId: String(p.packageId || ('pkg-ext-' + idx)),
           productId: String(p.productId || ''),
@@ -1241,19 +1246,8 @@
           status: p.disabled || p.status === 'DISABLED' ? 'DISABLED' : 'ENABLED'
         });
       });
-    }
-    if (!pkgs.some(function (x) { return x.cardMedium === 'PAPER_QR' && x.status === 'ENABLED'; })) {
-      pkgs.unshift(builtins[0]);
-    }
-    if (!pkgs.some(function (x) { return x.cardMedium === 'RFID_QR' && x.status === 'ENABLED'; })) {
-      pkgs.push(builtins[2]);
-    }
-    if (pkgs.length < 3) {
-      builtins.forEach(function (bp) {
-        if (!pkgs.some(function (ep) { return ep.packageId === bp.packageId || ep.styleName === bp.styleName; })) {
-          pkgs.push(bp);
-        }
-      });
+    } else {
+      pkgs = builtins.slice();
     }
     pkgs.sort(function (a, b) {
       var oa = a.cardMedium === 'PAPER_QR' ? 0 : 1;
@@ -6819,6 +6813,115 @@
       var pg = paginate(filteredCards, params);
       pg.summary = summary;
       return ok(pg);
+    }
+
+    if (p === '/api/scMoralCard/instance/detail' || p.indexOf('/api/scMoralCard/instance/detail/') === 0) {
+      syncCrossEndMoralCardState();
+      recalcMoralCardStats();
+      var detailCardNo = String(
+        params.cardNo ||
+        (p.indexOf('/api/scMoralCard/instance/detail/') === 0 ? decodeURIComponent(p.replace('/api/scMoralCard/instance/detail/', '').split('?')[0]) : '')
+      ).trim();
+      if (!detailCardNo) return fail('缺少点评卡号');
+      var canceledDkSetDet = getCanceledDkNoSet();
+      var targetInst = (DB.moralCardInstances || []).find(function (c) {
+        return String(c.cardNo) === detailCardNo && isVisibleSchoolCardInstance(c, canceledDkSetDet);
+      });
+      if (!targetInst) return fail('未找到该点评卡信息');
+      var viewCard = enrichCardForView(targetInst);
+      var timeline = [];
+
+      // 1. 充值使用记录
+      (DB.moralCardUsageRecords || []).forEach(function (u) {
+        if (!u || u.isGraceArchive || String(u.cardNo) !== detailCardNo) return;
+        var chName = u.channelName || (
+          (u.evalMethod === 'CARD_CABINET' || u.registrantRole === 'CABINET')
+            ? '积分柜'
+            : (u.registrantRole === 'PARENT' ? '家长小程序' : '教师小程序')
+        );
+        var regName = u.registrantName || u.cabinetName || u.teacherName || '--';
+        var tchName = u.issuerTeacherName || u.teacherName || '--';
+        var gcText = u.gradeClassText || ((u.gradeName || '') + (u.className || '')) || '--';
+        var isRevoked = Boolean(u.evalStatus === 'REVOKED' || u.evalRevoked);
+        timeline.push({
+          id: 'TL-USE-' + String(u.id || timeline.length),
+          type: 'USE',
+          actionLabel: '充值使用',
+          tone: 'blue',
+          time: u.usedTime || u.createTime || '',
+          cycleNo: Number(u.cycleNo || 1),
+          studentName: u.studentName || '--',
+          gradeClassText: gcText,
+          scoreValue: Number(u.scoreValue != null ? u.scoreValue : viewCard.scoreValue || 0),
+          channelName: chName,
+          registrantName: regName,
+          teacherName: tchName,
+          evalRevoked: isRevoked,
+          summary: '第' + Number(u.cycleNo || 1) + '轮 · ' + (u.studentName || '--') + '（' + gcText + '）· +' + Number(u.scoreValue != null ? u.scoreValue : viewCard.scoreValue || 0) + ' · ' + chName + '（' + regName + '）· ' + tchName
+        });
+      });
+
+      // 2. 停用 / 启用记录
+      (DB.moralCardToggleRecords || []).forEach(function (t) {
+        if (!t || String(t.cardNo) !== detailCardNo) return;
+        var isEnable = t.actionType === 'ENABLE';
+        var restoredSt = t.afterStatusName || (t.afterStatus === 'USED' ? '已使用' : '待使用');
+        var opNm = t.operatorName || '--';
+        timeline.push({
+          id: 'TL-TOG-' + String(t.id || timeline.length),
+          type: isEnable ? 'ENABLE' : 'DISABLE',
+          actionLabel: isEnable ? '启用' : '停用',
+          tone: isEnable ? 'green' : 'red',
+          time: t.operateTime || '',
+          reason: isEnable ? '' : (t.reason || '--'),
+          afterStatusName: isEnable ? restoredSt : '已停用',
+          operatorName: opNm,
+          summary: isEnable
+            ? ('恢复为「' + restoredSt + '」· ' + opNm)
+            : ((t.reason || '--') + ' · ' + opNm)
+        });
+      });
+
+      // 3. 重置记录
+      (DB.moralCardResetBatches || []).forEach(function (rb) {
+        (rb.items || []).forEach(function (it, idx) {
+          if (!it || String(it.cardNo) !== detailCardNo) return;
+          var rTime = it.resetTime || rb.resetTime || '';
+          var rOp = it.operatorName || rb.operatorName || '--';
+          var rEnd = it.operateEnd || rb.operateEnd || (rb.source === 'MINIAPP_TEACHER' || String(rb.id || '').indexOf('MINI') >= 0 ? '教师小程序' : '学校端');
+          timeline.push({
+            id: 'TL-RST-' + String(rb.resetBatchNo || rb.id || 'RS') + '-' + idx,
+            type: 'RESET',
+            actionLabel: '重置',
+            tone: 'orange',
+            time: rTime,
+            operatorName: rOp,
+            operateEnd: rEnd,
+            nextCycleNo: Number(it.nextCycleNo || 0) || null,
+            summary: rOp + ' · ' + rEnd
+          });
+        });
+      });
+
+      // 4. 制卡生成
+      timeline.push({
+        id: 'TL-MADE-' + detailCardNo,
+        type: 'MADE',
+        actionLabel: '制卡生成',
+        tone: 'gray',
+        time: viewCard.madeTime || viewCard.createdTime || '',
+        summary: '生成入库（第1轮）'
+      });
+
+      timeline.sort(function (a, b) {
+        var cmp = String(b.time || '').localeCompare(String(a.time || ''));
+        if (cmp !== 0) return cmp;
+        if (a.type === 'MADE' && b.type !== 'MADE') return 1;
+        if (b.type === 'MADE' && a.type !== 'MADE') return -1;
+        return 0;
+      });
+
+      return ok({ card: viewCard, timeline: timeline });
     }
 
     if (p.indexOf('/api/scMoralCard/instance/qrcode/') === 0) {

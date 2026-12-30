@@ -81619,23 +81619,29 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         } catch (e) {}
       }
 
+      function renderCopyIconBtn(txt, titleText) {
+        const val = String(txt || "").trim();
+        if (!val || val === "--") return null;
+        return h("button", {
+          type: "button",
+          class: "mc-copy-btn",
+          title: titleText || "复制",
+          "aria-label": titleText || "复制",
+          onClick: (ev) => { ev.stopPropagation(); copyPlainText(val, "已复制"); }
+        }, [
+          h("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }, [
+            h("rect", { x: "9", y: "9", width: "12", height: "12", rx: "2" }),
+            h("path", { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" })
+          ])
+        ]);
+      }
+
       function renderCardNoCell(cardNo) {
         const val = String(cardNo || "").trim();
         if (!val || val === "--") return h("span", null, "--");
         return h("div", { class: "mc-cardno-cell" }, [
           h("span", null, val),
-          h("button", {
-            type: "button",
-            class: "mc-copy-btn",
-            title: "复制",
-            "aria-label": "复制",
-            onClick: (ev) => { ev.stopPropagation(); copyPlainText(val, "已复制"); }
-          }, [
-            h("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }, [
-              h("rect", { x: "9", y: "9", width: "12", height: "12", rx: "2" }),
-              h("path", { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" })
-            ])
-          ])
+          renderCopyIconBtn(val, "复制")
         ]);
       }
 
@@ -82052,6 +82058,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const scoreCheck = M(() => validateRawIntMsg(editForm.scoreValue, 1, 999, "面值须为 1～999 的正整数"));
 
           const openCreateModal = () => {
+            loadMetaAndAllTemplates();
             editForm.id = "";
             editForm.cardMedium = "";
             editForm.packageId = "";
@@ -82071,6 +82078,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               $message.warning("该点评卡存在未取消制卡订单或已制有效实卡，暂不可编辑");
               return;
             }
+            loadMetaAndAllTemplates();
             editForm.id = String(row.id);
             editForm.cardMedium = row.cardMedium || "";
             editForm.packageId = row.packageId || "";
@@ -82868,8 +82876,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                             alt: editForm.styleName || "产品样式图",
                             style: { width: "136px", height: "84px", objectFit: "cover", borderRadius: "6px", border: "1px solid #E5E7EB", cursor: "zoom-in" },
                             onClick: () => lightbox.openImg(editForm.stylePreviewUrl, (editForm.styleName || "点评卡") + " · 产品样式图", "")
-                          }),
-                          h("span", { style: { fontSize: "12px", color: "#6B7280" } }, "点击缩略图可放大预览")
+                          })
                         ]), false)
                       : null,
                     renderFormRow("点评卡名称", true, h(ut3, {
@@ -82947,89 +82954,100 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 ]
               }),
 
-              // 弹窗 3：生成点评卡（分组统计固定 二维码点评卡在前、RFID点评卡在后；全局默认付费无赠送）
+              // 弹窗 3：生成点评卡（自定义底部 footer 左侧精简统计 + 右侧取消/确认生成；全局默认付费无赠送）
               h(E9, {
                 width: "820px",
                 visible: makeModalVisible.value,
                 "onUpdate:visible": (v) => { makeModalVisible.value = v; },
                 header: "生成点评卡",
-                confirmBtn: { content: "确认生成", theme: "primary", loading: makeSubmitting.value, disabled: makePermDisabled.value || !makeRows.value.length || makeSummary.value.hasInvalid },
-                cancelBtn: "取消",
-                onOnConfirm: submitMakeCards
+                footer: false
               }, {
-                default: () => [
-                  h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } }, [
-                    // 分组统计：严格 二维码点评卡 在前、RFID点评卡 在后
-                    h("div", {
-                      style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }
-                    }, [
-                      h("div", {
-                        style: { padding: "10px 14px", borderRadius: "6px", background: "#F3FBF7", border: "1px solid #B7E8CE", display: "flex", justifyContent: "space-between", alignItems: "center" }
-                      }, [
-                        renderBadge("二维码点评卡", "green"),
-                        h("span", { style: { fontSize: "12.5px", color: "#065F46", fontWeight: "600" } }, "本次生成 " + makeSummary.value.qrKinds + " 款 · 共 " + makeSummary.value.qrQty + " 张")
+                default: () => {
+                  const qrCount = Number(makeSummary.value.qrQty || 0);
+                  const rfidCount = Number(makeSummary.value.rfidQty || 0);
+                  const footerStatText = qrCount > 0 && rfidCount > 0
+                    ? ("二维码点评卡共 " + qrCount + " 张，RFID点评卡共 " + rfidCount + " 张")
+                    : (qrCount > 0
+                        ? ("二维码点评卡共 " + qrCount + " 张")
+                        : (rfidCount > 0 ? ("RFID点评卡共 " + rfidCount + " 张") : ""));
+                  return [
+                    h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } }, [
+                      h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", overflow: "hidden" } }, [
+                        h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "13px" } }, [
+                          h("thead", null, [
+                            h("tr", { style: { background: "#F5F7FA", color: "#4B5563", borderBottom: "1px solid #E5E7EB" } }, [
+                              h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "卡片类型"),
+                              h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "点评卡名称"),
+                              h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "指标维度"),
+                              h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "指定点评项"),
+                              h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "74px" } }, "面值"),
+                              h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "140px" } }, "生成张数"),
+                              h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "68px" } }, "操作")
+                            ])
+                          ]),
+                          h("tbody", null,
+                            makeRows.value.map((r) => {
+                              const chk = checkMakeRowCount(r.rawCount);
+                              return h("tr", { key: r.templateId, style: { borderTop: "1px solid #F3F4F6" } }, [
+                                h("td", { style: { padding: "10px", textAlign: "center" } }, [renderMediumTag(r.cardMedium, r.cardMediumName)]),
+                                h("td", { style: { padding: "10px", textAlign: "center", fontWeight: "600", color: "#111827" } }, r.cardTemplateName),
+                                h("td", { style: { padding: "10px", textAlign: "center", color: "#4B5563" } }, r.dimensionSlash),
+                                h("td", { style: { padding: "10px", textAlign: "center", color: "#4B5563" } }, [
+                                  h("span", null, r.itemDisplay),
+                                  !r.evalContentValid ? h("div", { style: { color: "#D54941", fontSize: "11.5px" } }, "评价内容已删") : null
+                                ]),
+                                h("td", { style: { padding: "10px", textAlign: "center", color: "#009848", fontWeight: "600" } }, "+" + r.scoreValue),
+                                h("td", { style: { padding: "10px", textAlign: "center" } }, [
+                                  h(ut3, {
+                                    class: "mc-score-input",
+                                    align: "right",
+                                    style: { width: "108px", margin: "0 auto" },
+                                    modelValue: r.rawCount,
+                                    "onUpdate:modelValue": (v) => { r.rawCount = String(v == null ? "" : v); },
+                                    placeholder: "请输入张数"
+                                  }),
+                                  !chk.valid
+                                    ? h("div", { style: { color: "#D54941", fontSize: "11.5px", marginTop: "3px", textAlign: "center" } }, chk.msg)
+                                    : null
+                                ]),
+                                h("td", { style: { padding: "10px", textAlign: "center" } }, [
+                                  h(Vg2, {
+                                    variant: "text",
+                                    theme: "danger",
+                                    disabled: makeRows.value.length <= 1,
+                                    onClick: () => removeMakeRow(r.templateId)
+                                  }, { default: () => "移除" })
+                                ])
+                              ]);
+                            })
+                          )
+                        ])
                       ]),
                       h("div", {
-                        style: { padding: "10px 14px", borderRadius: "6px", background: "#F5F8FF", border: "1px solid #BFD3FE", display: "flex", justifyContent: "space-between", alignItems: "center" }
+                        style: {
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "12px",
+                          marginTop: "6px",
+                          paddingTop: "14px",
+                          borderTop: "1px solid #F0F2F5"
+                        }
                       }, [
-                        renderBadge("RFID点评卡", "blue"),
-                        h("span", { style: { fontSize: "12.5px", color: "#1E40AF", fontWeight: "600" } }, "本次生成 " + makeSummary.value.rfidKinds + " 款 · 共 " + makeSummary.value.rfidQty + " 张")
-                      ])
-                    ]),
-
-                    h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", overflow: "hidden" } }, [
-                      h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "13px" } }, [
-                        h("thead", null, [
-                          h("tr", { style: { background: "#F5F7FA", color: "#4B5563", borderBottom: "1px solid #E5E7EB" } }, [
-                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "卡片类型"),
-                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "点评卡名称"),
-                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "指标维度"),
-                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600" } }, "指定点评项"),
-                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "74px" } }, "面值"),
-                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "140px" } }, "生成张数"),
-                            h("th", { style: { padding: "9px 10px", textAlign: "center", fontWeight: "600", width: "68px" } }, "操作")
-                          ])
-                        ]),
-                        h("tbody", null,
-                          makeRows.value.map((r) => {
-                            const chk = checkMakeRowCount(r.rawCount);
-                            return h("tr", { key: r.templateId, style: { borderTop: "1px solid #F3F4F6" } }, [
-                              h("td", { style: { padding: "10px", textAlign: "center" } }, [renderMediumTag(r.cardMedium, r.cardMediumName)]),
-                              h("td", { style: { padding: "10px", textAlign: "center", fontWeight: "600", color: "#111827" } }, r.cardTemplateName),
-                              h("td", { style: { padding: "10px", textAlign: "center", color: "#4B5563" } }, r.dimensionSlash),
-                              h("td", { style: { padding: "10px", textAlign: "center", color: "#4B5563" } }, [
-                                h("span", null, r.itemDisplay),
-                                !r.evalContentValid ? h("div", { style: { color: "#D54941", fontSize: "11.5px" } }, "评价内容已删") : null
-                              ]),
-                              h("td", { style: { padding: "10px", textAlign: "center", color: "#009848", fontWeight: "600" } }, "+" + r.scoreValue),
-                              h("td", { style: { padding: "10px", textAlign: "center" } }, [
-                                h(ut3, {
-                                  class: "mc-score-input",
-                                  align: "right",
-                                  style: { width: "108px", margin: "0 auto" },
-                                  modelValue: r.rawCount,
-                                  "onUpdate:modelValue": (v) => { r.rawCount = String(v == null ? "" : v); },
-                                  placeholder: "请输入张数"
-                                }),
-                                !chk.valid
-                                  ? h("div", { style: { color: "#D54941", fontSize: "11.5px", marginTop: "3px", textAlign: "center" } }, chk.msg)
-                                  : null
-                              ]),
-                              h("td", { style: { padding: "10px", textAlign: "center" } }, [
-                                h(Vg2, {
-                                  variant: "text",
-                                  theme: "danger",
-                                  disabled: makeRows.value.length <= 1,
-                                  onClick: () => removeMakeRow(r.templateId)
-                                }, { default: () => "移除" })
-                              ])
-                            ]);
-                          })
-                        )
+                        h("div", { style: { fontSize: "13px", color: "#374151", fontWeight: "500", textAlign: "left" } }, footerStatText),
+                        h("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px", flexShrink: 0 } }, [
+                          h(Vg2, { variant: "outline", onClick: () => { makeModalVisible.value = false; } }, { default: () => "取消" }),
+                          h(Vg2, {
+                            theme: "primary",
+                            loading: makeSubmitting.value,
+                            disabled: makePermDisabled.value || !makeRows.value.length || makeSummary.value.hasInvalid,
+                            onClick: submitMakeCards
+                          }, { default: () => "确认生成" })
+                        ])
                       ])
                     ])
-                  ])
-                ]
+                  ];
+                }
               }),
 
               // 弹窗 6：生卡记录详情（仅右上角 × 关闭，无底部关闭按钮；上半区列表全部字段 + 下半区物流跟踪信息）
@@ -83093,7 +83111,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                                   h("span", { style: { color: "#6B7280" } }, "收货信息："),
                                   h("span", { style: { fontWeight: "500" } }, (ord.receiverName || "--") + (ord.receiverPhone ? (" · " + ord.receiverPhone) : "") + (ord.receiverAddr ? (" · " + ord.receiverAddr) : ""))
                                 ]),
-                                h("div", { style: { color: "#0052D9", fontWeight: "500" } }, (ord.carrier || "顺丰速运") + " · " + (ord.trackingNo || "--"))
+                                h("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", color: "#0052D9", fontWeight: "500" } }, [
+                                  h("span", null, (ord.carrier || "顺丰速运") + " · " + (ord.trackingNo || "--")),
+                                  renderCopyIconBtn(ord.trackingNo, "复制快递单号")
+                                ])
                               ]),
                               h("div", { style: { display: "flex", flexDirection: "column", gap: "10px", borderLeft: "2px solid #E5E7EB", marginLeft: "6px", paddingLeft: "14px" } },
                                 traces.map((tr, i) => h("div", { key: i, style: { position: "relative" } }, [
@@ -83141,7 +83162,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       h("div", { style: { background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: "6px", padding: "12px 14px" } }, [
                         h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" } }, [
                           h("span", { style: { fontSize: "13.5px", fontWeight: "600", color: "#111827" } }, "物流信息"),
-                          h("span", { style: { fontSize: "12.5px", color: "#4B5563" } }, (ord.carrier || "顺丰速运") + " · " + (ord.trackingNo || "--"))
+                          h("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "12.5px", color: "#4B5563" } }, [
+                            h("span", null, (ord.carrier || "顺丰速运") + " · " + (ord.trackingNo || "--")),
+                            renderCopyIconBtn(ord.trackingNo, "复制快递单号")
+                          ])
                         ]),
                         h("div", { style: { display: "flex", flexDirection: "column", gap: "10px", borderLeft: "2px solid #E5E7EB", marginLeft: "6px", paddingLeft: "14px" } },
                           traces.map((tr, i) => h("div", { key: i, style: { position: "relative" } }, [
@@ -83523,7 +83547,36 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             }
           };
 
-          // 13 列单卡台账表（1 卡 1 行，卡号 ≥ 200px 单行不折行，操作列固定 停用 / 启用 / 重置 单行不折行）
+          // ---------- 弹窗 D：点评卡详情（基础信息 + 生命周期动态逆序时间线；仅右上角 × 关闭） ----------
+          const detailVisible = te(false);
+          const detailLoading = te(false);
+          const detailTarget = te(null);
+          const detailTimeline = te([]);
+
+          const openCardDetailModal = async (row) => {
+            if (!row || !row.cardNo) return;
+            detailTarget.value = Object.assign({}, row);
+            detailTimeline.value = [];
+            detailLoading.value = true;
+            detailVisible.value = true;
+            try {
+              const res = await cr4({
+                url: "/scMoralCard/instance/detail",
+                method: "get",
+                params: { cardNo: row.cardNo }
+              });
+              if (res && res.code === "00000" && res.data) {
+                if (res.data.card) detailTarget.value = res.data.card;
+                detailTimeline.value = Array.isArray(res.data.timeline) ? res.data.timeline : [];
+              } else if (res && res.message) {
+                $message.error(res.message);
+              }
+            } finally {
+              detailLoading.value = false;
+            }
+          };
+
+          // 14 列单卡台账表（1 卡 1 行，卡号 ≥ 200px 单行不折行，操作列固定 查看详情 / 停用(或启用) 单行不折行）
           const columns = [
             { colKey: "row-select", type: "multiple", width: 48, align: "center" },
             { title: "点评卡号", colKey: "cardNo", align: "center", width: 228, minWidth: 205, cell: "cardNo" },
@@ -83538,7 +83591,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "就读年级", colKey: "useGradeText", align: "center", width: 96 },
             { title: "就读班级", colKey: "useClassText", align: "center", width: 105 },
             { title: "生成时间", colKey: "madeTime", align: "center", width: 168 },
-            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 132, cell: "approval" }
+            { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 176, cell: "approval" }
           ];
 
           const applyQueryFromRoute = (r) => {
@@ -83786,6 +83839,12 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         h("div", { class: "mc-act-row" }, [
                           h(Vg2, {
                             variant: "text",
+                            theme: "primary",
+                            title: "查看点评卡详情与生命周期动态",
+                            onClick: () => openCardDetailModal(row)
+                          }, { default: () => "查看详情" }),
+                          h(Vg2, {
+                            variant: "text",
                             theme: allowToggle ? (isVoid ? "primary" : "danger") : "default",
                             disabled: !allowToggle,
                             title: isVoid ? "启用该点评卡并恢复停用前状态" : "停用该点评卡",
@@ -83873,6 +83932,80 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 submitting: resetSubmitting.value,
                 permDisabled: resetPermDisabled.value,
                 onConfirm: submitReset
+              }),
+
+              // 弹窗 D：点评卡详情（仅右上角 × 关闭，无底部关闭按钮；上半区基础信息 + 下半区生命周期动态逆序时间线）
+              h(E9, {
+                width: "680px",
+                visible: detailVisible.value,
+                "onUpdate:visible": (v) => { detailVisible.value = v; },
+                header: "点评卡详情",
+                footer: false
+              }, {
+                default: () => {
+                  const c = detailTarget.value || {};
+                  const events = detailTimeline.value || [];
+                  const infoPair = (lbl, valNode) => h("div", { style: { display: "flex", alignItems: "center", fontSize: "13px", lineHeight: "22px" } }, [
+                    h("span", { style: { width: "86px", flexShrink: 0, textAlign: "right", color: "#6B7280", paddingRight: "10px", boxSizing: "border-box" } }, lbl + "："),
+                    h("div", { style: { flex: 1, minWidth: 0, color: "#111827", fontWeight: "500", wordBreak: "break-all" } }, Array.isArray(valNode) ? valNode : [valNode])
+                  ]);
+                  const dotColorMap = { USE: "#0052D9", ENABLE: "#009848", DISABLE: "#D54941", RESET: "#D35A00", MADE: "#9CA3AF" };
+                  return [
+                    h("div", { style: { display: "flex", flexDirection: "column", gap: "14px", padding: "2px 0 6px" } }, [
+                      h("div", { style: { background: "#F8FAFC", border: "1px solid #E5E7EB", borderRadius: "6px", padding: "12px 14px" } }, [
+                        h("div", { style: { fontSize: "13.5px", fontWeight: "600", color: "#111827", marginBottom: "10px" } }, "基础信息"),
+                        h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 16px" } }, [
+                          h("div", { style: { gridColumn: "1 / -1" } }, [
+                            infoPair("点评卡号", c.cardNo ? h("div", { style: { display: "inline-flex", alignItems: "center", gap: "4px", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontWeight: "600" } }, [
+                              h("span", null, c.cardNo),
+                              renderCopyIconBtn(c.cardNo, "复制点评卡号")
+                            ]) : "--")
+                          ]),
+                          infoPair("点评卡名称", c.cardTemplateName || "--"),
+                          infoPair("卡片类型", renderMediumTag(c.cardMedium, c.cardMediumName)),
+                          infoPair("指标维度", formatDimSlash(c)),
+                          infoPair("指定点评项", [
+                            h("span", null, formatSpecifiedItemText(c)),
+                            c.evalContentValid === false ? h("span", { style: { marginLeft: "6px" } }, [renderBadge("评价内容已删", "gray")]) : null
+                          ]),
+                          infoPair("面值", h("span", { style: { color: "#009848", fontWeight: "600" } }, "+" + (c.scoreValue != null ? c.scoreValue : 0))),
+                          infoPair("当前状态", renderCardStatusTag(c.status, c.statusName)),
+                          infoPair("当前轮次", c.cycleText || ("第" + (Number(c.cycleCount) || 1) + "轮")),
+                          infoPair("生成时间", c.madeTime || c.createdTime || "--")
+                        ])
+                      ]),
+                      h("div", { style: { background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: "6px", padding: "12px 14px" } }, [
+                        h("div", { style: { fontSize: "13.5px", fontWeight: "600", color: "#111827", marginBottom: "10px" } }, "生命周期动态"),
+                        detailLoading.value
+                          ? h("div", { style: { textAlign: "center", padding: "20px 0", fontSize: "13px", color: "#9CA3AF" } }, "加载中...")
+                          : (events.length
+                              ? h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", borderLeft: "2px solid #E5E7EB", marginLeft: "6px", paddingLeft: "14px", maxHeight: "300px", overflowY: "auto" } },
+                                  events.map((ev, i) => h("div", { key: ev.id || i, style: { position: "relative" } }, [
+                                    h("span", {
+                                      style: {
+                                        position: "absolute",
+                                        left: "-20px",
+                                        top: "5px",
+                                        width: "10px",
+                                        height: "10px",
+                                        borderRadius: "50%",
+                                        background: i === 0 ? (dotColorMap[ev.type] || "#009848") : "#CBD5E1",
+                                        border: "2px solid #fff"
+                                      }
+                                    }),
+                                    h("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px", fontSize: "13px", lineHeight: "1.6", color: i === 0 ? "#111827" : "#374151" } }, [
+                                      renderBadge(ev.actionLabel || "--", ev.tone || "gray"),
+                                      h("span", { style: { fontWeight: i === 0 ? "600" : "400" } }, ev.summary || "--"),
+                                      ev.evalRevoked ? renderBadge("点评已撤销", "red") : null
+                                    ]),
+                                    h("div", { style: { fontSize: "12px", color: "#9CA3AF", marginTop: "2px" } }, ev.time || "--")
+                                  ]))
+                                )
+                              : h("div", { style: { textAlign: "center", padding: "20px 0", fontSize: "13px", color: "#9CA3AF" } }, "暂无生命周期动态"))
+                      ])
+                    ])
+                  ];
+                }
               })
             ]);
           };

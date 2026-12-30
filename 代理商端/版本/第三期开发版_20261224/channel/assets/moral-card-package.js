@@ -519,13 +519,11 @@ function renderPkgModal() {
   if (!p) return;
   const candidates = candidateMoralProducts();
   const st = pkgModelState(p);
-  const isEditMode = MC.pkgIndex !== null;
-
   const groups = ['二维码点评卡', 'RFID点评卡'];
   const pickerHtml = groups.map(category => {
     const items = candidates.filter(m => normCat(m.category) === category);
     const radios = items.length
-      ? items.map(model => `<label class="chk"><input type="radio" name="mc-product" data-mc-product value="${E(model.id)}" ${p.productId === model.id ? 'checked' : ''} ${isEditMode ? 'disabled' : ''}>${E(formatModelDisplay(model))}</label>`).join('')
+      ? items.map(model => `<label class="chk"><input type="radio" name="mc-product" data-mc-product value="${E(model.id)}" ${p.productId === model.id ? 'checked' : ''}>${E(formatModelDisplay(model))}</label>`).join('')
       : '<span class="tip">暂无可选型号</span>';
     return `<div class="package-style-options"><span class="req">${E(category)}：</span>${radios}</div>`;
   }).join('');
@@ -604,7 +602,12 @@ function renderPkgModal() {
   }
 }
 
-function openSubConfirm(title, message, onConfirm, onCancel) {
+function hasPkgFilledContent(p) {
+  if (!p) return false;
+  return Boolean(String(p.name || '').trim()) || Boolean(p.preview?.url) || Boolean(p.files?.vector?.name);
+}
+
+function openSubConfirm(title, message, onConfirm, onCancel, confirmText = '确定') {
   const subMask = document.createElement('div');
   subMask.className = 'mask';
   subMask.style.zIndex = '1100';
@@ -613,7 +616,7 @@ function openSubConfirm(title, message, onConfirm, onCancel) {
     <div class="db" style="color:var(--t2);line-height:1.7">${E(message)}</div>
     <div class="df">
       <button type="button" class="btn" data-mc-sub-cancel>取消</button>
-      <button type="button" class="btn pri" data-mc-sub-ok>确定</button>
+      <button type="button" class="btn pri" data-mc-sub-ok>${E(confirmText)}</button>
     </div>
   </div>`;
   subMask.addEventListener('click', ev => {
@@ -1046,11 +1049,7 @@ window.addEventListener('change', ev => {
     const nextModel = nextVal ? productById(nextVal) : null;
     if (nextVal && !nextModel) return;
 
-    const curName = String(p.name || '').trim();
-    const hasCustomName = curName !== '' && curName !== String(p._autoName || '');
-    const hasPreview = !!p.preview?.url;
-    const hasPdf = !!p.files?.vector?.name;
-    const needConfirm = hasCustomName || hasPreview || hasPdf;
+    const needConfirm = hasPkgFilledContent(p);
 
     if (!needConfirm) {
       applyChosenModelToDraft(p, nextModel);
@@ -1061,14 +1060,15 @@ window.addEventListener('change', ev => {
     renderPkgModal();
     openSubConfirm(
       '切换款式确认',
-      '确认切换款式吗？填写的内容将清空。',
+      '切换款式将清空当前已填写的套餐名称、产品样式图及矢量文件，确认切换吗？',
       () => {
         applyChosenModelToDraft(p, nextModel);
         renderPkgModal();
       },
       () => {
         renderPkgModal();
-      }
+      },
+      '确认切换'
     );
     return;
   }

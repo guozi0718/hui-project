@@ -458,13 +458,35 @@ function applyChosenModelToDraft(draft, model) {
   draft.files = { vector: null };
 }
 
-function isPkgDraftUserModified(p) {
+function hasPkgFilledContent(p) {
   if (!p) return false;
-  if (p.preview?.url || p.files?.vector?.name) return true;
-  const trimmedName = String(p.name || '').trim();
-  if (trimmedName && trimmedName !== String(p.defaultAutoName || '').trim()) return true;
-  if (MC.ownerType === 'SCHOOL' && String(p.price ?? '').trim() !== '' && Number(p.price) !== 0) return true;
-  return false;
+  return Boolean(String(p.name || '').trim()) || Boolean(p.preview?.url) || Boolean(p.files?.vector?.name);
+}
+
+function openSubConfirm(title, message, onConfirm, onCancel, confirmText = '确定') {
+  const subMask = document.createElement('div');
+  subMask.className = 'mask';
+  subMask.style.zIndex = '1100';
+  subMask.innerHTML = `<div class="dlg" style="width:440px">
+    <div class="dh"><span style="color:var(--warn)">⚠</span>${E(title)}<span class="x" data-mc-sub-cancel>×</span></div>
+    <div class="db" style="color:var(--t2);line-height:1.7">${E(message)}</div>
+    <div class="df">
+      <button type="button" class="btn" data-mc-sub-cancel>取消</button>
+      <button type="button" class="btn pri" data-mc-sub-ok>${E(confirmText)}</button>
+    </div>
+  </div>`;
+  subMask.addEventListener('click', ev => {
+    if (ev.target === subMask || ev.target.closest('[data-mc-sub-cancel]')) {
+      subMask.remove();
+      onCancel?.();
+      return;
+    }
+    if (ev.target.closest('[data-mc-sub-ok]')) {
+      subMask.remove();
+      onConfirm?.();
+    }
+  });
+  document.body.appendChild(subMask);
 }
 
 function pullPkgModalValues() {
@@ -533,12 +555,11 @@ function renderPkgModal() {
   const p = MC.pkgDraft;
   if (!p) return;
   const candidates = candidateMoralProducts();
-  const isEditMode = MC.pkgIndex !== null;
   const groups = ['二维码点评卡', 'RFID点评卡'];
   const pickerHtml = groups.map(category => {
     const items = candidates.filter(m => dispMoralCat(m.category) === category);
     const radios = items.length
-      ? items.map(model => `<label class="chk"><input type="radio" name="mc-product" data-mc-product value="${E(model.id)}" ${p.productId === model.id ? 'checked' : ''} ${isEditMode ? 'disabled' : ''}>${E(formatModelDisplay(model))}</label>`).join('')
+      ? items.map(model => `<label class="chk"><input type="radio" name="mc-product" data-mc-product value="${E(model.id)}" ${p.productId === model.id ? 'checked' : ''}>${E(formatModelDisplay(model))}</label>`).join('')
       : '<span class="tip">暂无可选型号</span>';
     return `<div class="package-style-options"><span class="req">${E(category)}：</span>${radios}</div>`;
   }).join('');
@@ -943,34 +964,27 @@ window.addEventListener('change', ev => {
     ev.stopImmediatePropagation();
     pullPkgModalValues();
     const nextId = el.value;
-    if (!nextId) {
-      if (isPkgDraftUserModified(MC.pkgDraft)) {
-        renderPkgModal();
-        ask('清空点评卡款式将重置已填写的套餐内容与文件，是否继续？', () => {
-          applyChosenModelToDraft(MC.pkgDraft, null);
-          renderPkgModal();
-        }, '切换款式', renderPkgModal);
-      } else {
-        applyChosenModelToDraft(MC.pkgDraft, null);
-        renderPkgModal();
-      }
-      return;
-    }
-    const nextModel = productById(nextId);
-    if (!nextModel || MC.pkgDraft.productId === nextModel.id) return;
-    if (!MC.pkgDraft.productId || !isPkgDraftUserModified(MC.pkgDraft)) {
+    const nextModel = nextId ? productById(nextId) : null;
+    if (nextId && !nextModel) return;
+    if ((MC.pkgDraft.productId || '') === (nextId || '')) return;
+    if (!hasPkgFilledContent(MC.pkgDraft)) {
       applyChosenModelToDraft(MC.pkgDraft, nextModel);
       renderPkgModal();
       return;
     }
     renderPkgModal();
-    const switchMsg = MC.ownerType === 'AGENT'
-      ? '切换点评卡款式将重置套餐名称，并清空当前样式图和 PDF 矢量文件，是否继续？'
-      : '切换点评卡款式将重置套餐名称、销售单价，并清空当前样式图和 PDF 矢量文件，是否继续？';
-    ask(switchMsg, () => {
-      applyChosenModelToDraft(MC.pkgDraft, nextModel);
-      renderPkgModal();
-    }, '切换款式', renderPkgModal);
+    openSubConfirm(
+      '切换款式确认',
+      '切换款式将清空当前已填写的套餐名称、产品样式图及矢量文件，确认切换吗？',
+      () => {
+        applyChosenModelToDraft(MC.pkgDraft, nextModel);
+        renderPkgModal();
+      },
+      () => {
+        renderPkgModal();
+      },
+      '确认切换'
+    );
     return;
   }
   if (el.dataset.mcUpload && MC.pkgDraft) {

@@ -741,12 +741,9 @@
           </div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
-              <thead><tr><th>订单批次号</th><th>状态</th><th>所在区域</th><th>学校名称</th><th>所属代理商</th><th>产品类别</th><th>类型总数</th><th>办理张数</th><th class="amt">单价</th><th class="amt">付费金额</th><th>退款张数</th><th class="amt">退款金额</th><th>确认生产时间</th><th>操作</th></tr></thead>
+              <thead><tr><th>订单批次号</th><th>状态</th><th>所在区域</th><th>学校名称</th><th>所属代理商</th><th>产品类别</th><th>类型总数</th><th>办理张数</th><th class="amt">付费金额</th><th>退款张数</th><th class="amt">退款金额</th><th>确认生产时间</th><th>操作</th></tr></thead>
               <tbody>
-                ${pg.slice.length ? pg.slice.map(b => {
-                  const uPrices = b.mode === '直营' ? ['¥0.00'] : [...new Set((b.orders || []).flatMap(o => (o.items || []).map(it => fmtMoney(Number(it.unitPrice || 0)))))];
-                  const unitText = uPrices.length ? uPrices.join(' / ') : '--';
-                  return `<tr>
+                ${pg.slice.length ? pg.slice.map(b => `<tr>
                   <td>${b.mcNo ? `<span class="mono">${esc(b.mcNo)}</span>` : '--'}</td>
                   <td>${statusTag(b.status)}</td>
                   <td>${esc(b.region)}</td>
@@ -755,14 +752,12 @@
                   <td>${esc(b.categories.join('、') || '--')}</td>
                   <td>${b.itemCount} 款</td>
                   <td><b>${fmtNum(b.totalQty)}</b></td>
-                  <td class="amt">${esc(unitText)}</td>
                   <td class="amt">${b.mode === '直营' ? '¥0.00' : fmtMoney(b.paidAmount)}</td>
                   <td>${fmtNum(b.refundQty)}</td>
                   <td class="amt">${b.mode === '直营' ? '¥0.00' : fmtMoney(b.refundAmount)}</td>
                   <td>${esc(b.confirmTime || '--')}</td>
                   <td>${batchRowActions(b)}</td>
-                </tr>`;
-                }).join('') : `<tr><td colspan="14" style="text-align:center;color:var(--color-text-muted);padding:36px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="13" style="text-align:center;color:var(--color-text-muted);padding:36px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -826,16 +821,12 @@
                 <th>二维码点评卡（张）</th>
                 <th>RFID点评卡（张）</th>
                 <th>办理张数</th>
-                <th class="amt">单价</th>
                 <th class="amt">付费金额</th>
                 ${hasMc ? '<th>退款张数</th><th class="amt">退款金额</th>' : ''}
                 <th>操作</th>
               </tr></thead>
               <tbody>
-                ${pg.slice.length ? pg.slice.map(b => {
-                  const uPrices = b.mode === '直营' ? ['¥0.00'] : [...new Set((b.orders || []).flatMap(o => (o.items || []).map(it => fmtMoney(Number(it.unitPrice || 0)))))];
-                  const unitText = uPrices.length ? uPrices.join(' / ') : '--';
-                  return `<tr>
+                ${pg.slice.length ? pg.slice.map(b => `<tr>
                   ${hasMc ? `<td><span class="mono">${esc(b.mcNo)}</span></td>` : ''}
                   <td>${esc(b.region)}</td>
                   <td>${modeSchoolCell(b.mode, b.schoolName, b.agentName)}</td>
@@ -845,12 +836,10 @@
                   <td>${fmtNum(b.qrQty)}</td>
                   <td>${fmtNum(b.rfidQty)}</td>
                   <td><b>${fmtNum(b.totalQty)}</b></td>
-                  <td class="amt">${esc(unitText)}</td>
                   <td class="amt">${b.mode === '直营' ? '¥0.00' : fmtMoney(b.paidAmount)}</td>
                   ${hasMc ? `<td>${fmtNum(b.refundQty)}</td><td class="amt">${b.mode === '直营' ? '¥0.00' : fmtMoney(b.refundAmount)}</td>` : ''}
                   <td>${batchRowActions(b)}</td>
-                </tr>`;
-                }).join('') : `<tr><td colspan="${hasMc ? 14 : 10}" style="text-align:center;color:var(--color-text-muted);padding:36px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="${hasMc ? 13 : 9}" style="text-align:center;color:var(--color-text-muted);padding:36px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>

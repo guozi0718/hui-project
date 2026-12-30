@@ -1886,12 +1886,10 @@
         <div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
-              <thead><tr><th>订单批次号</th><th>状态</th><th>学校</th><th>产品类别</th><th>类型总数</th><th>办理张数</th><th class="amt">单价</th><th class="amt">订单金额</th><th class="amt">实付</th><th>退款张数</th><th class="amt">退款金额</th><th>提报时间</th><th>确认生产时间</th><th>操作</th></tr></thead>
+              <thead><tr><th>订单批次号</th><th>状态</th><th>学校</th><th>产品类别</th><th>类型总数</th><th>办理张数</th><th class="amt">订单金额</th><th class="amt">实付</th><th>退款张数</th><th class="amt">退款金额</th><th>提报时间</th><th>确认生产时间</th><th>操作</th></tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(b => {
                   const isUnpaid = b.status === '待下单' || b.status === '待支付';
-                  const uPrices = [...new Set((b.orders || []).flatMap(o => (o.items || []).map(it => fmtMoney(Number(it.unitPrice || 0)))))];
-                  const unitText = uPrices.length ? uPrices.join(' / ') : '--';
                   return `<tr>
                     <td>${b.batchNo ? `<span class="mono"><b>${esc(b.batchNo)}</b></span>` : '<span style="color:var(--color-text-muted)">--</span>'}</td>
                     <td>${statusTag(isUnpaid ? '待支付' : b.status)}</td>
@@ -1899,7 +1897,6 @@
                     <td>${esc(b.categories.join('、') || '--')}</td>
                     <td>${b.itemCount} 种</td>
                     <td><b>${fmtNum(b.totalQty)}</b></td>
-                    <td class="amt">${esc(unitText)}</td>
                     <td class="amt">${fmtMoney(b.dueAmount)}</td>
                     <td class="amt">${isUnpaid ? '¥0.00' : fmtMoney(b.paidAmount)}</td>
                     <td>${b.refundQty}</td>
@@ -1908,7 +1905,7 @@
                     <td>${isUnpaid || b.status === '待生产' || b.status === '已取消' ? '<span style="color:var(--color-text-muted)">--</span>' : esc(b.confirmTime || '--')}</td>
                     <td>${batchRowActions(b)}</td>
                   </tr>`;
-                }).join('') : `<tr><td colspan="14" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                }).join('') : `<tr><td colspan="13" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1944,13 +1941,10 @@
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
               <thead><tr>
-                <th>所在区域</th><th>学校名称</th><th>提报时间</th><th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">单价</th><th class="amt">订单金额</th><th>操作</th>
+                <th>所在区域</th><th>学校名称</th><th>提报时间</th><th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">订单金额</th><th>操作</th>
               </tr></thead>
               <tbody>
-                ${pg.slice.length ? pg.slice.map(b => {
-                  const uPrices = [...new Set((b.orders || []).flatMap(o => (o.items || []).map(it => fmtMoney(Number(it.unitPrice || 0)))))];
-                  const unitText = uPrices.length ? uPrices.join(' / ') : '--';
-                  return `<tr>
+                ${pg.slice.length ? pg.slice.map(b => `<tr>
                   <td>${esc(b.region)}</td>
                   <td><b>${esc(b.schoolName)}</b></td>
                   <td>${esc(b.submitTime || '--')}</td>
@@ -1958,11 +1952,9 @@
                   <td>${fmtNum(b.qrQty)}</td>
                   <td>${fmtNum(b.rfidQty)}</td>
                   <td><b>${fmtNum(b.totalQty)}</b></td>
-                  <td class="amt">${esc(unitText)}</td>
                   <td class="amt"><b>${fmtMoney(b.dueAmount)}</b></td>
                   <td>${batchRowActions(b)}</td>
-                </tr>`;
-                }).join('') : `<tr><td colspan="10" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="9" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -2006,15 +1998,12 @@
                 ${!isWait ? '<th>订单批次号</th>' : ''}
                 <th>所在区域</th><th>学校名称</th>
                 ${!isWait ? '<th>确认生产时间</th>' : ''}
-                <th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">单价</th><th class="amt">实付金额</th>
+                <th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">实付金额</th>
                 ${!isWait ? '<th>退款张数</th><th class="amt">退款金额</th>' : ''}
                 <th>操作</th>
               </tr></thead>
               <tbody>
-                ${pg.slice.length ? pg.slice.map(b => {
-                  const uPrices = [...new Set((b.orders || []).flatMap(o => (o.items || []).map(it => fmtMoney(Number(it.unitPrice || 0)))))];
-                  const unitText = uPrices.length ? uPrices.join(' / ') : '--';
-                  return `<tr>
+                ${pg.slice.length ? pg.slice.map(b => `<tr>
                   ${!isWait ? `<td><span class="mono"><b>${esc(b.batchNo)}</b></span></td>` : ''}
                   <td>${esc(b.region)}</td>
                   <td><b>${esc(b.schoolName)}</b></td>
@@ -2023,12 +2012,10 @@
                   <td>${fmtNum(b.qrQty)}</td>
                   <td>${fmtNum(b.rfidQty)}</td>
                   <td><b>${fmtNum(b.totalQty)}</b></td>
-                  <td class="amt">${esc(unitText)}</td>
                   <td class="amt">${fmtMoney(b.paidAmount)}</td>
                   ${!isWait ? `<td>${b.refundQty}</td><td class="amt">${fmtMoney(b.refundAmount)}</td>` : ''}
                   <td>${batchRowActions(b)}</td>
-                </tr>`;
-                }).join('') : `<tr><td colspan="${isWait ? 9 : 13}" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="${isWait ? 8 : 12}" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>

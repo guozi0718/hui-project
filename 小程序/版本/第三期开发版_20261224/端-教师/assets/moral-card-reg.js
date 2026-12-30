@@ -3909,12 +3909,9 @@
     if (resetState.pendingList.some(x => x.cardNo === card.cardNo)) {
       return { ok: false, code: 'dup', msg: '该点评卡已在待重置清单中' };
     }
-    /* 5. 待使用状态卡 */
+    /* 5. 允许扫入本校 待使用 / 已使用 / 已停用 点评卡（提交时按实时状态处理，待使用自动跳过） */
     const normSt = normalizeCardStatus(card.status);
-    if (normSt === 'unused') {
-      return { ok: false, code: 'unused', msg: '该点评卡为待使用状态，无需重置' };
-    }
-    if (normSt !== 'used' && normSt !== 'disabled') {
+    if (normSt !== 'unused' && normSt !== 'used' && normSt !== 'disabled') {
       return { ok: false, code: 'invalid', msg: '该点评卡暂不可用' };
     }
     /* 6. 方案 1：点评卡属校级流通资产，拥有职务「点评卡重置」功能开关即按本校范围生效，不限班级范围 */
@@ -3940,15 +3937,12 @@
       return;
     }
 
-    /* 子视图 B：待重置清单（支持单张或多张连续扫码） */
+    /* 子视图 B：待重置清单（支持单张或多张连续扫码，允许待使用/已使用/已停用本校卡） */
     if (resetState.viewMode === 'pending') {
-      let validCnt = 0;
       const pendingHtml = resetState.pendingList.map(entry => {
         const card = getCard(entry.cardNo);
         if (!card) return '';
         const stNorm = normalizeCardStatus(card.status);
-        const isEligible = (stNorm === 'used' || stNorm === 'disabled');
-        if (isEligible) validCnt++;
         const statusCn = stNorm === 'disabled' ? '已停用' : (stNorm === 'used' ? '已使用' : '待使用');
         const chipCls = stNorm === 'disabled' ? 'red' : (stNorm === 'used' ? 'amber' : 'teal');
         const fullDim = formatFullDimension(card);
@@ -3956,7 +3950,7 @@
         const faceScore = normalizeFaceScore(card.score, 5);
 
         return `
-          <div class="card cr-item-card${isEligible ? '' : ' has-err'}" data-reset-cardno="${esc(card.cardNo)}">
+          <div class="card cr-item-card" data-reset-cardno="${esc(card.cardNo)}">
             <div class="cr-item-hd">
               <div class="cr-item-nm"><span>${esc(card.cardName || '德育点评卡')}</span></div>
               <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
@@ -3972,14 +3966,14 @@
                   <button type="button" class="cr-item-rm" onclick="cardResetRemoveItem('${esc(card.cardNo)}')">移除</button>
                 </span>
               </div>
-              <div class="cr-item-kv"><span class="k">当前状态</span><span class="v">${esc(statusCn)}</span></div>
+              <div class="cr-item-kv"><span class="k">当前状态</span><span class="v">${esc(stNorm === 'unused' ? '待使用（提交自动跳过）' : statusCn)}</span></div>
               <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(fullDim)}</span></div>
               <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(praiseItem)}</span></div>
             </div>
           </div>`;
       }).join('');
 
-      const canConfirm = validCnt > 0 && hasCardResetFeaturePerm() && !resetState.submitting;
+      const canConfirm = resetState.pendingList.length > 0 && hasCardResetFeaturePerm() && !resetState.submitting;
       root.innerHTML = `
         <div class="cr-scroll">
           <div class="cr-sec-bar">
@@ -3989,7 +3983,7 @@
           ${resetState.pendingList.length ? pendingHtml : `
             <div class="card cr-item-card" style="padding:28px 16px;text-align:center">
               <div style="font-size:14px;font-weight:600;color:var(--ink)">待重置清单为空</div>
-              <div style="font-size:12.5px;color:var(--ink-3);margin-top:5px;line-height:1.5">请扫描本校「已使用」或「已停用」状态的点评卡</div>
+              <div style="font-size:12.5px;color:var(--ink-3);margin-top:5px;line-height:1.5">请扫描本校点评卡，提交时将按实时状态处理</div>
               <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
                 <button type="button" class="btn ghost" style="padding:8px 18px;border-radius:20px;font-size:13px" onclick="cardResetBackToList()">返回记录列表</button>
                 <button type="button" class="btn pri" style="padding:8px 20px;border-radius:20px;font-size:13px" onclick="cardResetStartScan(true)">继续扫码</button>
@@ -3999,8 +3993,8 @@
         </div>
         <div class="cr-foot">
           <div class="cr-foot-meta">
-            <span>待重置 <b style="color:var(--navy)">${validCnt}</b> 张</span>
-            <span class="muted">重置后恢复为「待使用」</span>
+            <span>已添加 <b style="color:var(--navy)">${resetState.pendingList.length}</b> 张</span>
+            <span class="muted">待使用卡提交时自动跳过</span>
           </div>
           <button type="button" class="btn pri cr-foot-btn${canConfirm ? '' : ' cr-entry-disabled'}" onclick="cardResetConfirmSubmit()">确认重置</button>
         </div>
@@ -4147,7 +4141,7 @@
       });
       renderCardReset();
       window.go('sc-cardreset');
-      showToast('已加入待重置清单');
+      showToast('已添加 1 张点评卡');
     };
 
     window.cardResetRemoveItem = function (cardNo) {
@@ -4173,7 +4167,7 @@
       const cnt = resetState.pendingList.length;
       confirmDialog(
         '确认重置',
-        `确认重置这 ${cnt} 张点评卡吗？重置后卡片将恢复为「待使用」，可再次登记积分。`,
+        `确认重置这 ${cnt} 张点评卡吗？系统将按实时状态处理：仅「已使用」「已停用」状态的点评卡将恢复为「待使用」（轮次 +1）；「待使用」状态的点评卡将自动跳过，不做处理。`,
         () => executeCardResetSubmit(),
         '确认'
       );
@@ -4196,7 +4190,9 @@
       const curSchool = regState.activeTeacherSchool || DEFAULT_SCHOOL;
       const isTeacherSchoolValid = (curSchool === '市实验一小' || curSchool === '红旗小学') && !regState.forceNonSchool;
 
-      /* 提交瞬间双重校验 2：逐卡复核归属学校、当前状态与权限班级 */
+      /* 提交瞬间双重校验 2：逐卡复核归属学校与实时状态（仅已使用/已停用执行重置，待使用自动跳过） */
+      const eligibleCards = [];
+      let skippedCount = 0;
       for (let i = 0; i < resetState.pendingList.length; i++) {
         const entry = resetState.pendingList[i];
         const liveCard = cards.find(c => c.cardNo === entry.cardNo);
@@ -4209,12 +4205,11 @@
           return;
         }
         const normSt = normalizeCardStatus(liveCard.status);
-        if (normSt === 'unused') {
-          renderCardReset();
-          showToast('该点评卡为待使用状态，无需重置');
-          return;
-        }
-        if (normSt !== 'used' && normSt !== 'disabled') {
+        if (normSt === 'used' || normSt === 'disabled') {
+          eligibleCards.push(liveCard);
+        } else if (normSt === 'unused') {
+          skippedCount++;
+        } else {
           showToast('该点评卡暂不可用');
           return;
         }
@@ -4222,137 +4217,144 @@
 
       resetState.submitting = true;
       try {
-        const resetTimeNow = nowFullStr();
-        const actorName = getCurrentLoginTeacherName();
-        const schoolIdCanon = resolveCanonicalSchoolId(curSchool);
-        const existingResets = loadCardResets();
-        const existingSyncBatches = readJson(RESET_SYNC_KEY, []);
-        const resetBatchNo = 'RS' + resetTimeNow.slice(0, 10).replace(/-/g, '') + String((Array.isArray(existingSyncBatches) ? existingSyncBatches.length : 0) + existingResets.length + 1).padStart(3, '0');
+        const resetCount = eligibleCards.length;
+        if (resetCount > 0) {
+          const resetTimeNow = nowFullStr();
+          const actorName = getCurrentLoginTeacherName();
+          const schoolIdCanon = resolveCanonicalSchoolId(curSchool);
+          const existingResets = loadCardResets();
+          const existingSyncBatches = readJson(RESET_SYNC_KEY, []);
+          const resetBatchNo = 'RS' + resetTimeNow.slice(0, 10).replace(/-/g, '') + String((Array.isArray(existingSyncBatches) ? existingSyncBatches.length : 0) + existingResets.length + 1).padStart(3, '0');
 
-        const newResetRecords = [];
-        const syncBatchItems = [];
+          const newResetRecords = [];
+          const syncBatchItems = [];
 
-        resetState.pendingList.forEach((entry, idx) => {
-          const liveCard = cards.find(c => c.cardNo === entry.cardNo);
-          if (!liveCard) return;
-          const normBefore = normalizeCardStatus(liveCard.status);
-          const beforeCode = normBefore === 'disabled' ? 'DISABLED' : 'USED';
-          const beforeName = normBefore === 'disabled' ? '已停用' : '已使用';
-          const prevCycle = Number(liveCard.cycleCount) || 1;
-          const nextCycle = prevCycle + 1;
-          const prevClsKey = (liveCard.usedInfo && liveCard.usedInfo.clsKey) || '';
-          const prevClsName = (liveCard.usedInfo && liveCard.usedInfo.clsName) || '';
-          const { d1, d2 } = getDimensionPair(liveCard);
-          const dimFullText = `${d1}-${d2}`;
-          const itemName = resolveCardPraiseItem(liveCard);
-          const faceScore = normalizeFaceScore(liveCard.score, 5);
-          const cardTypeNorm = normalizeCardType(liveCard.cardType, liveCard.cardNo);
+          eligibleCards.forEach((liveCard, idx) => {
+            const normBefore = normalizeCardStatus(liveCard.status);
+            const beforeCode = normBefore === 'disabled' ? 'DISABLED' : 'USED';
+            const beforeName = normBefore === 'disabled' ? '已停用' : '已使用';
+            const prevCycle = Number(liveCard.cycleCount) || 1;
+            const nextCycle = prevCycle + 1;
+            const prevClsKey = (liveCard.usedInfo && liveCard.usedInfo.clsKey) || '';
+            const prevClsName = (liveCard.usedInfo && liveCard.usedInfo.clsName) || '';
+            const { d1, d2 } = getDimensionPair(liveCard);
+            const dimFullText = `${d1}-${d2}`;
+            const itemName = resolveCardPraiseItem(liveCard);
+            const faceScore = normalizeFaceScore(liveCard.score, 5);
+            const cardTypeNorm = normalizeCardType(liveCard.cardType, liveCard.cardNo);
 
-          /* 实卡恢复为待使用：轮次 +1，清空 usedInfo 与停用原因，原卡号/名称/维度/点评项目/面值完全不变 */
-          liveCard.status = 'unused';
-          liveCard.cycleCount = nextCycle;
-          liveCard.secToken = `SEC-V1-C${nextCycle}-${liveCard.cardNo.slice(-6)}`;
-          delete liveCard.usedInfo;
-          delete liveCard.disableReason;
-          delete liveCard.preDisableStatus;
+            /* 实卡恢复为待使用：轮次 +1，清空 usedInfo 与停用原因，原卡号/名称/维度/点评项目/面值完全不变 */
+            liveCard.status = 'unused';
+            liveCard.cycleCount = nextCycle;
+            liveCard.secToken = `SEC-V1-C${nextCycle}-${liveCard.cardNo.slice(-6)}`;
+            delete liveCard.usedInfo;
+            delete liveCard.disableReason;
+            delete liveCard.preDisableStatus;
 
-          const recObj = {
-            id: 'rst-' + Date.now().toString(36) + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
-            resetBatchNo,
-            cardNo: liveCard.cardNo,
-            cardName: liveCard.cardName || '德育点评卡',
-            cardTemplateName: liveCard.cardName || '德育点评卡',
-            cardType: cardTypeNorm,
-            schoolId: schoolIdCanon,
-            school: curSchool,
-            schoolName: curSchool,
-            dimKey: liveCard.dimKey,
-            dimName: d1,
-            secondDimName: d2,
-            dimFullText,
-            itemName,
-            score: faceScore,
-            beforeStatus: beforeCode,
-            beforeStatusName: beforeName,
-            afterStatus: 'UNUSED',
-            afterStatusName: '待使用',
-            prevCycleNo: prevCycle,
-            nextCycleNo: nextCycle,
-            operatorName: actorName,
-            operatorRole: '教师',
-            sourceEnd: '教师端',
-            clsKey: prevClsKey,
-            clsName: prevClsName,
-            resetTime: resetTimeNow,
-            createdAt: Date.now() + idx
-          };
-          newResetRecords.push(recObj);
+            const recObj = {
+              id: 'rst-' + Date.now().toString(36) + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+              resetBatchNo,
+              cardNo: liveCard.cardNo,
+              cardName: liveCard.cardName || '德育点评卡',
+              cardTemplateName: liveCard.cardName || '德育点评卡',
+              cardType: cardTypeNorm,
+              schoolId: schoolIdCanon,
+              school: curSchool,
+              schoolName: curSchool,
+              dimKey: liveCard.dimKey,
+              dimName: d1,
+              secondDimName: d2,
+              dimFullText,
+              itemName,
+              score: faceScore,
+              beforeStatus: beforeCode,
+              beforeStatusName: beforeName,
+              afterStatus: 'UNUSED',
+              afterStatusName: '待使用',
+              prevCycleNo: prevCycle,
+              nextCycleNo: nextCycle,
+              operatorName: actorName,
+              operatorRole: '教师',
+              sourceEnd: '教师端',
+              clsKey: prevClsKey,
+              clsName: prevClsName,
+              resetTime: resetTimeNow,
+              createdAt: Date.now() + idx
+            };
+            newResetRecords.push(recObj);
 
-          syncBatchItems.push({
-            cardNo: liveCard.cardNo,
-            cardTemplateName: liveCard.cardName || '德育点评卡',
-            cardMedium: cardTypeNorm === 'RFID点评卡' ? 'RFID_QR' : 'QR',
-            cardMediumName: cardTypeNorm,
-            dimensionText: dimFullText,
-            itemName,
-            scoreValue: faceScore,
-            beforeStatus: beforeCode,
-            beforeStatusName: beforeName,
-            afterStatus: 'UNUSED',
-            afterStatusName: '待使用',
-            prevCycleNo: prevCycle,
-            nextCycleNo: nextCycle,
-            operatorName: actorName,
-            resetTime: resetTimeNow
+            syncBatchItems.push({
+              cardNo: liveCard.cardNo,
+              cardTemplateName: liveCard.cardName || '德育点评卡',
+              cardMedium: cardTypeNorm === 'RFID点评卡' ? 'RFID_QR' : 'QR',
+              cardMediumName: cardTypeNorm,
+              dimensionText: dimFullText,
+              itemName,
+              scoreValue: faceScore,
+              beforeStatus: beforeCode,
+              beforeStatusName: beforeName,
+              afterStatus: 'UNUSED',
+              afterStatusName: '待使用',
+              prevCycleNo: prevCycle,
+              nextCycleNo: nextCycle,
+              operatorName: actorName,
+              resetTime: resetTimeNow
+            });
           });
-        });
 
-        saveCards(cards);
-        saveCardResets(newResetRecords.concat(existingResets));
+          saveCards(cards);
+          saveCardResets(newResetRecords.concat(existingResets));
 
-        const syncList = Array.isArray(existingSyncBatches) ? existingSyncBatches : [];
-        syncList.unshift({
-          id: 'RSTB-MP-' + Date.now(),
-          resetBatchNo,
-          schoolId: schoolIdCanon,
-          schoolName: curSchool,
-          resetTime: resetTimeNow,
-          operatorName: actorName,
-          sourceEnd: '教师端',
-          resetCount: syncBatchItems.length,
-          items: syncBatchItems
-        });
-        writeJson(RESET_SYNC_KEY, syncList.slice(0, 200));
+          const syncList = Array.isArray(existingSyncBatches) ? existingSyncBatches : [];
+          syncList.unshift({
+            id: 'RSTB-MP-' + Date.now(),
+            resetBatchNo,
+            schoolId: schoolIdCanon,
+            schoolName: curSchool,
+            resetTime: resetTimeNow,
+            operatorName: actorName,
+            sourceEnd: '教师端',
+            resetCount: syncBatchItems.length,
+            items: syncBatchItems
+          });
+          writeJson(RESET_SYNC_KEY, syncList.slice(0, 200));
 
-        const targetLabel = syncBatchItems.length === 1
-          ? `点评卡：${syncBatchItems[0].cardNo}`
-          : `${syncBatchItems.slice(0, 3).map(x => x.cardNo).join('、')}${syncBatchItems.length > 3 ? ` 等${syncBatchItems.length}张` : ''}`;
+          const targetLabel = syncBatchItems.length === 1
+            ? `点评卡：${syncBatchItems[0].cardNo}`
+            : `${syncBatchItems.slice(0, 3).map(x => x.cardNo).join('、')}${syncBatchItems.length > 3 ? ` 等${syncBatchItems.length}张` : ''}`;
 
-        appendCrossEndOperationLog({
-          schoolId: schoolIdCanon,
-          schoolName: curSchool,
-          actorName,
-          endName: '教师端',
-          type: '重置点评卡',
-          legacyType: '德育点评卡',
-          target: targetLabel,
-          bizNo: resetBatchNo,
-          detail: `教师端扫码重置 ${syncBatchItems.length} 张点评卡（批次号：${resetBatchNo}；状态恢复为待使用；卡片轮次 +1；原卡号与面值不变）：` +
-            syncBatchItems.slice(0, 5).map(it => `${it.cardNo}（${it.beforeStatusName}→待使用，第${it.prevCycleNo}轮→第${it.nextCycleNo}轮）`).join('、')
-        });
+          appendCrossEndOperationLog({
+            schoolId: schoolIdCanon,
+            schoolName: curSchool,
+            actorName,
+            endName: '教师端',
+            type: '重置点评卡',
+            legacyType: '德育点评卡',
+            target: targetLabel,
+            bizNo: resetBatchNo,
+            detail: `教师端扫码重置 ${syncBatchItems.length} 张点评卡（状态恢复为待使用；卡片轮次 +1；原卡号与面值不变${skippedCount > 0 ? `；自动跳过 ${skippedCount} 张待使用卡` : ''}）：` +
+              syncBatchItems.slice(0, 5).map(it => `${it.cardNo}（${it.beforeStatusName}→待使用，第${it.prevCycleNo}轮→第${it.nextCycleNo}轮）`).join('、')
+          });
 
-        try {
-          window.MiniappStateHub?.log(
-            '素质评价',
-            '点评卡重置',
-            `批次 ${resetBatchNo}：重置 ${syncBatchItems.length} 张点评卡恢复为待使用`
-          );
-        } catch {}
+          try {
+            window.MiniappStateHub?.log(
+              '素质评价',
+              '点评卡重置',
+              `批次 ${resetBatchNo}：重置 ${syncBatchItems.length} 张点评卡恢复为待使用${skippedCount > 0 ? `（跳过 ${skippedCount} 张待使用）` : ''}`
+            );
+          } catch {}
+        }
 
         resetState.pendingList = [];
         resetState.viewMode = 'records';
         renderCardReset();
-        showToast(`重置成功（共 ${syncBatchItems.length} 张）`);
+        if (resetCount > 0 && skippedCount === 0) {
+          showToast(`已成功重置 ${resetCount} 张点评卡（轮次 +1，已恢复为待使用）`);
+        } else if (resetCount > 0 && skippedCount > 0) {
+          showToast(`已成功重置 ${resetCount} 张点评卡，自动跳过 ${skippedCount} 张待使用点评卡`);
+        } else {
+          showToast(`所选 ${skippedCount} 张点评卡均为待使用状态，无需重置`);
+        }
       } finally {
         resetState.submitting = false;
       }
@@ -5522,7 +5524,7 @@
       ['正常扫码 · 已使用单卡（DP02612059398130964 课堂朗读表扬卡 +3★）', "demoResetScanSingle('used')"],
       ['正常扫码 · 已停用单卡（DP02612058504471487 文明礼仪点评卡 +5★）', "demoResetScanSingle('disabled')"],
       ['正常连扫 · 多卡加入待重置清单（已使用 + 已停用共 3 张）', 'demoResetScanBatch()'],
-      ['异常拦截 · 待使用卡（Toast「该点评卡为待使用状态，无需重置」）', "demoResetException('unused')"],
+      ['混入待使用卡（扫码加入待重置清单，提交自动跳过待使用卡）', "demoResetException('unused')"],
       ['异常拦截 · 重复扫码已在清单（Toast「该点评卡已在待重置清单中」）', "demoResetException('dup')"],
       ['异常拦截 · 非本校卡（Toast「无权操作本校以外的点评卡」）', "demoResetException('non-school')"],
       ['异常拦截 · 无效卡/未制作完成（Toast「该点评卡暂不可用」）', "demoResetException('invalid')"],
@@ -5546,7 +5548,7 @@
     if (mode === 'cardreset' && ROLE === 'teacher') {
       demoInfo['sc-scan'] = {
         t: '扫一扫（教师端 · 点评卡重置）',
-        d: '【扫码重置核验规则】\n仅允许扫描当前登录教师所属学校的「已使用」或「已停用」实体点评卡（校级资产，有职务重置权即按本校范围生效，不限班级范围），支持单张或多张连续扫码加入待重置清单；确认重置后卡片恢复为「待使用」（轮次 +1），并实时同步至重置记录、学校端卡片记录/统计及操作日志。',
+        d: '【扫码重置核验规则】\n允许扫描当前登录教师所属学校的「待使用 / 已使用 / 已停用」实体点评卡（校级资产，有职务重置权即按本校范围生效，不限班级范围），支持单张或多张连续扫码加入待重置清单；确认重置时按实时状态处理：仅「已使用」「已停用」卡片恢复为「待使用」（轮次 +1），「待使用」卡片自动跳过不做处理，并实时同步至重置记录、学校端卡片记录/统计及操作日志。',
         a: getCardResetDemoActions()
       };
     } else if (mode === 'cardreg') {

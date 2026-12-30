@@ -275,10 +275,18 @@
     return `DP${typeCode}${yymmdd}${hi5}${lo5}`;
   }
 
+  function getOrderUsedCount(o) {
+    if (!o) return 0;
+    const directUsed = Number(o.usedCount || 0);
+    if (directUsed > 0) return directUsed;
+    return (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
+  }
+
   function buildOrderCards(o) {
     if (!o) return [];
     const cards = [];
     let seq = 1;
+    let remainingUsed = o.status === '已取消' ? 0 : getOrderUsedCount(o);
     (o.items || []).forEach(it => {
       const tot = Number(it.paidQty || 0) + Number(it.freeQty || 0);
       const refN = Number(it.refundQty || 0);
@@ -289,6 +297,9 @@
         let st = '待使用';
         if (o.status === '已取消' || i >= remainActive) {
           st = '售前退单销毁';
+        } else if (remainingUsed > 0) {
+          st = '已使用';
+          remainingUsed--;
         }
         cards.push({
           seq,
@@ -1268,12 +1279,11 @@
     const sortedAgents = [...BIZ.wallets].sort((x, y) => String(x.createdAt || '').localeCompare(String(y.createdAt || '')));
 
     const kpiCards = [
-      { f: '学校取消退款', label: '学校取消退款', ic: 'c0', color: 'var(--color-text-primary)', sub: '学校取消已付款待生产记录 · 退回预充值钱包' },
-      { f: '代理商取消退款', label: '代理商取消退款', ic: 'c6', color: '#13c2c2', sub: '代理商取消待生产记录 · 退回预充值钱包' },
-      { f: '运营取消退款', label: '运营取消退款', ic: 'c3', color: '#fa8c16', sub: '运营取消待生产已付款记录 · 退回预充值钱包' },
-      { f: '运营部分退款', label: '运营部分退款', ic: 'c1', color: 'var(--color-primary)', sub: '运营发起部分张数退款 · 退回预充值钱包' },
-      { f: '运营全额退款', label: '运营全额退款', ic: 'c5', color: '#722ed1', sub: '运营发起生产后全额退尽 · 退回预充值钱包' },
-      { f: '代理商申请退款', label: '代理商申请退款', ic: 'c2', color: '#52c41a', sub: '代理商退款申请审核通过 · 退回预充值钱包' },
+      { f: '学校取消退款', label: '学校取消退款', ic: 'c0', color: 'var(--color-text-primary)', sub: '学校整单取消待生产记录 · 退回预充值钱包' },
+      { f: '代理商取消退款', label: '代理商取消退款', ic: 'c6', color: '#13c2c2', sub: '代理商整单取消待生产记录 · 退回预充值钱包' },
+      { f: '运营取消退款', label: '运营取消退款', ic: 'c3', color: '#fa8c16', sub: '运营整单取消待生产记录 · 退回预充值钱包' },
+      { f: '运营全额退款', label: '运营全额退款', ic: 'c5', color: '#722ed1', sub: '运营生产后整单全额退款 · 退回预充值钱包' },
+      { f: '代理商申请退款', label: '代理商申请退款', ic: 'c2', color: '#52c41a', sub: '代理商整单退款申请通过 · 退回预充值钱包' },
     ];
     const kpisHtml = kpiCards.map(k => {
       const cnt = base.filter(r => D.normalizeRefundType(r.refundType) === k.f).length;
@@ -1300,7 +1310,7 @@
     return `
       <div class="page-head"><div><h1>退款单</h1></div></div>
       <div class="kpi-bar-hd"><span>全部退款单 <b style="font-variant-numeric:tabular-nums">${BIZ.refunds.length}</b> 单　｜　当前筛选共 <b>${list.length}</b> 单 · 累计退款张数 <b>${fmtNum(totalRefundCards)}</b> 张 · 累计退款金额 <b>${fmtMoney(totalRefundAmt)}</b></span><span class="hint">点击卡片筛选，再点取消</span></div>
-      <div class="kpi-bar cols-6">${kpisHtml}</div>
+      <div class="kpi-bar cols-5">${kpisHtml}</div>
       <div class="card flush">
         <div class="at-filter-bar">
           <input class="at-search" id="rf-q-input" value="${esc(st.q || '')}" placeholder="退款单编号 / 办理记录编号 / 学校">
@@ -3415,25 +3425,28 @@
       return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
     }
     if (!canCancelOrder(o)) return toast('当前记录状态不支持取消办理', 'err');
+    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+      return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
+    }
     const m = calcOrderMetrics(o);
     const remainAmt = o.status === '待下单' ? 0 : Number(Math.max(0, m.paidAmount - m.refundAmount).toFixed(2));
     const isPreProd = o.status === '待下单' || o.status === '待生产';
     const body = `
       ${kvRow('办理记录', `<span class="mono">${esc(o.orderNo)}</span>`)}
       ${kvRow('学校', `${esc(o.schoolName)} ${modeBadgeHtml(o.mode, o.agentName)}`)}
-      ${kvRow('办理张数', `${fmtNum(m.totalQty)} 张`)}
+      ${kvRow('整单取消张数', `<b>${fmtNum(m.totalQty)} 张</b>（仅支持整单取消）`)}
+      ${kvRow('应退金额', `<b>${fmtMoney(remainAmt)}</b>`)}
       ${kvRow('记录状态', statusTag(o.status))}
-      ${!isPreProd ? kvRow('已制实卡处理', `本单对应未交付卡号将标记为<b>售前退单销毁</b>，<b>不流入学校端台账</b>`) : ''}
-      ${o.mode === '代理' && remainAmt > 0 ? kvRow('退回钱包金额', `<b>${fmtMoney(remainAmt)}</b>（写入「运营取消退款」并退回「${esc(o.agentName)}」代理商预充值钱包）`) : ''}
+      ${!isPreProd ? kvRow('已制实卡处理', `整单全部卡号将强制标为<b>售前退单销毁</b>，并立即从学校端卡片统计撤回隐藏`) : ''}
       <div style="margin-top:12px">
         <label style="display:block;font-size:12.5px;color:var(--color-text-secondary);margin-bottom:6px">取消说明 <span style="color:#f5222d">*</span></label>
-        <textarea class="ipt" id="ops-cancel-reason" rows="3" style="width:100%;height:auto;padding:8px 10px" maxlength="100" placeholder="请输入取消办理原因（1～100 字）"></textarea>
+        <textarea class="ipt" id="ops-cancel-reason" rows="3" style="width:100%;height:auto;padding:8px 10px" maxlength="100" placeholder="请输入取消办理说明（1～100 字）"></textarea>
         <div class="f-err" id="ops-cancel-err" style="margin-top:5px"></div>
       </div>
     `;
-    openModal('取消办理', body, `
+    openModal('整单取消办理', body, `
       <button type="button" class="btn" data-act="closeModal">取消</button>
-      <button type="button" class="btn danger" data-act="doOpsCancelOrder:${esc(orderNo)}">确认取消办理</button>
+      <button type="button" class="btn danger" data-act="doOpsCancelOrder:${esc(orderNo)}">确认整单取消</button>
     `, 'sm');
   }
 
@@ -3446,6 +3459,11 @@
       return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
     }
     if (!canCancelOrder(o)) return toast('该记录状态已更新，请刷新后重试', 'err');
+    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+      closeModal();
+      render();
+      return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
+    }
     const input = document.getElementById('ops-cancel-reason');
     const reason = (input?.value || '').trim();
     if (!reason) {
@@ -3569,57 +3587,38 @@
     toast(`已取消办理 · ${o.orderNo}`, 'ok');
   }
 
-  // 6B. 直接退款弹窗（原值校验正整数退卡张数，严禁静默抹小数点/负号）
+  // 6B. 直接退款弹窗（仅支持整单全额退款，只读展示整单张数与全额应退金额）
   let opsRefundDraft = null;
 
   function calcOpsRefundDraftTotals() {
     if (!opsRefundDraft) return { qty: 0, amount: 0, hasInvalid: false };
-    let qty = 0, amount = 0, hasInvalid = false;
+    let qty = 0, amount = 0;
     opsRefundDraft.entries.forEach(en => {
-      if (en.refundable > 0 && en.checked) {
-        const chk = HUB.validateRawPositiveInt(en.rawQty, 1, en.refundable, '退卡张数');
-        if (!chk.ok) {
-          hasInvalid = true;
-          en.err = chk.error;
-        } else {
-          en.err = '';
-          en.selQty = chk.value;
-          qty += chk.value;
-          amount += chk.value * en.unitPrice;
-        }
+      if (en.refundable > 0) {
+        en.selQty = en.refundable;
+        qty += en.refundable;
+        amount += en.refundable * en.unitPrice;
       } else {
-        en.err = '';
         en.selQty = 0;
       }
     });
-    return { qty, amount: Number(amount.toFixed(2)), hasInvalid };
+    return { qty, amount: Number(amount.toFixed(2)), hasInvalid: false };
   }
 
   function refreshOpsRefundSummaryDom() {
     if (!opsRefundDraft) return;
-    const { qty, amount, hasInvalid } = calcOpsRefundDraftTotals();
+    const { qty, amount } = calcOpsRefundDraftTotals();
     const sumEl = document.getElementById('ops-refund-sum');
     const okBtn = document.getElementById('ops-refund-ok');
     if (sumEl) {
-      sumEl.innerHTML = hasInvalid
-        ? `<span style="color:var(--color-danger)">请输入合法的正整数退卡张数</span>`
-        : qty > 0
-          ? `已选退卡 <b>${fmtNum(qty)}</b> 张 · 退回钱包 <b style="color:var(--color-primary)">${fmtMoney(amount)}</b>`
-          : '请选择退款点评卡';
+      sumEl.innerHTML = qty > 0
+        ? `整单全额退款 <b>${fmtNum(qty)}</b> 张 · 退回代理商钱包 <b style="color:var(--color-primary)">${fmtMoney(amount)}</b>`
+        : '当前记录无可退点评卡';
     }
     if (okBtn) {
-      okBtn.textContent = qty > 0 && !hasInvalid ? `确认退款 ${fmtMoney(amount)}` : '确认退款';
-      okBtn.disabled = qty <= 0 || hasInvalid;
+      okBtn.textContent = qty > 0 ? `确认整单退款 ${fmtMoney(amount)}` : '确认退款';
+      okBtn.disabled = qty <= 0;
     }
-    opsRefundDraft.entries.forEach((en, idx) => {
-      const subEl = document.getElementById(`ops-rf-sub-${idx}`);
-      const errEl = document.getElementById(`ops-rf-err-${idx}`);
-      if (subEl && en.refundable > 0) {
-        const lineAmt = en.checked && !en.err ? Number((Number(en.selQty || 0) * en.unitPrice).toFixed(2)) : 0;
-        subEl.textContent = fmtMoney(lineAmt);
-      }
-      if (errEl) errEl.textContent = en.err || '';
-    });
   }
 
   function showOpsRefundModal(orderNo) {
@@ -3627,7 +3626,13 @@
     BIZ = D.loadBiz();
     const o = BIZ.orders.find(x => x.orderNo === orderNo);
     if (!o) return;
+    if (hasPendingRefundAudit(o.orderNo)) {
+      return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
+    }
     if (!canRefundOrder(o)) return toast('当前记录无可退点评卡', 'err');
+    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+      return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
+    }
     const m = calcOrderMetrics(o);
     opsRefundDraft = {
       orderNo: o.orderNo,
@@ -3647,49 +3652,38 @@
           unitPrice: Number(it.unitPrice || 0),
           checked: refundable > 0,
           selQty: refundable,
-          rawQty: String(refundable),
-          err: '',
         };
       }),
     };
 
-    const itemsHtml = opsRefundDraft.entries.map((en, idx) => {
+    const itemsHtml = opsRefundDraft.entries.map(en => {
       const ok = en.refundable > 0;
-      let why = '';
-      if (!ok) {
-        if (en.pendingQty > 0) why = `退款申请审核中（${en.pendingQty} 张）`;
-        else why = '已全额退完';
-      }
+      const lineAmt = Number((en.refundable * en.unitPrice).toFixed(2));
       return `<div style="padding:10px 12px;border:1px solid var(--color-border);border-radius:6px;margin-bottom:8px;background:${ok ? '#fff' : '#f7f8fa'}">
         <div style="display:flex;align-items:center;gap:10px">
-          <input type="checkbox" data-rf-chk="${idx}" ${ok && en.checked ? 'checked' : ''} ${ok ? '' : 'disabled'} style="width:16px;height:16px;accent-color:var(--color-primary)">
           <div style="flex:1;min-width:0">
             <div style="font-size:13px;font-weight:600;color:var(--color-text-primary)">${esc(en.category)} · ${esc(en.modelName)}（${esc(en.cardName)}）</div>
             <div style="font-size:12px;color:var(--color-text-muted);margin-top:2px">
-              渠道单价 ${fmtMoney(en.unitPrice)}/张 · 办理 ${fmtNum(en.totalQty)} 张${en.refundedQty > 0 ? ` · 已退 ${fmtNum(en.refundedQty)} 张` : ''}${en.pendingQty > 0 ? ` · 审核锁定 ${fmtNum(en.pendingQty)} 张` : ''}
+              渠道单价 ${fmtMoney(en.unitPrice)}/张 · 本单全部 <b>${fmtNum(en.refundable)}</b> 张（整单全额退回）
             </div>
           </div>
-          ${ok ? `
-            <div style="display:flex;align-items:center;gap:6px">
-              <span style="font-size:12px;color:var(--color-text-secondary)">退卡张数</span>
-              <input type="text" class="ipt" data-rf-qty="${idx}" value="${esc(en.rawQty)}" style="width:82px;height:30px;text-align:center">
-              <span style="font-size:12px;color:var(--color-text-muted)">/ ${fmtNum(en.refundable)} 张</span>
-            </div>
-            <b id="ops-rf-sub-${idx}" style="min-width:74px;text-align:right;color:var(--color-primary)">${fmtMoney(en.selQty * en.unitPrice)}</b>
-          ` : `<span class="tag tag-gray">${esc(why)}</span>`}
+          <div style="text-align:right;white-space:nowrap">
+            <div style="font-size:12px;color:var(--color-text-secondary)">整单张数：<b>${fmtNum(en.refundable)} 张</b></div>
+            <div style="font-size:13.5px;font-weight:700;color:var(--color-primary);margin-top:2px">${fmtMoney(lineAmt)}</div>
+          </div>
         </div>
-        <div class="f-err" id="ops-rf-err-${idx}" style="margin-left:26px">${esc(en.err || '')}</div>
       </div>`;
     }).join('');
 
+    const isPostProd = ['生产中', '已发货'].includes(o.status);
     const body = `
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0 12px;border-bottom:1px dashed var(--color-border);margin-bottom:12px">
         <span class="mono" style="font-weight:600">${esc(o.orderNo)}</span>
         <span>${modeSchoolCell(o.mode, o.schoolName, o.agentName)}</span>
         ${statusTag(o.status)}
-        <span style="margin-left:auto;color:var(--color-text-primary)">实付 <b>${fmtMoney(m.paidAmount)}</b>${m.refundAmount > 0 ? `<span style="color:var(--color-text-muted);font-size:12px">（已退 ${fmtMoney(m.refundAmount)}）</span>` : ''}</span>
+        <span style="margin-left:auto;color:var(--color-text-primary)">实付 <b>${fmtMoney(m.paidAmount)}</b></span>
       </div>
-      <div class="sec-hd" style="margin-top:0"><span>选择退款点评卡</span><span style="font-size:12px;font-weight:400;color:var(--color-text-muted)">按退卡张数 × 渠道单价退回代理商预充值钱包</span></div>
+      <div class="sec-hd" style="margin-top:0"><span>整单全额退款明细（只读）</span><span style="font-size:12px;font-weight:400;color:var(--color-text-muted)">原路退回「${esc(o.agentName || '原付款代理商')}」钱包${isPostProd ? ' · 整单卡号标为售前退单销毁并从学校端撤回' : ''}</span></div>
       ${itemsHtml}
       <div class="f-row" style="margin-top:12px;margin-bottom:0">
         <label class="req">退款说明：</label>
@@ -3703,9 +3697,9 @@
     const { qty, amount } = calcOpsRefundDraftTotals();
     const foot = `
       <button type="button" class="btn" data-act="closeModal">取消</button>
-      <button type="button" class="btn pri" id="ops-refund-ok" data-act="doOpsRefundOrder:${esc(orderNo)}" ${qty <= 0 ? 'disabled' : ''}>${qty > 0 ? `确认退款 ${fmtMoney(amount)}` : '确认退款'}</button>
+      <button type="button" class="btn pri" id="ops-refund-ok" data-act="doOpsRefundOrder:${esc(orderNo)}" ${qty <= 0 ? 'disabled' : ''}>${qty > 0 ? `确认整单退款 ${fmtMoney(amount)}` : '确认退款'}</button>
     `;
-    openModal('直接退款', body, foot);
+    openModal('整单直接退款', body, foot);
     refreshOpsRefundSummaryDom();
   }
 
@@ -3719,20 +3713,23 @@
       render();
       return toast('该记录状态已变更，不支持线上退款', 'err');
     }
-    const { qty: addRefundQty, amount: addRefundAmt, hasInvalid } = calcOpsRefundDraftTotals();
-    if (hasInvalid) {
-      refreshOpsRefundSummaryDom();
-      return;
+    if (hasPendingRefundAudit(o.orderNo)) {
+      return toast('当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', 'err');
     }
+    if (['生产中', '已发货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+      closeModal();
+      render();
+      return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
+    }
+    const { qty: addRefundQty, amount: addRefundAmt } = calcOpsRefundDraftTotals();
     if (addRefundQty <= 0) {
-      return toast('请至少选择 1 张可退点评卡', 'err');
+      return toast('当前记录无可退点评卡', 'err');
     }
     for (const en of opsRefundDraft.entries) {
-      if (!en.checked) continue;
       const it = (o.items || []).find(x => x.itemId === en.itemId);
       const liveMax = it ? getItemRefundableTotalQty(o.orderNo, it) : 0;
       if (en.selQty > liveMax) {
-        return toast('可退张数已发生变化，请刷新后重试', 'err');
+        return toast('订单状态已发生变化，请刷新后重试', 'err');
       }
     }
 
@@ -3747,37 +3744,35 @@
 
     const opsU = D.currentOpsUser();
     const prevSt = o.status;
-    const hadPriorRefund = (o.items || []).some(it => Number(it.refundQty || 0) > 0);
     const t = D.nowStr();
     const refundedCats = new Set();
     opsRefundDraft.entries.forEach(en => {
-      if (en.refundable > 0 && en.checked && en.selQty > 0) {
+      if (en.refundable > 0 && en.selQty > 0) {
         const target = (o.items || []).find(x => x.itemId === en.itemId);
         if (target) {
-          target.refundQty = Number(target.refundQty || 0) + en.selQty;
+          const tot = Number(target.paidQty || 0) + Number(target.freeQty || 0);
+          target.freeQty = 0;
+          target.paidQty = tot;
+          target.refundQty = tot;
+          target.opsCancelled = true;
           refundedCats.add(dispCat(target.category));
         }
       }
     });
 
-    const allCardsExhausted = (o.items || []).every(it => (Number(it.paidQty || 0) + Number(it.freeQty || 0)) - Number(it.refundQty || 0) <= 0);
-    const isCancelFull = prevSt === '待生产' && !hadPriorRefund && allCardsExhausted;
+    const isCancelFull = prevSt === '待生产';
     if (['生产中', '已发货'].includes(prevSt)) {
       o.voidReason = 'PRESALE_DESTROY';
       o.voidCount = (o.items || []).reduce((s, it) => s + Number(it.refundQty || 0), 0);
     }
-    if (allCardsExhausted) {
-      o.status = '已取消';
-      o.cancelActor = 'OPS';
-      o.cancelTime = t;
-      o.cancelReason = reason;
-      o.excludedFromStats = isCancelFull;
-      (o.items || []).forEach(it => { it.opsCancelled = true; });
-    }
+    o.status = '已取消';
+    o.cancelActor = 'OPS';
+    o.cancelOperator = opsU.label;
+    o.cancelTime = t;
+    o.cancelReason = reason;
+    o.excludedFromStats = isCancelFull;
 
-    const refundType = !allCardsExhausted
-      ? '运营部分退款'
-      : (isCancelFull ? '运营取消退款' : (!hadPriorRefund ? '运营全额退款' : '运营部分退款'));
+    const refundType = isCancelFull ? '运营取消退款' : '运营全额退款';
     const refundItems = opsRefundDraft.entries
       .filter(en => en.refundable > 0 && en.checked && en.selQty > 0)
       .map(en => {
@@ -4252,6 +4247,10 @@
       return;
     }
 
+    if (approve && order && ['生产中', '已发货'].includes(order.status) && getOrderUsedCount(order) > 0) {
+      return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
+    }
+
     a.status = '已通过';
     const refundNo = D.genNo('MCR');
     const walletTxNo = D.genNo('WL');
@@ -4269,16 +4268,21 @@
       }
       if (['生产中', '已发货'].includes(prevSt)) {
         order.voidReason = 'PRESALE_DESTROY';
-        order.voidCount = (order.items || []).reduce((s, it) => s + Number(it.refundQty || 0), 0);
+        order.voidCount = (order.items || []).reduce((s, it) => s + Number(it.paidQty || 0) + Number(it.freeQty || 0), 0);
       }
-      const allExhausted = (order.items || []).every(it => (Number(it.paidQty || 0) + Number(it.freeQty || 0)) - Number(it.refundQty || 0) <= 0);
-      if (allExhausted) {
-        order.status = '已取消';
-        order.cancelActor = 'OPS';
-        order.cancelTime = t;
-        order.cancelReason = a.reason;
-        order.excludedFromStats = false;
-      }
+      (order.items || []).forEach(it => {
+        const tot = Number(it.paidQty || 0) + Number(it.freeQty || 0);
+        it.freeQty = 0;
+        it.paidQty = tot;
+        it.refundQty = tot;
+        it.opsCancelled = true;
+      });
+      order.status = '已取消';
+      order.cancelActor = 'OPS';
+      order.cancelOperator = opsU.label;
+      order.cancelTime = t;
+      order.cancelReason = a.reason;
+      order.excludedFromStats = false;
     }
 
     const rfType = '代理商申请退款';
@@ -5818,13 +5822,23 @@
           D.saveBiz(fresh);
         }
         toast('已模拟待生产批次明细并发变更，请点击弹窗「确认生产」验证快照拦截！');
+      } else if (act === 'simulateUsedCardBlockRefund') {
+        BIZ = D.loadBiz();
+        const target = BIZ.orders.find(o => ['生产中', '已发货'].includes(o.status) && o.mode === '代理' && !hasPendingRefundAudit(o.orderNo))
+          || BIZ.orders.find(o => ['生产中', '已发货'].includes(o.status));
+        if (!target) { toast('当前暂无生产中/已发货办理记录可模拟', 'err'); return; }
+        target.usedCount = Math.max(1, Number(target.usedCount || 0) || 3);
+        D.saveBiz(BIZ);
+        render();
+        if (canRefundOrder(target)) showOpsRefundModal(target.orderNo);
+        else showOpsCancelModal(target.orderNo);
       } else if (act === 'simulateMcaBlockCancel') {
         BIZ = D.loadBiz();
         const target = BIZ.orders.find(o => ['待生产', '生产中', '已发货'].includes(o.status) && o.mode === '代理') || BIZ.orders.find(o => ['待生产', '生产中', '已发货'].includes(o.status));
         if (!target) { toast('暂无可演示的办理记录', 'err'); return; }
         if (!hasPendingRefundAudit(target.orderNo)) {
           const it = (target.items || [])[0] || { category: 'RFID点评卡', modelName: 'RFID标准点评卡', cardName: '礼仪示范卡', unitPrice: 3.5, paidQty: 100 };
-          const qty = Math.min(50, Math.max(1, Number(it.paidQty || it.freeQty || 10)));
+          const qty = Math.max(1, Number(it.paidQty || 0) + Number(it.freeQty || 0));
           BIZ.refundAudits.unshift({
             auditNo: D.genNo('MCA'),
             orderNo: target.orderNo,
@@ -5845,7 +5859,7 @@
             applicant: '吴敏（sz_borui）',
             applicantId: 'sz_borui',
             applyTime: D.nowStr(),
-            reason: '代理商发起部分退款申请（待审核）',
+            reason: '代理商发起整单退款申请（待审核）',
           });
           D.saveBiz(BIZ);
           render();

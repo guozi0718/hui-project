@@ -81551,10 +81551,12 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         { label: "已使用", value: "USED" },
         { label: "已停用", value: "VOID" }
       ];
-      // 生卡记录状态映射（对应运营/代理办理明细：待支付/待生产/生产中 -> 制作中；已发货/已收货 -> 物流中；已取消 -> 已取消）
+      // 生卡记录状态映射（对应运营/代理办理明细：待支付/待生产 -> 待生产；生产中 -> 生产中；已发货 -> 已发货；已收货 -> 已收货；已取消 -> 已取消）
       const DK_ORDER_STATUS_OPTIONS = [
-        { label: "制作中", value: "MAKING" },
-        { label: "物流中", value: "LOGISTICS" },
+        { label: "待生产", value: "WAIT_PRODUCE" },
+        { label: "生产中", value: "PRODUCING" },
+        { label: "已发货", value: "SHIPPED" },
+        { label: "已收货", value: "RECEIVED" },
         { label: "已取消", value: "CANCELED" }
       ];
 
@@ -81669,12 +81671,87 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
         return renderBadge(label, tone);
       }
 
-      function renderDkStatusTag(st) {
-        const isMaking = st === "WAIT_ORDER" || st === "WAIT_PRODUCE" || st === "PRODUCING" || st === "MAKING";
-        const isLogistics = st === "SHIPPED" || st === "RECEIVED" || st === "LOGISTICS";
-        if (isMaking) return renderBadge("制作中", "blue");
-        if (isLogistics) return renderBadge("物流中", "green");
-        return renderBadge("已取消", "gray");
+      function renderDkStatusTag(st, stName, cancelSourceName) {
+        if (st === "WAIT_ORDER" || st === "WAIT_PRODUCE") return renderBadge("待生产", "orange");
+        if (st === "PRODUCING") return renderBadge("生产中", "blue");
+        if (st === "SHIPPED") return renderBadge("已发货", "blue");
+        if (st === "RECEIVED") return renderBadge("已收货", "green");
+        const tip = cancelSourceName || "学校取消";
+        return h("span", { title: tip, style: { display: "inline-flex", alignItems: "center", cursor: "help" } }, [
+          renderBadge("已取消", "gray")
+        ]);
+      }
+
+      function showResetResultToast(data) {
+        const m = Number((data && data.resetCount) || 0);
+        const k = Number((data && data.skippedCount) || 0);
+        if (m > 0 && k === 0) {
+          $message.success("已成功重置 " + m + " 张点评卡（轮次 +1，已恢复为待使用）");
+        } else if (m > 0 && k > 0) {
+          $message.success("已成功重置 " + m + " 张点评卡，自动跳过 " + k + " 张待使用点评卡");
+        } else {
+          $message.info("所选 " + k + " 张点评卡均为待使用状态，无需重置");
+        }
+      }
+
+      function renderUnifiedResetConfirmDialog(opts) {
+        const targets = Array.isArray(opts.targets) ? opts.targets : [];
+        const total = targets.length;
+        const pageSize = 5;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const curPage = Math.min(Math.max(1, Number(opts.page) || 1), totalPages);
+        const pageRows = targets.slice((curPage - 1) * pageSize, curPage * pageSize);
+
+        return h(E9, {
+          width: "680px",
+          visible: Boolean(opts.visible),
+          "onUpdate:visible": opts.onVisibleChange,
+          header: "重置点评卡",
+          confirmBtn: { content: "确认重置", theme: "primary", loading: Boolean(opts.submitting), disabled: Boolean(opts.permDisabled) || total === 0 },
+          cancelBtn: "取消",
+          onOnConfirm: opts.onConfirm
+        }, {
+          default: () => [
+            h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "2px 0" } }, [
+              h("div", { style: { padding: "10px 12px", background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "6px", fontSize: "13px", color: "#166534", lineHeight: "1.65" } },
+                "确认重置所选 " + total + " 张点评卡吗？系统将按提交时的实时状态处理：仅「已使用」「已停用」状态的点评卡将恢复为「待使用」（轮次 +1，原卡号、卡片类型、指标维度、点评项与面值不变，历史积分不受影响）；当前为「待使用」状态的点评卡将自动跳过，不做处理。"
+              ),
+              h("div", { style: { border: "1px solid #E5E7EB", borderRadius: "6px", overflow: "hidden" } }, [
+                h("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "12.5px" } }, [
+                  h("thead", null, [
+                    h("tr", { style: { background: "#F5F7FA", color: "#4B5563", borderBottom: "1px solid #E5E7EB" } }, [
+                      h("th", { style: { padding: "8px 10px", textAlign: "center", fontWeight: "600", width: "200px" } }, "点评卡号"),
+                      h("th", { style: { padding: "8px 10px", textAlign: "center", fontWeight: "600" } }, "点评卡名称"),
+                      h("th", { style: { padding: "8px 10px", textAlign: "center", fontWeight: "600", width: "92px" } }, "当前状态"),
+                      h("th", { style: { padding: "8px 10px", textAlign: "center", fontWeight: "600", width: "152px" } }, "轮次变更")
+                    ])
+                  ]),
+                  h("tbody", null,
+                    pageRows.map((r) => {
+                      const isUnused = r.status === "UNUSED";
+                      const cyc = Number(r.cycleCount) || 1;
+                      return h("tr", { key: r.cardNo, style: { borderTop: "1px solid #F3F4F6" } }, [
+                        h("td", { style: { padding: "8px 10px", textAlign: "center", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontWeight: "600", color: "#1F2937" } }, r.cardNo || "--"),
+                        h("td", { style: { padding: "8px 10px", textAlign: "center", color: "#111827" } }, r.cardTemplateName || "--"),
+                        h("td", { style: { padding: "8px 10px", textAlign: "center" } }, [renderCardStatusTag(r.status, r.statusName)]),
+                        h("td", { style: { padding: "8px 10px", textAlign: "center", color: isUnused ? "#6B7280" : "#0052D9", fontWeight: isUnused ? "400" : "500" } },
+                          isUnused ? "待使用（自动跳过）" : ("第" + cyc + "轮 → 第" + (cyc + 1) + "轮")
+                        )
+                      ]);
+                    })
+                  )
+                ])
+              ]),
+              h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12.5px", color: "#6B7280", paddingTop: "2px" } }, [
+                h("span", null, "共 " + total + " 张，第 " + curPage + " / " + totalPages + " 页（每页 " + pageSize + " 张）"),
+                h("div", { style: { display: "inline-flex", alignItems: "center", gap: "8px" } }, [
+                  h(Vg2, { size: "small", variant: "outline", disabled: curPage <= 1, onClick: () => opts.onPageChange && opts.onPageChange(curPage - 1) }, { default: () => "上一页" }),
+                  h(Vg2, { size: "small", variant: "outline", disabled: curPage >= totalPages, onClick: () => opts.onPageChange && opts.onPageChange(curPage + 1) }, { default: () => "下一页" })
+                ])
+              ])
+            ])
+          ]
+        });
       }
 
       function formatDimSlash(row) {
@@ -82275,7 +82352,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               }
               if (res && res.code === "00000") {
                 const cnt = (res.data && res.data.dkList && res.data.dkList.length) || makeRows.value.length;
-                $message.success("已成功提交 " + cnt + " 条制卡订单（状态：待确认）");
+                $message.success("已成功提交 " + cnt + " 条制卡订单（状态：待生产）");
                 makeModalVisible.value = false;
                 selectedTplKeys.value = [];
                 activeTab.value = "ORDERS";
@@ -82288,7 +82365,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             }
           };
 
-          // ---------- 弹窗 4：取消单条制卡订单（仅待确认 / 待生产可点） ----------
+          // ---------- 弹窗 4：取消单条制卡订单（仅待生产可点） ----------
           const cancelOrderVisible = te(false);
           const cancelOrderTarget = te(null);
           const cancelOrderReason = te("");
@@ -82296,7 +82373,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const cancelPermDisabled = te(false);
 
           const openCancelOrderModal = (row) => {
-            if (row.dkStatus !== "WAIT_ORDER" && row.dkStatus !== "WAIT_PRODUCE" && row.dkStatus !== "PRODUCING") return;
+            if (row.dkStatus !== "WAIT_ORDER" && row.dkStatus !== "WAIT_PRODUCE") return;
             cancelOrderTarget.value = row;
             cancelOrderReason.value = "";
             cancelPermDisabled.value = false;
@@ -82362,13 +82439,38 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "指定点评项", colKey: "itemName", align: "center", minWidth: 135, cell: "itemName" },
             { title: "面值", colKey: "scoreValue", align: "center", width: 88, cell: "scoreValue" },
             { title: "生成总张数", colKey: "generatedCount", align: "center", width: 108, cell: "generatedCount" },
-            { title: "已制张数", colKey: "madeCount", align: "center", width: 98, cell: "madeCount" },
+            {
+              title: () => h("span", { style: { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px" } }, [
+                h("span", null, "已制张数"),
+                h("span", {
+                  title: "生成的点评卡订单状态为生产中或已发货或已收货，即为已制作卡号",
+                  style: {
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "14px",
+                    height: "14px",
+                    borderRadius: "50%",
+                    border: "1px solid #9CA3AF",
+                    color: "#6B7280",
+                    fontSize: "11px",
+                    lineHeight: "1",
+                    cursor: "help",
+                    fontWeight: "600"
+                  }
+                }, "?")
+              ]),
+              colKey: "madeCount",
+              align: "center",
+              width: 112,
+              cell: "madeCount"
+            },
             { title: "已使用张数", colKey: "usedCount", align: "center", width: 108, cell: "usedCount" },
             { title: "已停用张数", colKey: "voidCount", align: "center", width: 108, cell: "voidCount" },
             { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 192, cell: "approval" }
           ];
 
-          // Tab② 制卡订单 10 列扁平表
+          // Tab② 生卡记录 13 列扁平表
           const orderColumns = [
             { title: "序号", colKey: "serial-number", align: "center", width: 64 },
             { title: "点评卡名称", colKey: "cardTemplateName", align: "center", minWidth: 140, ellipsis: true },
@@ -82378,6 +82480,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             { title: "生成张数", colKey: "count", align: "center", width: 140, cell: "count" },
             { title: "订单状态", colKey: "dkStatus", align: "center", width: 108, cell: "dkStatus" },
             { title: "生成时间", colKey: "submitTime", align: "center", width: 168 },
+            { title: "生卡操作人", colKey: "submitterName", align: "center", width: 110, cell: "submitterName" },
+            { title: "取消时间", colKey: "cancelTime", align: "center", width: 168, cell: "cancelTime" },
+            { title: "取消操作人", colKey: "cancelOperator", align: "center", width: 110, cell: "cancelOperator" },
             { title: "订单编号", colKey: "dkNo", align: "center", width: 185, cell: "dkNo" },
             { title: "操作", colKey: "approval", align: "center", fixed: "right", width: 140, cell: "approval" }
           ];
@@ -82671,26 +82776,29 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                               ])
                             : h("span", { style: { fontWeight: "600" } }, String(row.count || 0))
                         ],
-                        dkStatus: ({ row }) => [renderDkStatusTag(row.dkStatus, row.dkStatusName)],
+                        dkStatus: ({ row }) => [renderDkStatusTag(row.dkStatus, row.dkStatusName, row.cancelSourceName)],
+                        submitterName: ({ row }) => [h("span", null, row.submitterName || row.creatorName || "--")],
+                        cancelTime: ({ row }) => [h("span", null, row.dkStatus === "CANCELED" ? (row.cancelTime || "--") : "--")],
+                        cancelOperator: ({ row }) => [h("span", null, row.dkStatus === "CANCELED" ? (row.cancelOperator || "--") : "--")],
                         dkNo: ({ row }) => [h("span", { style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "12.5px", fontWeight: "600", color: "#1F2937" } }, row.dkNo || "--")],
                         approval: ({ row }) => {
-                          const isMaking = row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE" || row.dkStatus === "PRODUCING";
+                          const isWaitProduce = row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE";
                           const isLogistics = row.dkStatus === "SHIPPED" || row.dkStatus === "RECEIVED";
-                          const canCancelRow = canCancelOrder && isMaking;
+                          const canCancelRow = canCancelOrder && isWaitProduce;
                           return [
                             h("div", { class: "mc-act-row" }, [
                               h(Vg2, {
                                 variant: "text",
                                 theme: canCancelRow ? "danger" : "default",
                                 disabled: !canCancelRow,
-                                title: canCancelRow ? "取消该条生卡记录" : "仅制作中状态的记录支持取消",
+                                title: canCancelRow ? "取消该条生卡记录" : "仅待生产状态的记录支持取消",
                                 onClick: () => openCancelOrderModal(row)
                               }, { default: () => "取消" }),
                               h(Vg2, {
                                 variant: "text",
                                 theme: isLogistics ? "primary" : "default",
                                 disabled: !isLogistics,
-                                title: isLogistics ? "查看物流跟踪信息" : "仅物流中状态的记录支持查看物流跟踪",
+                                title: isLogistics ? "查看物流跟踪信息" : "仅已发货或已收货状态的记录支持查看物流跟踪",
                                 onClick: () => openLogisticsModal(row)
                               }, { default: () => "物流跟踪" })
                             ])
@@ -83252,13 +83360,12 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             }
           };
 
-          // ---------- 弹窗 C：重置点评卡（已使用 / 已停用可重置，待使用置灰且批量拦截） ----------
+          // ---------- 弹窗 C：重置点评卡（全状态可选，提交时按实时状态处理，待使用自动跳过） ----------
           const resetVisible = te(false);
           const resetTargets = te([]);
+          const resetPage = te(1);
           const resetSubmitting = te(false);
           const resetPermDisabled = te(false);
-          const resetDiffMsg = te("");
-          const resetDiffs = te([]);
 
           const openResetModal = (singleRow) => {
             const rows = singleRow ? [singleRow] : resolveCheckedRows();
@@ -83270,14 +83377,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               $message.warning("单次批量操作最多支持 500 张点评卡");
               return;
             }
-            if (rows.some((r) => r.status !== "USED" && r.status !== "VOID")) {
-              $message.warning("仅已使用或已停用状态的点评卡支持重置");
-              return;
-            }
             resetTargets.value = rows.map((r) => Object.assign({}, r));
+            resetPage.value = 1;
             resetPermDisabled.value = false;
-            resetDiffMsg.value = "";
-            resetDiffs.value = [];
             resetVisible.value = true;
           };
 
@@ -83289,8 +83391,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 url: "/scMoralCard/reset/execute",
                 method: "post",
                 data: {
-                  cardNos: resetTargets.value.map((r) => r.cardNo),
-                  snapshots: resetTargets.value.map((r) => ({ cardNo: r.cardNo, status: r.status, cycleCount: r.cycleCount }))
+                  cardNos: resetTargets.value.map((r) => r.cardNo)
                 }
               });
               if (isPermRevokedResp(res)) {
@@ -83298,15 +83399,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 $message.error(res.message || "权限已变更，请重新查看");
                 return;
               }
-              if (res && res.code === "BATCH_STATE_CHANGED") {
-                resetDiffMsg.value = res.message || "所选卡片状态已发生变化，请刷新后重试";
-                resetDiffs.value = (res.data && res.data.diffs) || [];
-                $message.warning(resetDiffMsg.value);
-                fetchLedger();
-                return;
-              }
               if (res && res.code === "00000") {
-                $message.success("已重置 " + resetTargets.value.length + " 张点评卡（轮次 +1，已恢复为待使用）");
+                showResetResultToast(res.data);
                 resetVisible.value = false;
                 fetchLedger();
               } else {
@@ -83576,7 +83670,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     approval: ({ row }) => {
                       const isVoid = row.status === "VOID";
                       const allowToggle = isVoid ? canEnable : (canDisable && (row.status === "UNUSED" || row.status === "USED"));
-                      const allowRst = canReset && (row.status === "USED" || row.status === "VOID");
+                      const allowRst = canReset;
                       return [
                         h("div", { class: "mc-act-row" }, [
                           h(Vg2, {
@@ -83590,7 +83684,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                             variant: "text",
                             theme: allowRst ? "primary" : "default",
                             disabled: !allowRst,
-                            title: allowRst ? "重置该点评卡（轮次+1，恢复待使用）" : "仅已使用或已停用状态的点评卡支持重置",
+                            title: allowRst ? "重置该点评卡" : "无重置权限",
                             onClick: () => openResetModal(row)
                           }, { default: () => "重置" })
                         ])
@@ -83665,37 +83759,16 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 }
               }),
 
-              // 弹窗 C：重置点评卡（针对已使用或已停用卡片）
-              h(E9, {
-                width: "540px",
+              // 弹窗 C：统一《重置点评卡》二次确认弹窗（4 列分页表格，全状态可选、实时核验）
+              renderUnifiedResetConfirmDialog({
                 visible: resetVisible.value,
-                "onUpdate:visible": (v) => { resetVisible.value = v; },
-                header: "重置点评卡",
-                confirmBtn: { content: "确认重置", theme: "primary", loading: resetSubmitting.value, disabled: resetPermDisabled.value || Boolean(resetDiffs.value.length) },
-                cancelBtn: "取消",
-                onOnConfirm: submitReset
-              }, {
-                default: () => {
-                  const cnt = resetTargets.value.length;
-                  const single = cnt === 1 ? resetTargets.value[0] : null;
-                  return [
-                    renderAtomicDiffAlert(resetDiffMsg.value, resetDiffs.value),
-                    h("div", { style: { display: "flex", flexDirection: "column", gap: "12px", padding: "2px 0" } }, [
-                      h("div", { style: { padding: "10px 12px", background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "6px", fontSize: "13px", color: "#166534", lineHeight: "1.65" } },
-                        "确认重置所选 " + cnt + " 张点评卡吗？重置后卡片轮次将自动加 1 并恢复为「待使用」状态，当前使用学生与就读班级清空为 --，原卡号、卡片类型、指标维度、指定点评项与面值保持不变；学生此前已获得的积分与历史使用记录不受影响。"
-                      ),
-                      single ? renderFormRow("点评卡号", false, h("span", { style: { fontFamily: "monospace", fontWeight: "600" } }, single.cardNo), true) : null,
-                      single ? renderFormRow("点评卡名称", false, single.cardTemplateName || "--", true) : null,
-                      single ? renderFormRow("当前状态", false, renderCardStatusTag(single.status, single.statusName), true) : null,
-                      single ? renderFormRow("轮次变更", false, "第" + (Number(single.cycleCount) || 1) + "轮 → 第" + ((Number(single.cycleCount) || 1) + 1) + "轮", true) : null,
-                      single ? renderFormRow("本轮使用学生", false, (single.useStudentText || "--") + (single.useGradeText && single.useGradeText !== "--" ? ("（" + single.useGradeText + (single.useClassText && single.useClassText !== "--" ? single.useClassText : "") + "）") : ""), true)
-                        : renderFormRow("本轮使用学生", false, (() => {
-                            const names = [...new Set(resetTargets.value.map((x) => x.useStudentText).filter((n) => n && n !== "--"))];
-                            return names.length ? names.join("、") : "--";
-                          })(), true)
-                    ])
-                  ];
-                }
+                onVisibleChange: (v) => { resetVisible.value = v; },
+                targets: resetTargets.value,
+                page: resetPage.value,
+                onPageChange: (p) => { resetPage.value = p; },
+                submitting: resetSubmitting.value,
+                permDisabled: resetPermDisabled.value,
+                onConfirm: submitReset
               })
             ]);
           };
@@ -83954,12 +84027,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             window.removeEventListener("zxh-moral-card-refresh", handleRefreshEvent);
           });
 
-          // Tab③ 重置记录：新增「重置」选卡弹窗状态与方法（仅筛选已使用/已停用卡片）
+          // Tab③ 重置记录：新增「重置」选卡弹窗状态与方法（加载本校全部状态卡片，确认后打开统一《重置点评卡》二次确认弹窗）
           const resetPickVisible = te(false);
           const resetPickLoading = te(false);
-          const resetPickSubmitting = te(false);
-          const resetPickPermDisabled = te(false);
-          const resetPickDiffMsg = te("");
           const resetPickAllRows = te([]);
           const resetPickSelectedKeys = te([]);
           const resetPickFilter = te({
@@ -83968,6 +84038,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             dimensionId: "",
             itemName: ""
           });
+          const resetConfirmVisible = te(false);
+          const resetConfirmTargets = te([]);
+          const resetConfirmPage = te(1);
+          const resetConfirmSubmitting = te(false);
+          const resetConfirmPermDisabled = te(false);
 
           const loadResetPickCards = async () => {
             resetPickLoading.value = true;
@@ -83990,7 +84065,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               const rawList = (res && res.code === "00000" && res.data && Array.isArray(res.data.records)) ? res.data.records : [];
               const itemKw = (resetPickFilter.value.itemName || "").trim().toLowerCase();
               resetPickAllRows.value = rawList.filter((r) => {
-                if (!r || (r.status !== "USED" && r.status !== "VOID")) return false;
+                if (!r) return false;
                 if (itemKw) {
                   const itemTxt = String(r.itemName || "--").toLowerCase();
                   if (itemTxt.indexOf(itemKw) < 0) return false;
@@ -84007,8 +84082,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
           const openResetPickModal = () => {
             resetPickFilter.value = { cardNo: "", cardTemplateName: "", dimensionId: "", itemName: "" };
             resetPickSelectedKeys.value = [];
-            resetPickDiffMsg.value = "";
-            resetPickPermDisabled.value = false;
+            resetConfirmPermDisabled.value = false;
             resetPickVisible.value = true;
             loadResetPickCards();
           };
@@ -84018,8 +84092,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
             loadResetPickCards();
           };
 
-          const submitResetPick = async () => {
-            if (resetPickPermDisabled.value) return;
+          const openResetPickConfirm = () => {
             const keySet = new Set((resetPickSelectedKeys.value || []).map(String));
             const chosen = (resetPickAllRows.value || []).filter((r) => keySet.has(String(r.cardNo)));
             if (!chosen.length) {
@@ -84030,29 +84103,31 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
               $message.warning("单次批量操作最多支持 500 张点评卡");
               return;
             }
-            resetPickSubmitting.value = true;
+            resetConfirmTargets.value = chosen.map((r) => Object.assign({}, r));
+            resetConfirmPage.value = 1;
+            resetConfirmPermDisabled.value = false;
+            resetConfirmVisible.value = true;
+          };
+
+          const submitResetPick = async () => {
+            if (resetConfirmPermDisabled.value || !resetConfirmTargets.value.length) return;
+            resetConfirmSubmitting.value = true;
             try {
               const res = await cr4({
                 url: "/scMoralCard/reset/execute",
                 method: "post",
                 data: {
-                  cardNos: chosen.map((r) => r.cardNo),
-                  snapshots: chosen.map((r) => ({ cardNo: r.cardNo, status: r.status, cycleCount: r.cycleCount }))
+                  cardNos: resetConfirmTargets.value.map((r) => r.cardNo)
                 }
               });
               if (isPermRevokedResp(res)) {
-                resetPickPermDisabled.value = true;
+                resetConfirmPermDisabled.value = true;
                 $message.error(res.message || "权限已变更，请重新查看");
                 return;
               }
-              if (res && res.code === "BATCH_STATE_CHANGED") {
-                resetPickDiffMsg.value = res.message || "所选卡片状态已发生变化，请刷新后重试";
-                $message.warning(resetPickDiffMsg.value);
-                loadResetPickCards();
-                return;
-              }
               if (res && res.code === "00000") {
-                $message.success("已重置 " + chosen.length + " 张点评卡（轮次 +1，已恢复为待使用）");
+                showResetResultToast(res.data);
+                resetConfirmVisible.value = false;
                 resetPickVisible.value = false;
                 fetchReset();
                 window.dispatchEvent(new CustomEvent("zxh-moral-card-refresh"));
@@ -84060,7 +84135,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                 $message.error((res && res.message) || "重置失败");
               }
             } finally {
-              resetPickSubmitting.value = false;
+              resetConfirmSubmitting.value = false;
             }
           };
 
@@ -84437,15 +84512,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         })
                       ]
               }),
-              h(K17, {
+              h(E9, {
                 visible: resetPickVisible.value,
                 "onUpdate:visible": (v) => { resetPickVisible.value = v; },
-                header: "重置点评卡",
+                header: "选择需要重置的点评卡",
                 width: "960px",
-                confirmBtn: { content: "确认重置", theme: "primary", loading: resetPickSubmitting.value, disabled: resetPickPermDisabled.value || !resetPickSelectedKeys.value.length },
+                confirmBtn: { content: "重置", theme: "primary", disabled: !resetPickSelectedKeys.value.length },
                 cancelBtn: "取消",
-                onConfirm: submitResetPick,
-                onClose: () => { resetPickVisible.value = false; }
+                onOnConfirm: openResetPickConfirm
               }, {
                 default: () => [
                   h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } }, [
@@ -84496,11 +84570,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         ])
                       ]
                     }),
-                    resetPickDiffMsg.value
-                      ? h("div", { style: { padding: "8px 12px", borderRadius: "6px", background: "#FFF1F0", color: "#D54941", fontSize: "13px" } }, resetPickDiffMsg.value)
-                      : null,
                     h("div", { style: { fontSize: "13px", color: "#4E5969", display: "flex", justifyContent: "space-between", alignItems: "center" } }, [
-                      h("span", null, "仅展示可重置的「已使用 / 已停用」点评卡（共 " + resetPickAllRows.value.length + " 张），重置后轮次自动 +1 并恢复为「待使用」"),
+                      h("span", null, "展示本校全部状态点评卡（共 " + resetPickAllRows.value.length + " 张，提交时仅对已使用/已停用卡执行重置，待使用卡自动跳过）"),
                       h("span", { style: { color: "#0052D9", fontWeight: "600" } }, "已选 " + resetPickSelectedKeys.value.length + " 张")
                     ]),
                     h(Ms2, {
@@ -84516,13 +84587,23 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                       selectedRowKeys: resetPickSelectedKeys.value,
                       onSelectChange: (keys) => { resetPickSelectedKeys.value = Array.isArray(keys) ? keys : []; }
                     }, {
-                      dimensionText: ({ row }) => [h("span", null, formatDimensionText(row))],
+                      dimensionText: ({ row }) => [h("span", null, formatDimSlash(row))],
                       itemName: ({ row }) => [h("span", null, formatSpecifiedItemText(row))],
                       scoreValue: ({ row }) => [h("span", { style: { color: "#111827", fontWeight: "500" } }, "+" + row.scoreValue)],
                       status: ({ row }) => [renderCardStatusTag(row.status, row.statusName)]
                     })
                   ])
                 ]
+              }),
+              renderUnifiedResetConfirmDialog({
+                visible: resetConfirmVisible.value,
+                onVisibleChange: (v) => { resetConfirmVisible.value = v; },
+                targets: resetConfirmTargets.value,
+                page: resetConfirmPage.value,
+                onPageChange: (p) => { resetConfirmPage.value = p; },
+                submitting: resetConfirmSubmitting.value,
+                permDisabled: resetConfirmPermDisabled.value,
+                onConfirm: submitResetPick
               })
             ]);
           };

@@ -1406,14 +1406,14 @@
 
   function dkStatusLabel(st) {
     var m = {
-      WAIT_ORDER: '待确认',
+      WAIT_ORDER: '待生产',
       WAIT_PRODUCE: '待生产',
       PRODUCING: '生产中',
       SHIPPED: '已发货',
       RECEIVED: '已收货',
       CANCELED: '已取消'
     };
-    return m[st] || '待确认';
+    return m[st] || '待生产';
   }
 
   function normMpDkStatusCode(raw) {
@@ -1579,16 +1579,37 @@
         }
       });
       if (Array.isArray(mp.timeline) && !mp.timeline.some(function (tl) { return String(tl.title || '').indexOf('收货') >= 0; })) {
-        mp.timeline.unshift({ time: autoStr, title: '物流已签收，订单状态自动更新为「已收货」' });
+        mp.timeline.unshift({ time: autoStr, title: '已签收' });
       }
     }
   }
 
+  function getCanceledDkNoSet() {
+    var set = {};
+    (DB.moralCardMpBatches || []).forEach(function (mp) {
+      (mp.dkList || []).forEach(function (dk) {
+        if (dk && normMpDkStatusCode(dk.dkStatus) === 'CANCELED' && dk.dkNo) {
+          set[String(dk.dkNo)] = true;
+        }
+      });
+    });
+    return set;
+  }
+
+  function isVisibleSchoolCardInstance(c, canceledSet) {
+    if (!c) return false;
+    if (c.presaleDestroyed || c.destroyedBeforeDelivery || c.status === 'DESTROYED') return false;
+    var cSet = canceledSet || getCanceledDkNoSet();
+    if (c.dkNo && cSet[String(c.dkNo)]) return false;
+    return true;
+  }
+
   function recalcMoralCardStats() {
     var tpls = DB.moralCardTemplates || [];
-    var insts = DB.moralCardInstances || [];
     var mps = DB.moralCardMpBatches || [];
     mps.forEach(recalcMpBatchAggregates);
+    var canceledSet = getCanceledDkNoSet();
+    var insts = (DB.moralCardInstances || []).filter(function (c) { return isVisibleSchoolCardInstance(c, canceledSet); });
     tpls.forEach(function (t) {
       var tid = String(t.id);
       var myCards = insts.filter(function (c) { return String(c.templateId) === tid; });
@@ -1602,11 +1623,12 @@
       mps.forEach(function (mp) {
         (mp.dkList || []).forEach(function (dk) {
           if (String(dk.templateId) !== tid) return;
-          if (dk.dkStatus === 'CANCELED') return;
+          if (normMpDkStatusCode(dk.dkStatus) === 'CANCELED') return;
           var effQty = Math.max(0, Number(dk.count || 0) - Number(dk.refundQty || dk.canceledCount || 0));
           if (effQty > 0) activeOrderCnt++;
           var dkCardsCnt = myCards.filter(function (c) { return String(c.dkNo || '') === String(dk.dkNo || ''); }).length;
-          if (dkCardsCnt === 0 && (dk.dkStatus === 'WAIT_ORDER' || dk.dkStatus === 'WAIT_PRODUCE' || dk.dkStatus === 'PRODUCING')) {
+          var nSt = normMpDkStatusCode(dk.dkStatus);
+          if (dkCardsCnt === 0 && (nSt === 'WAIT_ORDER' || nSt === 'WAIT_PRODUCE')) {
             unmadeValidSum += effQty;
           }
         });
@@ -1891,20 +1913,26 @@
             lDk.mcNo = effMcNo;
             dirty = true;
           }
-          // 生产阶段已取消或全额退款销毁的订单绝不向学校台账注入实卡；若此前存在未发货销毁卡则予以剔除
+          // 生产/发货阶段整单取消或退款销毁的订单立即从学校台账撤回隐藏
           if (nextSt === 'CANCELED') {
+            if (hDk.cancelTime && !lDk.cancelTime) lDk.cancelTime = hDk.cancelTime;
+            if ((hDk.cancelBy || hDk.cancelOperator) && !lDk.cancelOperator) lDk.cancelOperator = hDk.cancelBy || hDk.cancelOperator;
+            if (!lDk.cancelSource) {
+              lDk.cancelSource = (hDk.cancelSource === 'SCHOOL' || hDk.cancelSourceName === '学校取消') ? 'SCHOOL' : 'BACKEND';
+              lDk.cancelSourceName = lDk.cancelSource === 'SCHOOL' ? '学校取消' : '后台取消';
+            }
             var beforeLen = DB.moralCardInstances.length;
             DB.moralCardInstances = DB.moralCardInstances.filter(function (c) {
-              return !(String(c.dkNo || '') === String(lDk.dkNo) && c.status === 'UNUSED');
+              return String(c.dkNo || '') !== String(lDk.dkNo);
             });
             if (DB.moralCardInstances.length !== beforeLen) dirty = true;
-          } else if ((nextSt === 'PRODUCING' || nextSt === 'SHIPPED' || nextSt === 'RECEIVED') && effMcNo) {
+          } else if (nextSt === 'PRODUCING' || nextSt === 'SHIPPED' || nextSt === 'RECEIVED') {
             var effRemain = Math.max(0, Number(lDk.count || 0) - Number(lDk.refundQty || 0));
             var hasCardsForDk = (DB.moralCardInstances || []).some(function (c) { return String(c.dkNo) === String(lDk.dkNo); });
             if (!hasCardsForDk && effRemain > 0) {
               var tplHit = (DB.moralCardTemplates || []).find(function (t) { return String(t.id) === String(lDk.templateId); }) || lDk;
               var genSampleCnt = Math.min(Math.max(1, effRemain), 12);
-              var madeNow = createPhysicalCardsForDk(tplHit, localMp.mpNo, effMcNo, lDk.dkNo, genSampleCnt, nowStr());
+              var madeNow = createPhysicalCardsForDk(tplHit, localMp.mpNo, effMcNo || ('MC' + String(lDk.dkNo || '').slice(2)), lDk.dkNo, genSampleCnt, nowStr());
               madeNow.forEach(function (mcInst) { newlyProducedCards.push(mcInst); });
               dirty = true;
             }
@@ -2563,7 +2591,7 @@
           signedTime: '2026-12-05 11:00:00',
           receiveTime: '2026-12-05 11:00:00',
           timeline: [
-            { time: '2026-12-05 11:00:00', title: '物流已签收，订单状态自动更新为「已收货」' },
+            { time: '2026-12-05 11:00:00', title: '已签收' },
             { time: '2026-12-03 09:11:00', title: '已提交制卡中心生产（生产批次 MC20261203091100）' }
           ],
           dkList: [
@@ -2593,7 +2621,117 @@
               paidSubmitted: true,
               hasPendingMca: false,
               dkStatus: 'RECEIVED',
-              dkStatusName: '已收货'
+              dkStatusName: '已收货',
+              creatorName: '刘婧',
+              submitterName: '刘婧'
+            }
+          ]
+        },
+        {
+          id: 'MP-SY1X-003',
+          schoolId: 'sc-sy1x',
+          mpNo: 'MP202612010100',
+          mcNo: '',
+          mpStatus: 'CANCELED',
+          mpStatusName: '已取消',
+          submitOperator: '刘婧',
+          creatorName: '刘婧',
+          submitterName: '刘婧',
+          submitTime: '2026-12-01 16:40:00',
+          shipTargetType: 'SCHOOL',
+          receiverName: syAddr.receiverName,
+          receiverPhone: syAddr.receiverPhone,
+          receiverAddr: syAddr.receiverDetailAddr,
+          timeline: [{ time: '2026-12-01 17:05:00', title: '学校在待生产阶段取消制卡订单' }],
+          dkList: [
+            {
+              dkNo: 'DK202612010101',
+              templateId: stVol.id,
+              cardTemplateName: stVol.cardTemplateName,
+              cardMedium: stVol.cardMedium,
+              cardMediumName: stVol.cardMediumName,
+              packageId: stVol.packageId,
+              packageName: stVol.packageName,
+              styleName: stVol.styleName,
+              stylePreviewUrl: stVol.stylePreviewUrl,
+              stylePdfName: stVol.stylePdfName,
+              firstDimensionId: stVol.firstDimensionId,
+              firstDimensionName: stVol.firstDimensionName,
+              secondDimensionId: stVol.secondDimensionId,
+              secondDimensionName: stVol.secondDimensionName,
+              dimensionText: stVol.dimensionText,
+              isGeneralCard: false,
+              itemId: stVol.itemId,
+              itemName: stVol.itemName,
+              scoreValue: stVol.scoreValue,
+              count: 300,
+              freeQty: 0,
+              paidQty: 300,
+              paidSubmitted: false,
+              hasPendingMca: false,
+              dkStatus: 'CANCELED',
+              dkStatusName: '已取消',
+              creatorName: '刘婧',
+              submitterName: '刘婧',
+              cancelReason: '误选生成张数，学校取消后重新提报',
+              cancelTime: '2026-12-01 17:05:00',
+              cancelOperator: '刘婧',
+              cancelSource: 'SCHOOL',
+              cancelSourceName: '学校取消'
+            }
+          ]
+        },
+        {
+          id: 'MP-SY1X-004',
+          schoolId: 'sc-sy1x',
+          mpNo: 'MP202612010200',
+          mcNo: 'MC20261201182000',
+          mpStatus: 'CANCELED',
+          mpStatusName: '已取消',
+          submitOperator: '王瑶',
+          creatorName: '王瑶',
+          submitterName: '王瑶',
+          submitTime: '2026-12-01 14:15:00',
+          shipTargetType: 'SCHOOL',
+          receiverName: syAddr.receiverName,
+          receiverPhone: syAddr.receiverPhone,
+          receiverAddr: syAddr.receiverDetailAddr,
+          timeline: [{ time: '2026-12-02 09:30:00', title: '后台审核通过取消退款申请，订单已取消' }],
+          dkList: [
+            {
+              dkNo: 'DK202612010201',
+              templateId: stStudy.id,
+              cardTemplateName: stStudy.cardTemplateName,
+              cardMedium: stStudy.cardMedium,
+              cardMediumName: stStudy.cardMediumName,
+              packageId: stStudy.packageId,
+              packageName: stStudy.packageName,
+              styleName: stStudy.styleName,
+              stylePreviewUrl: stStudy.stylePreviewUrl,
+              stylePdfName: stStudy.stylePdfName,
+              firstDimensionId: stStudy.firstDimensionId,
+              firstDimensionName: stStudy.firstDimensionName,
+              secondDimensionId: stStudy.secondDimensionId,
+              secondDimensionName: stStudy.secondDimensionName,
+              dimensionText: stStudy.dimensionText,
+              isGeneralCard: false,
+              itemId: stStudy.itemId,
+              itemName: stStudy.itemName,
+              scoreValue: stStudy.scoreValue,
+              count: 400,
+              freeQty: 0,
+              paidQty: 400,
+              paidSubmitted: true,
+              hasPendingMca: false,
+              dkStatus: 'CANCELED',
+              dkStatusName: '已取消',
+              creatorName: '王瑶',
+              submitterName: '王瑶',
+              cancelReason: '代理商申请售前取消退款，运营后台审核通过',
+              cancelTime: '2026-12-02 09:30:00',
+              cancelOperator: '陈峰',
+              cancelSource: 'BACKEND',
+              cancelSourceName: '后台取消'
             }
           ]
         }
@@ -2711,7 +2849,7 @@
       });
 
       recalcMoralCardStats();
-      DB._moralCardSchemaV05 = 7;
+      DB._moralCardSchemaV05 = 8;
       mirrorMpBatchesToCrossEnd({ type: 'INIT_V05_SEED' });
       pushCardStateToMiniapp(DB.moralCardInstances);
       return;
@@ -2894,9 +3032,13 @@
         hasPendingMca: Boolean(extra && extra.hasPendingMca),
         dkStatus: st,
         dkStatusName: dkStatusLabel(st),
+        creatorName: (extra && (extra.creatorName || extra.submitterName)) || '刘婧',
+        submitterName: (extra && (extra.submitterName || extra.creatorName)) || '刘婧',
         cancelReason: '',
         cancelTime: '',
-        cancelOperator: ''
+        cancelOperator: '',
+        cancelSource: '',
+        cancelSourceName: ''
       }, extra || {});
     }
 
@@ -2904,6 +3046,7 @@
     var mp1CardsB = createPhysicalCardsForDk(tRfidGeneral, 'MP202612020001', 'MC20261203090018', 'DK202612020002', 10, '2026-12-03 16:00:00');
     var mp2CardsA = createPhysicalCardsForDk(tQrSpeak, 'MP202612050002', 'MC20261206101502', 'DK202612050003', 12, '2026-12-06 18:00:00');
     var mp3CardsA = createPhysicalCardsForDk(tQrSport, 'MP202612090003', 'MC20261210112033', 'DK202612090004', 8, '2026-12-10 17:30:00');
+    var mp4CardsA = createPhysicalCardsForDk(tQrSport, 'MP202612110004', 'MC20261212083015', 'DK202612110005', 4, '2026-12-12 08:30:15');
 
     var schoolAddr = (DB.addresses && DB.addresses[0]) || {
       receiverName: '赵敏',
@@ -3001,7 +3144,7 @@
         shipTime: '2026-12-07 16:40:10',
         signedTime: '2026-12-08 11:00:00',
         receiveTime: '2026-12-08 11:00:00',
-        timeline: [{ time: '2026-12-08 11:00:00', title: '物流已签收，订单状态自动更新为「已收货」' }],
+        timeline: [{ time: '2026-12-08 11:00:00', title: '已签收' }],
         dkList: [
           makeDkSnap('DK202612050003', tQrSpeak, 12, 'RECEIVED', 12, 0, { paidSubmitted: true })
         ]
@@ -3023,7 +3166,7 @@
         shipTime: '2026-12-04 15:20:00',
         signedTime: '2026-12-05 10:00:00',
         receiveTime: '2026-12-05 10:00:00',
-        timeline: [{ time: '2026-12-05 10:00:00', title: '物流已签收，订单状态自动更新为「已收货」' }],
+        timeline: [{ time: '2026-12-05 10:00:00', title: '已签收' }],
         dkList: [
           makeDkSnap('DK202612020001', tRfidHonest, 12, 'RECEIVED', 12, 0, { paidSubmitted: true }),
           makeDkSnap('DK202612020002', tRfidGeneral, 10, 'RECEIVED', 10, 0, { paidSubmitted: true })
@@ -3043,7 +3186,24 @@
         receiverAddr: schoolAddr.receiverDetailAddr,
         timeline: [{ time: '2026-12-01 17:05:00', title: '学校在待确认阶段取消制卡订单' }],
         dkList: [
-          makeDkSnap('DK202612010000', tQrSport, 300, 'CANCELED', 0, 300, { cancelReason: '误选卡片张数，取消后重新提报', cancelTime: '2026-12-01 17:05:00', cancelOperator: '刘婧' })
+          makeDkSnap('DK202612010000', tQrSport, 300, 'CANCELED', 0, 300, { creatorName: '刘婧', submitterName: '刘婧', cancelReason: '误选卡片张数，取消后重新提报', cancelTime: '2026-12-01 17:05:00', cancelOperator: '刘婧', cancelSource: 'SCHOOL', cancelSourceName: '学校取消' })
+        ]
+      },
+      {
+        id: 'MP-SEED-000B',
+        mpNo: 'MP202612010001',
+        mcNo: 'MC20261201182001',
+        mpStatus: 'CANCELED',
+        mpStatusName: '已取消',
+        submitOperator: '赵敏',
+        submitTime: '2026-12-01 14:15:00',
+        shipTargetType: 'SCHOOL',
+        receiverName: schoolAddr.receiverName,
+        receiverPhone: schoolAddr.receiverPhone,
+        receiverAddr: schoolAddr.receiverDetailAddr,
+        timeline: [{ time: '2026-12-02 09:30:00', title: '运营后台审核通过代理商取消退款申请' }],
+        dkList: [
+          makeDkSnap('DK202612010001', tQrSpeak, 400, 'CANCELED', 0, 400, { creatorName: '赵敏', submitterName: '赵敏', paidSubmitted: true, cancelReason: '代理商申请售前取消退款，运营后台审核通过', cancelTime: '2026-12-02 09:30:00', cancelOperator: '陈峰', cancelSource: 'BACKEND', cancelSourceName: '后台取消' })
         ]
       }
     ];
@@ -3382,7 +3542,7 @@
     ];
 
     recalcMoralCardStats();
-    DB._moralCardSchemaV05 = 7;
+    DB._moralCardSchemaV05 = 8;
     mirrorMpBatchesToCrossEnd({ type: 'INIT_V05_SEED' });
     pushCardStateToMiniapp(DB.moralCardInstances);
   }
@@ -3436,7 +3596,7 @@
       });
       DB._moralItemsEnrichedV1 = 2;
     }
-    if (DB._moralCardSchemaV05 !== 7 || !Array.isArray(DB.moralCardMpBatches) || !DB.moralCardMpBatches.length) {
+    if (DB._moralCardSchemaV05 !== 8 || !Array.isArray(DB.moralCardMpBatches) || !DB.moralCardMpBatches.length) {
       buildDefaultPhase2MoralCardSeed();
       persistDB({ skipOrgPush: true, skipStuEvent: true });
     }
@@ -6288,10 +6448,14 @@
           paidSubmitted: false,
           hasPendingMca: false,
           dkStatus: 'WAIT_ORDER',
-          dkStatusName: '待确认',
+          dkStatusName: '待生产',
+          creatorName: actorName,
+          submitterName: actorName,
           cancelReason: '',
           cancelTime: '',
-          cancelOperator: ''
+          cancelOperator: '',
+          cancelSource: '',
+          cancelSourceName: ''
         };
       });
 
@@ -6301,8 +6465,10 @@
         mpNo: mpNo,
         mcNo: '',
         mpStatus: 'WAIT_ORDER',
-        mpStatusName: '待确认',
+        mpStatusName: '待生产',
         submitOperator: actorName,
+        creatorName: actorName,
+        submitterName: actorName,
         submitTime: tsNow,
         shipTargetType: 'SCHOOL',
         receiverName: defAddr ? defAddr.receiverName : '',
@@ -6365,7 +6531,9 @@
           var normDkSt = normMpDkStatusCode(dk.dkStatus);
           if (params.mpStatus) {
             var wantSt = String(params.mpStatus);
-            if (wantSt === 'MAKING') {
+            if (wantSt === 'WAIT_PRODUCE' || wantSt === 'WAIT_ORDER') {
+              if (normDkSt !== 'WAIT_ORDER' && normDkSt !== 'WAIT_PRODUCE') return;
+            } else if (wantSt === 'MAKING') {
               if (normDkSt !== 'WAIT_ORDER' && normDkSt !== 'WAIT_PRODUCE' && normDkSt !== 'PRODUCING') return;
             } else if (wantSt === 'LOGISTICS') {
               if (normDkSt !== 'SHIPPED' && normDkSt !== 'RECEIVED') return;
@@ -6393,6 +6561,10 @@
           var effCnt = normDkSt === 'CANCELED' ? 0 : Math.max(0, Number(dk.count || 0) - canceledCnt);
           var rawItNm = String(dk.itemName || '').trim();
           var cleanItNm = (dk.isGeneralCard || !rawItNm || rawItNm === '-' || rawItNm === '通用' || /通用表扬/.test(rawItNm)) ? '--' : rawItNm;
+          var isCanceled = normDkSt === 'CANCELED';
+          var submitterSnap = dk.submitterName || dk.creatorName || mp.submitterName || mp.creatorName || mp.submitOperator || '刘婧';
+          var cancelSrc = isCanceled ? (dk.cancelSource || (dk.cancelSourceName === '后台取消' ? 'BACKEND' : 'SCHOOL')) : '';
+          var cancelSrcName = isCanceled ? (dk.cancelSourceName || (cancelSrc === 'BACKEND' ? '后台取消' : '学校取消')) : '';
           flatDks.push({
             id: dk.dkNo,
             dkNo: dk.dkNo,
@@ -6410,6 +6582,12 @@
             dkStatus: normDkSt,
             dkStatusName: dkStatusLabel(normDkSt),
             submitTime: mp.submitTime,
+            creatorName: submitterSnap,
+            submitterName: submitterSnap,
+            cancelTime: isCanceled ? (dk.cancelTime || '--') : '--',
+            cancelOperator: isCanceled ? (dk.cancelOperator || '--') : '--',
+            cancelSource: cancelSrc,
+            cancelSourceName: cancelSrcName,
             hasMadeCards: mp.hasMadeCards,
             paidSubmitted: dk.paidSubmitted,
             hasPendingMcaLive: Boolean(dk.hasPendingMcaLive),
@@ -6450,8 +6628,8 @@
 
       var curDkSt = normMpDkStatusCode(dkObj.dkStatus);
       if (curDkSt === 'CANCELED') return fail('该生卡记录已取消，请勿重复操作');
-      if (curDkSt === 'SHIPPED' || curDkSt === 'RECEIVED') {
-        return { status: 200, body: JSON.stringify({ code: 'ALREADY_PRODUCING', message: '订单已进入物流状态，当前不可取消', data: sanitizeMpForSchoolView(mpObj) }) };
+      if (curDkSt === 'PRODUCING' || curDkSt === 'SHIPPED' || curDkSt === 'RECEIVED') {
+        return { status: 200, body: JSON.stringify({ code: 'ALREADY_PRODUCING', message: '订单已进入生产或物流阶段，当前不可取消', data: sanitizeMpForSchoolView(mpObj) }) };
       }
       if (hasPendingMcaForDk(dkObj)) {
         return fail('该订单存在处理中的取消审核单，请勿重复取消');
@@ -6467,6 +6645,9 @@
       dkObj.cancelReason = cancelReason;
       dkObj.cancelTime = cTime;
       dkObj.cancelOperator = cActor;
+      dkObj.cancelSource = 'SCHOOL';
+      dkObj.cancelSourceName = '学校取消';
+      DB.moralCardInstances = (DB.moralCardInstances || []).filter(function (c) { return String(c.dkNo || '') !== String(dkObj.dkNo); });
 
       recalcMpBatchAggregates(mpObj);
       recalcMoralCardStats();
@@ -6569,7 +6750,9 @@
         return fail('开始日期不能晚于结束日期');
       }
       recalcMoralCardStats();
+      var canceledDkSet = getCanceledDkNoSet();
       var baseCards = (DB.moralCardInstances || []).filter(function (c) {
+        if (!isVisibleSchoolCardInstance(c, canceledDkSet)) return false;
         if (params.templateId && String(c.templateId) !== String(params.templateId)) return false;
         return true;
       });
@@ -6832,7 +7015,9 @@
     if (p === '/api/scMoralCard/instance/export') {
       syncCrossEndMoralCardState();
       recalcMoralCardStats();
+      var canceledExpSet = getCanceledDkNoSet();
       var iList = (DB.moralCardInstances || []).filter(function (c) {
+        if (!isVisibleSchoolCardInstance(c, canceledExpSet)) return false;
         if (params.cardNo && String(c.cardNo || '').toLowerCase().indexOf(String(params.cardNo).trim().toLowerCase()) < 0) return false;
         if (params.cardTemplateName && String(c.cardTemplateName || '').toLowerCase().indexOf(String(params.cardTemplateName).trim().toLowerCase()) < 0) return false;
         if (params.cardMedium && String(c.cardMedium) !== String(params.cardMedium)) return false;
@@ -6880,33 +7065,29 @@
       return buildStyledSchoolXlsBlob('德育点评卡重置记录', rHeaders, rRows, [0, 8]);
     }
 
-    // ④ 重置执行与卡片记录 Tab③ 重置记录（严格仅「已使用」状态支持重置！）
+    // ④ 重置执行与卡片记录 Tab③ 重置记录（全状态可选，提交时实时核验：仅已使用/已停用执行重置，待使用自动跳过）
     if (p === '/api/scMoralCard/reset/execute' || p === '/api/scMoralCard/instance/reset') {
       if (consumeSimPermRevoked()) return fail('权限已变更，请重新查看', 'PERM_REVOKED');
+      syncCrossEndMoralCardState();
       var rstNos = Array.isArray(b.cardNos) ? b.cardNos.map(String) : (b.cardNo ? [String(b.cardNo)] : []);
-      if (!rstNos.length) return fail('请先选择需要重置的已使用点评卡');
+      if (!rstNos.length) return fail('请先选择需要重置的点评卡');
       if (rstNos.length > 500) return fail('单次批量操作最多支持 500 张点评卡');
 
-      var atomicRst = verifyBatchAtomicSnapshots(rstNos, b.snapshots);
-      if (!atomicRst.ok) {
-        return {
-          status: 200,
-          body: JSON.stringify({
-            code: 'BATCH_STATE_CHANGED',
-            message: '所选卡片状态已发生变化，请刷新后重试',
-            data: { diffs: atomicRst.diffs }
-          })
-        };
+      var canceledRstSet = getCanceledDkNoSet();
+      var targetResetCards = [];
+      var skippedCount = 0;
+      for (var ti = 0; ti < rstNos.length; ti++) {
+        var cInst = (DB.moralCardInstances || []).find(function (ci) { return String(ci.cardNo) === rstNos[ti] && isVisibleSchoolCardInstance(ci, canceledRstSet); });
+        if (!cInst) return fail('未找到点评卡号 ' + rstNos[ti]);
+        if (cInst.status === 'USED' || cInst.status === 'VOID') {
+          targetResetCards.push(cInst);
+        } else {
+          skippedCount++;
+        }
       }
 
-      var targetResetCards = [];
-      for (var ti = 0; ti < rstNos.length; ti++) {
-        var cInst = (DB.moralCardInstances || []).find(function (ci) { return String(ci.cardNo) === rstNos[ti]; });
-        if (!cInst) return fail('未找到点评卡号 ' + rstNos[ti]);
-        if (cInst.status !== 'USED' && cInst.status !== 'VOID') {
-          return fail('仅已使用或已停用状态的点评卡支持重置');
-        }
-        targetResetCards.push(cInst);
+      if (!targetResetCards.length) {
+        return ok({ resetBatchNo: '', resetCount: 0, skippedCount: skippedCount, batch: null });
       }
 
       var resetTimeNow = nowStr();
@@ -6968,9 +7149,10 @@
         ? targetResetCards[0].cardNo
         : (targetResetCards.slice(0, 3).map(function (c) { return c.cardNo; }).join('、') + (targetResetCards.length > 3 ? (' 等' + targetResetCards.length + '张') : ''));
       appendOpLog('重置点评卡', objLabelRst,
-        '重置 ' + batchDetailItems.length + ' 张已使用点评卡（状态：已使用 → 待使用；卡片轮次 +1；使用学生与班级已清空；原卡号与面值不变）：' +
-        batchDetailItems.slice(0, 5).map(function (it) { return it.cardNo + '（第' + it.prevCycleNo + '轮→第' + it.nextCycleNo + '轮）'; }).join('、'));
-      return ok({ resetBatchNo: resetBatchNo, resetCount: batchDetailItems.length, batch: newResetBatch });
+        '重置 ' + batchDetailItems.length + ' 张点评卡（状态恢复为待使用；卡片轮次 +1；使用学生与班级已清空；原卡号与面值不变' +
+        (skippedCount > 0 ? ('；自动跳过 ' + skippedCount + ' 张待使用卡') : '') + '）：' +
+        batchDetailItems.slice(0, 5).map(function (it) { return it.cardNo + '（' + it.beforeStatusName + '→待使用，第' + it.prevCycleNo + '轮→第' + it.nextCycleNo + '轮）'; }).join('、'));
+      return ok({ resetBatchNo: resetBatchNo, resetCount: batchDetailItems.length, skippedCount: skippedCount, batch: newResetBatch });
     }
 
     if (p === '/api/scMoralCard/reset/donePage') {

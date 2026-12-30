@@ -2849,7 +2849,7 @@
       });
 
       recalcMoralCardStats();
-      DB._moralCardSchemaV05 = 8;
+      DB._moralCardSchemaV05 = 9;
       mirrorMpBatchesToCrossEnd({ type: 'INIT_V05_SEED' });
       pushCardStateToMiniapp(DB.moralCardInstances);
       return;
@@ -3125,7 +3125,12 @@
         shipTime: '2026-12-11 15:20:00',
         signedTime: '',
         receiveTime: '',
-        timeline: [{ time: '2026-12-11 15:20:00', title: '制卡中心已发出（顺丰速运 SF1688920194821），运输配送中' }],
+        timeline: [
+          { time: '2026-12-12 09:40:00', title: '快件已到达【本市转运中心】，准备发往目的地网点' },
+          { time: '2026-12-11 21:15:00', title: '快件已离开【华东分拨中心】，发往本市转运中心' },
+          { time: '2026-12-11 17:05:00', title: '顺丰速运已揽收（单号 SF1688920194821）' },
+          { time: '2026-12-11 15:20:00', title: '制卡中心已完成封装并交付承运商发货' }
+        ],
         dkList: [
           makeDkSnap('DK202612090004', tQrSport, 8, 'SHIPPED', 0, 8, { paidSubmitted: true })
         ]
@@ -3144,7 +3149,13 @@
         shipTime: '2026-12-07 16:40:10',
         signedTime: '2026-12-08 11:00:00',
         receiveTime: '2026-12-08 11:00:00',
-        timeline: [{ time: '2026-12-08 11:00:00', title: '已签收' }],
+        timeline: [
+          { time: '2026-12-08 11:00:00', title: '已签收' },
+          { time: '2026-12-08 08:35:00', title: '快件正在派送中（派送员：张师傅 138****6620）' },
+          { time: '2026-12-08 06:10:00', title: '快件已到达【学校所在区营业部】' },
+          { time: '2026-12-07 20:25:00', title: '京东物流已揽收（单号 JDVA29384756102），发往目的地城市' },
+          { time: '2026-12-07 16:40:10', title: '制卡中心已完成封装并交付承运商发货' }
+        ],
         dkList: [
           makeDkSnap('DK202612050003', tQrSpeak, 12, 'RECEIVED', 12, 0, { paidSubmitted: true })
         ]
@@ -3166,7 +3177,13 @@
         shipTime: '2026-12-04 15:20:00',
         signedTime: '2026-12-05 10:00:00',
         receiveTime: '2026-12-05 10:00:00',
-        timeline: [{ time: '2026-12-05 10:00:00', title: '已签收' }],
+        timeline: [
+          { time: '2026-12-05 10:00:00', title: '已签收' },
+          { time: '2026-12-05 08:12:00', title: '快件正在派送中（派送员：李师傅 139****4108）' },
+          { time: '2026-12-05 05:45:00', title: '快件已到达【学校片区顺丰营业点】' },
+          { time: '2026-12-04 19:30:00', title: '顺丰速运已揽收（单号 SF1688102938471），发往目的地城市' },
+          { time: '2026-12-04 15:20:00', title: '制卡中心已完成封装并交付承运商发货' }
+        ],
         dkList: [
           makeDkSnap('DK202612020001', tRfidHonest, 12, 'RECEIVED', 12, 0, { paidSubmitted: true }),
           makeDkSnap('DK202612020002', tRfidGeneral, 10, 'RECEIVED', 10, 0, { paidSubmitted: true })
@@ -3542,7 +3559,7 @@
     ];
 
     recalcMoralCardStats();
-    DB._moralCardSchemaV05 = 8;
+    DB._moralCardSchemaV05 = 9;
     mirrorMpBatchesToCrossEnd({ type: 'INIT_V05_SEED' });
     pushCardStateToMiniapp(DB.moralCardInstances);
   }
@@ -3596,7 +3613,7 @@
       });
       DB._moralItemsEnrichedV1 = 2;
     }
-    if (DB._moralCardSchemaV05 !== 8 || !Array.isArray(DB.moralCardMpBatches) || !DB.moralCardMpBatches.length) {
+    if (DB._moralCardSchemaV05 !== 9 || !Array.isArray(DB.moralCardMpBatches) || !DB.moralCardMpBatches.length) {
       buildDefaultPhase2MoralCardSeed();
       persistDB({ skipOrgPush: true, skipStuEvent: true });
     }

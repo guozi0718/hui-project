@@ -82779,7 +82779,14 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                         dkStatus: ({ row }) => [renderDkStatusTag(row.dkStatus, row.dkStatusName, row.cancelSourceName)],
                         submitterName: ({ row }) => [h("span", null, row.submitterName || row.creatorName || "--")],
                         cancelTime: ({ row }) => [h("span", null, row.dkStatus === "CANCELED" ? (row.cancelTime || "--") : "--")],
-                        cancelOperator: ({ row }) => [h("span", null, row.dkStatus === "CANCELED" ? (row.cancelOperator || "--") : "--")],
+                        cancelOperator: ({ row }) => {
+                      if (row.dkStatus !== "CANCELED") return [h("span", null, "--")];
+                      const rawOp = String(row.cancelOperator || "").trim();
+                      if (!rawOp || rawOp === "--") return [h("span", null, "--")];
+                      const prefix = (row.cancelSourceName === "后台取消" || row.cancelSource === "BACKEND") ? "后台" : "学校";
+                      const display = (rawOp.startsWith("后台") || rawOp.startsWith("学校")) ? rawOp : (prefix + rawOp);
+                      return [h("span", null, display)];
+                    },
                         dkNo: ({ row }) => [h("span", { style: { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "12.5px", fontWeight: "600", color: "#1F2937" } }, row.dkNo || "--")],
                         approval: ({ row }) => {
                           const isWaitProduce = row.dkStatus === "WAIT_ORDER" || row.dkStatus === "WAIT_PRODUCE";
@@ -83670,7 +83677,6 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                     approval: ({ row }) => {
                       const isVoid = row.status === "VOID";
                       const allowToggle = isVoid ? canEnable : (canDisable && (row.status === "UNUSED" || row.status === "USED"));
-                      const allowRst = canReset;
                       return [
                         h("div", { class: "mc-act-row" }, [
                           h(Vg2, {
@@ -83679,14 +83685,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                             disabled: !allowToggle,
                             title: isVoid ? "启用该点评卡并恢复停用前状态" : "停用该点评卡",
                             onClick: () => (isVoid ? openEnableModal(row) : openDisableModal(row))
-                          }, { default: () => (isVoid ? "启用" : "停用") }),
-                          h(Vg2, {
-                            variant: "text",
-                            theme: allowRst ? "primary" : "default",
-                            disabled: !allowRst,
-                            title: allowRst ? "重置该点评卡" : "无重置权限",
-                            onClick: () => openResetModal(row)
-                          }, { default: () => "重置" })
+                          }, { default: () => (isVoid ? "启用" : "停用") })
                         ])
                       ];
                     }

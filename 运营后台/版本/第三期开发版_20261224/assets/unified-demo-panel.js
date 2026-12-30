@@ -927,30 +927,28 @@
     if (active === 'moralCard.orders') {
       const isDetailSub = subpage === 'moralCard.orderDetail';
       return {
-        label: '德育点评卡 · 办理明细（5 态）' + (isDetailSub ? ' · 订单详情子页面' : '') + (ovTitle ? ' · ' + ovTitle : ''),
+        label: '德育点评卡 · 办理明细（6 态）' + (isDetailSub ? ' · 订单详情子页面' : '') + (ovTitle ? ' · ' + ovTitle : ''),
         allowEmpty: !overlay || !!overlay.el.querySelector('table'),
         groups: [
           {
-            title: isDetailSub ? '整单取消/整单退款、已有卡使用拦截与 MCA 互斥校验' : '模拟提单、整单退款、已有卡使用拦截与 MCA 互斥校验（v0.5 PRD）',
+            title: isDetailSub ? '整单取消/整单退款、1 年售后时效校验与 MCA 互斥校验' : '模拟提单、整单退款、1 年售后时效校验与 MCA 互斥校验（v0.5 PRD）',
             items: isDetailSub ? [
-              { t: '模拟该订单已有卡片投入使用（拦截整单取消/退款）', frameAct: 'simulateUsedCardBlockRefund', lv: 'info' },
-              { t: '订单已有卡片投入使用拦截', msg: '该订单已有卡片投入使用，不可取消或退款', lv: 'err' },
+              { t: '模拟该订单超过 1 年售后期限（拦截整单取消/退款）', frameAct: 'simulateOverOneYearBlockRefund', lv: 'info' },
+              { t: '订单超过 1 年售后期限拦截', msg: '该订单已超过 1 年售后期限，不可取消或退款', lv: 'err' },
               { t: '存在待审核退款申请时禁取消办理', msg: '当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', lv: 'err' },
               { t: '取消办理未填写取消说明', msg: '请填写取消说明', lv: 'warn' },
               { t: '直接退款未填写退款说明（1～100字）', msg: '请填写退款说明', lv: 'warn' },
-              { t: '已收货不支持取消或线上退款', msg: '当前记录状态不支持取消办理', lv: 'err' },
             ] : [
               { t: '模拟学校提交点评卡办理记录（二维码点评卡排首位，面值 1～999）', frameAct: 'openNewOrderModal', lv: 'info' },
-              { t: '模拟该订单已有卡片投入使用（拦截整单取消/退款）', frameAct: 'simulateUsedCardBlockRefund', lv: 'info' },
+              { t: '模拟该订单超过 1 年售后期限（拦截整单取消/退款）', frameAct: 'simulateOverOneYearBlockRefund', lv: 'info' },
               { t: '模拟存在待审核 MCA 退款时点击取消（触发互斥阻断）', frameAct: 'simulateMcaBlockCancel', lv: 'info' },
-              { t: '订单已有卡片投入使用拦截', msg: '该订单已有卡片投入使用，不可取消或退款', lv: 'err' },
+              { t: '订单超过 1 年售后期限拦截', msg: '该订单已超过 1 年售后期限，不可取消或退款', lv: 'err' },
               { t: '存在待审核退款申请时禁取消办理', msg: '当前办理记录存在待审核的退款申请，请先处理退款审核后再操作', lv: 'err' },
               { t: '点评卡名称为空', msg: '请输入点评卡名称', lv: 'warn' },
               { t: '点评面值超出 1～999 正整数范围', msg: '点评面值须为 1～999 的正整数', lv: 'warn' },
               { t: '所选点评卡款式已停用拦截', msg: '所选款式在产品型号管理中处于停用状态，禁止提交', lv: 'err' },
               { t: '取消办理未填写取消说明', msg: '请填写取消说明', lv: 'warn' },
               { t: '直接退款未填写退款说明', msg: '请填写退款说明', lv: 'warn' },
-              { t: '已收货不支持取消或线上退款', msg: '当前记录状态不支持取消办理', lv: 'err' },
             ],
           },
           {
@@ -1000,7 +998,7 @@
               { t: '模拟待审 MCA / WRA 超 1 个工作日（生成超时消息，点击原地弹窗不切页）', topAct: 'simulateOverdueAudit', lv: 'info' },
               { t: '模拟同事正在处理首条待办（软认领）', topAct: 'simulateColleagueClaim', lv: 'info' },
               { t: '清除全部待办处理中标记', topAct: 'clearAllClaims', lv: 'info' },
-              { t: '该订单已有卡片投入使用拦截审核通过', msg: '该订单已有卡片投入使用，不可取消或退款', lv: 'err' },
+              { t: '该订单超过 1 年售后期限拦截审核通过', msg: '该订单已超过 1 年售后期限，不可取消或退款', lv: 'err' },
               { t: '驳回未填写原因', msg: '请填写驳回原因', lv: 'warn' },
               { t: '退款金额或可退张数不符拦截', msg: '退款金额或可退张数不符，只能驳回', lv: 'err' },
               { t: '审核瞬间代理商抢先撤回或同事已先审完', msg: '申请已处理', lv: 'err' },

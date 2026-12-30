@@ -741,10 +741,13 @@
         WAIT_PRODUCE: '待生产',
         PRODUCING: '生产中',
         SHIPPED: '已发货',
-        RECEIVED: '已收货',
+        SIGNED: '已签收',
+        RECEIVED: '已签收',
+        COMPLETED: '已完成',
         CANCELED: '已取消'
       };
-      var normSt = stMap[dk.dkStatus] || dk.status || '待下单';
+      var rawDkSt = stMap[dk.dkStatus] || dk.status || '待下单';
+      var normSt = rawDkSt === '已收货' ? '已签收' : rawDkSt;
       return {
         dkNo: String(dk.dkNo || dk.orderNo),
         seqNo: idx + 1,
@@ -801,10 +804,13 @@
       WAIT_PRODUCE: '待生产',
       PRODUCING: '生产中',
       SHIPPED: '已发货',
-      RECEIVED: '已收货',
+      SIGNED: '已签收',
+      RECEIVED: '已签收',
+      COMPLETED: '已完成',
       CANCELED: '已取消'
     };
-    var mpStatus = activeDks.length === 0 ? '已取消' : (mpStMap[mpPayload.mpStatus] || mpPayload.status || activeDks[0].status || '待下单');
+    var rawMpSt = activeDks.length === 0 ? '已取消' : (mpStMap[mpPayload.mpStatus] || mpPayload.status || activeDks[0].status || '待下单');
+    var mpStatus = rawMpSt === '已收货' ? '已签收' : rawMpSt;
     if (own.mode === '直营' && (mpStatus === '待下单' || mpStatus === '待支付')) {
       mpStatus = '待生产';
       cleanDks.forEach(function (d) {

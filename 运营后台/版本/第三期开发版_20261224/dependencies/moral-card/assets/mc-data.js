@@ -2,7 +2,7 @@
   'use strict';
 
   const BIZ_KEY = 'zxh_phase2_moral_card_biz_v7';
-  const SCHEMA_VER = 11;
+  const SCHEMA_VER = 12;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY = 'zxh_phase2_moral_card_packages_v3';
   const LIVE_LOG_KEY = 'zxh-ops-live-logs-v1';
@@ -79,6 +79,10 @@
     const d = new Date();
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
   }
+  function daysAgoStr(daysAgo, hms = '10:00:00') {
+    const d = new Date(Date.now() - daysAgo * 86400000);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hms}`;
+  }
   function genNo(prefix) {
     const d = new Date();
     const ts = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
@@ -129,6 +133,8 @@
       confirmTime: cfg.confirmTime || '',
       shipTime: cfg.shipTime || '',
       recvTime: cfg.recvTime || '',
+      completeTime: cfg.completeTime || '',
+      completeReason: cfg.completeReason || '',
       carrier: cfg.carrier || '',
       trackingNo: cfg.trackingNo || '',
       shipTarget: cfg.shipTarget || (cfg.mode === '直营' ? 'SCHOOL' : 'SCHOOL'),
@@ -395,13 +401,13 @@
         freeQty: 0, paidQty: 600, unitPrice: 0,
       }),
 
-      // === 6. 已收货（二维码点评卡在前、RFID点评卡在后）===
+      // === 6. 已签收 & 已完成（二维码点评卡在前、RFID点评卡在后）===
       makeSeedOrder({
         orderNo: 'DK2026120210150012', seqNo: 1, mpNo: 'MP2026120210150014', mcNo: 'MC2026120309001806',
         schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
         mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '已收货', submitTime: '2026-12-02 10:15:00', payTime: '2026-12-02 10:20:00', confirmTime: '2026-12-03 09:00:18',
-        shipTime: '2026-12-04 15:20:00', recvTime: '2026-12-06 10:08:42', carrier: '顺丰速运', trackingNo: 'SF1688102938471',
+        status: '已签收', submitTime: daysAgoStr(6, '10:15:00'), payTime: daysAgoStr(6, '10:20:00'), confirmTime: daysAgoStr(5, '09:00:18'),
+        shipTime: daysAgoStr(4, '15:20:00'), recvTime: daysAgoStr(2, '10:08:42'), carrier: '顺丰速运', trackingNo: 'SF1688102938471',
         shipTarget: 'SCHOOL', shipReceiver: '周建国', shipPhone: '13857126601', shipAddress: '浙江省杭州市上城区解放路168号市实验一小德育处',
         walletTxNo: 'WL2026120210150012',
         itemId: 'it-118', category: '二维码点评卡', cardName: '值日劳动标兵', dimension: '劳育-实践', evalItem: '值日保洁干净彻底', growthScore: 2,
@@ -411,8 +417,8 @@
         orderNo: 'DK2026120210150025', seqNo: 2, mpNo: 'MP2026120210150014', mcNo: 'MC2026120309001806',
         schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
         mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '已收货', submitTime: '2026-12-02 10:15:00', payTime: '2026-12-02 10:20:00', confirmTime: '2026-12-03 09:00:18',
-        shipTime: '2026-12-04 15:20:00', recvTime: '2026-12-06 10:08:42', carrier: '顺丰速运', trackingNo: 'SF1688102938471',
+        status: '已签收', submitTime: daysAgoStr(6, '10:15:00'), payTime: daysAgoStr(6, '10:20:00'), confirmTime: daysAgoStr(5, '09:00:18'),
+        shipTime: daysAgoStr(4, '15:20:00'), recvTime: daysAgoStr(2, '10:08:42'), carrier: '顺丰速运', trackingNo: 'SF1688102938471',
         shipTarget: 'SCHOOL', shipReceiver: '周建国', shipPhone: '13857126601', shipAddress: '浙江省杭州市上城区解放路168号市实验一小德育处',
         walletTxNo: 'WL2026120210150012',
         itemId: 'it-117', category: 'RFID点评卡', cardName: '音乐鉴赏达人', dimension: '美育-音乐', evalItem: '音乐鉴赏认真专注', growthScore: 2,
@@ -423,8 +429,8 @@
         orderNo: 'DK2026112815401913', seqNo: 1, mpNo: 'MP2026112815401915', mcNo: 'MC2026112915120907',
         schoolId: 'sc-jhxx', schoolName: '鉴湖小学', province: '浙江省', city: '绍兴市', district: '柯桥区',
         mode: '代理', agentId: 'agent-taizhou-qiming', agentName: '台州启明校园服务',
-        status: '已收货', submitTime: '2026-11-28 15:40:19', payTime: '2026-11-28 16:00:00', confirmTime: '2026-11-29 15:12:09',
-        shipTime: '2026-11-30 18:00:00', recvTime: '2026-12-02 11:25:30', carrier: '中通快递', trackingNo: 'ZT7839201928374',
+        status: '已签收', submitTime: daysAgoStr(7, '15:40:19'), payTime: daysAgoStr(7, '16:00:00'), confirmTime: daysAgoStr(6, '15:12:09'),
+        shipTime: daysAgoStr(5, '18:00:00'), recvTime: daysAgoStr(3, '11:25:30'), carrier: '中通快递', trackingNo: 'ZT7839201928374',
         shipTarget: 'SCHOOL', shipReceiver: '沈伟峰', shipPhone: '13657521890', shipAddress: '浙江省绍兴市柯桥区湖中路219号鉴湖小学行政楼102室',
         walletTxNo: 'WL2026112815401913',
         itemId: 'it-119', category: '二维码点评卡', cardName: '运动健将点评卡', dimension: '体育-健康', evalItem: '体育竞赛拼搏进取', growthScore: 5,
@@ -434,8 +440,9 @@
       makeSeedOrder({
         orderNo: 'DK2026112413201014', seqNo: 1, mpNo: 'MP2026112413201016', mcNo: 'MC2026112509402208',
         schoolId: 'sc-cnwgy', schoolName: '城南外国语', province: '浙江省', city: '绍兴市', district: '越城区',
-        mode: '直营', status: '已收货', submitTime: '2026-11-24 13:20:10', payTime: '2026-11-24 14:00:00', confirmTime: '2026-11-25 09:40:22',
-        shipTime: '2026-11-26 17:10:00', recvTime: '2026-11-28 09:30:00', carrier: '顺丰速运', trackingNo: 'SF1687001928311',
+        mode: '直营', status: '已完成', submitTime: '2026-11-24 13:20:10', payTime: '2026-11-24 14:00:00', confirmTime: '2026-11-25 09:40:22',
+        shipTime: '2026-11-26 17:10:00', recvTime: '2026-11-28 09:30:00', completeTime: '2026-12-05 09:30:00', completeReason: '已签收满7个自然日自动完成',
+        carrier: '顺丰速运', trackingNo: 'SF1687001928311',
         shipTarget: 'SCHOOL', shipReceiver: '王志强', shipPhone: '13587304412', shipAddress: '浙江省绍兴市越城区城南大道388号城南外国语学校学生处',
         itemId: 'it-120', category: 'RFID点评卡', cardName: '五育全能荣誉卡', dimension: '德育-品德', evalItem: '', growthScore: 5,
         freeQty: 0, paidQty: 400, unitPrice: 0,
@@ -447,8 +454,9 @@
         academicYear: '2025-2026学年',
         schoolId: 'sc-jhxx', schoolName: '鉴湖小学', province: '浙江省', city: '绍兴市', district: '柯桥区',
         mode: '代理', agentId: 'agent-taizhou-qiming', agentName: '台州启明校园服务',
-        status: '已收货', submitTime: '2026-05-18 10:20:00', payTime: '2026-05-18 10:30:00', confirmTime: '2026-05-19 09:10:00',
-        shipTime: '2026-05-20 16:30:00', recvTime: '2026-05-22 10:15:00', carrier: '顺丰速运', trackingNo: 'SF1685003918273',
+        status: '已完成', submitTime: '2026-05-18 10:20:00', payTime: '2026-05-18 10:30:00', confirmTime: '2026-05-19 09:10:00',
+        shipTime: '2026-05-20 16:30:00', recvTime: '2026-05-22 10:15:00', completeTime: '2026-05-29 10:15:00', completeReason: '已签收满7个自然日自动完成',
+        carrier: '顺丰速运', trackingNo: 'SF1685003918273',
         shipTarget: 'SCHOOL', shipReceiver: '沈伟峰', shipPhone: '13657521890', shipAddress: '浙江省绍兴市柯桥区湖中路219号鉴湖小学行政楼102室',
         walletTxNo: 'WL2026051810200016',
         itemId: 'it-123', category: 'RFID点评卡', cardName: '书香雅韵点评卡', dimension: '智育-阅读', evalItem: '晨读诵读声音洪亮', growthScore: 3,
@@ -677,7 +685,7 @@
         applyTime: '2026-12-03 16:30:05',
         auditor: '于洛（admin）',
         auditTime: '2026-12-03 17:12:00',
-        auditRemark: '该批次已确认收货且属定制印刷品，按规则收货后不支持线上退款',
+        auditRemark: '核实该批次定制印刷品无质量异常，经协商暂不予退款',
       },
     ];
 
@@ -883,7 +891,9 @@
           trackingNo: o.trackingNo || '',
           shipTime: o.shipTime || '',
           recvTime: o.recvTime || '',
-          updatedAt: o.updatedAt || o.recvTime || o.shipTime || o.confirmTime || o.payTime || o.cancelTime || o.submitTime || nowStr(),
+          completeTime: o.completeTime || '',
+          completeReason: o.completeReason || '',
+          updatedAt: o.updatedAt || o.completeTime || o.recvTime || o.shipTime || o.confirmTime || o.payTime || o.cancelTime || o.submitTime || nowStr(),
           dkList: [],
         };
         byMp.set(mpNo, mp);
@@ -893,6 +903,7 @@
       if (o.confirmTime && (!mp.confirmTime || o.confirmTime > mp.confirmTime)) mp.confirmTime = o.confirmTime;
       if (o.shipTime) { mp.shipTime = o.shipTime; mp.carrier = o.carrier || mp.carrier; mp.trackingNo = o.trackingNo || mp.trackingNo; }
       if (o.recvTime) mp.recvTime = o.recvTime;
+      if (o.completeTime) { mp.completeTime = o.completeTime; mp.completeReason = o.completeReason || mp.completeReason; }
       if (o.shipReceiver) {
         mp.shipTarget = o.shipTarget || mp.shipTarget;
         mp.shipReceiver = o.shipReceiver;
@@ -1018,7 +1029,7 @@
       const qty = Math.max(0, Number(dk.qty != null ? dk.qty : (Number(dk.paidQty || 0) + Number(dk.giftQty || 0))) || 0);
       const freeQ = 0;
       const paidQ = qty;
-      const rawSt = dk.status || hMp.status || '待下单';
+      const rawSt = (dk.status || hMp.status || '待下单') === '已收货' ? '已签收' : (dk.status || hMp.status || '待下单');
       const st = (rawSt === '待确认' || rawSt === '待支付' || rawSt === '待下单')
         ? (own.mode === '直营' ? '待生产' : '待下单')
         : rawSt;
@@ -1134,7 +1145,7 @@
     let mpHubDirty = false;
     let localOrdersDirty = false;
 
-    const statusRank = { '待下单': 1, '待生产': 2, '生产中': 3, '已发货': 4, '已收货': 5, '已取消': 6 };
+    const statusRank = { '待下单': 1, '待生产': 2, '生产中': 3, '已发货': 4, '已签收': 5, '已完成': 6, '已取消': 7 };
 
     hubMpMap.forEach((hMp, mpNo) => {
       const lMp = localMpMap.get(mpNo);
@@ -1426,6 +1437,48 @@
     return state;
   }
 
+  // 自动流转规则：历史「已收货」规范为「已签收」；「已签收」满 7 个自然日同时间自动流转为「已完成」，或订单/批次只要有任意 1 张卡变为「已使用」即自动流转为「已完成」
+  function applyAutoCompleteRules(state) {
+    if (!state || !Array.isArray(state.orders)) return false;
+    let changed = false;
+    const nowMs = Date.now();
+    const mpHasUsed = new Set();
+    state.orders.forEach(o => {
+      if (!o) return;
+      if (o.status === '已收货') {
+        o.status = '已签收';
+        changed = true;
+      }
+      const used = Number(o.usedCount || 0) + (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
+      if (used > 0 && o.mpNo) mpHasUsed.add(o.mpNo);
+    });
+    state.orders.forEach(o => {
+      if (!o || o.status === '已取消' || o.status === '已完成') return;
+      const used = Number(o.usedCount || 0) + (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
+      const batchUsed = Boolean(o.mpNo && mpHasUsed.has(o.mpNo));
+      if (['生产中', '已发货', '已签收'].includes(o.status) && (used > 0 || batchUsed)) {
+        o.status = '已完成';
+        if (!o.completeTime) o.completeTime = nowStr();
+        if (!o.completeReason) o.completeReason = '已有卡片投入使用自动完成';
+        changed = true;
+        return;
+      }
+      if (o.status === '已签收' && o.recvTime) {
+        const recvMs = Date.parse(String(o.recvTime).replace(' ', 'T'));
+        if (Number.isFinite(recvMs) && nowMs - recvMs >= 7 * 86400000) {
+          o.status = '已完成';
+          if (!o.completeTime) {
+            const doneD = new Date(recvMs + 7 * 86400000);
+            o.completeTime = `${doneD.getFullYear()}-${pad2(doneD.getMonth() + 1)}-${pad2(doneD.getDate())} ${pad2(doneD.getHours())}:${pad2(doneD.getMinutes())}:${pad2(doneD.getSeconds())}`;
+          }
+          if (!o.completeReason) o.completeReason = '已签收满7个自然日自动完成';
+          changed = true;
+        }
+      }
+    });
+    return changed;
+  }
+
   function loadBiz() {
     let state = null;
     try {
@@ -1437,7 +1490,9 @@
       try { localStorage.setItem(BIZ_KEY, JSON.stringify(state)); } catch {}
     }
     syncAgentsFromCatalog(state);
+    applyAutoCompleteRules(state);
     syncWithCrossHub(state, false);
+    applyAutoCompleteRules(state);
     // 直营学校无需下单支付，直接进入「待生产」且价格按 ¥0.00 执行
     (state.orders || []).forEach(o => {
       if (o && o.mode === '直营') {

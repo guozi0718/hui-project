@@ -1033,6 +1033,53 @@
     return m ? `c${m[1]}${m[2]}` : 'c32';
   }
 
+  /* 家长端：获取当前登录/当前切换的在读孩子信息（严格锁定，不可在登记页切换） */
+  function getCurrentParentLoginKid() {
+    const name = (typeof curKid !== 'undefined' && curKid) ? String(curKid) : '林晓乐';
+    const info = (typeof kidInfo !== 'undefined' && kidInfo && kidInfo[name])
+      ? kidInfo[name]
+      : ['乐', '3年级-2班', 0, 'assets/avatar-boy.png', DEFAULT_SCHOOL];
+    const school = info[4] || DEFAULT_SCHOOL;
+    const rawCls = String(info[1] || '3年级-2班');
+    const clsName = rawCls.split(' · ')[0] || '3年级-2班';
+    const clsKey = clsKeyOfName(clsName);
+    const girl = String(info[3] || '').includes('girl');
+    const bound = isKidCurrentlyBound(name);
+    const enrolled = !regState.simNoEnrolledKids
+      && Number(info[2] || 0) === 0
+      && !regState.nonEnrolledStudents.includes(name);
+    return {
+      studentId: `stu-${school}-${name}`,
+      name,
+      school,
+      clsName,
+      clsKey,
+      girl,
+      bound,
+      enrolled
+    };
+  }
+
+  function syncParentLockedKidToRegState() {
+    if (ROLE !== 'parent') return;
+    const k = getCurrentParentLoginKid();
+    regState.listSchool = k.school;
+    regState.studentSchool = k.school;
+    if (k.bound && k.enrolled) {
+      regState.studentId = k.studentId;
+      regState.studentName = k.name;
+      regState.clsKey = k.clsKey;
+      regState.clsName = k.clsName;
+      regState.studentGirl = k.girl;
+    } else {
+      regState.studentId = '';
+      regState.studentName = '';
+      regState.clsKey = '';
+      regState.clsName = '';
+      regState.studentGirl = false;
+    }
+  }
+
   /* 当前单一身份在指定卡片学校是否有登记权（绝不跨身份回退！） */
   function checkSingleRoleSchoolAccess(schoolName, opts) {
     if ((opts && opts.nonSchool) || regState.forceNonSchool) {
@@ -1047,9 +1094,12 @@
       const hasClasses = getTeacherScopedClasses().length > 0;
       return { allowed: isActiveTchHere && hasClasses, kids: [] };
     }
-    /* 家长端：严格仅核验当前家长账号在该校已正式绑定且当前学籍为「在读」的孩子 */
-    const kids = getParentBoundKidsAtSchool(schoolName);
-    return { allowed: kids.length > 0, kids };
+    /* 家长端：严格绑定当前登录/当前切换孩子所属学校，且该孩子须已正式绑定且当前「在读」 */
+    const cur = getCurrentParentLoginKid();
+    if (!cur || cur.school !== schoolName || !cur.bound || !cur.enrolled) {
+      return { allowed: false, kids: [] };
+    }
+    return { allowed: true, kids: [cur] };
   }
 
   /* 家长端可选孩子：传 schoolName 时仅限该校已正式绑定且当前「在读」学生；不传时返回家长名下全部已正式绑定且当前「在读」学生 */
@@ -1146,6 +1196,10 @@
       #sc-cardreg .cr-inline-err,#sc-cardreset .cr-inline-err{margin-top:7px;padding:6px 10px;border-radius:8px;background:#FFF1EE;color:#D9381E;font-size:12px;font-weight:600}
       #sc-cardreg .cr-empty-wrap,#sc-cardreset .cr-empty-wrap{flex:1;padding:56px 16px 28px;text-align:center}
       #sc-cardreg .cr-empty-ic,#sc-cardreset .cr-empty-ic{width:64px;height:64px;border-radius:20px;background:#EAF2FD;color:var(--navy);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+      #sc-cardreg .cr-empty-scan-anim{width:116px;height:96px;margin:0 auto 10px;position:relative;display:flex;align-items:center;justify-content:center}
+      #sc-cardreg .cr-empty-scan-anim svg{width:116px;height:96px;display:block;overflow:visible}
+      #sc-cardreg .cr-scan-beam{animation:crScanBeam 2.2s ease-in-out infinite;transform-origin:center}
+      @keyframes crScanBeam{0%,100%{transform:translateY(-11px);opacity:.48}50%{transform:translateY(11px);opacity:.96}}
       .cr-sheet-search{width:100%;height:36px;border-radius:18px;border:1px solid #E3E8F0;background:#fff;padding:0 14px;font-size:13px;outline:none;margin:0;box-sizing:border-box}
       .cr-sheet-search:focus{border-color:var(--navy)}
       .cr-pick-list{max-height:46vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
@@ -1491,19 +1545,30 @@
 
     /* ④ 发卡学校归属与当前单一身份在职/在读绑定权限核验 */
     const cardSchool = card.school || DEFAULT_SCHOOL;
-    if (regState.cardList.length > 0 && regState.listSchool && cardSchool !== regState.listSchool) {
+    if (ROLE === 'parent') {
+      const lockedKid = getCurrentParentLoginKid();
+      const lockedSchool = (lockedKid && lockedKid.school) || activeSchoolName() || DEFAULT_SCHOOL;
+      if (cardSchool !== lockedSchool) {
+        return {
+          ok: false,
+          code: 'cross-school',
+          msg: '无权登记本校以外的点评卡',
+          hideCardNo: true
+        };
+      }
+      if (regState.cardList.length > 0 && regState.listSchool && cardSchool !== regState.listSchool) {
+        return {
+          ok: false,
+          code: 'cross-school',
+          msg: '无权登记本校以外的点评卡',
+          hideCardNo: true
+        };
+      }
+    } else if (regState.cardList.length > 0 && regState.listSchool && cardSchool !== regState.listSchool) {
       return {
         ok: false,
         code: 'cross-school',
         msg: '请扫描同一学校的点评卡',
-        hideCardNo: true
-      };
-    }
-    if (ROLE === 'parent' && regState.studentName && regState.studentSchool && cardSchool !== regState.studentSchool) {
-      return {
-        ok: false,
-        code: 'cross-school',
-        msg: '请扫描所选学生所在学校的点评卡',
         hideCardNo: true
       };
     }
@@ -1610,6 +1675,9 @@
       if (!fromCardRegFramework) {
         clearUncommittedDraft(false);
         regState.from = backTo;
+      }
+      if (ROLE === 'parent') {
+        syncParentLockedKidToRegState();
       }
       regState.listSchool = v.school;
     }
@@ -1732,6 +1800,85 @@
     `;
   }
 
+  function renderEmptyScanIllustSvg() {
+    return `
+      <div class="cr-empty-scan-anim" aria-hidden="true">
+        <svg viewBox="0 0 116 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="crBgGlow" x1="18" y1="10" x2="98" y2="88" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#E7F2FF"/>
+              <stop offset="100%" stop-color="#F3F8FF"/>
+            </linearGradient>
+            <linearGradient id="crCardBg" x1="20" y1="54" x2="96" y2="86" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="100%" stop-color="#EEF5FF"/>
+            </linearGradient>
+            <linearGradient id="crPhoneBody" x1="36" y1="8" x2="78" y2="62" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2D6FE8"/>
+              <stop offset="100%" stop-color="#1E52B8"/>
+            </linearGradient>
+            <linearGradient id="crBeamGrad" x1="42" y1="0" x2="74" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3898FF" stop-opacity="0"/>
+              <stop offset="22%" stop-color="#3898FF" stop-opacity="0.95"/>
+              <stop offset="50%" stop-color="#60B3FF" stop-opacity="1"/>
+              <stop offset="78%" stop-color="#3898FF" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#3898FF" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="crBeamTail" x1="58" y1="30" x2="58" y2="42" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3898FF" stop-opacity="0"/>
+              <stop offset="100%" stop-color="#3898FF" stop-opacity="0.26"/>
+            </linearGradient>
+            <filter id="crSoftShadow" x="10" y="4" width="96" height="90" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+              <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#1E52B8" flood-opacity="0.12"/>
+            </filter>
+          </defs>
+          <ellipse cx="58" cy="52" rx="46" ry="36" fill="url(#crBgGlow)"/>
+          <g filter="url(#crSoftShadow)">
+            <g transform="rotate(-6 58 72)">
+              <rect x="20" y="54" width="76" height="32" rx="6" fill="url(#crCardBg)" stroke="#BDD6FA" stroke-width="1.2"/>
+              <rect x="20" y="54" width="76" height="7" rx="3" fill="#3B82F6" fill-opacity="0.14"/>
+              <circle cx="30" cy="67" r="4.5" fill="#FFF4D6" stroke="#F7B731" stroke-width="1"/>
+              <path d="M30 64.4L30.8 66.1L32.6 66.3L31.3 67.5L31.6 69.3L30 68.4L28.4 69.3L28.7 67.5L27.4 66.3L29.2 66.1L30 64.4Z" fill="#F79A2E"/>
+              <rect x="38" y="64" width="22" height="3" rx="1.5" fill="#89ACE6"/>
+              <rect x="38" y="70" width="16" height="2.4" rx="1.2" fill="#C4D8F7"/>
+              <rect x="38" y="75.5" width="20" height="2.2" rx="1.1" fill="#D9E6FA"/>
+              <rect x="69" y="61" width="19" height="19" rx="2.5" fill="#FFFFFF" stroke="#B7D1F8" stroke-width="1"/>
+              <rect x="71.5" y="63.5" width="5" height="5" rx="0.8" stroke="#2563EB" stroke-width="1.2" fill="none"/>
+              <rect x="73.2" y="65.2" width="1.6" height="1.6" fill="#2563EB"/>
+              <rect x="80.5" y="63.5" width="5" height="5" rx="0.8" stroke="#2563EB" stroke-width="1.2" fill="none"/>
+              <rect x="82.2" y="65.2" width="1.6" height="1.6" fill="#2563EB"/>
+              <rect x="71.5" y="72.5" width="5" height="5" rx="0.8" stroke="#2563EB" stroke-width="1.2" fill="none"/>
+              <rect x="73.2" y="74.2" width="1.6" height="1.6" fill="#2563EB"/>
+              <rect x="78.2" y="70.5" width="2" height="2" rx="0.4" fill="#2563EB"/>
+              <rect x="81.4" y="71.2" width="2.2" height="2.2" rx="0.4" fill="#2563EB"/>
+              <rect x="78.6" y="74.2" width="2.2" height="2.2" rx="0.4" fill="#3B82F6"/>
+              <rect x="82.6" y="74.8" width="2.6" height="2.6" rx="0.4" fill="#2563EB"/>
+            </g>
+            <g transform="rotate(8 56 36)">
+              <rect x="37" y="9" width="38" height="55" rx="7" fill="url(#crPhoneBody)"/>
+              <rect x="40" y="13.5" width="32" height="45" rx="4.2" fill="#F5F9FF"/>
+              <rect x="51" y="10.8" width="10" height="1.8" rx="0.9" fill="#7FB0F8"/>
+              <path d="M44 24V20.5C44 19.7 44.7 19 45.5 19H49M63 19H66.5C67.3 19 68 19.7 68 20.5V24M68 44V47.5C68 48.3 67.3 49 66.5 49H63M49 49H45.5C44.7 49 44 48.3 44 47.5V44" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round"/>
+              <rect x="48.5" y="25" width="15" height="15" rx="2" fill="#EAF2FF" stroke="#B7D2FA" stroke-width="0.9"/>
+              <rect x="50.5" y="27" width="4" height="4" rx="0.6" stroke="#2D6FE8" stroke-width="1.1" fill="none"/>
+              <rect x="57.5" y="27" width="4" height="4" rx="0.6" stroke="#2D6FE8" stroke-width="1.1" fill="none"/>
+              <rect x="50.5" y="34" width="4" height="4" rx="0.6" stroke="#2D6FE8" stroke-width="1.1" fill="none"/>
+              <rect x="57.2" y="33.8" width="2" height="2" fill="#2D6FE8"/>
+              <rect x="60" y="35.8" width="2" height="2" fill="#2D6FE8"/>
+              <g class="cr-scan-beam">
+                <rect x="42.5" y="27.5" width="27" height="7" fill="url(#crBeamTail)"/>
+                <rect x="42" y="34" width="28" height="2.2" rx="1.1" fill="url(#crBeamGrad)"/>
+              </g>
+            </g>
+          </g>
+          <circle cx="24" cy="24" r="2.2" fill="#60A5FA" fill-opacity="0.55"/>
+          <circle cx="94" cy="30" r="1.8" fill="#3B82F6" fill-opacity="0.45"/>
+          <circle cx="90" cy="18" r="3" fill="#BFDBFE" fill-opacity="0.7"/>
+        </svg>
+      </div>
+    `;
+  }
+
   function renderCardReg() {
     injectStyles();
     syncFeaturePermButtons();
@@ -1750,12 +1897,15 @@
       return;
     }
 
-    /* 2. 点评卡登记框架页（空清单与有卡清单统一框架） */
+    /* 2. 点评卡登记框架页（空清单与有卡清单统一框架；家长端锁定当前登录孩子只读回显） */
     const isParentRole = ROLE === 'parent';
+    if (isParentRole && !regState.studentName && !regState.studentWarning) {
+      syncParentLockedKidToRegState();
+    }
     const roleText = isParentRole ? '家长' : '教师';
     const hasStu = !!regState.studentName;
     const schoolName = isParentRole
-      ? (regState.cardList.length ? (regState.listSchool || '--') : (regState.studentSchool || regState.listSchool || '--'))
+      ? (regState.studentSchool || regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL)
       : (regState.listSchool || activeSchoolName() || DEFAULT_SCHOOL);
 
     let validCount = 0;
@@ -1834,10 +1984,17 @@
             <span class="cr-lb">发卡学校</span>
             <span class="cr-val${schoolName === '--' ? ' ph' : ''}">${esc(schoolName)}</span>
           </div>
-          <div class="cr-row tap" onclick="${isParentRole ? 'cardRegKidSheet()' : 'cardRegTeacherStuSheet()'}">
+          ${isParentRole ? `
+          <div class="cr-row">
+            <span class="cr-lb">点评学生</span>
+            <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? `${esc(regState.studentName)} ${stuChipHtml}` : '--'}</span>
+          </div>
+          ` : `
+          <div class="cr-row tap" onclick="cardRegTeacherStuSheet()">
             <span class="cr-lb">点评学生</span>
             <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? `${esc(regState.studentName)} ${stuChipHtml}` : '请选择'}<i class="cr-arr">›</i></span>
           </div>
+          `}
           <div class="cr-row">
             <span class="cr-lb">就读班级</span>
             <span class="cr-val${hasStu ? '' : ' ph'}">${hasStu ? esc(regState.clsName) : '--'}</span>
@@ -1851,10 +2008,8 @@
         </div>
 
         ${regState.cardList.length ? cardsHtml : `
-          <div class="card cr-item-card" style="padding:26px 16px;text-align:center">
-            <div class="cr-empty-ic" style="width:48px;height:48px;border-radius:14px;margin-bottom:10px">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M6 12h12"/></svg>
-            </div>
+          <div class="card cr-item-card" style="padding:20px 16px 22px;text-align:center">
+            ${renderEmptyScanIllustSvg()}
             <div style="font-size:14px;font-weight:600;color:var(--ink)">待登记清单为空</div>
             <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">请点击扫码添加德育点评卡，单次最多连扫 20 张一并登记</div>
             <button type="button" class="btn pri" style="margin-top:14px;padding:9px 26px;border-radius:20px;font-size:13.5px" onclick="cardRegAppendScan()">扫码添加点评卡</button>
@@ -1953,7 +2108,11 @@
     if (origin === 'sc-eval') {
       clearUncommittedDraft(false);
       regState.from = origin;
-      regState.listSchool = ROLE === 'parent' ? '' : (activeSchoolName() || DEFAULT_SCHOOL);
+      if (ROLE === 'parent') {
+        syncParentLockedKidToRegState();
+      } else {
+        regState.listSchool = activeSchoolName() || DEFAULT_SCHOOL;
+      }
       renderCardReg();
       window.go('sc-cardreg');
       return;
@@ -1985,6 +2144,9 @@
     const origin = (regState.from && regState.from !== 'sc-scan' && regState.from !== 'sc-cardreg') ? regState.from : 'sc-eval';
     clearUncommittedDraft(false);
     regState.from = origin;
+    if (ROLE === 'parent') {
+      syncParentLockedKidToRegState();
+    }
     openScanCameraDirect('sc-cardreg', true);
   };
 
@@ -4673,11 +4835,10 @@
     regState.simNoEnrolledKids = true;
     if (typeof closeDemo === 'function') closeDemo();
     clearUncommittedDraft(false);
-    regState.listSchool = DEFAULT_SCHOOL;
+    syncParentLockedKidToRegState();
     window.go('sc-cardreg');
     renderCardReg();
-    window.cardRegKidSheet();
-    showToast('已模拟该校名下无在读已绑定子女：提示「暂无可登记的在读学生」');
+    showToast('已模拟当前登录孩子非在读状态：扫描点评卡将拦截提示「无权登记本校点评卡」');
   };
 
   /* 预填多卡待提交清单 & 提交期并发冲突预挂载开关（严格两步手动契约：绝不自动调用提交接口！） */
@@ -5509,7 +5670,7 @@
     const dualRoleIsoCard = ROLE === 'teacher' ? 'DP02612104157938230' : 'DP02612106004359078';
     const noIdentityLabel = ROLE === 'teacher'
       ? '无本校在职身份（扫仅持家长身份的二小卡 → Toast「无权登记本校点评卡」）'
-      : '无本校在读绑定孩子（扫无在读绑定孩子的红旗小学卡 → Toast「无权登记本校点评卡」）';
+      : '外校卡拦截（扫非当前孩子所在学校卡 → Toast「无权登记本校以外的点评卡」）';
 
     return [
       ['空清单框架页（不自动拉起扫码，空清单隐藏右上角添加按钮）', 'demoOpenEmptyFramework()'],
@@ -5520,7 +5681,7 @@
       ['防伪不通过（Toast「二维码防伪校验未通过」）', "scanMoralCard('DP02612103105168224',{forged:true,from:'sc-cardreg',framework:true})"],
       ['未制作完成（Toast「该点评卡暂不可用」DP12612147948230021）', "scanMoralCard('DP12612147948230021',{from:'sc-cardreg',framework:true})"],
       [noIdentityLabel, `scanMoralCard('${dualRoleIsoCard}',{from:'sc-cardreg',framework:true})`],
-      ['外校卡（清单已有卡时扫外校卡 → Toast「请扫描同一学校的点评卡」）', 'cardRegCrossSchoolAppendDemo()'],
+      ['外校卡（扫非当前学校卡 → Toast「无权登记本校以外的点评卡」）', 'cardRegCrossSchoolAppendDemo()'],
       ['同卡重复扫码（Toast「该卡已在清单中」）', 'cardRegDupScanDemo()'],
       ['连扫超 20 张上限（Toast「单次最多登记 20 张点评卡，请先提交当前清单」）', 'cardRegMax20Demo()'],
       ['已使用（Toast「该点评卡已登记使用」DP12612052285875647）', "scanMoralCard('DP12612052285875647',{from:'sc-cardreg',framework:true})"],
@@ -5617,7 +5778,7 @@
           ['预填多卡待提交清单（未选 * 发卡老师点击提交拦截「请选择发卡老师」）', "cardRegBatchScenarioDemo('missing-teacher')"],
           ['预填多卡待提交清单（已选发卡老师，不自动提交）', "cardRegBatchScenarioDemo('load3')"],
           ['发卡老师选择与搜索（仅列在职老师姓名与唯一主职务）', "cardRegTchSheet()"],
-          ['无本校在读绑定孩子（选择器显示「暂无可登记的在读学生」）', 'cardRegNoEnrolledKidsDemo()'],
+          ['当前登录孩子非在读（拦截提示「无权登记本校点评卡」）', 'cardRegNoEnrolledKidsDemo()'],
           ['无登记权限（直达显示「暂无访问权限」）', "cardRegTogglePermDemo('direct-intercept')"],
           ['挂载冲突 · 提交前解绑（拦截「您与该学生的绑定关系已失效，无法登记」）', 'cardRegParentUnbindOnSubmitDemo()'],
           ['挂载冲突 · 提交时孩子变更为非在读（拦截「仅支持为在读学生登记点评卡」）', "cardRegBatchScenarioDemo('non-enrolled')"],
@@ -5631,7 +5792,7 @@
 
     demoInfo['sc-cardreg'] = {
       t: '德育点评卡登记（v0.5 定稿）',
-      d: '【三态卡模型、未指定点评项 -- 与面值 1～999】\n实体卡全局仅设「待使用 / 已使用 / 已停用」三态，卡片类型按「二维码点评卡、RFID点评卡」排序，面值支持 1～999 正整数。未指定具体点评项的卡固定展示「--」，只要关联的一/二级维度未删即可正常扫码入账。\n【仅限本校在读学生 & * 发卡老师必选】\n选择器严格仅展示本校当前「在读」学生（家长端仅展示已正式绑定且当前在读的孩子）。待登记卡片行「* 发卡老师」必填（教师端默认带入当前登录教师本人，家长端默认「请选择发卡老师」未选点击提交拦截；老师选择器仅展示姓名与唯一主职务，无清空项）。\n【贴底固定栏与二次确认】\n贴底栏固定展示「可登记 N 张　总计积分 +X ★」与「提交登记」，二次确认文案固定为「确认将这 N 张点评卡（总计 +X ★）登记给「学生名」吗？」，入账后评价记录归属所选发卡老师并实时写入跨端操作日志。',
+      d: '【三态卡模型、未指定点评项 -- 与面值 1～999】\n实体卡全局仅设「待使用 / 已使用 / 已停用」三态，卡片类型按「二维码点评卡、RFID点评卡」排序，面值支持 1～999 正整数。未指定具体点评项的卡固定展示「--」，只要关联的一/二级维度未删即可正常扫码入账。\n【锁定当前登录在读孩子 & * 发卡老师必选】\n家长端进入「点评卡登记」默认回显当前登录/当前切换的在读孩子姓名与就读班级（只读不可切换），扫码严格校验点评卡须归属该孩子所在学校（扫入外校卡含其他孩子学校卡均拦截提示「无权登记本校以外的点评卡」）。待登记卡片行「* 发卡老师」必填（默认「请选择发卡老师」，未选点击提交拦截；老师选择器仅展示姓名与唯一主职务，无清空项）。\n【贴底固定栏与二次确认】\n贴底栏固定展示「可登记 N 张　总计积分 +X ★」与「提交登记」，二次确认文案固定为「确认将这 N 张点评卡（总计 +X ★）登记给「学生名」吗？」，入账后评价记录归属所选发卡老师并实时写入跨端操作日志。',
       a: cardRegActions.concat(roleBatchExtras, [
         ['相机未授权 · 点「去设置」复查通过自动进入扫码', "cardRegCameraDeniedDemo(true,'sc-eval')"],
         ['相机未授权 · 点「返回」退回原页面', "cardRegCameraDeniedDemo(false,'sc-eval')"],

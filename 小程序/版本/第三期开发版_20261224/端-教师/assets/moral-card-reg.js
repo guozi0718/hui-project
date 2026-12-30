@@ -651,8 +651,8 @@
         dimFullText: '劳育-校园日常劳动与值日',
         itemName: '--',
         score: 2,
-        beforeStatus: 'DISABLED',
-        beforeStatusName: '已停用',
+        beforeStatus: 'USED',
+        beforeStatusName: '已使用',
         afterStatus: 'UNUSED',
         afterStatusName: '待使用',
         prevCycleNo: 1,
@@ -1138,6 +1138,7 @@
       #sc-cardreg .cr-item-rm,#sc-cardreset .cr-item-rm{border:none;background:#F4F6FA;color:var(--ink-2);border-radius:10px;padding:3px 9px;font-size:11.5px;cursor:pointer;flex-shrink:0}
       #sc-cardreg .cr-item-kv,#sc-cardreset .cr-item-kv{display:flex;align-items:flex-start;padding:4.5px 0;font-size:12.5px;line-height:1.45}
       #sc-cardreg .cr-item-kv .k,#sc-cardreset .cr-item-kv .k{width:64px;text-align:left;margin-right:10px;color:var(--ink-3);flex-shrink:0;position:relative}
+      #sc-cardreset .cr-item-kv .k{width:70px}
       #sc-cardreg .cr-req-star,#sc-cardreset .cr-req-star{position:absolute;left:-9px;top:0;color:var(--cinnabar);font-weight:700}
       #sc-cardreg .cr-item-kv .v,#sc-cardreset .cr-item-kv .v{flex:1;min-width:0;text-align:left;color:var(--ink);font-weight:500;word-break:break-word}
       #sc-cardreg .cr-res-card{padding:11px 16px;margin-bottom:8px;border:1px solid rgba(0,0,0,.04)}
@@ -1146,6 +1147,10 @@
       #sc-cardreg .cr-inline-err,#sc-cardreset .cr-inline-err{margin-top:7px;padding:6px 10px;border-radius:8px;background:#FFF1EE;color:#D9381E;font-size:12px;font-weight:600}
       #sc-cardreg .cr-empty-wrap,#sc-cardreset .cr-empty-wrap{flex:1;padding:56px 16px 28px;text-align:center}
       #sc-cardreg .cr-empty-ic,#sc-cardreset .cr-empty-ic{width:64px;height:64px;border-radius:20px;background:#EAF2FD;color:var(--navy);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+      #sc-cardreg .cr-empty-scan-anim{width:116px;height:96px;margin:0 auto 10px;position:relative;display:flex;align-items:center;justify-content:center}
+      #sc-cardreg .cr-empty-scan-anim svg{width:116px;height:96px;display:block;overflow:visible}
+      #sc-cardreg .cr-scan-beam{animation:crScanBeam 2.2s ease-in-out infinite;transform-origin:center}
+      @keyframes crScanBeam{0%,100%{transform:translateY(-11px);opacity:.48}50%{transform:translateY(11px);opacity:.96}}
       .cr-sheet-search{width:100%;height:36px;border-radius:18px;border:1px solid #E3E8F0;background:#fff;padding:0 14px;font-size:13px;outline:none;margin:0;box-sizing:border-box}
       .cr-sheet-search:focus{border-color:var(--navy)}
       .cr-pick-list{max-height:46vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
@@ -1732,6 +1737,85 @@
     `;
   }
 
+  function renderEmptyScanIllustSvg() {
+    return `
+      <div class="cr-empty-scan-anim" aria-hidden="true">
+        <svg viewBox="0 0 116 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="crBgGlow" x1="18" y1="10" x2="98" y2="88" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#E7F2FF"/>
+              <stop offset="100%" stop-color="#F3F8FF"/>
+            </linearGradient>
+            <linearGradient id="crCardBg" x1="20" y1="54" x2="96" y2="86" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="100%" stop-color="#EEF5FF"/>
+            </linearGradient>
+            <linearGradient id="crPhoneBody" x1="36" y1="8" x2="78" y2="62" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2D6FE8"/>
+              <stop offset="100%" stop-color="#1E52B8"/>
+            </linearGradient>
+            <linearGradient id="crBeamGrad" x1="42" y1="0" x2="74" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3898FF" stop-opacity="0"/>
+              <stop offset="22%" stop-color="#3898FF" stop-opacity="0.95"/>
+              <stop offset="50%" stop-color="#60B3FF" stop-opacity="1"/>
+              <stop offset="78%" stop-color="#3898FF" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#3898FF" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="crBeamTail" x1="58" y1="30" x2="58" y2="42" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3898FF" stop-opacity="0"/>
+              <stop offset="100%" stop-color="#3898FF" stop-opacity="0.26"/>
+            </linearGradient>
+            <filter id="crSoftShadow" x="10" y="4" width="96" height="90" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+              <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#1E52B8" flood-opacity="0.12"/>
+            </filter>
+          </defs>
+          <ellipse cx="58" cy="52" rx="46" ry="36" fill="url(#crBgGlow)"/>
+          <g filter="url(#crSoftShadow)">
+            <g transform="rotate(-6 58 72)">
+              <rect x="20" y="54" width="76" height="32" rx="6" fill="url(#crCardBg)" stroke="#BDD6FA" stroke-width="1.2"/>
+              <rect x="20" y="54" width="76" height="7" rx="3" fill="#3B82F6" fill-opacity="0.14"/>
+              <circle cx="30" cy="67" r="4.5" fill="#FFF4D6" stroke="#F7B731" stroke-width="1"/>
+              <path d="M30 64.4L30.8 66.1L32.6 66.3L31.3 67.5L31.6 69.3L30 68.4L28.4 69.3L28.7 67.5L27.4 66.3L29.2 66.1L30 64.4Z" fill="#F79A2E"/>
+              <rect x="38" y="64" width="22" height="3" rx="1.5" fill="#89ACE6"/>
+              <rect x="38" y="70" width="16" height="2.4" rx="1.2" fill="#C4D8F7"/>
+              <rect x="38" y="75.5" width="20" height="2.2" rx="1.1" fill="#D9E6FA"/>
+              <rect x="69" y="61" width="19" height="19" rx="2.5" fill="#FFFFFF" stroke="#B7D1F8" stroke-width="1"/>
+              <rect x="71.5" y="63.5" width="5" height="5" rx="0.8" stroke="#2563EB" stroke-width="1.2" fill="none"/>
+              <rect x="73.2" y="65.2" width="1.6" height="1.6" fill="#2563EB"/>
+              <rect x="80.5" y="63.5" width="5" height="5" rx="0.8" stroke="#2563EB" stroke-width="1.2" fill="none"/>
+              <rect x="82.2" y="65.2" width="1.6" height="1.6" fill="#2563EB"/>
+              <rect x="71.5" y="72.5" width="5" height="5" rx="0.8" stroke="#2563EB" stroke-width="1.2" fill="none"/>
+              <rect x="73.2" y="74.2" width="1.6" height="1.6" fill="#2563EB"/>
+              <rect x="78.2" y="70.5" width="2" height="2" rx="0.4" fill="#2563EB"/>
+              <rect x="81.4" y="71.2" width="2.2" height="2.2" rx="0.4" fill="#2563EB"/>
+              <rect x="78.6" y="74.2" width="2.2" height="2.2" rx="0.4" fill="#3B82F6"/>
+              <rect x="82.6" y="74.8" width="2.6" height="2.6" rx="0.4" fill="#2563EB"/>
+            </g>
+            <g transform="rotate(8 56 36)">
+              <rect x="37" y="9" width="38" height="55" rx="7" fill="url(#crPhoneBody)"/>
+              <rect x="40" y="13.5" width="32" height="45" rx="4.2" fill="#F5F9FF"/>
+              <rect x="51" y="10.8" width="10" height="1.8" rx="0.9" fill="#7FB0F8"/>
+              <path d="M44 24V20.5C44 19.7 44.7 19 45.5 19H49M63 19H66.5C67.3 19 68 19.7 68 20.5V24M68 44V47.5C68 48.3 67.3 49 66.5 49H63M49 49H45.5C44.7 49 44 48.3 44 47.5V44" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round"/>
+              <rect x="48.5" y="25" width="15" height="15" rx="2" fill="#EAF2FF" stroke="#B7D2FA" stroke-width="0.9"/>
+              <rect x="50.5" y="27" width="4" height="4" rx="0.6" stroke="#2D6FE8" stroke-width="1.1" fill="none"/>
+              <rect x="57.5" y="27" width="4" height="4" rx="0.6" stroke="#2D6FE8" stroke-width="1.1" fill="none"/>
+              <rect x="50.5" y="34" width="4" height="4" rx="0.6" stroke="#2D6FE8" stroke-width="1.1" fill="none"/>
+              <rect x="57.2" y="33.8" width="2" height="2" fill="#2D6FE8"/>
+              <rect x="60" y="35.8" width="2" height="2" fill="#2D6FE8"/>
+              <g class="cr-scan-beam">
+                <rect x="42.5" y="27.5" width="27" height="7" fill="url(#crBeamTail)"/>
+                <rect x="42" y="34" width="28" height="2.2" rx="1.1" fill="url(#crBeamGrad)"/>
+              </g>
+            </g>
+          </g>
+          <circle cx="24" cy="24" r="2.2" fill="#60A5FA" fill-opacity="0.55"/>
+          <circle cx="94" cy="30" r="1.8" fill="#3B82F6" fill-opacity="0.45"/>
+          <circle cx="90" cy="18" r="3" fill="#BFDBFE" fill-opacity="0.7"/>
+        </svg>
+      </div>
+    `;
+  }
+
   function renderCardReg() {
     injectStyles();
     syncFeaturePermButtons();
@@ -1851,10 +1935,8 @@
         </div>
 
         ${regState.cardList.length ? cardsHtml : `
-          <div class="card cr-item-card" style="padding:26px 16px;text-align:center">
-            <div class="cr-empty-ic" style="width:48px;height:48px;border-radius:14px;margin-bottom:10px">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M6 12h12"/></svg>
-            </div>
+          <div class="card cr-item-card" style="padding:20px 16px 22px;text-align:center">
+            ${renderEmptyScanIllustSvg()}
             <div style="font-size:14px;font-weight:600;color:var(--ink)">待登记清单为空</div>
             <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">请点击扫码添加德育点评卡，单次最多连扫 20 张一并登记</div>
             <button type="button" class="btn pri" style="margin-top:14px;padding:9px 26px;border-radius:20px;font-size:13.5px" onclick="cardRegAppendScan()">扫码添加点评卡</button>
@@ -3864,8 +3946,8 @@
     const isOk = c => {
       if (!c || (c.school || DEFAULT_SCHOOL) !== curSch || queued.has(c.cardNo)) return false;
       const st = normalizeCardStatus(c.status);
-      if (st !== 'used' && st !== 'disabled') return false;
-      if ((st === 'used' || c.preDisableStatus === 'used') && c.usedInfo && (c.usedInfo.clsKey || c.usedInfo.clsName)) {
+      if (st !== 'used') return false;
+      if (c.usedInfo && (c.usedInfo.clsKey || c.usedInfo.clsName)) {
         return scoped.some(sc => sc.k === c.usedInfo.clsKey || sc.full === c.usedInfo.clsName);
       }
       return true;
@@ -3909,9 +3991,15 @@
     if (resetState.pendingList.some(x => x.cardNo === card.cardNo)) {
       return { ok: false, code: 'dup', msg: '该点评卡已在待重置清单中' };
     }
-    /* 5. 允许扫入本校 待使用 / 已使用 / 已停用 点评卡（提交时按实时状态处理，待使用自动跳过） */
+    /* 5. 仅允许扫入本校「已使用」状态的点评卡（待使用与已停用均拦截不可重置） */
     const normSt = normalizeCardStatus(card.status);
-    if (normSt !== 'unused' && normSt !== 'used' && normSt !== 'disabled') {
+    if (normSt === 'unused') {
+      return { ok: false, code: 'unused', msg: '该点评卡为待使用状态，无需重置' };
+    }
+    if (normSt === 'disabled') {
+      return { ok: false, code: 'disabled', msg: '该点评卡已停用，不可重置' };
+    }
+    if (normSt !== 'used') {
       return { ok: false, code: 'invalid', msg: '该点评卡暂不可用' };
     }
     /* 6. 方案 1：点评卡属校级流通资产，拥有职务「点评卡重置」功能开关即按本校范围生效，不限班级范围 */
@@ -3937,7 +4025,7 @@
       return;
     }
 
-    /* 子视图 B：待重置清单（支持单张或多张连续扫码，允许待使用/已使用/已停用本校卡） */
+    /* 子视图 B：待重置清单（支持单张或多张连续扫码，仅允许扫入本校已使用卡） */
     if (resetState.viewMode === 'pending') {
       const pendingHtml = resetState.pendingList.map(entry => {
         const card = getCard(entry.cardNo);
@@ -3966,7 +4054,7 @@
                   <button type="button" class="cr-item-rm" onclick="cardResetRemoveItem('${esc(card.cardNo)}')">移除</button>
                 </span>
               </div>
-              <div class="cr-item-kv"><span class="k">当前状态</span><span class="v">${esc(stNorm === 'unused' ? '待使用（提交自动跳过）' : statusCn)}</span></div>
+              <div class="cr-item-kv"><span class="k">当前状态</span><span class="v">${esc(statusCn)}</span></div>
               <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(fullDim)}</span></div>
               <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(praiseItem)}</span></div>
             </div>
@@ -3983,7 +4071,7 @@
           ${resetState.pendingList.length ? pendingHtml : `
             <div class="card cr-item-card" style="padding:28px 16px;text-align:center">
               <div style="font-size:14px;font-weight:600;color:var(--ink)">待重置清单为空</div>
-              <div style="font-size:12.5px;color:var(--ink-3);margin-top:5px;line-height:1.5">请扫描本校点评卡，提交时将按实时状态处理</div>
+              <div style="font-size:12.5px;color:var(--ink-3);margin-top:5px;line-height:1.5">请扫描本校「已使用」状态的点评卡加入待重置清单</div>
               <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
                 <button type="button" class="btn ghost" style="padding:8px 18px;border-radius:20px;font-size:13px" onclick="cardResetBackToList()">返回记录列表</button>
                 <button type="button" class="btn pri" style="padding:8px 20px;border-radius:20px;font-size:13px" onclick="cardResetStartScan(true)">继续扫码</button>
@@ -3993,8 +4081,8 @@
         </div>
         <div class="cr-foot">
           <div class="cr-foot-meta">
-            <span>已添加 <b style="color:var(--navy)">${resetState.pendingList.length}</b> 张</span>
-            <span class="muted">待使用卡提交时自动跳过</span>
+            <span>待重置 <b style="color:var(--navy)">${resetState.pendingList.length}</b> 张</span>
+            <span class="muted">仅限已使用卡重置</span>
           </div>
           <button type="button" class="btn pri cr-foot-btn${canConfirm ? '' : ' cr-entry-disabled'}" onclick="cardResetConfirmSubmit()">确认重置</button>
         </div>
@@ -4002,40 +4090,23 @@
       return;
     }
 
-    /* 子视图 A（默认进入）：重置记录列表（倒序） + 贴底全宽固定栏按钮「卡片重置」 */
+    /* 子视图 A（默认进入）：重置记录列表（倒序，每条仅展示 4 字段：点评卡号、点评卡名称、重置人、重置时间） + 贴底全宽固定栏按钮「卡片重置」 */
     const records = getVisibleResetRecords();
     const listHtml = records.length
-      ? records.map(r => {
-          const preSt = r.beforeStatusName === '已停用' || r.beforeStatus === 'DISABLED' ? '已停用' : '已使用';
-          const chipCls = preSt === '已停用' ? 'red' : 'amber';
-          const scoreVal = normalizeFaceScore(r.score, 5);
-          return `
+      ? records.map(r => `
             <div class="card cr-item-card" data-reset-rec-id="${esc(r.id)}">
-              <div class="cr-item-hd">
-                <div class="cr-item-nm"><span>${esc(r.cardName || r.cardTemplateName || '德育点评卡')}</span></div>
-                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-                  <span class="chip ${chipCls} plain">${esc(preSt)}</span>
-                  <b style="color:#F79A2E;font-size:14.5px">+${esc(scoreVal)} <span style="color:#FFC53D">★</span></b>
-                </div>
-              </div>
-              <div style="padding-top:2px">
-                <div class="cr-item-kv"><span class="k">点评卡号</span><span class="v" style="font-variant-numeric:tabular-nums">${esc(r.cardNo)}</span></div>
-                <div class="cr-item-kv"><span class="k">指标维度</span><span class="v">${esc(r.dimFullText || '--')}</span></div>
-                <div class="cr-item-kv"><span class="k">点评项目</span><span class="v">${esc(r.itemName || '--')}</span></div>
-                <div class="cr-item-kv"><span class="k">重置前状态</span><span class="v">${esc(preSt)}</span></div>
-                <div class="cr-item-kv"><span class="k">重置后状态</span><span class="v">${esc(r.afterStatusName || '待使用')}</span></div>
-                <div class="cr-item-kv"><span class="k">重置人</span><span class="v">${esc(r.operatorName || '--')}</span></div>
-                <div class="cr-item-kv"><span class="k">重置时间</span><span class="v" style="font-variant-numeric:tabular-nums">${esc(r.resetTime || '--')}</span></div>
-              </div>
-            </div>`;
-        }).join('')
+              <div class="cr-item-kv"><span class="k">点评卡号</span><span class="v" style="font-variant-numeric:tabular-nums;font-weight:600">${esc(r.cardNo)}</span></div>
+              <div class="cr-item-kv"><span class="k">点评卡名称</span><span class="v">${esc(r.cardName || r.cardTemplateName || '德育点评卡')}</span></div>
+              <div class="cr-item-kv"><span class="k">重置人</span><span class="v">${esc(r.operatorName || '--')}</span></div>
+              <div class="cr-item-kv"><span class="k">重置时间</span><span class="v" style="font-variant-numeric:tabular-nums">${esc(r.resetTime || '--')}</span></div>
+            </div>`).join('')
       : `
         <div class="card cr-item-card" style="padding:36px 16px;text-align:center">
           <div class="cr-empty-ic" style="width:48px;height:48px;border-radius:14px;margin-bottom:10px">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
           </div>
           <div style="font-size:14px;font-weight:600;color:var(--ink)">暂无重置记录</div>
-          <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">点击下方「卡片重置」扫码重置本校已使用或已停用的点评卡</div>
+          <div style="font-size:12.5px;color:var(--ink-3);margin-top:4px;line-height:1.5">点击下方「卡片重置」扫码重置本校已使用的点评卡</div>
         </div>`;
 
     root.innerHTML = `
@@ -4168,7 +4239,7 @@
       const cnt = resetState.pendingList.length;
       confirmDialog(
         '确认重置',
-        `确认重置这 ${cnt} 张点评卡吗？系统将按实时状态处理：仅「已使用」「已停用」状态的点评卡将恢复为「待使用」（轮次 +1）；「待使用」状态的点评卡将自动跳过，不做处理。`,
+        `确认重置这 ${cnt} 张点评卡吗？重置后卡片轮次将自动加 1 并恢复为「待使用」状态，原卡号、维度、点评项与面值保持不变。`,
         () => executeCardResetSubmit(),
         '确认'
       );
@@ -4191,9 +4262,8 @@
       const curSchool = regState.activeTeacherSchool || DEFAULT_SCHOOL;
       const isTeacherSchoolValid = (curSchool === '市实验一小' || curSchool === '红旗小学') && !regState.forceNonSchool;
 
-      /* 提交瞬间双重校验 2：逐卡复核归属学校与实时状态（仅已使用/已停用执行重置，待使用自动跳过） */
+      /* 提交瞬间双重校验 2：逐卡复核归属学校与实时状态（仅限本校「已使用」状态可重置，待使用与已停用均拦截） */
       const eligibleCards = [];
-      let skippedCount = 0;
       for (let i = 0; i < resetState.pendingList.length; i++) {
         const entry = resetState.pendingList[i];
         const liveCard = cards.find(c => c.cardNo === entry.cardNo);
@@ -4206,14 +4276,19 @@
           return;
         }
         const normSt = normalizeCardStatus(liveCard.status);
-        if (normSt === 'used' || normSt === 'disabled') {
-          eligibleCards.push(liveCard);
-        } else if (normSt === 'unused') {
-          skippedCount++;
-        } else {
+        if (normSt === 'unused') {
+          showToast('该点评卡为待使用状态，无需重置');
+          return;
+        }
+        if (normSt === 'disabled') {
+          showToast('该点评卡已停用，不可重置');
+          return;
+        }
+        if (normSt !== 'used') {
           showToast('该点评卡暂不可用');
           return;
         }
+        eligibleCards.push(liveCard);
       }
 
       resetState.submitting = true;
@@ -4333,15 +4408,15 @@
             legacyType: '德育点评卡',
             target: targetLabel,
             bizNo: resetBatchNo,
-            detail: `教师端扫码重置 ${syncBatchItems.length} 张点评卡（状态恢复为待使用；卡片轮次 +1；原卡号与面值不变${skippedCount > 0 ? `；自动跳过 ${skippedCount} 张待使用卡` : ''}）：` +
-              syncBatchItems.slice(0, 5).map(it => `${it.cardNo}（${it.beforeStatusName}→待使用，第${it.prevCycleNo}轮→第${it.nextCycleNo}轮）`).join('、')
+            detail: `教师端扫码重置 ${syncBatchItems.length} 张已使用点评卡（状态恢复为待使用；卡片轮次 +1；原卡号与面值不变）：` +
+              syncBatchItems.slice(0, 5).map(it => `${it.cardNo}（已使用→待使用，第${it.prevCycleNo}轮→第${it.nextCycleNo}轮）`).join('、')
           });
 
           try {
             window.MiniappStateHub?.log(
               '素质评价',
               '点评卡重置',
-              `批次 ${resetBatchNo}：重置 ${syncBatchItems.length} 张点评卡恢复为待使用${skippedCount > 0 ? `（跳过 ${skippedCount} 张待使用）` : ''}`
+              `批次 ${resetBatchNo}：重置 ${syncBatchItems.length} 张已使用点评卡恢复为待使用`
             );
           } catch {}
         }
@@ -4349,13 +4424,7 @@
         resetState.pendingList = [];
         resetState.viewMode = 'records';
         renderCardReset();
-        if (resetCount > 0 && skippedCount === 0) {
-          showToast(`已成功重置 ${resetCount} 张点评卡（轮次 +1，已恢复为待使用）`);
-        } else if (resetCount > 0 && skippedCount > 0) {
-          showToast(`已成功重置 ${resetCount} 张点评卡，自动跳过 ${skippedCount} 张待使用点评卡`);
-        } else {
-          showToast(`所选 ${skippedCount} 张点评卡均为待使用状态，无需重置`);
-        }
+        showToast(`已成功重置 ${resetCount} 张点评卡（轮次 +1，已恢复为待使用）`);
       } finally {
         resetState.submitting = false;
       }
@@ -4421,23 +4490,16 @@
         u2.status = 'used';
         u2.usedInfo = { studentName: '王梓豪', clsKey: 'c32', clsName: '3年级-2班', teacherName: '冯磊', dimFullText: '德育-日常品行与诚实守信', itemName: '拾金不昧', cycleCount: u2.cycleCount || 1, usedAt: '今天 14:20' };
       }
-      const d1 = cards.find(c => c.cardNo === 'DP02612058504471487');
-      if (d1) {
-        d1.status = 'disabled';
-        d1.preDisableStatus = 'unused';
-        d1.disableReason = '学校后台停用冻结';
-      }
       saveCards(cards);
       resetState.pendingList = [
         { cardNo: 'DP02612059398130964', scannedStatus: 'used', scannedCycle: (u1 && u1.cycleCount) || 1 },
-        { cardNo: 'DP02612058504471487', scannedStatus: 'disabled', scannedCycle: (d1 && d1.cycleCount) || 1 },
         { cardNo: 'DP12612052285875647', scannedStatus: 'used', scannedCycle: (u2 && u2.cycleCount) || 1 }
       ];
       resetState.viewMode = 'pending';
       if (typeof closeDemo === 'function') closeDemo();
       renderCardReset();
       window.go('sc-cardreset');
-      showToast('已连扫 3 张卡片（含已使用 + 已停用）加入待重置清单，请点击「确认重置」');
+      showToast('已连扫 2 张已使用卡片加入待重置清单，请点击「确认重置」');
     };
 
     window.demoResetException = function (kind) {
@@ -4448,6 +4510,19 @@
         const c = cards.find(x => x.cardNo === 'DP02612108606753068');
         if (c) { c.status = 'unused'; delete c.usedInfo; saveCards(cards); }
         window.scanMoralCardForReset('DP02612108606753068', { from: 'sc-cardreset' });
+        return;
+      }
+      if (kind === 'disabled') {
+        resetState.simNoResetPerm = false;
+        const cards = loadCards();
+        const c = cards.find(x => x.cardNo === 'DP02612058504471487');
+        if (c) {
+          c.status = 'disabled';
+          c.preDisableStatus = 'unused';
+          c.disableReason = '学校后台停用冻结';
+          saveCards(cards);
+        }
+        window.scanMoralCardForReset('DP02612058504471487', { from: 'sc-cardreset' });
         return;
       }
       if (kind === 'dup') {
@@ -5521,11 +5596,11 @@
   function getCardResetDemoActions() {
     if (ROLE !== 'teacher') return [];
     return [
-      ['返回重置记录列表（默认展示本人有权限查看的倒序记录）', 'cardResetBackToList()'],
+      ['返回重置记录列表（每条仅展示卡号、名称、重置人、重置时间 4 字段）', 'cardResetBackToList()'],
       ['正常扫码 · 已使用单卡（DP02612059398130964 课堂朗读表扬卡 +3★）', "demoResetScanSingle('used')"],
-      ['正常扫码 · 已停用单卡（DP02612058504471487 文明礼仪点评卡 +5★）', "demoResetScanSingle('disabled')"],
-      ['正常连扫 · 多卡加入待重置清单（已使用 + 已停用共 3 张）', 'demoResetScanBatch()'],
-      ['混入待使用卡（扫码加入待重置清单，提交自动跳过待使用卡）', "demoResetException('unused')"],
+      ['正常连扫 · 多张已使用卡加入待重置清单（共 2 张）', 'demoResetScanBatch()'],
+      ['异常拦截 · 待使用卡（Toast「该点评卡为待使用状态，无需重置」）', "demoResetException('unused')"],
+      ['异常拦截 · 已停用卡（Toast「该点评卡已停用，不可重置」）', "demoResetException('disabled')"],
       ['异常拦截 · 重复扫码已在清单（Toast「该点评卡已在待重置清单中」）', "demoResetException('dup')"],
       ['异常拦截 · 非本校卡（Toast「无权操作本校以外的点评卡」）', "demoResetException('non-school')"],
       ['异常拦截 · 无效卡/未制作完成（Toast「该点评卡暂不可用」）', "demoResetException('invalid')"],
@@ -5549,7 +5624,7 @@
     if (mode === 'cardreset' && ROLE === 'teacher') {
       demoInfo['sc-scan'] = {
         t: '扫一扫（教师端 · 点评卡重置）',
-        d: '【扫码重置核验规则】\n允许扫描当前登录教师所属学校的「待使用 / 已使用 / 已停用」实体点评卡（校级资产，有职务重置权即按本校范围生效，不限班级范围），支持单张或多张连续扫码加入待重置清单；确认重置时按实时状态处理：仅「已使用」「已停用」卡片恢复为「待使用」（轮次 +1），「待使用」卡片自动跳过不做处理，并实时同步至重置记录、学校端卡片记录/统计及操作日志。',
+        d: '【扫码重置核验规则】\n仅允许扫描当前登录教师所属学校的「已使用」状态实体点评卡（待使用卡拦截提示「该点评卡为待使用状态，无需重置」，已停用卡拦截提示「该点评卡已停用，不可重置」），支持单张或多张连续扫码加入待重置清单；确认重置后卡片轮次自动加 1 并恢复为「待使用」状态，原卡号、维度、点评项与面值保持不变，并实时同步至重置记录、学校端卡片记录/统计及操作日志。',
         a: getCardResetDemoActions()
       };
     } else if (mode === 'cardreg') {
@@ -5638,7 +5713,7 @@
     if (ROLE === 'teacher') {
       demoInfo['sc-cardreset'] = {
         t: '点评卡重置（教师端专属）',
-        d: '【列表页 + 连扫待重置清单 + 双重校验】\n进入页默认按倒序展示当前登录教师有权限查看的重置记录（卡号、点评卡名称、指标维度、点评项目、面值、重置前状态「已使用/已停用」、重置人、重置时间），底部固定「卡片重置」全宽按钮。\n点击「卡片重置」调起扫一扫，支持单张或多张连续扫码加入待重置清单，点击「确认重置」二次确认后卡片恢复为「待使用」（轮次 +1，清空使用学生与停用原因，保持原卡号、名称、维度、点评项目与面值不变），并实时联动学校端重置记录、卡片统计与操作日志。',
+        d: '【列表页 + 仅限已使用卡重置 + 精简 4 字段】\n进入页默认按倒序展示本校重置记录，每条卡片仅展示 4 个字段（点评卡号、点评卡名称、重置人、重置时间），底部固定「卡片重置」全宽按钮。\n点击「卡片重置」调起扫一扫，仅允许扫入本校「已使用」状态的实体点评卡（待使用与已停用均拦截不可重置），点击「确认重置」二次确认后卡片轮次自动加 1 并恢复为「待使用」状态，原卡号、维度、点评项与面值保持不变，并实时联动学校端重置记录、卡片统计与操作日志。',
         a: getCardResetDemoActions()
       };
     } else if ('sc-cardreset' in demoInfo) {

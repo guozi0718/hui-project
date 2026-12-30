@@ -244,7 +244,8 @@
       '待生产': 'tag-orange',
       '生产中': 'tag-blue',
       '已发货': 'tag-purple',
-      '已收货': 'tag-green',
+      '已签收': 'tag-cyan',
+      '已完成': 'tag-green',
       '已交付': 'tag-green',
       '随主单推进': 'tag-blue',
       '已取消': 'tag-gray',
@@ -346,7 +347,7 @@
           cardSt = '申请审核中';
         } else if (o.status === '已取消') {
           cardSt = isFree ? '已作废' : '已退款';
-        } else if (o.status === '已收货') {
+        } else if (o.status === '已签收' || o.status === '已完成') {
           cardSt = '已交付';
         }
         const cardNo = formatUnifiedCardNo(o, it, seq);
@@ -375,13 +376,11 @@
     const dist = b.district || '上城区';
     const shipTs = (b.shipTime || D.agoFull(3, '16:20:00')).slice(0, 16);
     const list = [];
-    if (b.status === '已收货') {
+    if (b.status === '已签收' || b.status === '已完成') {
       const recvTs = (b.recvTime || D.agoFull(1, '10:15:00')).slice(0, 16);
       const recvWho = b.recvActor === 'AGENT_PROXY'
         ? '代理商已代收确认，本次点评卡批次交付完成'
-        : b.recvActor === 'AUTO_7D'
-          ? '有效签收已满 7 天，系统自动确认收货'
-          : `【${b.schoolName}】学校收发室/总务处已确认签收，本次点评卡批次交付完成`;
+        : `【${b.schoolName}】学校收发室/总务处已确认签收`;
       list.push({ stage: '已签收', ts: recvTs, desc: recvWho, cls: 'done' });
       list.push({ stage: '派送中', ts: recvTs.slice(0, 11) + '08:35', desc: `【${city}${dist}营业点】派件员正在派送`, cls: '' });
     } else {
@@ -403,13 +402,21 @@
         cls: 'err',
       });
     }
-    if (o.recvTime && o.status === '已收货') {
+    if (o.status === '已完成') {
+      events.push({
+        title: '已完成',
+        ts: o.completeTime || o.recvTime || o.shipTime || o.confirmTime,
+        desc: o.completeReason || '已签收满 7 个自然日或已有卡片投入使用，系统自动流转为已完成',
+        cls: 'done',
+      });
+    }
+    if (o.recvTime && (o.status === '已签收' || o.status === '已完成')) {
       const recvDesc = o.recvActor === 'AGENT_PROXY'
         ? '本代理商已完成代收确认（学校端同步显示「代理商已代收」）'
-        : `${o.schoolName} 已确认签收本批次德育点评卡`;
-      events.push({ title: '已收货', ts: o.recvTime, desc: recvDesc, cls: 'done' });
+        : `${o.schoolName} 已确认签收本批次德育点评卡（满 7 个自然日或任一卡使用自动流转为已完成）`;
+      events.push({ title: '已签收', ts: o.recvTime, desc: recvDesc, cls: o.status === '已签收' ? 'done' : '' });
     }
-    if (o.shipTime && ['已发货', '已收货'].includes(o.status)) {
+    if (o.shipTime && ['已发货', '已签收', '已完成'].includes(o.status)) {
       events.push({ title: '批次已寄出', ts: o.shipTime, desc: `${o.carrier || '顺丰速运'} · 运单号 ${o.trackingNo || '--'}`, cls: o.status === '已发货' ? 'done' : '' });
     }
     const orderRefunds = (ST.refunds || []).filter(r => r.orderNo === o.orderNo);
@@ -658,7 +665,7 @@
       orderCount: x.orders.length,
     }));
 
-    const rank = { '待下单': 0, '待生产': 1, '生产中': 2, '已发货': 3, '已收货': 4, '已取消': 5 };
+    const rank = { '待下单': 0, '待生产': 1, '生产中': 2, '已发货': 3, '已签收': 4, '已完成': 5, '已取消': 6 };
     all.sort((a, b) => {
       const ra = rank[a.status] ?? 9, rb = rank[b.status] ?? 9;
       if (ra !== rb) return ra - rb;
@@ -1267,7 +1274,7 @@
         activeOrders.push(o);
       } else if (stNorm === '已取消') {
         cancelledOrders.push(o);
-      } else if (['待生产', '生产中', '已发货', '已收货'].includes(stNorm) || o.walletPaid) {
+      } else if (['待生产', '生产中', '已发货', '已签收', '已完成'].includes(stNorm) || o.walletPaid) {
         alreadyOrdered = true;
       }
     });
@@ -1731,7 +1738,7 @@
   }
 
   /* =========================================================================
-   * 页面 1：德育点评卡 -> 办理统计（7 个页签：办理汇总 / 全部订单 / 待支付 / 待生产 / 生产中 / 已发货 / 已收货）
+   * 页面 1：德育点评卡 -> 办理统计（8 个页签：办理汇总 / 全部订单 / 待支付 / 待生产 / 生产中 / 已发货 / 已签收 / 已完成）
    * ========================================================================= */
   function renderStatPage() {
     if (!hasPerm('MC_STAT_VIEW')) {
@@ -1751,7 +1758,8 @@
       wait: batches.filter(b => b.status === '待生产').length,
       prod: batches.filter(b => b.status === '生产中').length,
       ship: batches.filter(b => b.status === '已发货').length,
-      done: batches.filter(b => b.status === '已收货').length,
+      signed: batches.filter(b => b.status === '已签收').length,
+      done: batches.filter(b => b.status === '已完成').length,
     };
 
     const tabs = [
@@ -1761,7 +1769,8 @@
       ['wait', '待生产', counts.wait],
       ['prod', '生产中', counts.prod],
       ['ship', '已发货', counts.ship],
-      ['done', '已收货', counts.done],
+      ['signed', '已签收', counts.signed],
+      ['done', '已完成', counts.done],
     ];
 
     let bodyHtml = '';
@@ -1823,19 +1832,17 @@
         <div>
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
-              <thead><tr><th>所在区域</th><th>学校名称</th><th>二维码点评卡张数</th><th>RFID点评卡张数</th><th>办理张数</th><th class="amt">实付金额</th><th>退款张数</th><th class="amt">退款金额</th><th>操作</th></tr></thead>
+              <thead><tr><th>所在区域</th><th>学校名称</th><th>办理张数</th><th class="amt">实付金额</th><th>退款张数</th><th class="amt">退款金额</th><th>操作</th></tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(r => `<tr>
                   <td>${esc(r.region)}</td>
                   <td><b>${esc(r.schoolName)}</b></td>
-                  <td>${fmtNum(r.qrQty)}</td>
-                  <td>${fmtNum(r.rfidQty)}</td>
                   <td><b>${fmtNum(r.totalQty)}</b></td>
                   <td class="amt">${fmtMoney(r.paidAmount)}</td>
                   <td>${r.refundQty}</td>
                   <td class="amt">${fmtMoney(r.refundAmount)}</td>
                   <td><button type="button" class="lk" data-act="jumpSchoolOrders:${esc(r.schoolName)}">办理详情</button></td>
-                </tr>`).join('') : `<tr><td colspan="9" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1867,7 +1874,7 @@
           <div class="f-item"><label>学校名称</label><input class="ipt" style="width:155px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="请输入学校名称"></div>
           <div class="f-item"><label>产品类别</label><select class="sel" data-f-scope="${scope}" data-f-key="category"><option value="">全部类别</option><option value="二维码点评卡" ${f.category === '二维码点评卡' ? 'selected' : ''}>二维码点评卡</option><option value="RFID点评卡" ${f.category === 'RFID点评卡' ? 'selected' : ''}>RFID点评卡</option></select></div>
           <div class="f-item"><label>订单批次号</label><input class="ipt" style="width:165px" data-f-scope="${scope}" data-f-key="batchNo" value="${esc(f.batchNo || '')}" placeholder="请输入订单批次号"></div>
-          <div class="f-item"><label>订单状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${[['待下单', '待支付'], ['待生产', '待生产'], ['生产中', '生产中'], ['已发货', '已发货'], ['已收货', '已收货'], ['已取消', '已取消']].map(([val, lbl]) => `<option value="${val}" ${f.status === val ? 'selected' : ''}>${lbl}</option>`).join('')}</select></div>
+          <div class="f-item"><label>订单状态</label><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${[['待下单', '待支付'], ['待生产', '待生产'], ['生产中', '生产中'], ['已发货', '已发货'], ['已签收', '已签收'], ['已完成', '已完成'], ['已取消', '已取消']].map(([val, lbl]) => `<option value="${val}" ${f.status === val ? 'selected' : ''}>${lbl}</option>`).join('')}</select></div>
           ${dateRangeHtml(scope, f, '确认生产时间')}
           <div class="f-actions">
             <button type="button" class="btn pri" data-act="query:${scope}">查询</button>
@@ -1941,7 +1948,7 @@
           <div class="at-tbl-scroll">
             <table class="mc-tbl">
               <thead><tr>
-                <th>所在区域</th><th>学校名称</th><th>提报时间</th><th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">订单金额</th><th>操作</th>
+                <th>所在区域</th><th>学校名称</th><th>提报时间</th><th>类型总数</th><th>办理张数</th><th class="amt">订单金额</th><th>操作</th>
               </tr></thead>
               <tbody>
                 ${pg.slice.length ? pg.slice.map(b => `<tr>
@@ -1949,19 +1956,17 @@
                   <td><b>${esc(b.schoolName)}</b></td>
                   <td>${esc(b.submitTime || '--')}</td>
                   <td>${b.itemCount} 种</td>
-                  <td>${fmtNum(b.qrQty)}</td>
-                  <td>${fmtNum(b.rfidQty)}</td>
                   <td><b>${fmtNum(b.totalQty)}</b></td>
                   <td class="amt"><b>${fmtMoney(b.dueAmount)}</b></td>
                   <td>${batchRowActions(b)}</td>
-                </tr>`).join('') : `<tr><td colspan="9" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
           ${pg.pagerHtml}
         </div>`;
     } else {
-      const statusMap = { wait: '待生产', prod: '生产中', ship: '已发货', done: '已收货' };
+      const statusMap = { wait: '待生产', prod: '生产中', ship: '已发货', signed: '已签收', done: '已完成' };
       const targetSt = statusMap[UI.statTab];
       const isWait = UI.statTab === 'wait';
       const scope = 'stat_' + UI.statTab, f = getF(scope), a = getA(scope);
@@ -1998,7 +2003,7 @@
                 ${!isWait ? '<th>订单批次号</th>' : ''}
                 <th>所在区域</th><th>学校名称</th>
                 ${!isWait ? '<th>确认生产时间</th>' : ''}
-                <th>类型总数</th><th>二维码点评卡（张）</th><th>RFID点评卡（张）</th><th>办理张数</th><th class="amt">实付金额</th>
+                <th>类型总数</th><th>办理张数</th><th class="amt">实付金额</th>
                 ${!isWait ? '<th>退款张数</th><th class="amt">退款金额</th>' : ''}
                 <th>操作</th>
               </tr></thead>
@@ -2009,13 +2014,11 @@
                   <td><b>${esc(b.schoolName)}</b></td>
                   ${!isWait ? `<td>${esc(b.confirmTime || '--')}</td>` : ''}
                   <td>${b.orderCount}</td>
-                  <td>${fmtNum(b.qrQty)}</td>
-                  <td>${fmtNum(b.rfidQty)}</td>
                   <td><b>${fmtNum(b.totalQty)}</b></td>
                   <td class="amt">${fmtMoney(b.paidAmount)}</td>
                   ${!isWait ? `<td>${b.refundQty}</td><td class="amt">${fmtMoney(b.refundAmount)}</td>` : ''}
                   <td>${batchRowActions(b)}</td>
-                </tr>`).join('') : `<tr><td colspan="${isWait ? 8 : 12}" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="${isWait ? 6 : 10}" style="text-align:center;color:var(--color-text-muted);padding:32px 0">暂无对应数据</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -2044,7 +2047,7 @@
    * 页面 2：德育点评卡 -> 办理明细 + 独立双栏《办理记录详情》子页面（对齐运营后台，无所属代理商/运营模式）
    * ========================================================================= */
   function getOrderApplyRefundGate(o) {
-    if (!o || !['生产中', '已发货', '已收货'].includes(o.status)) {
+    if (!o || !['生产中', '已发货', '已签收', '已完成'].includes(o.status)) {
       return { ok: false, reason: '当前状态不支持申请退款' };
     }
     const m = calcOrderMetrics(o);
@@ -2086,7 +2089,7 @@
     const freeDiscAmt = Number(sortedItems.reduce((s, it) => s + Number(it.freeQty || 0) * Number(it.unitPrice || 0), 0).toFixed(2));
     const unitSnapshotText = [...new Map(sortedItems.map(it => [D.normalizeCategory(it.category), `${D.normalizeCategory(it.category)} ${fmtMoney(it.unitPrice)} / 张`])).values()].join(' · ');
 
-    const isProduced = Boolean(o.batchNo || ['生产中', '已发货', '已收货'].includes(stNorm) || (stNorm === '已取消' && o.cancelActor === 'OPS'));
+    const isProduced = Boolean(o.batchNo || ['生产中', '已发货', '已签收', '已完成'].includes(stNorm) || (stNorm === '已取消' && o.cancelActor === 'OPS'));
     const allCards = isProduced ? buildOrderCards(o) : [];
     const cf = UI.orderCardFilter;
     const kw = String(cf.kw || '').trim().toLowerCase();
@@ -2247,7 +2250,7 @@
     `;
 
     let logisticsCardHtml = '';
-    if (o.trackingNo && ['已发货', '已收货'].includes(o.status)) {
+    if (o.trackingNo && ['已发货', '已签收', '已完成'].includes(o.status)) {
       const tracks = buildBatchLogisticsTracks({
         status: o.status,
         carrier: o.carrier,
@@ -2262,7 +2265,7 @@
           <div class="sec-t">物流跟踪</div>
           ${kvRow('承运商', esc(o.carrier || '顺丰速运'))}
           ${kvRow('物流单号', `<span class="mono">${esc(o.trackingNo)}</span>${copyBtnHtml(o.trackingNo)}`)}
-          ${kvRow('物流状态', o.status === '已收货' ? '<span class="tag tag-green">已到校</span>' : '<span class="tag tag-blue">运输中</span>')}
+          ${kvRow('物流状态', ['已签收', '已完成'].includes(o.status) ? '<span class="tag tag-green">已签收</span>' : '<span class="tag tag-blue">运输中</span>')}
           <div class="tl" style="margin-top:14px">
             ${tracks.map(tk => `<div class="tl-item ${tk.cls || ''}">
               <div class="t1">${esc(tk.stage)}<span class="ts">${esc(tk.ts)}</span></div>
@@ -2299,7 +2302,7 @@
 
     const preBtnLabel = (stNorm === '待生产' && m.paidAmount > 0) ? '退款' : '取消';
     const topActionsHtml = [
-      ['生产中', '已发货', '已收货'].includes(stNorm) ? `<button type="button" class="btn pri ${canPostRefund ? '' : 'is-perm-disabled'}" ${canPostRefund ? '' : `disabled title="${esc(postGate.reason || '无申请退款权限')}"`} data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : '',
+      ['生产中', '已发货', '已签收', '已完成'].includes(stNorm) ? `<button type="button" class="btn pri ${canPostRefund ? '' : 'is-perm-disabled'}" ${canPostRefund ? '' : `disabled title="${esc(postGate.reason || '无申请退款权限')}"`} data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : '',
       (stNorm === '待下单' || stNorm === '待生产') ? `<button type="button" class="btn danger ${canPreCancel ? '' : 'is-perm-disabled'}" ${canPreCancel ? '' : 'disabled title="无取消/退款权限"'} data-act="agentCancelOrder:${esc(o.orderNo)}">${preBtnLabel}</button>` : '',
     ].filter(Boolean).join('');
 
@@ -2379,8 +2382,9 @@
       { f: '待生产', label: '待生产', ic: 'c3', color: '#fa8c16', sub: '已支付待确认生产锁批' },
       { f: '生产中', label: '生产中', ic: 'c1', color: 'var(--color-primary)', sub: '已生成订单批次制卡中' },
       { f: '已发货', label: '已发货', ic: 'c5', color: '#722ed1', sub: '批次已寄出 · 运输中' },
-      { f: '已收货', label: '已收货', ic: 'c2', color: '#52c41a', sub: '已签收 · 本次办理终态' },
-      { f: '已取消', label: '已取消', ic: 'c0', color: 'var(--color-text-muted)', sub: '生产前取消 / 收货前退完关单' },
+      { f: '已签收', label: '已签收', ic: 'c6', color: '#13c2c2', sub: '物流已签收 · 满7日或用卡自动完成' },
+      { f: '已完成', label: '已完成', ic: 'c2', color: '#52c41a', sub: '满7日或已有卡使用 · 1年内可售后' },
+      { f: '已取消', label: '已取消', ic: 'c0', color: 'var(--color-text-muted)', sub: '生产前取消 / 1年内退完关单' },
     ];
     const kpiBarHtml = kpiDefs.map(k => {
       const cnt = baseWithoutStatus.filter(o => (o.status === '待支付' ? '待下单' : o.status) === k.f).length;
@@ -2401,10 +2405,10 @@
         <div><h1>办理明细</h1></div>
       </div>
       <div class="kpi-bar-hd"><span>全部办理记录 <b style="font-variant-numeric:tabular-nums">${sourceOrders.length}</b> 单</span><span class="hint">点击卡片筛选，再点取消</span></div>
-      <div class="kpi-bar cols-6">${kpiBarHtml}</div>
+      <div class="kpi-bar cols-7">${kpiBarHtml}</div>
       <div class="filter-bar">
         <div class="f-item"><input class="ipt" style="width:225px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="办理编号 DK / 订单批次号 MC / 点评卡名称"></div>
-        <div class="f-item"><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${[['待下单', '待支付'], ['待生产', '待生产'], ['生产中', '生产中'], ['已发货', '已发货'], ['已收货', '已收货'], ['已取消', '已取消']].map(([s, lbl]) => `<option value="${s}" ${(UI.orderKpi || f.status) === s ? 'selected' : ''}>${lbl}</option>`).join('')}</select></div>
+        <div class="f-item"><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${[['待下单', '待支付'], ['待生产', '待生产'], ['生产中', '生产中'], ['已发货', '已发货'], ['已签收', '已签收'], ['已完成', '已完成'], ['已取消', '已取消']].map(([s, lbl]) => `<option value="${s}" ${(UI.orderKpi || f.status) === s ? 'selected' : ''}>${lbl}</option>`).join('')}</select></div>
         <div class="f-item"><input class="ipt" style="width:155px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="全部学校"></div>
         ${dateRangeHtml(scope, f, '提报时间')}
         <div class="f-actions">
@@ -2449,7 +2453,7 @@
                     ${isUnpaid ? `<button type="button" class="act danger ${canCancel ? '' : 'is-perm-disabled'}" ${canCancel ? '' : 'disabled title="无取消权限"'} data-act="agentCancelOrder:${esc(o.orderNo)}">取消</button>` : ''}
                     ${(!isUnpaid && stNorm === '待生产' && m.paidAmount <= 0) ? `<button type="button" class="act danger ${canCancel ? '' : 'is-perm-disabled'}" ${canCancel ? '' : 'disabled title="无取消权限"'} data-act="agentCancelOrder:${esc(o.orderNo)}">取消</button>` : ''}
                     ${(!isUnpaid && stNorm === '待生产' && m.paidAmount > 0) ? `<button type="button" class="act danger ${canCancel ? '' : 'is-perm-disabled'}" ${canCancel ? '' : 'disabled title="无退款权限"'} data-act="agentCancelOrder:${esc(o.orderNo)}">退款</button>` : ''}
-                    ${(!isUnpaid && ['生产中', '已发货', '已收货'].includes(stNorm)) ? `<button type="button" class="act ${(rfGate.ok && canApplyRf) ? '' : 'is-perm-disabled'}" ${(rfGate.ok && canApplyRf) ? '' : 'disabled'} title="${esc(!rfGate.ok ? rfGate.reason : (!canApplyRf ? '无申请退款权限' : ''))}" data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : ''}
+                    ${(!isUnpaid && ['生产中', '已发货', '已签收', '已完成'].includes(stNorm)) ? `<button type="button" class="act ${(rfGate.ok && canApplyRf) ? '' : 'is-perm-disabled'}" ${(rfGate.ok && canApplyRf) ? '' : 'disabled'} title="${esc(!rfGate.ok ? rfGate.reason : (!canApplyRf ? '无申请退款权限' : ''))}" data-act="openApplyRefundModal:${esc(o.orderNo)}">申请退款</button>` : ''}
                   </td>
                 </tr>`;
               }).join('') : `<tr><td colspan="17" style="text-align:center;color:var(--color-text-muted);padding:40px 0">暂无对应数据</td></tr>`}
@@ -2847,13 +2851,13 @@
     });
     rows.sort((a, bRow) => (moralCatRank(a.category) - moralCatRank(bRow.category)) || String(a.orderNo || '').localeCompare(String(bRow.orderNo || '')));
 
-    const isShippedOrDone = ['已发货', '已收货'].includes(b.status);
+    const isShippedOrDone = ['已发货', '已签收', '已完成'].includes(b.status);
     let shipStripHtml = '';
     if (isShippedOrDone) {
       const carrier = b.carrier || '顺丰速运';
       const tn = b.trackingNo || 'SF1689203471823';
       const shipTime = b.shipTime || b.confirmTime || '--';
-      const shipStBadge = b.status === '已收货'
+      const shipStBadge = ['已签收', '已完成'].includes(b.status)
         ? (b.recvActor === 'AGENT_PROXY' ? '<span class="tag tag-green">代理商已代收</span>' : '<span class="tag tag-green">已签收</span>')
         : '<span class="tag tag-blue">运输中</span>';
       const tracks = buildBatchLogisticsTracks(b);
@@ -3195,10 +3199,10 @@
       ${kvRow('有效张数', `共 <b>${fmtNum(b.totalQty)}</b> 张`)}
       ${kvRow('物流单号', `${esc(b.carrier || '顺丰速运')} · <span class="mono">${esc(b.trackingNo || '--')}</span>`)}
       <div class="pay-addr-warn" style="margin-top:12px;max-width:100%">
-        <div>确认代收后，本批次状态将流转为终态「已收货」（学校端同步显示「代理商已代收」），确认后不可再新发起售后退款申请。${hasPendingRa ? '（当前在审退款申请仍可由平台继续审核，但若撤回将不可再提）' : ''}</div>
+        <div>确认代收后，本批次状态将流转为「已签收」（满 7 个自然日或有卡投入使用将自动流转为「已完成」；1 年内仍可发起整单退款申请）。</div>
       </div>
     `;
-    openModal('确认收货', body, `
+    openModal('确认签收', body, `
       <button type="button" class="btn" data-act="closeModal">取消</button>
       <button type="button" class="btn pri" data-act="doReceiveBatch:${esc(batchNo)}">确认</button>
     `, 'sm');
@@ -3208,26 +3212,26 @@
     if (!guardPermOrDisable(triggerBtn, 'MC_STAT_RECEIVE')) return;
     const freshSt = D.loadState();
     const hitOrders = (freshSt.orders || []).filter(o => o.batchNo === batchNo);
-    if (!hitOrders.length || hitOrders.every(o => o.status === '已收货')) {
+    if (!hitOrders.length || hitOrders.every(o => ['已签收', '已完成'].includes(o.status))) {
       ST = freshSt;
       closeModal();
       render();
-      return toast('该批次已完成收货', 'err');
+      return toast('该批次已完成签收', 'err');
     }
     const t = D.nowStr();
     hitOrders.forEach(o => {
       if (o.status !== '已取消') {
-        o.status = '已收货';
+        o.status = '已签收';
         o.recvTime = t;
         o.recvActor = 'AGENT_PROXY';
       }
     });
     D.saveState(freshSt);
     ST = freshSt;
-    D.pushAgentOpLog('确认收货', batchNo, `代理商代收确认收货：批次 ${batchNo}（学校：${hitOrders[0]?.schoolName || ''}），学校端同步显示「代理商已代收」`);
+    D.pushAgentOpLog('确认签收', batchNo, `代理商代收确认签收：批次 ${batchNo}（学校：${hitOrders[0]?.schoolName || ''}），学校端同步显示「代理商已代收」`);
     closeModal();
     render();
-    toast(`批次 ${batchNo} 已完成代收确认收货`, 'ok');
+    toast(`批次 ${batchNo} 已完成代收确认签收`, 'ok');
   }
 
   /* =========================================================================
@@ -3567,6 +3571,15 @@
     return (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
   }
 
+  function isOrderOverOneYear(o) {
+    if (!o) return false;
+    const baseStr = o.payTime || o.submitTime;
+    if (!baseStr) return false;
+    const baseMs = Date.parse(String(baseStr).replace(' ', 'T'));
+    if (!Number.isFinite(baseMs)) return false;
+    return (Date.now() - baseMs) > 365 * 86400000;
+  }
+
   let preCancelDraft = null;
 
   function calcPreCancelLiveAmount(d) {
@@ -3704,7 +3717,7 @@
       render();
       return toast('该记录已取消', 'err');
     }
-    if (['生产中', '已发货', '已收货'].includes(stNorm)) {
+    if (['生产中', '已发货', '已签收', '已完成'].includes(stNorm)) {
       const okBtn = document.getElementById('ag-cancel-ok-btn');
       if (okBtn) { okBtn.disabled = true; okBtn.classList.add('is-perm-disabled'); }
       return toast('已进入生产，无法取消，请提交退款申请', 'err');
@@ -3916,8 +3929,8 @@
     ST = D.loadState();
     const o = ST.orders.find(x => x.orderNo === orderNo);
     if (!o) return;
-    if (['生产中', '已发货', '已收货'].includes(o.status) && getOrderUsedCount(o) > 0) {
-      return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
+    if (['生产中', '已发货', '已签收', '已完成'].includes(o.status) && isOrderOverOneYear(o)) {
+      return toast('该订单已超过 1 年售后期限，不可取消或退款', 'err');
     }
     const gate = getOrderApplyRefundGate(o);
     if (!gate.ok) return toast(gate.reason || '当前记录暂不支持发起退款申请', 'err');
@@ -4008,11 +4021,11 @@
     const freshSt = D.loadState();
     const o = freshSt.orders.find(x => x.orderNo === refundDraft.orderNo);
     if (!o) return;
-    if (['生产中', '已发货', '已收货'].includes(o.status) && getOrderUsedCount(o) > 0) {
+    if (['生产中', '已发货', '已签收', '已完成'].includes(o.status) && isOrderOverOneYear(o)) {
       ST = freshSt;
       closeModal();
       render();
-      return toast('该订单已有卡片投入使用，不可取消或退款', 'err');
+      return toast('该订单已超过 1 年售后期限，不可取消或退款', 'err');
     }
 
     let checkedCnt = 0;
@@ -4104,19 +4117,19 @@
       return toast('申请已处理', 'err');
     }
     const ord = (freshSt.orders || []).find(o => o.orderNo === r.orderNo);
-    const isReceived = Boolean(ord && ord.status === '已收货');
-    const promptText = isReceived
-      ? '当前订单已收货，撤回后将无法再次提交退款申请，确认撤回吗？'
+    const isOverYear = Boolean(ord && isOrderOverOneYear(ord));
+    const promptText = isOverYear
+      ? '当前订单已超过 1 年售后期限，撤回后将无法再次提交退款申请，确认撤回吗？'
       : '确认撤回该退款申请吗？';
     const body = `
-      ${isReceived ? `<div class="warn-banner" style="margin-bottom:12px"><div><b>${esc(promptText)}</b></div></div>` : `<p style="font-size:13.5px;line-height:1.65;margin-bottom:12px">${esc(promptText)}</p>`}
+      ${isOverYear ? `<div class="warn-banner" style="margin-bottom:12px"><div><b>${esc(promptText)}</b></div></div>` : `<p style="font-size:13.5px;line-height:1.65;margin-bottom:12px">${esc(promptText)}</p>`}
       ${kvRow('申请编号', `<span class="mono">${esc(r.applyNo)}</span>`)}
       ${kvRow('办理编号', `<span class="mono">${esc(r.orderNo)}</span>（订单状态：${statusTag(ord?.status || '--')}）`)}
       ${kvRow('申请退款', `${fmtNum(r.applyQty)} 张 · ${fmtMoney(r.refundAmount)}`)}
     `;
     openModal('撤回退款申请', body, `
       <button type="button" class="btn" data-act="closeModal">取消</button>
-      <button type="button" class="btn ${isReceived ? 'danger' : 'pri'}" data-act="doWithdrawRefundApply:${esc(applyNo)}">确认</button>
+      <button type="button" class="btn ${isOverYear ? 'danger' : 'pri'}" data-act="doWithdrawRefundApply:${esc(applyNo)}">确认</button>
     `, 'sm');
   }
 
@@ -4132,13 +4145,13 @@
       return toast('申请已处理', 'err');
     }
     const ord = (freshSt.orders || []).find(o => o.orderNo === r.orderNo);
-    const isReceived = Boolean(ord && ord.status === '已收货');
+    const isOverYear = Boolean(ord && isOrderOverOneYear(ord));
     const ctx = getIdentityContext();
     r.status = '已撤回';
     r.withdrawTime = D.nowStr();
     D.saveState(freshSt);
     ST = freshSt;
-    D.pushAgentOpLog('撤回退款申请', applyNo, `办理记录：${r.orderNo}；学校：${r.schoolName}；撤回金额：${fmtMoney(r.refundAmount)}${isReceived ? '（订单已收货，撤回后不可再提）' : ''}`, ctx.operatorDisplay);
+    D.pushAgentOpLog('撤回退款申请', applyNo, `办理记录：${r.orderNo}；学校：${r.schoolName}；撤回金额：${fmtMoney(r.refundAmount)}${isOverYear ? '（订单已超1年售后期限，撤回后不可再提）' : ''}`, ctx.operatorDisplay);
     closeModal();
     closeDrawer();
     render();
@@ -4518,7 +4531,7 @@
     ST = D.loadState();
     const b = buildStatBatches().find(x => x.batchNo === batchNo);
     if (!b) return;
-    if (b.status === '已发货' || b.status === '已收货') {
+    if (['已发货', '已签收', '已完成'].includes(b.status)) {
       render();
       return toast(`该批次已发货（运单号：${b.trackingNo || '--'}）`, 'err');
     }
@@ -4559,7 +4572,7 @@
     }
     const freshSt = D.loadState();
     const batchOrders = (freshSt.orders || []).filter(o => o.batchNo === batchNo);
-    const alreadyShipped = batchOrders.find(o => o.status === '已发货' || o.status === '已收货');
+    const alreadyShipped = batchOrders.find(o => ['已发货', '已签收', '已完成'].includes(o.status));
     if (alreadyShipped) {
       ST = freshSt;
       closeModal();
@@ -5413,15 +5426,15 @@
     },
     mcStat: {
       t: '德育点评卡 · 办理统计与批次支付',
-      d: '涵盖「办理汇总 / 全部订单 / 待支付 / 待生产 / 生产中 / 已发货 / 已收货」，受两级权限控制（发货在平台合同管理中默认关闭）。\n【支付前一致性强拦截铁律】\n点击「支付 / 确认支付」及确认框「确认」时均强制比对初始快照与实时状态；一旦发生部分 DK 取消、整批全部取消或运营调整渠道单价，绝不静默改写金额，立即阻断并 Toast「订单有变化，请刷新后重试」。',
+      d: '涵盖「办理汇总 / 全部订单 / 待支付 / 待生产 / 生产中 / 已发货 / 已签收 / 已完成」，受两级权限控制（发货在平台合同管理中默认关闭）。\n【支付前一致性强拦截铁律】\n点击「支付 / 确认支付」及确认框「确认」时均强制比对初始快照与实时状态；一旦发生部分 DK 取消、整批全部取消或运营调整渠道单价，绝不静默改写金额，立即阻断并 Toast「订单有变化，请刷新后重试」。',
     },
     mcOrder: {
       t: '德育点评卡 · 办理明细',
-      d: '按单条办理记录（DK）展示、导出、执行单条 DK 整单取消/整单退款（待支付/待生产）及提交单条 DK 整单售后退款申请（生产中/已发货）。\n【关键边界】1. 全局仅支持整单取消/整单退款，不提供部分张数核减；2. 生产中/已发货阶段若该订单已有任意 1 张卡投入使用，系统立即拦截提示「该订单已有卡片投入使用，不可取消或退款」；3. 退款审核通过后原路退回钱包，整单卡号标为「售前退单销毁」并从学校端撤回隐藏。',
+      d: '按单条办理记录（DK）展示、导出、执行单条 DK 整单取消/整单退款（待支付/待生产）及提交单条 DK 整单售后退款申请（生产中/已发货/已签收/已完成）。\n【关键边界】1. 全局仅支持整单取消/整单退款，不提供部分张数核减；2. 放开已使用卡限制，下单/提交 1 年内均可申请整单退款，超 1 年拦截提示「该订单已超过 1 年售后期限，不可取消或退款」；3. 退款审核通过后原路退回钱包，整单卡号标为「售前退单销毁」并从学校端撤回隐藏。',
     },
     mcRefundApply: {
       t: '德育点评卡 · 退款申请',
-      d: '展示本代理商提交的全部退款申请（MA），待审核状态支持「撤回」。\n【已收货不可逆撤回防呆警示】若等待审核期间所属批次已变为已收货，点击撤回时升级警示：「当前订单已收货，撤回后将无法再次提交退款申请，确认撤回吗？」。',
+      d: '展示本代理商提交的全部退款申请（MA），待审核状态支持「撤回」。\n【超 1 年不可逆撤回防呆警示】若等待审核期间订单已超过 1 年售后期限，点击撤回时升级警示：「当前订单已超过 1 年售后期限，撤回后将无法再次提交退款申请，确认撤回吗？」。',
     },
     walletMgmt: {
       t: '财务管理 · 钱包管理',
@@ -5453,8 +5466,8 @@
       `<button type="button" onclick="mcDemoAct('simLackUnder100')">模拟批次支付余额差 ¥40（小于 100 元跳转充值带入 ¥100.00）</button>`,
       `<button type="button" onclick="mcDemoAct('simLackOver100')">模拟批次支付余额差 ¥680（大于 100 元跳转充值带入差额）</button>`,
       `<button type="button" onclick="mcDemoAct('simCancelWithPendingRa')">模拟单条待生产 DK 存在在审退款申请时点取消（触发互斥拦截）</button>`,
-      `<button type="button" onclick="mcDemoAct('simUsedCardBlockApplyRefund')">模拟生产中/已发货订单已有卡片投入使用（拦截申请退款）</button>`,
-      `<button type="button" onclick="mcDemoAct('simPostRecvWithdrawRa')">模拟订单已收货后撤回在审退款申请（触发不可逆警示）</button>`,
+      `<button type="button" onclick="mcDemoAct('simOverOneYearBlockApplyRefund')">模拟订单超过 1 年售后期限（拦截申请退款）</button>`,
+      `<button type="button" onclick="mcDemoAct('simPostRecvWithdrawRa')">模拟订单超 1 年后撤回在审退款申请（触发不可逆警示）</button>`,
       pendingRefund ? `<button type="button" onclick="mcDemoAct('approveRefund')">模拟运营审核通过退款申请（经办人+管理员双收信）</button>` : '',
       pendingRefund ? `<button type="button" onclick="mcDemoAct('rejectRefund')">模拟运营审核驳回退款申请（经办人+管理员双收信）</button>` : '',
       pendingOfflineRc ? `<button type="button" onclick="mcDemoAct('approveOfflineRc')">模拟运营审核通过线下充值（经办人+管理员双收信）</button>` : '',
@@ -5479,12 +5492,14 @@
     const ctx = getIdentityContext();
     if (kind === 'newOrder') {
       openNewOrderModal();
-    } else if (kind === 'simUsedCardBlockApplyRefund') {
+    } else if (kind === 'simOverOneYearBlockApplyRefund' || kind === 'simUsedCardBlockApplyRefund') {
       ST = D.loadState();
-      const target = (ST.orders || []).find(o => ['生产中', '已发货'].includes(o.status) && getOrderApplyRefundGate(o).ok)
-        || (ST.orders || []).find(o => ['生产中', '已发货'].includes(o.status));
-      if (!target) { toast('当前暂无生产中/已发货办理记录可模拟', 'err'); return; }
-      target.usedCount = Math.max(1, Number(target.usedCount || 0) || 2);
+      const target = (ST.orders || []).find(o => ['生产中', '已发货', '已签收', '已完成'].includes(o.status) && getOrderApplyRefundGate(o).ok)
+        || (ST.orders || []).find(o => ['生产中', '已发货', '已签收', '已完成'].includes(o.status));
+      if (!target) { toast('当前暂无生产中/已发货/已签收/已完成办理记录可模拟', 'err'); return; }
+      const oldStr = D.agoFull(400, '10:00:00');
+      target.submitTime = oldStr;
+      if (target.payTime) target.payTime = oldStr;
       D.saveState(ST);
       render();
       openApplyRefundModal(target.orderNo);
@@ -5646,9 +5661,12 @@
       if (!pendingRa) return toast('当前没有待审核退款申请，请先恢复默认数据', 'err');
       const ord = (freshSt.orders || []).find(o => o.orderNo === pendingRa.orderNo);
       if (ord) {
-        ord.status = '已收货';
-        ord.recvTime = D.nowStr();
-        ord.recvActor = 'AUTO_7D';
+        ord.status = '已完成';
+        const oldStr = D.agoFull(400, '10:00:00');
+        ord.submitTime = oldStr;
+        if (ord.payTime) ord.payTime = oldStr;
+        ord.recvTime = D.agoFull(395, '10:00:00');
+        ord.completeTime = D.agoFull(388, '10:00:00');
         D.saveState(freshSt);
       }
       ST = freshSt;
@@ -6732,7 +6750,7 @@
           D.pushAgentOpLog('导出数据', '德育点评卡 › 办理统计', `导出办理汇总 Excel（共 ${rows.length} 条）`);
           toast('已导出 德育点评卡办理汇总.xlsx', 'ok');
         } else {
-          const statusMap = { unpaid: '待支付', wait: '待生产', prod: '生产中', ship: '已发货', done: '已收货' };
+          const statusMap = { unpaid: '待支付', wait: '待生产', prod: '生产中', ship: '已发货', signed: '已签收', done: '已完成' };
           const targetSt = statusMap[UI.statTab] || '';
           const scope = UI.statTab === 'all' ? 'stat_all' : ('stat_' + UI.statTab);
           const a = getA(scope);

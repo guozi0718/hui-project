@@ -3,7 +3,7 @@
 
   // 代理商端 v0.5：德育点评卡 + 代理商档案收货地址 + 预充值对公钱包 + 五端跨端共享底座双向同源层
   const AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v4';
-  const SCHEMA_VER = 6;
+  const SCHEMA_VER = 7;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY_V3 = 'zxh_phase2_moral_card_packages_v3';
   const PKG_KEY_V2 = 'zxh_phase2_moral_card_packages_v2';
@@ -989,7 +989,7 @@
         ],
       },
 
-      // 已收货批次（市实验一小，拆为 2 条单款式 DK）
+      // 已签收批次（市实验一小，拆为 2 条单款式 DK）
       {
         orderNo: 'DK2026112810150008',
         payBatchNo: 'MP2026112810150008',
@@ -1000,7 +1000,7 @@
         schoolName: '市实验一小',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '已收货',
+        status: '已签收',
         walletPaid: true,
         walletTxNo: 'WL2026112810150008',
         shipAddrType: 'SCHOOL',
@@ -1027,7 +1027,7 @@
         schoolName: '市实验一小',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '已收货',
+        status: '已签收',
         walletPaid: true,
         walletTxNo: 'WL2026112810150008',
         shipAddrType: 'SCHOOL',
@@ -1045,7 +1045,38 @@
         ],
       },
 
-      // 上一学年历史已收货批次
+      // 已完成批次（2026-2027学年，已签收满7自然日自动完成）
+      {
+        orderNo: 'DK2026111810001510',
+        payBatchNo: 'MP2026111810001510',
+        batchNo: 'MC2026111909300006',
+        academicYear: '2026-2027学年',
+        agentId: prof.id,
+        schoolId: 'sc-ch2x',
+        schoolName: '杭州市采荷第二小学',
+        province: '浙江省', city: '杭州市', district: '上城区',
+        regionText: '浙江省 / 杭州市 / 上城区',
+        status: '已完成',
+        walletPaid: true,
+        walletTxNo: 'WL2026111810001510',
+        shipAddrType: 'SCHOOL',
+        submitTime: agoFull(20, '09:40:00'),
+        payTime: agoFull(20, '10:00:15'),
+        confirmTime: agoFull(19, '09:30:00'),
+        shipTime: agoFull(17, '14:20:00'),
+        recvTime: agoFull(15, '10:30:00'),
+        completeTime: agoFull(8, '10:30:00'),
+        completeReason: '已签收满7个自然日自动完成',
+        carrier: '顺丰速运',
+        trackingNo: 'SF1662019283799',
+        cancelActor: '',
+        excludedFromStats: false,
+        items: [
+          { itemId: 'it-214', category: '二维码点评卡', modelId: 'product-mc-qr-1', modelName: '二维码标准点评卡', cardName: '荷美礼仪之星', firstDimension: '荷美德育', secondDimension: '尚礼守信', dimension: '荷美德育-尚礼守信', evalItem: '荷美礼仪示范标兵', growthScore: 3, freeQty: 0, paidQty: 300, refundQty: 0, unitPrice: 1.08 },
+        ],
+      },
+
+      // 上一学年历史已完成批次
       {
         orderNo: 'DK2026051210001509',
         payBatchNo: 'MP2026051210001509',
@@ -1056,7 +1087,7 @@
         schoolName: '市实验一小',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '已收货',
+        status: '已完成',
         walletPaid: true,
         walletTxNo: 'WL2026051210001509',
         shipAddrType: 'SCHOOL',
@@ -1065,6 +1096,8 @@
         confirmTime: '2026-05-13 09:30:00',
         shipTime: '2026-05-15 14:20:00',
         recvTime: '2026-05-18 10:30:00',
+        completeTime: '2026-05-25 10:30:00',
+        completeReason: '已签收满7个自然日自动完成',
         carrier: '顺丰速运',
         trackingNo: 'SF1662019283746',
         cancelActor: '',
@@ -1845,13 +1878,36 @@
   function applyAutoReceive7Days(st) {
     let changed = false;
     const nowMs = Date.now();
+    const batchHasUsed = new Set();
     (st?.orders || []).forEach(o => {
-      if (o.status === '已发货' && (o.signedTime || o.shipTime)) {
-        const refMs = Date.parse(String(o.signedTime || o.shipTime).replace(' ', 'T'));
+      if (!o) return;
+      if (o.status === '已收货') {
+        o.status = '已签收';
+        changed = true;
+      }
+      const used = Number(o.usedCount || 0) + (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
+      if (used > 0 && o.payBatchNo) batchHasUsed.add(o.payBatchNo);
+    });
+    (st?.orders || []).forEach(o => {
+      if (!o || o.status === '已取消' || o.status === '已完成') return;
+      const used = Number(o.usedCount || 0) + (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
+      const bUsed = Boolean(o.payBatchNo && batchHasUsed.has(o.payBatchNo));
+      if (['生产中', '已发货', '已签收'].includes(o.status) && (used > 0 || bUsed)) {
+        o.status = '已完成';
+        if (!o.completeTime) o.completeTime = nowStr();
+        if (!o.completeReason) o.completeReason = '已有卡片投入使用自动完成';
+        changed = true;
+        return;
+      }
+      if (o.status === '已签收' && o.recvTime) {
+        const refMs = Date.parse(String(o.recvTime).replace(' ', 'T'));
         if (Number.isFinite(refMs) && nowMs - refMs >= 7 * 86400000) {
-          o.status = '已收货';
-          o.recvTime = nowStr();
-          o.recvActor = 'AUTO_7D';
+          o.status = '已完成';
+          if (!o.completeTime) {
+            const doneD = new Date(refMs + 7 * 86400000);
+            o.completeTime = `${doneD.getFullYear()}-${pad2(doneD.getMonth() + 1)}-${pad2(doneD.getDate())} ${pad2(doneD.getHours())}:${pad2(doneD.getMinutes())}:${pad2(doneD.getSeconds())}`;
+          }
+          if (!o.completeReason) o.completeReason = '已签收满7个自然日自动完成';
           changed = true;
         }
       }
@@ -1859,7 +1915,7 @@
     return changed;
   }
 
-  const STATUS_RANK = { '待下单': 0, '待生产': 1, '生产中': 2, '已发货': 3, '已收货': 4, '已取消': 5 };
+  const STATUS_RANK = { '待下单': 0, '待生产': 1, '生产中': 2, '已发货': 3, '已签收': 4, '已完成': 5, '已取消': 6 };
 
   // 规范化单租户状态：确保 1 款 = 1 DK、合法 MP 批次号、无 undefined 省市区、6 类标准退款类型
   function normalizeTenantState(st, prof) {
@@ -2044,7 +2100,7 @@
         const freeQty = 0;
         const paidQty = totalQty;
         const dimText = dk.dimensionText || [dk.firstDimensionName, dk.secondDimensionName].filter(Boolean).join('-') || '德育-文明礼仪';
-        const rawDkSt = dk.status || mp.status || '待下单';
+        const rawDkSt = (dk.status || mp.status || '待下单') === '已收货' ? '已签收' : (dk.status || mp.status || '待下单');
         const dkSt = (rawDkSt === '待支付' || rawDkSt === '待确认') ? '待下单' : rawDkSt;
 
         const existing = localByDk.get(dkNo);
@@ -2062,7 +2118,7 @@
             district: own.district,
             regionText: own.regionText,
             status: dkSt,
-            walletPaid: Boolean(mp.walletPaid || ['待生产', '生产中', '已发货', '已收货'].includes(dkSt)),
+            walletPaid: Boolean(mp.walletPaid || ['待生产', '生产中', '已发货', '已签收', '已完成'].includes(dkSt)),
             walletTxNo: mp.walletTxNo || '',
             shipAddrType: mp.shipTarget || 'SCHOOL',
             shipReceiver: mp.shipReceiver || '',
@@ -2132,7 +2188,7 @@
           }
           if (existing.items?.[0]) {
             const postProdHubRef = Math.max(0, Number(dk.refundedQty || 0) - Number(existing.items[0].preProdRefundQty || dk.preProdRefundQty || 0));
-            if (['生产中', '已发货', '已收货'].includes(existing.status) && postProdHubRef > Number(existing.items[0].refundQty || 0)) {
+            if (['生产中', '已发货', '已签收', '已完成'].includes(existing.status) && postProdHubRef > Number(existing.items[0].refundQty || 0)) {
               existing.items[0].refundQty = postProdHubRef;
             }
           }

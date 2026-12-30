@@ -210,11 +210,15 @@ button.is-perm-disabled {
 }
 .kpi-bar.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .kpi-bar.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.kpi-bar.cols-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 1400px) {
+  .kpi-bar.cols-7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 1300px) {
   .kpi-bar.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  .kpi-bar, .kpi-bar.cols-5, .kpi-bar.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-bar, .kpi-bar.cols-5, .kpi-bar.cols-6, .kpi-bar.cols-7 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .card.kpi { padding: 14px 16px; margin-bottom: 0; position: relative; }
 .kpi .kpi-label { font-size: 12px; color: var(--color-text-secondary); display: flex; align-items: center; gap: 7px; }

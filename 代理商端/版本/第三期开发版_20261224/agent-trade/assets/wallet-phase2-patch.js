@@ -255,47 +255,35 @@
 
     var rows = [];
 
-    // 0) 线下打款充值申请（WRA，channelType === 'OFFLINE_AUDIT'）
+    // 0) 线下打款充值申请（仅已入账记录进入流水明细；待审核/已驳回/已撤回仅在「充值申请」展示）
     (st.rechargeOrders || []).forEach(function (r) {
       if (!r || !r.payOrderNo) return;
       if (r.channelType && r.channelType !== 'OFFLINE_AUDIT') return;
-      var isCredited = r.status === '已入账';
-      var ts = isCredited ? String(r.finishedAt || r.createdAt || '') : String(r.createdAt || '');
+      if (r.status !== '已入账') return;
+      var ts = String(r.finishedAt || r.createdAt || '');
       var declCents = Math.round(Number(r.amount || 0) * 100);
-      var amtCents = isCredited ? declCents : 0;
-      var balCents = (isCredited && r.walletTxNo && txBalMap[r.walletTxNo] != null)
+      var balCents = (r.walletTxNo && txBalMap[r.walletTxNo] != null)
         ? txBalMap[r.walletTxNo]
         : walletBalAtTimeCents(ts);
       var subMethod = r.subMethod || '公对公打款';
-      var noteTxt = subMethod + ' · 申报 ' + formatCents(declCents) + ' · 流水 ' + (r.bankSerial || '--');
-      var stHtml = mkTag(r.status || '待审核', T_MC_WRA);
-      if (r.status === '已驳回' && r.auditRemark) {
-        var fullReason = '驳回原因：' + r.auditRemark;
-        stHtml += '<span class="sub2" style="display:inline-block;max-width:188px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;margin-left:6px;color:#cf1322" data-tip="' + esc(fullReason) + '" title="' + esc(fullReason) + '">驳回：' + esc(r.auditRemark) + '</span>';
-      }
-      if (r.status === '已驳回' && r.reappliedToNo) {
-        stHtml += '<span class="sub2" style="display:inline;margin-left:6px">已重提 ' + esc(r.reappliedToNo) + '</span>';
-      }
-      if (r.status === '已撤回' && (r.withdrawTime || r.finishedAt)) {
-        stHtml += '<span class="sub2" style="display:inline;margin-left:6px">' + esc(String(r.withdrawTime || r.finishedAt).slice(0, 16)) + ' 撤回</span>';
-      }
+      var noteTxt = subMethod + ' · 入账 ' + formatCents(declCents) + ' · 流水 ' + (r.bankSerial || '--');
       rows.push({
         t: ts,
         type: '钱包充值',
         prod: '钱包充值',
-        amt: amtCents,
+        amt: declCents,
         bal: balCents,
         sc: '--',
         stu: '',
         wraNo: r.payOrderNo,
-        wlNo: isCredited ? (r.walletTxNo || '') : '',
+        wlNo: r.walletTxNo || '',
         bankSerial: r.bankSerial || '',
-        wraStatus: r.status || '待审核',
+        wraStatus: '已入账',
         reappliedToNo: r.reappliedToNo || '',
         mcKind: 'recharge',
         note: noteTxt,
-        mcStHtml: stHtml,
-        no: ts + '|WRA|' + r.payOrderNo
+        mcStHtml: '',
+        no: ts + '|WR|' + r.payOrderNo
       });
     });
 
@@ -394,6 +382,25 @@
     };
   }
 
+  function cleanPayerBankName(r) {
+    if (!r) return '--';
+    var bn = String(r.payerBankName || '').trim();
+    if (bn) return bn;
+    var pb = String(r.payerBank || '').trim();
+    if (pb.indexOf('·') !== -1) pb = pb.split('·')[0].trim();
+    return pb || '--';
+  }
+
+  function cleanPayerAccount(r) {
+    if (!r) return '--';
+    var raw = String(r.payerAccount || r.payerBankAcc || '').trim();
+    if (!raw && r.payerBank && String(r.payerBank).indexOf('·') !== -1) {
+      raw = String(r.payerBank).split('·')[1] || '';
+    }
+    var digits = raw.replace(/\D+/g, '');
+    return digits || '--';
+  }
+
   function canWraOperate() {
     return hasLiveMcPerm('WALLET_OFFLINE_APP_OP') && (typeof opCan !== 'function' || opCan('slWraOp'));
   }
@@ -471,7 +478,7 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  // 《充值申请详情》640px 右侧抽屉（仅右上角 × 关闭，无底部按钮栏）
+  // 《充值申请详情》抽屉（与运营后台保持一致，仅不展示代理商名称；审核意见位于上方信息卡片最后单独一行，下方展示银行回单预览）
   window.openMcWraD = function (wraNo) {
     var st = loadMoralCardState();
     var r = (st.rechargeOrders || []).find(function (x) { return x.payOrderNo === wraNo; });
@@ -482,8 +489,12 @@
     var plat = (window.MCAgentData && window.MCAgentData.PLATFORM_BANK_INFO) || {
       accountName: '厦门智小徽教育科技有限公司',
       bankName: '招商银行股份有限公司厦门软件园支行',
-      accountNo: '5929 0836 5110 801'
+      accountNo: '592908365110801'
     };
+    var platAcctNo = String(plat.accountNo || '592908365110801').replace(/\D+/g, '');
+    var payerBankName = cleanPayerBankName(r);
+    var payerAcctNo = cleanPayerAccount(r);
+    var transferDate = r.transferDate || r.arrivalDate || String(r.createdAt || '').slice(0, 10) || '--';
     var canOp = canWraOperate();
     var inlineAct = '';
     if (r.status === '待审核' && canOp) {
@@ -492,64 +503,57 @@
       inlineAct = ' <button class="btn sm btn-primary" style="margin-left:8px" onclick="closeDrawer();openAgentWalletRechargeModal(0,\'' + esc(r.payOrderNo) + '\')">重新申请</button>';
     }
 
-    var h = '<div class="sec-t" style="margin-top:0">申请信息</div>' +
-      mkKv('充值申请编号', '<span class="mono">' + esc(r.payOrderNo) + '</span>' + mkCp(r.payOrderNo)) +
-      mkKv('申请状态', mkTag(r.status || '待审核', T_MC_WRA) + inlineAct) +
-      mkKv('打款方式', esc(subMethod)) +
-      mkKv('申报打款金额', '<b>' + formatCents(declCents) + '</b>') +
-      mkKv('实际打款日期', esc(r.transferDate || String(r.createdAt || '').slice(0, 10) || '--')) +
-      mkKv('银行流水号', r.bankSerial ? '<span class="mono">' + esc(r.bankSerial) + '</span>' + mkCp(r.bankSerial) : '--') +
-      mkKv('提交人', esc(r.operator || '--')) +
-      mkKv('提交时间', esc(r.createdAt || '--')) +
-      mkKv('备注', esc(r.remark || '--'));
+    var auditRemarkTxt = r.auditRemark
+      ? esc(r.auditRemark)
+      : (r.status === '已入账' ? '核对银行流水到账无误，准予入账' : '--');
+    var auditRemarkColor = r.status === '已驳回' ? '#cf1322' : 'var(--color-text-primary)';
 
-    if (r.reappliedFromNo) {
-      h += mkKv('原驳回申请单', '<button class="act" onclick="openMcWraD(\'' + esc(r.reappliedFromNo) + '\')"><span class="mono">' + esc(r.reappliedFromNo) + '</span></button>');
-    }
-    if (r.reappliedToNo) {
-      h += mkKv('关联重提申请单', '<button class="act" onclick="openMcWraD(\'' + esc(r.reappliedToNo) + '\')"><span class="mono">' + esc(r.reappliedToNo) + '</span></button>');
-    }
+    var cell = function (label, valHtml, fullRow) {
+      return '<div style="display:flex;flex-direction:column;gap:4px;min-width:0' + (fullRow ? ';grid-column:1 / -1;padding-top:10px;border-top:1px solid var(--color-divider)' : '') + '">' +
+        '<span style="font-size:12px;color:var(--color-text-muted)">' + esc(label) + '</span>' +
+        '<div style="font-size:13px;color:var(--color-text-primary);word-break:break-all">' + valHtml + '</div>' +
+      '</div>';
+    };
 
-    h += '<div class="sec-t">付款方与平台收款专户</div>' +
-      mkKv('付款户名', esc(r.payerName || '--')) +
-      mkKv('付款开户行', esc(r.payerBank || '--')) +
-      mkKv('付款银行账号', r.payerAccount ? '<span class="mono">' + esc(r.payerAccount) + '</span>' + mkCp(r.payerAccount) : '--') +
-      mkKv('平台收款户名', esc(plat.accountName)) +
-      mkKv('平台收款开户行', esc(plat.bankName)) +
-      mkKv('平台收款账号', '<span class="mono">' + esc(plat.accountNo) + '</span>' + mkCp(plat.accountNo.replace(/\s+/g, '')));
-
-    var vUrl = r.voucherDataUrl || buildBankReceiptSvgDataUrl(r);
-    var vName = r.voucherName || (r.payOrderNo + '_银行电子回单.png');
-    var isPdf = /\.pdf$/i.test(vName) || /^data:application\/pdf/i.test(String(r.voucherDataUrl || ''));
-    h += '<div class="sec-t">银行回单凭证 <span class="sub">点击缩略图放大预览</span></div>' +
-      '<div style="display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid var(--color-border);border-radius:8px;background:#fafbfe">' +
-        '<div onclick="previewMcWraVoucher(\'' + esc(r.payOrderNo) + '\')" title="点击放大预览" style="width:140px;height:90px;border:1px solid var(--color-divider);border-radius:6px;overflow:hidden;background:#fff;cursor:zoom-in;display:flex;align-items:center;justify-content:center;flex-shrink:0">' +
-          (isPdf
-            ? '<div style="text-align:center;color:#cf1322;font-size:12px;font-weight:600">PDF 电子回单<div style="font-size:11px;color:var(--color-text-muted);font-weight:400;margin-top:2px">点击预览</div></div>'
-            : '<img src="' + vUrl + '" alt="银行回单" style="width:100%;height:100%;object-fit:contain">') +
-        '</div>' +
-        '<div style="min-width:0;flex:1">' +
-          '<div style="font-size:13px;font-weight:500;word-break:break-all">' + esc(vName) + '</div>' +
-          '<div style="margin-top:6px"><button class="btn sm" onclick="previewMcWraVoucher(\'' + esc(r.payOrderNo) + '\')">放大查看回单</button></div>' +
-        '</div>' +
+    var h =
+      '<div style="padding:14px 16px;border:1px solid var(--color-border);border-radius:10px;background:#fafbfe;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px">' +
+        cell('充值申请单号', '<span class="mono">' + esc(r.payOrderNo) + '</span>' + mkCp(r.payOrderNo)) +
+        cell('状态', mkTag(r.status || '待审核', T_MC_WRA) + inlineAct) +
+        cell('申请充值金额', '<b style="font-size:14px;color:var(--color-primary)">' + formatCents(declCents) + '</b>') +
+        cell('打款方式', esc(subMethod)) +
+        cell('实际打款日期', '<span class="mono">' + esc(transferDate) + '</span>') +
+        cell('提交时间', '<span class="mono">' + esc(r.createdAt || '--') + '</span>') +
+        cell('付款户名', esc(r.payerName || '--')) +
+        cell('付款开户行', esc(payerBankName)) +
+        cell('付款账号', payerAcctNo !== '--' ? '<span class="mono">' + esc(payerAcctNo) + '</span>' + mkCp(payerAcctNo) : '--') +
+        cell('银行流水号', r.bankSerial ? '<span class="mono">' + esc(r.bankSerial) + '</span>' + mkCp(r.bankSerial) : '--') +
+        cell('平台收款户名', esc(plat.accountName)) +
+        cell('平台收款开户行', esc(plat.bankName)) +
+        cell('平台收款账号', '<span class="mono">' + esc(platAcctNo) + '</span>' + mkCp(platAcctNo)) +
+        cell('备注', esc(r.remark || '--')) +
+        cell('审核人', esc(r.auditor || (r.status === '已入账' || r.status === '已驳回' ? '平台财务' : '--'))) +
+        cell('审核时间', '<span class="mono">' + esc(r.finishedAt || '--') + '</span>') +
+        (r.status === '已入账' && r.walletTxNo ? cell('关联钱包流水号', '<span class="mono">' + esc(r.walletTxNo) + '</span>' + mkCp(r.walletTxNo)) : '') +
+        (r.reappliedFromNo ? cell('原驳回申请单', '<button class="act" onclick="openMcWraD(\'' + esc(r.reappliedFromNo) + '\')"><span class="mono">' + esc(r.reappliedFromNo) + '</span></button>') : '') +
+        (r.reappliedToNo ? cell('关联重提申请单', '<button class="act" onclick="openMcWraD(\'' + esc(r.reappliedToNo) + '\')"><span class="mono">' + esc(r.reappliedToNo) + '</span></button>') : '') +
+        cell('审核意见', '<span style="color:' + auditRemarkColor + '">' + auditRemarkTxt + '</span>', true) +
       '</div>';
 
-    if (r.status === '已入账') {
-      h += '<div class="sec-t">审核入账结果</div>' +
-        mkKv('审核结果', mkTag('已入账', T_MC_WRA)) +
-        mkKv('审核时间', esc(r.finishedAt || '--')) +
-        mkKv('审核人', esc(r.auditor || '平台财务')) +
-        mkKv('审核意见', esc(r.auditRemark || '核对银行流水到账无误，准予入账')) +
-        mkKv('关联钱包流水号', r.walletTxNo ? '<span class="mono">' + esc(r.walletTxNo) + '</span>' + mkCp(r.walletTxNo) : '--');
-    } else if (r.status === '已驳回') {
-      h += '<div class="sec-t">审核驳回信息</div>' +
-        '<div class="note danger" style="margin-top:4px"><b>驳回原因：</b>' + esc(r.auditRemark || '回单凭证与申报信息不一致，请核对后重新提交') + '</div>' +
-        mkKv('驳回时间', esc(r.finishedAt || '--')) +
-        mkKv('审核人', esc(r.auditor || '平台财务'));
-    } else if (r.status === '已撤回') {
-      h += '<div class="sec-t">撤回记录</div>' +
-        mkKv('撤回时间', esc(r.withdrawTime || r.finishedAt || '--'));
-    }
+    var vUrl = r.voucherDataUrl || r.voucherUrl || buildBankReceiptSvgDataUrl(r);
+    var vName = r.voucherName || (r.payOrderNo + '_银行电子回单.png');
+    var isPdf = /\.pdf$/i.test(vName) || /^data:application\/pdf/i.test(String(r.voucherDataUrl || r.voucherUrl || ''));
+    h += '<div class="sec-t" style="margin-top:18px">银行回单预览 <span class="sub">点击放大查看</span></div>' +
+      '<div style="padding:12px;border:1px solid var(--color-border);border-radius:10px;background:#fff;text-align:center">' +
+        '<div onclick="previewMcWraVoucher(\'' + esc(r.payOrderNo) + '\')" title="点击放大预览" style="cursor:zoom-in;display:inline-block;max-width:100%">' +
+          (isPdf
+            ? '<div style="padding:24px 36px;border:1px dashed var(--color-border);border-radius:8px;color:#cf1322;font-size:13px;font-weight:600">PDF 电子回单：' + esc(vName) + '<div style="font-size:12px;color:var(--color-text-muted);font-weight:400;margin-top:4px">点击放大预览</div></div>'
+            : '<img src="' + vUrl + '" alt="银行回单预览" style="max-width:100%;max-height:300px;object-fit:contain;border-radius:6px;border:1px solid var(--color-divider)">') +
+        '</div>' +
+        '<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--color-text-secondary)">' +
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(vName) + '</span>' +
+          '<button class="btn sm" onclick="previewMcWraVoucher(\'' + esc(r.payOrderNo) + '\')">放大查看回单</button>' +
+        '</div>' +
+      '</div>';
 
     openDrawer('充值申请详情', mkTag(r.status || '待审核', T_MC_WRA), h, '');
   };
@@ -649,6 +653,7 @@
       writeUnifiedOpLog('撤回充值申请', '充值申请：' + wraNo, '撤回线下钱包充值申请 ' + wraNo + '（打款方式：' + (r.subMethod || '公对公打款') + '，申报金额：¥' + Number(r.amount || 0).toFixed(2) + '，银行流水号：' + (r.bankSerial || '--') + '）');
       if (typeof closeModal === 'function') closeModal();
       if (typeof window.renderSettle === 'function') window.renderSettle();
+      if (typeof window.renderRechargePage === 'function') window.renderRechargePage();
       if (document.getElementById('drawer') && document.getElementById('drawer').classList.contains('show')) {
         window.openMcWraD(wraNo);
       }
@@ -771,7 +776,9 @@
     var pvImg = isPdf ? buildBankReceiptSvgDataUrl({
       amount: WRA_FORM.amountYuan || 1000,
       payerName: WRA_FORM.payerName,
+      payerBankName: WRA_FORM.payerBank,
       payerBank: WRA_FORM.payerBank,
+      payerBankAcc: WRA_FORM.payerAccount,
       payerAccount: WRA_FORM.payerAccount,
       bankSerial: WRA_FORM.bankSerial,
       transferDate: WRA_FORM.transferDate
@@ -886,7 +893,7 @@
           '<div class="ferr" id="wra-err-pbank"></div>' +
         '</div></div>' +
         '<div class="cf-row"><div class="cf-l"><i class="rq">*</i>付款银行账号</div><div class="cf-c">' +
-          '<input class="fin mono" id="wra-in-pacct" maxlength="36" inputmode="numeric" value="' + esc(WRA_FORM.payerAccount) + '" placeholder="请输入 6～36 位完整无掩码银行卡号/账号" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,36);WRA_FORM.payerAccount=this.value;setWraErr(\'pacct\',\'\')">' +
+          '<input class="fin mono" id="wra-in-pacct" maxlength="32" inputmode="numeric" value="' + esc(WRA_FORM.payerAccount) + '" placeholder="请输入 9～32 位纯数字银行卡号/账号（禁止 ·、空格或字母）" oninput="WRA_FORM.payerAccount=this.value;setWraErr(\'pacct\',\'\')">' +
           '<div class="ferr" id="wra-err-pacct"></div>' +
         '</div></div>';
     }
@@ -1149,14 +1156,15 @@
     var fail = function (k, msg) { setWraErr(k, msg); if (msg) hasErr = true; };
 
     if (WRA_FORM.subMethod === '公对公打款') {
-      fail('corp', WRA_FORM.corpAcctId && WRA_FORM.payerAccount ? '' : '请选择本代理商对公银行账户');
+      var corpPa = String(WRA_FORM.payerAccount || '').trim();
+      fail('corp', WRA_FORM.corpAcctId && /^\d{9,32}$/.test(corpPa) ? '' : '请选择有效的 9～32 位纯数字对公银行账户');
     } else {
       var pn = String(WRA_FORM.payerName || '').trim();
       var pb = String(WRA_FORM.payerBank || '').trim();
-      var pa = String(WRA_FORM.payerAccount || '').replace(/\s+/g, '');
+      var pa = String(WRA_FORM.payerAccount || '');
       fail('pname', pn.length >= 2 ? '' : '请填写付款人户名（至少 2 个字符）');
       fail('pbank', pb.length >= 2 ? '' : '请填写付款开户行全称');
-      fail('pacct', /^\d{6,36}$/.test(pa) ? '' : '请输入 6～36 位无掩码数字银行账号');
+      fail('pacct', /^\d{9,32}$/.test(pa) ? '' : '请输入 9～32 位纯数字付款账号（禁止包含 ·、空格或字母）');
     }
 
     var amtStr = String(WRA_FORM.amountStr || '').trim();
@@ -1198,7 +1206,7 @@
 
     var now = nowFullStr();
     var newNo = (window.MCAgentData && typeof window.MCAgentData.genNo === 'function')
-      ? window.MCAgentData.genNo('WRA', (st.rechargeOrders || []).length + 1)
+      ? window.MCAgentData.genNo('WR', 8)
       : ('WR' + todayYmdIso(0).replace(/-/g, '') + String(Math.floor(10000000 + Math.random() * 90000000)));
     var prof = (window.MCAgentData && typeof window.MCAgentData.getActiveAgentProfile === 'function')
       ? window.MCAgentData.getActiveAgentProfile()
@@ -1218,7 +1226,9 @@
       finishedAt: '',
       transferDate: dtVal,
       payerName: WRA_FORM.payerName,
+      payerBankName: WRA_FORM.payerBank,
       payerBank: WRA_FORM.payerBank,
+      payerBankAcc: WRA_FORM.payerAccount,
       payerAccount: WRA_FORM.payerAccount,
       bankSerial: serial,
       voucherName: WRA_FORM.voucherName || (newNo + '_银行回单.png'),
@@ -1259,6 +1269,7 @@
 
     window.closeWraRcModal();
     if (typeof window.renderSettle === 'function') window.renderSettle();
+    if (typeof window.renderRechargePage === 'function') window.renderRechargePage();
     notifyParentShellRefresh();
     if (typeof toast === 'function') {
       toast((isReapply ? '已重新提交充值申请 ' : '已提交充值申请 ') + newNo + '，等待平台财务审核');
@@ -1287,7 +1298,9 @@
     WRA_FORM.voucherDataUrl = buildBankReceiptSvgDataUrl({
       amount: WRA_FORM.amountYuan,
       payerName: WRA_FORM.payerName,
+      payerBankName: WRA_FORM.payerBank,
       payerBank: WRA_FORM.payerBank,
+      payerBankAcc: WRA_FORM.payerAccount,
       payerAccount: WRA_FORM.payerAccount,
       bankSerial: WRA_FORM.bankSerial,
       transferDate: WRA_FORM.transferDate
@@ -1320,7 +1333,7 @@
     var now = nowFullStr();
     if (pass) {
       var wlNo = (window.MCAgentData && typeof window.MCAgentData.genNo === 'function')
-        ? window.MCAgentData.genNo('WL', (st.walletTxns || []).length + 1)
+        ? window.MCAgentData.genNo('WL', 8)
         : ('WL' + todayYmdIso(0).replace(/-/g, '') + String(Math.floor(10000000 + Math.random() * 90000000)));
       pending.status = '已入账';
       pending.finishedAt = now;
@@ -1347,6 +1360,7 @@
       window.MCAgentData.saveState(st);
     }
     if (typeof window.renderSettle === 'function') window.renderSettle();
+    if (typeof window.renderRechargePage === 'function') window.renderRechargePage();
     notifyParentShellRefresh();
     if (typeof toast === 'function') {
       toast(pass
@@ -1373,7 +1387,7 @@
     var ac = accts[0] || { accountName: prof.name, bankName: '招商银行股份有限公司杭州高新支行', accountNo: '571908762310801' };
     for (var i = 0; i < need; i++) {
       var no = (window.MCAgentData && typeof window.MCAgentData.genNo === 'function')
-        ? window.MCAgentData.genNo('WRA', st.rechargeOrders.length + 10 + i)
+        ? window.MCAgentData.genNo('WR', 8)
         : ('WR' + todayYmdIso(0).replace(/-/g, '') + String(Math.floor(10000000 + Math.random() * 90000000)));
       var ser = 'CMB' + todayYmdIso(0).replace(/-/g, '') + String(880100 + st.rechargeOrders.length + i);
       var amt = 1000 * (i + 1);
@@ -1404,6 +1418,7 @@
       window.MCAgentData.saveState(st);
     }
     if (typeof window.renderSettle === 'function') window.renderSettle();
+    if (typeof window.renderRechargePage === 'function') window.renderRechargePage();
     if (typeof toast === 'function') toast('已模拟凑满 5 笔待审核充值申请，现在点击「钱包充值」将触发上限拦截');
   };
 
@@ -1684,6 +1699,117 @@
     };
   }
 
+  /* =================================================================
+     独立「充值申请」二级页面渲染（无顶部汇总卡片，无回单凭证列）
+     ================================================================= */
+  window.RC = { q: '', st: '', md: '', dt: 'm' };
+
+  window.rcRows = function () {
+    var st = loadMoralCardState();
+    var list = (st.rechargeOrders || []).filter(function (r) {
+      if (!r || !r.payOrderNo) return false;
+      if (r.channelType && r.channelType !== 'OFFLINE_AUDIT') return false;
+      if (window.RC.st && r.status !== window.RC.st) return false;
+      var subM = r.subMethod || '公对公打款';
+      if (window.RC.md && subM !== window.RC.md) return false;
+      if (window.RC.q) {
+        var hay = [r.payOrderNo, r.bankSerial, r.payerName, cleanPayerBankName(r), cleanPayerAccount(r), r.remark].join(' ').toLowerCase();
+        if (hay.indexOf(window.RC.q) === -1) return false;
+      }
+      if (typeof inRange === 'function' && !inRange(window.RC, r.createdAt || '')) return false;
+      return true;
+    }).slice().sort(function (a, b) {
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    });
+    return list;
+  };
+
+  window.rcFilterParts = function () {
+    var p = [];
+    if (window.RC.st) p.push('状态：' + window.RC.st);
+    if (window.RC.md) p.push('打款方式：' + window.RC.md);
+    if (window.RC.q) p.push('关键词「' + window.RC.q + '」');
+    if (typeof dtTipLabel === 'function') {
+      var dt = dtTipLabel(window.RC);
+      if (dt && window.RC.dt !== 'm') p.push('提交时间：' + dt);
+    }
+    return p;
+  };
+
+  window.rcReset = function () {
+    window.RC = { q: '', st: '', md: '', dt: 'm' };
+    if (typeof setVal === 'function') {
+      setVal('rc-q', '');
+      setVal('rc-st', '');
+      setVal('rc-md', '');
+    }
+    if (typeof dtReset === 'function') dtReset('rc');
+    if (typeof setVal === 'function') setVal('rc-dt', 'm');
+    window.renderRechargePage();
+  };
+
+  window.renderRechargePage = function () {
+    var tb = document.getElementById('rc-tb');
+    if (!tb) return;
+    var rcBtn = document.getElementById('rc-recharge-btn');
+    if (rcBtn) rcBtn.style.display = canWalletRecharge() ? '' : 'none';
+    var rows = window.rcRows();
+    if (typeof setTip === 'function') setTip('rc-tip', window.rcFilterParts());
+    var page = typeof pgSlice === 'function' ? pgSlice('rc', rows, '笔') : rows;
+    var canOp = canWraOperate();
+    tb.innerHTML = rows.length ? page.map(function (r) {
+      var amtCents = Math.round(Number(r.amount || 0) * 100);
+      var subMethod = r.subMethod || '公对公打款';
+      var bankName = cleanPayerBankName(r);
+      var payerAcct = cleanPayerAccount(r);
+      var transferDate = r.transferDate || r.arrivalDate || String(r.createdAt || '').slice(0, 10) || '--';
+      var ops = '<button class="act row-main" onclick="openMcWraD(\'' + esc(r.payOrderNo) + '\')">详情</button>';
+      if (r.status === '待审核' && canOp) {
+        ops += '<button class="act danger" onclick="withdrawMcWraFromSettle(\'' + esc(r.payOrderNo) + '\')">撤回</button>';
+      } else if (r.status === '已驳回' && !r.reappliedToNo && canOp) {
+        ops += '<button class="act" onclick="openAgentWalletRechargeModal(0,\'' + esc(r.payOrderNo) + '\')">重新申请</button>';
+      }
+      return '<tr>' +
+        '<td style="white-space:nowrap"><span class="mono">' + esc(r.payOrderNo) + '</span></td>' +
+        '<td style="white-space:nowrap">' + esc(subMethod) + '</td>' +
+        '<td class="amt" style="white-space:nowrap"><b>' + formatCents(amtCents) + '</b></td>' +
+        '<td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(r.payerName || '--') + '">' + esc(r.payerName || '--') + '</td>' +
+        '<td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(bankName) + '">' + esc(bankName) + '</td>' +
+        '<td style="white-space:nowrap"><span class="mono">' + esc(payerAcct) + '</span></td>' +
+        '<td style="white-space:nowrap"><span class="mono">' + esc(r.bankSerial || '--') + '</span></td>' +
+        '<td style="white-space:nowrap;font-variant-numeric:tabular-nums">' + esc(transferDate) + '</td>' +
+        '<td style="white-space:nowrap;font-variant-numeric:tabular-nums">' + esc(r.createdAt || '--') + '</td>' +
+        '<td style="white-space:nowrap">' + mkTag(r.status || '待审核', T_MC_WRA) + '</td>' +
+        '<td style="white-space:nowrap">' + ops + '</td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="11" class="empty">暂无对应数据</td></tr>';
+  };
+
+  if (typeof EXPORT_CFG === 'object' && EXPORT_CFG) {
+    EXPORT_CFG.rc = {
+      name: '充值申请',
+      unit: '笔',
+      rows: function () { return window.rcRows(); },
+      parts: function () { return window.rcFilterParts(); },
+      st: function () { return window.RC; },
+      cols: [
+        ['充值申请单号', function (r) { return r.payOrderNo || '--'; }],
+        ['打款方式', function (r) { return r.subMethod || '公对公打款'; }],
+        ['申请充值金额(元)', function (r) { return Number(r.amount || 0).toFixed(2); }],
+        ['付款户名', function (r) { return r.payerName || '--'; }],
+        ['付款开户行', function (r) { return cleanPayerBankName(r); }],
+        ['付款账号', function (r) { return cleanPayerAccount(r); }],
+        ['银行流水号', function (r) { return r.bankSerial || '--'; }],
+        ['实际打款日期', function (r) { return r.transferDate || r.arrivalDate || '--'; }],
+        ['提交时间', function (r) { return r.createdAt || '--'; }],
+        ['审核状态', function (r) { return r.status || '待审核'; }],
+        ['审核人', function (r) { return r.auditor || '--'; }],
+        ['审核时间', function (r) { return r.finishedAt || '--'; }],
+        ['审核意见', function (r) { return r.auditRemark || '--'; }]
+      ]
+    };
+  }
+
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin) return;
     if (e.data && e.data.channel === 'zxh-agent-identity-v1') {
@@ -1692,6 +1818,7 @@
         if (e.data.memberId != null) sessionStorage.setItem('zxh-demo-agent-member', e.data.memberId);
       } catch (err) {}
       if (typeof window.renderSettle === 'function') window.renderSettle();
+      if (typeof window.renderRechargePage === 'function') window.renderRechargePage();
       if (window.curPage === 'log' && typeof window.renderLogs === 'function') window.renderLogs();
     }
   });
@@ -1700,6 +1827,7 @@
     if (!e.key || [AGENT_BIZ_KEY, WALLET_DELTA_KEY, MP_HUB_KEY, FIN_HUB_KEY, ACTIVE_IDENTITY_KEY, PERM_MIRROR_KEY].indexOf(e.key) !== -1) {
       if (typeof window.wdLoad === 'function') window.wdLoad();
       if (typeof window.renderSettle === 'function') window.renderSettle();
+      if (typeof window.renderRechargePage === 'function') window.renderRechargePage();
       if (typeof window.renderWds === 'function') window.renderWds();
       if (window.WF && typeof window.wfCalc === 'function') window.wfCalc();
     }
@@ -1709,6 +1837,9 @@
   syncBadgeSettleSnapshot();
   if (typeof window.renderSettle === 'function') {
     try { window.renderSettle(); } catch (e) {}
+  }
+  if (typeof window.renderRechargePage === 'function') {
+    try { window.renderRechargePage(); } catch (e) {}
   }
   if (typeof window.renderWds === 'function') {
     try { window.renderWds(); } catch (e) {}

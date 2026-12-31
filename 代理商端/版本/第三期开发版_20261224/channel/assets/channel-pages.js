@@ -483,10 +483,10 @@ function levelPage() {
 function levelDialog(id = '') {
   const old = get('levels', id), d = clone(old || R.Level.EMPTY_AGENT_LEVEL_DRAFT); dialog = { kind: 'level', old, draft: d };
   const products = DB.products.filter(x => isProductSelectable(x) || d.authorizedProductIds.includes(x.id));
-  const groups = [['有源', '有源校徽'], ['无源', '无源校徽']];
-  if (products.some(x => !['有源', '无源'].includes(x.category))) groups.push(['', '未分类']);
+  const groups = [['有源', '有源校徽'], ['无源', '无源校徽'], ['其他', '其他校徽']];
+  if (products.some(x => !['有源', '无源', '其他'].includes(x.category))) groups.push(['', '未分类']);
   const productGroups = `<div class="ch-level-product-groups">${groups.map(([category, title]) => {
-    const items = products.filter(x => category ? x.category === category : !['有源', '无源'].includes(x.category));
+    const items = products.filter(x => category ? x.category === category : !['有源', '无源', '其他'].includes(x.category));
     return `<div class="ch-level-product-group" role="group" aria-label="${E(title)}"><span class="ch-level-product-title">${E(title)}</span>${items.length ? checks('authorizedProductIds', items.map(x => [x.id, x.modelName + (x.status === '停用' ? '（已停用，可移除）' : '')]), d.authorizedProductIds) : '<span class="tip">暂无可授权型号</span>'}</div>`;
   }).join('')}</div>`;
   open(old ? '编辑代理等级' : '新增代理等级', section('基本信息', f('等级名称', 'name', d.name, 20) + f('等级说明', 'description', d.description, 50, false) + field('状态', select('status', [['ENABLED', '启用'], ['DISABLED', '停用']], d.status, null), true))

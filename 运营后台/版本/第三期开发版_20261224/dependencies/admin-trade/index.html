@@ -1011,7 +1011,7 @@ th.amt,td.amt{text-align:right !important}
           <span id="sa-exp"></span>
         </div>
         <table>
-          <thead><tr><th>代理商</th><th class="amt">结算余额<span class="qm" data-tip="结算余额 = 累计入账 − 退款扣减 − 提现实扣，结清后为 ¥0.00" aria-label="说明：结算余额 = 累计入账 − 退款扣减 − 提现实扣，结清后为 ¥0.00">?</span></th><th class="amt">可提现金额<span class="qm" data-tip="可提现金额 = 结算余额 − 退款预留金，不低于 0" aria-label="说明：可提现金额 = 结算余额 − 退款预留金，不低于 0">?</span></th><th class="amt">待入账</th><th class="amt">累计入账</th><th class="amt">退款扣减</th><th class="amt">提现实扣</th><th>最近入账时间</th><th>操作</th></tr></thead>
+          <thead><tr><th>代理商</th><th class="amt">结算余额<span class="qm" data-tip="结算余额 = 累计入账 − 累计扣减 − 提现实扣，结清后为 ¥0.00" aria-label="说明：结算余额 = 累计入账 − 累计扣减 − 提现实扣，结清后为 ¥0.00">?</span></th><th class="amt">可提现金额<span class="qm" data-tip="可提现金额 = 结算余额 − 退款预留金，不低于 0" aria-label="说明：可提现金额 = 结算余额 − 退款预留金，不低于 0">?</span></th><th class="amt">待入账</th><th class="amt">累计入账</th><th class="amt">累计扣减</th><th class="amt">提现实扣</th><th>最近入账时间</th><th>操作</th></tr></thead>
           <tbody id="sa-tb"></tbody>
         </table>
         <div class="pager" id="sa-pager"><div id="sa-pginfo">共 0 家</div><div class="pg-right"><div class="pgs" id="sa-pglist"></div><select class="size-sel" id="sa-pgsize" onchange="pgSize('sa',this.value)" aria-label="每页条数"><option value="10">10 条/页</option><option value="20" selected>20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select><span class="pg-jump">跳至 <input type="number" id="sa-pgjump" min="1" onkeydown="if(event.key==='Enter'){pgJump('sa');this.blur()}" onblur="pgJump('sa')"> 页</span></div></div>
@@ -4830,17 +4830,26 @@ function slMcFlowRows(k){
   const ag=AGENTS[k];if(!ag)return [];
   const sc0=(ag.schools&&ag.schools[0])||'—';
   const base=k==='AG01'
-    ? [{day:6,hh:'09:30:15',type:'钱包充值',amt:1800000,bal:2680000,wraNo:'WR2026121509300100',sc:'—',note:'公对公打款审核入账 · 银行流水 CMB2026121509200018'},
-       {day:4,hh:'14:15:22',type:'点评卡支付',amt:-211500,bal:2468500,orderNo:'DK2026121714152201',sc:sc0,note:'德育点评卡批次支付，办理 1000 张'},
-       {day:2,hh:'11:08:40',type:'点评卡退款',amt:31500,bal:2500000,orderNo:'DK2026121714152201',rfNo:'MR2026121911084001',sc:sc0,note:'点评卡售后退款到账，退卡 100 张'}]
-    : [{day:5,hh:'10:12:08',type:'钱包充值',amt:1000000,bal:1500000,wraNo:'WR2026121610120200',sc:'—',note:'公对公打款审核入账 · 银行流水 ICBC2026121610050092'},
-       {day:3,hh:'16:20:30',type:'点评卡支付',amt:-141750,bal:1358250,orderNo:'DK2026121816203001',sc:sc0,note:'德育点评卡批次支付，办理 500 张'}];
-  return base.map(r=>{const t=agoFull(r.day,r.hh);return Object.assign({agent:k,t:t,stu:'',mcFlow:true,no:t+'|'+r.type+'|'+(r.rfNo||r.wraNo||r.orderNo)},r)});
+    ? [{day:6,hh:'09:30:15',type:'钱包充值',amt:1800000,wraNo:'WR2026121509300100',sc:'—',payMethod:'对公银行转账',payerName:ag.name+'有限公司',payerBankName:'招商银行杭州高新支行',payerAccountNo:'057190823008801',bankSerial:'CMB2026121509200018',receiveAccountName:'智小徽教育科技（浙江）有限公司',receiveBankName:'中国工商银行杭州高新支行',receiveAccountNo:'1202026209900188801',auditor:'于洛（admin）',note:'公对公打款审核入账 · 银行流水 CMB2026121509200018'},
+       {day:4,hh:'14:15:22',type:'点评卡支付',amt:-211500,orderNo:'DK2026121714152201',mcNo:'MC2026121714152201',sc:sc0,qty:1000,note:'德育点评卡批次支付，办理 1000 张'},
+       {day:2,hh:'11:08:40',type:'点评卡退款',amt:31500,orderNo:'DK2026121714152201',rfNo:'MR2026121911084001',sc:sc0,qty:100,note:'点评卡售后退款到账，退卡 100 张'}]
+    : [{day:5,hh:'10:12:08',type:'钱包充值',amt:1000000,wraNo:'WR2026121610120200',sc:'—',payMethod:'对公银行转账',payerName:ag.name+'有限公司',payerBankName:'中国工商银行杭州文三支行',payerAccountNo:'1202024509900561201',bankSerial:'ICBC2026121610050092',receiveAccountName:'智小徽教育科技（浙江）有限公司',receiveBankName:'中国工商银行杭州高新支行',receiveAccountNo:'1202026209900188801',auditor:'于洛（admin）',note:'公对公打款审核入账 · 银行流水 ICBC2026121610050092'},
+       {day:3,hh:'16:20:30',type:'点评卡支付',amt:-141750,orderNo:'DK2026121816203001',mcNo:'MC2026121816203001',sc:sc0,qty:500,note:'德育点评卡批次支付，办理 500 张'}];
+  return base.filter(r=>!r.status||!['待审核','已驳回','已撤回'].includes(r.status)).map(r=>{const t=agoFull(r.day,r.hh);return Object.assign({agent:k,t:t,stu:'',mcFlow:true,no:t+'|'+r.type+'|'+(r.rfNo||r.wraNo||r.orderNo)},r)});
 }
-const slAll=()=>SL_AGENTS.filter(k=>!SL.ag||k===SL.ag).flatMap(k=>settleLedger(k,WDS).concat(slMcFlowRows(k)));
+/* 合并某代理商全部已入账/成功流水（不含待审核/已驳回/已撤回充值），按时间升序重算逐笔变动后余额 */
+function slMergedLedger(k){
+  const rows=settleLedger(k,WDS).concat(slMcFlowRows(k))
+    .filter(x=>!x.status||!['待审核','已驳回','已撤回'].includes(x.status));
+  rows.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:(LG_RANK[a.type]||0)-(LG_RANK[b.type]||0));
+  let bal=0;
+  rows.forEach(x=>{bal+=x.amt;x.bal=bal});
+  return rows;
+}
+const slAll=()=>SL_AGENTS.filter(k=>!SL.ag||k===SL.ag).flatMap(k=>slMergedLedger(k));
 function slRows(){
   return slAll().filter(x=>(!SL.tp||x.type===SL.tp)&&(!SL.sc||x.sc===SL.sc)&&
-    (!SL.q||[x.orderNo,x.stu,x.rfNo,x.wdNo,x.wraNo].join(' ').toLowerCase().includes(SL.q))&&inRange(SL,x.t))
+    (!SL.q||[x.orderNo,x.stu,x.rfNo,x.wdNo,x.wraNo,x.mcNo].join(' ').toLowerCase().includes(SL.q))&&inRange(SL,x.t))
     .sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:(LG_RANK[b.type]||0)-(LG_RANK[a.type]||0));
 }
 function slFilterParts(){
@@ -4855,18 +4864,81 @@ function slFilterParts(){
 function slReset(){SL={q:'',ag:'',tp:'',sc:'',dt:'m',view:SL.view};setVal('sl-q','');cbClear('sl-ag');setVal('sl-tp','');cbClear('sl-sc');dtReset('sl');setVal('sl-dt','m');renderSettle()}
 const slAmt=v=>'<span style="color:'+(v>0?'#389e0d':'var(--color-text-primary)')+'">'+(v>0?'+':'−')+fmtK(Math.abs(v))+'</span>';
 const slWdSt=r=>tag(r.st,T_WD)+(r.st==='已打款'&&r.payAt?'<span class="sub2" style="display:inline;margin-left:6px">'+r.payAt.slice(0,16)+' 打款</span>':'');
-/* 按代理商汇总：每家一行的当前金额（不按时间筛选）：结算余额 = 累计入账 − 退款扣减 − 提现实扣（± 结清）；可提现 = 结算余额 − 退款预留金，不低于 0 */
+/* 按代理商汇总：每家一行的当前金额（不按时间筛选）：
+   结算余额 = 累计入账（办理入账 + 钱包充值[已入账] + 点评卡退款） − 累计扣减（退款扣减 + 点评卡支付） − 提现实扣（± 结清）；
+   可提现 = 结算余额 − 退款预留金，不低于 0 */
 var SA={q:''};
 function slAgg(k){
-  const led=settleLedger(k,WDS),sum=t=>led.filter(x=>x.type===t).reduce((s,x)=>s+x.amt,0);
+  const led=slMergedLedger(k);
+  const incTypes=['办理入账','钱包充值','点评卡退款'];
+  const dedTypes=['退款扣减','点评卡支付'];
   const cuts=WDS.filter(r=>(r.agent||'AG01')===k&&['待审核','待打款','已打款'].includes(r.st));
-  const incs=led.filter(x=>x.type==='办理入账'),pend=lgPending(k);
+  const incs=led.filter(x=>incTypes.includes(x.type));
+  const deds=led.filter(x=>dedTypes.includes(x.type));
+  const pend=lgPending(k);
   const bal=led.length?led[led.length-1].bal:0;
   return {no:k,k:k,name:AGENTS[k].name,bal:bal,reserve:agReserve(k),avail:agAvail(bal,k),noSch:agNoSchool(k),done:agSettles(k).slice(-1)[0]||null,
-    pend:pend.reduce((s,x)=>s+x.amt,0),pendN:pend.length,inc:sum('办理入账'),incN:incs.length,
-    ded:-sum('退款扣减'),dedN:led.filter(x=>x.type==='退款扣减').length,
+    pend:pend.reduce((s,x)=>s+x.amt,0),pendN:pend.length,
+    inc:incs.reduce((s,x)=>s+x.amt,0),incN:incs.length,
+    ded:deds.reduce((s,x)=>s+Math.abs(x.amt),0),dedN:deds.length,
     ing:cuts.filter(r=>r.st!=='已打款').reduce((s,r)=>s+wdCut(r),0),paid:cuts.filter(r=>r.st==='已打款').reduce((s,r)=>s+wdCut(r),0),
     last:incs.length?incs[incs.length-1].t:''};
+}
+/* 流水明细右侧详情抽屉：覆盖钱包充值、点评卡支付、点评卡退款及历史校徽办理入账 */
+function openSlFlowDetail(no){
+  const x=slAll().find(r=>r.no===no);if(!x)return;
+  const agName=(AGENTS[x.agent]&&AGENTS[x.agent].name)||x.agent||'—';
+  const cleanAcct=v=>String(v||'').replace(/[^\d]/g,'')||'—';
+  if(x.type==='钱包充值'){
+    const h=kv('充值申请单号','<span class="mono">'+(x.wraNo||'—')+'</span>'+(x.wraNo?cp(x.wraNo):''))+
+      kv('代理商',agName)+kv('变动类型','钱包充值')+
+      kv('充值金额','<b style="color:#389e0d">+'+fmtK(Math.abs(x.amt))+'</b>')+
+      kv('变动后余额','<b>'+fmtK(x.bal)+'</b>')+
+      kv('入账时间',x.t)+
+      kv('打款方式',x.payMethod||'对公银行转账')+
+      kv('付款户名',x.payerName||'—')+
+      kv('付款开户行',x.payerBankName||'—')+
+      kv('付款账号','<span class="mono">'+cleanAcct(x.payerAccountNo)+'</span>')+
+      kv('银行流水号','<span class="mono">'+(x.bankSerial||'—')+'</span>'+(x.bankSerial?cp(x.bankSerial):''))+
+      kv('平台收款户名',x.receiveAccountName||'智小徽教育科技（浙江）有限公司')+
+      kv('平台收款开户行',x.receiveBankName||'中国工商银行杭州高新支行')+
+      kv('平台收款账号','<span class="mono">'+cleanAcct(x.receiveAccountNo||'1202026209900188801')+'</span>')+
+      kv('审核人',x.auditor||'—')+
+      kv('说明',x.note||'—');
+    openDrawer('钱包充值明细','<span class="tag t-green">已入账</span>',h,'');
+    return;
+  }
+  if(x.type==='点评卡支付'){
+    const h=kv('办理编号','<span class="mono">'+(x.orderNo||'—')+'</span>'+(x.orderNo?cp(x.orderNo):''))+
+      (x.mcNo?kv('订单批次号','<span class="mono">'+x.mcNo+'</span>'+cp(x.mcNo)):'')+
+      kv('代理商',agName)+kv('学校',x.sc||'—')+kv('变动类型','点评卡支付')+
+      kv('扣减金额','<b>−'+fmtK(Math.abs(x.amt))+'</b>')+
+      kv('变动后余额','<b>'+fmtK(x.bal)+'</b>')+
+      kv('支付时间',x.t)+
+      kv('说明',x.note||'—');
+    openDrawer('点评卡支付明细','<span class="tag t-blue">已支付</span>',h,'');
+    return;
+  }
+  if(x.type==='点评卡退款'){
+    const h=kv('退款单号','<span class="mono">'+(x.rfNo||'—')+'</span>'+(x.rfNo?cp(x.rfNo):''))+
+      kv('关联办理编号','<span class="mono">'+(x.orderNo||'—')+'</span>'+(x.orderNo?cp(x.orderNo):''))+
+      kv('代理商',agName)+kv('学校',x.sc||'—')+kv('变动类型','点评卡退款')+
+      kv('退回金额','<b style="color:#389e0d">+'+fmtK(Math.abs(x.amt))+'</b>')+
+      kv('变动后余额','<b>'+fmtK(x.bal)+'</b>')+
+      kv('退回渠道','代理商预充值钱包')+
+      kv('退款到账时间',x.t)+
+      kv('说明',x.note||'—');
+    openDrawer('点评卡退款明细','<span class="tag t-green">退款成功</span>',h,'');
+    return;
+  }
+  const h=kv('办理编号','<span class="mono">'+(x.orderNo||'—')+'</span>'+(x.orderNo?cp(x.orderNo):''))+
+    kv('代理商',agName)+kv('学校',x.sc||'—')+kv('学生',x.stu||'—')+
+    kv('变动类型',x.type)+
+    kv('变动金额',slAmt(x.amt))+
+    kv('变动后余额','<b>'+fmtK(x.bal)+'</b>')+
+    kv('流水时间',x.t)+
+    kv('说明',x.note||'—');
+  openDrawer('结算流水详情','<span class="tag t-green">已入账</span>',h,'');
 }
 /* 结算余额为负的排最前（越负越前），其余按结算余额从高到低 */
 const saAll=()=>SL_AGENTS.map(slAgg).sort((a,b)=>(a.bal<0)!==(b.bal<0)?(a.bal<0?-1:1):a.bal<0?a.bal-b.bal:b.bal-a.bal);
@@ -4901,26 +4973,30 @@ function renderSettle(){
     const a=slAgg(SL.ag),V=v=>'<span class="v">'+fmtK(v)+'</span>';
     sm.innerHTML='<b>'+a.name+'</b>'+(a.noSch?'（无合作学校'+(a.done?' · '+a.done.at.slice(0,10)+' 已结清':'')+'）':'')+' 当前：结算余额 '+(a.bal<0?'<b class="v neg">'+fmtK(a.bal)+'</b>':'<b class="v">'+fmtK(a.bal)+'</b>')+
       ' · 退款预留金 '+V(a.reserve)+' · 可提现 <b class="v">'+fmtK(a.avail)+'</b>'+
-      ' · 待入账 '+V(a.pend)+'（'+a.pendN+' 单）· 累计入账 '+V(a.inc)+' · 退款扣减 '+V(a.ded)+
+      ' · 待入账 '+V(a.pend)+'（'+a.pendN+' 单）· 累计入账 '+V(a.inc)+' · 累计扣减 '+V(a.ded)+
       ' · 提现实扣 '+V(a.ing+a.paid)+'（处理中 '+fmtK(a.ing)+' · 已打款 '+fmtK(a.paid)+'）';
   }
   const rows=slRows();
   setTip('sl-tip',slFilterParts());
   const page=pgSlice('sl',rows,'笔');
   const canWa=pageCan('wdaudit'),canOd=pageCan('order');
-  const showOp=canWa||canOd||rows.some(x=>x.termNo);   // 两类单据都看不了、当前结果里也没有结清行：整列没有可用操作，连表头一起不显示，不留空列
+  const showOp=canWa||canOd||rows.some(x=>x.termNo||x.mcFlow||x.hist);
   document.getElementById('sl-op-th').style.display=showOp?'':'none';
+  const escAttr=s=>String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   document.getElementById('sl-tb').innerHTML=rows.length?page.map(x=>{
     const isWd=!!x.wdNo;
     const doc=x.termNo?'—':x.wraNo?'<span class="mono">'+x.wraNo+'</span>':isWd?'<span class="mono">'+x.wdNo+'</span>':'<span class="mono">'+(x.orderNo||'—')+'</span>'+(x.rfNo?'<div class="sub2">退款单 <span class="mono">'+x.rfNo+'</span></div>':'');
     const who=isWd||x.termNo?'—':x.mcFlow?(x.sc||'—'):x.sc+'<div class="sub2">'+x.stu+'</div>';
-    const note=x.note+(x.type==='提现申请扣除'?'<div style="margin-top:4px">'+slWdSt(x.wd)+'</div>':'');
-    const op=x.hist||x.mcFlow?'—':x.termNo?'<button class="act row-main" onclick="openAgsD(\''+x.agent+'\','+x.settleIdx+')">详情</button>'
+    const noteText=String(x.note||'—');
+    const note='<div style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+escAttr(noteText)+'">'+escAttr(noteText)+'</div>'+(x.type==='提现申请扣除'?'<div style="margin-top:4px">'+slWdSt(x.wd)+'</div>':'');
+    const noArg=String(x.no||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    const op=x.mcFlow||x.hist?'<button class="act row-main" onclick="openSlFlowDetail(\''+noArg+'\')">详情</button>'
+      :x.termNo?'<button class="act row-main" onclick="openAgsD(\''+x.agent+'\','+x.settleIdx+')">详情</button>'
       :isWd?(canWa?'<button class="act row-main" onclick="openWa(\''+x.wdNo+'\')">详情</button>':'—')
       :canOd?'<button class="act row-main" onclick="openOrder(\''+x.orderNo+'\')">详情</button>':'—';
     return '<tr><td style="white-space:nowrap;font-variant-numeric:tabular-nums">'+x.t+'</td><td style="white-space:nowrap">'+AGENTS[x.agent].name+'</td><td style="white-space:nowrap">'+x.type+'</td><td>'+doc+'</td><td style="white-space:nowrap">'+who+'</td>'+
       '<td class="amt" style="white-space:nowrap">'+slAmt(x.amt)+'</td><td class="amt" style="white-space:nowrap'+(x.bal<0?';color:#f5222d':'')+'">'+fmtK(x.bal)+'</td>'+
-      '<td style="max-width:260px;color:var(--color-text-secondary)">'+note+'</td>'+(showOp?'<td>'+op+'</td>':'')+'</tr>';
+      '<td style="max-width:240px;color:var(--color-text-secondary)">'+note+'</td>'+(showOp?'<td style="white-space:nowrap">'+op+'</td>':'')+'</tr>';
   }).join(''):'<tr><td colspan="'+(showOp?9:8)+'" class="empty">暂无符合条件的结算流水</td></tr>';
 }
 /* 五张统计卡：汇总视图顶部的全部代理商合计 */
@@ -4928,8 +5004,8 @@ function slKpis(a,balSub){
   const card=(ic,label,v,color,sub)=>'<div class="card kpi"><div class="kpi-label"><span class="kpi-ic '+ic+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg></span>'+label+'</div><div class="kpi-value" style="color:'+color+'">'+v+'</div><div class="kpi-sub">'+sub+'</div></div>';
   return card('c3','结算余额',fmtK(a.bal),a.bal<0?'#f5222d':'#fa8c16',balSub)+
     card('c1','待入账',fmtK(a.pend),'var(--color-primary)','今日支付 '+a.pendN+' 单，次日计入')+
-    card('c2','累计入账',fmtK(a.inc),'#52c41a','共 '+a.incN+' 单')+
-    card('c4','退款扣减',fmtK(a.ded),'#f5222d','共 '+a.dedN+' 笔')+
+    card('c2','累计入账',fmtK(a.inc),'#52c41a','共 '+a.incN+' 笔（含充值与点评卡退款）')+
+    card('c4','累计扣减',fmtK(a.ded),'#f5222d','共 '+a.dedN+' 笔（含退款扣减与点评卡支付）')+
     card('c5','提现实扣',fmtK(a.ing+a.paid),'#722ed1','处理中 '+fmtK(a.ing)+' · 已打款 '+fmtK(a.paid));
 }
 function renderSa(){

@@ -3,7 +3,7 @@ const LEGACY_CARD_WORD = '\u79ef\u5206\u5361';
 export const PRODUCT_TYPES = ['智能校徽类', '德育点评卡类'];
 
 export const CATEGORIES_BY_TYPE = {
-  智能校徽类: ['有源', '无源'],
+  智能校徽类: ['有源', '无源', '其他'],
   德育点评卡类: ['二维码点评卡', 'RFID点评卡'],
 };
 

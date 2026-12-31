@@ -946,42 +946,10 @@
           applicantId: 'agent-user-hangzhou-lin',
           applicantName: '林佳怡',
           createdAt: formatDateTime(hoursAgo(4.2), true),
-          targetPage: 'settleDetails',
+          targetPage: 'rechargeApply',
           readBy: {},
         },
-        wraRejSeed,
-        {
-          id: 'shn-seed-mca-rej-01',
-          type: 'MC_REFUND_REJECT',
-          category: '退款审核结果',
-          title: '退款审核驳回',
-          body: '退款申请 MA2026120115120803 已驳回，请查看原因。',
-          summary: '退款申请 MA2026120115120803 已驳回，请查看原因。',
-          bizNo: 'MA2026120115120803',
-          agentId: 'agent-hangzhou-approved-demo',
-          agentName: '杭州启航教育',
-          applicantId: 'agent-user-hangzhou-lin',
-          applicantName: '林佳怡',
-          createdAt: formatDateTime(daysAgo(3, 17, 40, 19), true),
-          targetPage: 'mcRefundApply',
-          readBy: {},
-        },
-        {
-          id: 'shn-seed-mca-pass-01',
-          type: 'MC_REFUND_PASS',
-          category: '退款审核结果',
-          title: '退款审核通过',
-          body: '退款申请 MA2026120210501102 已通过，¥108.00 已退回钱包。',
-          summary: '退款申请 MA2026120210501102 已通过，¥108.00 已退回钱包。',
-          bizNo: 'MA2026120210501102',
-          agentId: 'agent-hangzhou-approved-demo',
-          agentName: '杭州启航教育',
-          applicantId: '__owner__',
-          applicantName: '陈经理',
-          createdAt: formatDateTime(daysAgo(4, 14, 15, 30), true),
-          targetPage: 'mcRefundApply',
-          readBy: {},
-        }
+        wraRejSeed
       ];
       localStorage.setItem(SHARED_NOTICES_KEY, JSON.stringify(seed));
       return seed;
@@ -1008,7 +976,7 @@
         applicantName: n.applicantName || '',
         recipients: Array.isArray(n.recipients) ? n.recipients : null,
         createdAt: typeof n.createdAt === 'number' ? n.createdAt : parseTimeMs(n.createdAt, Date.now()),
-        targetPage: (n.targetPage && n.targetPage !== 'walletMgmt') ? n.targetPage : (cat === '充值审核结果' ? 'settleDetails' : 'mcRefundApply'),
+        targetPage: (n.targetPage && n.targetPage !== 'walletMgmt' && n.targetPage !== 'mcRefundApply') ? n.targetPage : (cat === '充值审核结果' ? 'settleDetails' : 'mcRefund'),
         docKind: cat === '充值审核结果' ? 'mc_wra' : 'mc_mca',
         readBy: (n.readBy && typeof n.readBy === 'object') ? n.readBy : {},
       };
@@ -1671,7 +1639,7 @@
     }
 
     function canPayMoralBatch() {
-      return hasLivePerm('MC_STAT_PAY') || hasLivePerm('MC_STAT_ORDER');
+      return hasLivePerm('MC_STAT_PAY') || hasLivePerm('MC_STAT_CONFIRM') || hasLivePerm('MC_STAT_ORDER');
     }
 
     function canRechargeWallet() {
@@ -1729,12 +1697,12 @@
       let alreadyOrdered = false;
 
       allMpOrders.forEach(o => {
-        const stNorm = o.status === '待支付' ? '待下单' : o.status;
-        if (stNorm === '待下单' && !o.excludedFromStats) {
+        const stNorm = (o.status === '待支付' || o.status === '待下单' || o.status === '待确认') ? '待生产' : (o.status === '已收货' ? '已签收' : o.status);
+        if (stNorm === '待生产' && !o.walletPaid && !o.batchNo && !o.excludedFromStats) {
           activeOrders.push(o);
         } else if (stNorm === '已取消') {
           cancelledOrders.push(o);
-        } else if (['待生产', '生产中', '已发货', '已收货'].includes(stNorm) || o.walletPaid) {
+        } else if (['生产中', '已发货', '已签收', '已完成'].includes(stNorm) || o.walletPaid || o.batchNo) {
           alreadyOrdered = true;
         }
       });
@@ -1778,7 +1746,7 @@
             giftQty: 0,
             paidQty: paidN,
             unitPrice: unitP,
-            status: '待下单',
+            status: '待生产',
           });
 
           lines.push({
@@ -1901,8 +1869,8 @@
             if (!o || o.excludedFromStats) return;
             if (o.agentId && o.agentId !== ident.agentId) return;
             if (!o.agentId && ident.agentId !== 'agent-hangzhou-approved-demo') return;
-            const stNorm = o.status === '待支付' ? '待下单' : o.status;
-            if (stNorm !== '待下单') return;
+            const stNorm = (o.status === '待支付' || o.status === '待下单' || o.status === '待确认') ? '待生产' : o.status;
+            if (stNorm !== '待生产' || o.walletPaid || o.batchNo) return;
             const pbNo = o.payBatchNo || o.submitBatchNo || o.mpNo;
             if (pbNo) mpNos.add(pbNo);
           });
@@ -1915,7 +1883,7 @@
             id: 'mc-mp-' + pbNo,
             isMoralBatch: true,
             payBatchNo: pbNo,
-            type: '待支付批次',
+            type: '待生产',
             school: snap.schoolName || '合作学校',
             orderCount: snap.lines.length,
             cardCount: snap.totalQty,
@@ -2411,7 +2379,26 @@
       todoModalEl = modal;
     }
 
-    // ==================== 原地《批次支付》弹窗（绝不跳转底层菜单页） ====================
+    // ==================== 原地《支付并生产》合并弹窗（绝不跳转底层菜单页） ====================
+    function resolveInPlaceShipAddr(addrType, schoolId, schoolName, stateObj) {
+      const D = window.MCAgentData;
+      if (addrType === 'AGENT') {
+        if (D && typeof D.normalizeAgentAddresses === 'function') D.normalizeAgentAddresses(stateObj);
+        const a = (stateObj && stateObj.agentDefaultAddress) || {};
+        const receiver = String(a.receiver || '').trim();
+        const phone = String(a.phone || '').trim();
+        const address = String(a.address || '').trim();
+        const complete = Boolean(receiver && phone && address);
+        return { complete, receiver, phone, address, sig: `${receiver}|${phone}|${address}` };
+      }
+      const sc = ((stateObj && stateObj.schools) || []).find(s => s && (s.id === schoolId || s.name === schoolName)) || {};
+      const receiver = String(sc.receiver || '').trim();
+      const phone = String(sc.phone || '').trim();
+      const address = String(sc.address || '').trim();
+      const complete = Boolean(receiver && phone && address);
+      return { complete, receiver, phone, address, sig: `${receiver}|${phone}|${address}` };
+    }
+
     function openInPlaceMoralPayModal(payBatchNo, claimId) {
       const D = window.MCAgentData;
       if (!D) {
@@ -2423,7 +2410,7 @@
         closeTodoModal(true);
         updateTopBadges();
         if (activeDrawer === 'todo') renderTodoDrawer();
-        showOuterToast(snap.alreadyOrdered ? '该待办已处理' : (snap.blockReason || '该批次已取消'));
+        showOuterToast(snap.alreadyOrdered ? '该批次已完成支付并生产' : (snap.blockReason || '该批次已取消'));
         return;
       }
 
@@ -2435,8 +2422,29 @@
 
       let staleDetected = false;
       let isSubmitting = false;
+      let selectedAddrType = '';
+      let selectedAddrSig = '';
       const modal = document.createElement('div');
       modal.className = 'zxh-todo-modal-mask';
+
+      function syncAddrSelection(stateObj) {
+        const schoolAddr = resolveInPlaceShipAddr('SCHOOL', snap.schoolId, snap.schoolName, stateObj);
+        const agentAddr = resolveInPlaceShipAddr('AGENT', snap.schoolId, snap.schoolName, stateObj);
+        const bothComplete = schoolAddr.complete && agentAddr.complete;
+        if (selectedAddrType === 'SCHOOL' && !schoolAddr.complete && agentAddr.complete) {
+          selectedAddrType = 'AGENT';
+          selectedAddrSig = agentAddr.sig;
+        } else if (selectedAddrType === 'AGENT' && !agentAddr.complete && schoolAddr.complete) {
+          selectedAddrType = 'SCHOOL';
+          selectedAddrSig = schoolAddr.sig;
+        } else if (!selectedAddrType) {
+          if (schoolAddr.complete) { selectedAddrType = 'SCHOOL'; selectedAddrSig = schoolAddr.sig; }
+          else if (agentAddr.complete) { selectedAddrType = 'AGENT'; selectedAddrSig = agentAddr.sig; }
+        }
+        const chosen = selectedAddrType === 'AGENT' ? agentAddr : (selectedAddrType === 'SCHOOL' ? schoolAddr : null);
+        if (chosen && chosen.complete && !selectedAddrSig) selectedAddrSig = chosen.sig;
+        return { schoolAddr, agentAddr, bothComplete, chosen, addrReady: Boolean(chosen && chosen.complete) };
+      }
 
       function paint() {
         const wl = D.computeUnifiedWallet(snap.freshSt);
@@ -2446,17 +2454,38 @@
         const balanceLack = !isZeroOrder && totalPayable > 0 && wl.availableBalance < totalPayable;
         const lackYuan = balanceLack ? Number((totalPayable - wl.availableBalance).toFixed(2)) : 0;
         const expectedAfterYuan = balanceLack ? null : Number((wl.availableBalance - totalPayable).toFixed(2));
-        const submitDisabled = !canPay || !snap.canConfirm || balanceLack || isSubmitting;
+        const addrInfo = syncAddrSelection(snap.freshSt);
+        const schoolBtnDisabled = !addrInfo.schoolAddr.complete || !addrInfo.bothComplete;
+        const agentBtnDisabled = !addrInfo.agentAddr.complete || !addrInfo.bothComplete;
+        const submitDisabled = !canPay || !snap.canConfirm || balanceLack || !addrInfo.addrReady || isSubmitting;
 
         modal.innerHTML =
-          `<div class="zxh-todo-modal wide" role="dialog" aria-modal="true" aria-label="批次支付">` +
+          `<div class="zxh-todo-modal wide" role="dialog" aria-modal="true" aria-label="支付并生产">` +
             `<div class="zxh-todo-modal-hd">` +
-              `<span>批次支付 · ${esc(snap.schoolName)}</span>` +
+              `<span>支付并生产 · ${esc(snap.schoolName)}</span>` +
               `<button type="button" class="zxh-todo-modal-x" data-ip-close aria-label="关闭">×</button>` +
             `</div>` +
             `<div class="zxh-todo-modal-bd">` +
-              (staleDetected ? `<div class="zxh-ip-warn" role="alert"><span><b>订单有变化，请刷新后重试</b></span><button type="button" class="zxh-mbtn pri sm" data-ip-refresh>刷新最新订单</button></div>` : '') +
-              (!snap.canConfirm ? `<div class="zxh-ip-warn danger" role="alert"><span><b>${esc(snap.blockReason || '当前批次无法结算支付')}</b></span><button type="button" class="zxh-mbtn sm" data-ip-refresh>刷新</button></div>` : '') +
+              (staleDetected ? `<div class="zxh-ip-warn" role="alert"><span><b>该批次明细或金额已发生变化，请重新确认</b>（已为您刷新为最新明细与金额）</span><button type="button" class="zxh-mbtn pri sm" data-ip-refresh>再次重核</button></div>` : '') +
+              (!snap.canConfirm ? `<div class="zxh-ip-warn danger" role="alert"><span><b>${esc(snap.blockReason || '当前批次无法支付并生产')}</b></span><button type="button" class="zxh-mbtn sm" data-ip-refresh>刷新</button></div>` : '') +
+              `<div style="border:1px solid #eef1f5;border-radius:8px;padding:12px 14px;margin-bottom:12px;background:#fafbfe">` +
+                `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap">` +
+                  `<span style="font-size:13px;font-weight:600;color:#1f2937">一、收货地址选择</span>` +
+                  `<div style="display:flex;align-items:center;gap:8px">` +
+                    `<button type="button" class="zxh-mbtn sm ${selectedAddrType === 'SCHOOL' ? 'pri' : ''}" data-ip-addr="SCHOOL" ${schoolBtnDisabled ? 'disabled' : ''}>学校默认地址</button>` +
+                    `<button type="button" class="zxh-mbtn sm ${selectedAddrType === 'AGENT' ? 'pri' : ''}" data-ip-addr="AGENT" ${agentBtnDisabled ? 'disabled' : ''}>代理商收货地址</button>` +
+                  `</div>` +
+                `</div>` +
+                (addrInfo.addrReady
+                  ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:12.5px;color:#667085">` +
+                      `<div>收货人：<b style="color:#1f2937">${esc(addrInfo.chosen.receiver)}</b></div>` +
+                      `<div>联系电话：<b style="color:#1f2937" class="zxh-nd-mono">${esc(addrInfo.chosen.phone)}</b></div>` +
+                      `<div style="grid-column:1 / -1">详细地址：<b style="color:#1f2937">${esc(addrInfo.chosen.address)}</b></div>` +
+                    `</div>` +
+                    (!addrInfo.bothComplete ? `<div style="margin-top:6px;font-size:11.5px;color:#8a93a2">${esc(!addrInfo.schoolAddr.complete ? '提示：当前学校默认地址未完善，已自动锁定为「代理商收货地址」。' : '提示：当前代理商默认地址未完善，已自动锁定为「学校默认地址」。')}</div>` : '')
+                  : `<div class="zxh-ip-warn danger" style="margin:0"><span>学校默认地址与代理商收货地址均未完善，请先完善至少一个收货地址后再操作支付并生产。</span></div>`) +
+              `</div>` +
+              `<div style="font-size:13px;font-weight:600;color:#1f2937;margin-bottom:8px">二、支付与订单信息</div>` +
               `<div class="zxh-ip-meta">` +
                 `<div class="zxh-ip-meta-l">` +
                   `<span>学校：<b>${esc(snap.schoolName)}</b>（${esc(snap.region)}）</span>` +
@@ -2519,7 +2548,7 @@
             `</div>` +
             `<div class="zxh-todo-modal-ft">` +
               `<button type="button" class="zxh-mbtn" data-ip-close>取消</button>` +
-              `<button type="button" class="zxh-mbtn pri" data-ip-submit ${submitDisabled ? 'disabled' : ''}>${isZeroOrder ? '确认（¥0.00）' : `确认支付 ${fmtYuanK(totalPayable)}`}</button>` +
+              `<button type="button" class="zxh-mbtn pri" data-ip-submit ${submitDisabled ? 'disabled' : ''}>${isZeroOrder ? '确认支付并生产（¥0.00）' : `确认支付并生产（${fmtYuanK(totalPayable)}）`}</button>` +
             `</div>` +
           `</div>`;
       }
@@ -2529,19 +2558,30 @@
           closeTodoModal(true);
           return;
         }
+        const addrBtn = e.target.closest('[data-ip-addr]');
+        if (addrBtn && !addrBtn.disabled) {
+          const nextType = addrBtn.getAttribute('data-ip-addr');
+          const nextAddr = resolveInPlaceShipAddr(nextType, snap.schoolId, snap.schoolName, snap.freshSt);
+          if (nextAddr.complete) {
+            selectedAddrType = nextType;
+            selectedAddrSig = nextAddr.sig;
+            paint();
+          }
+          return;
+        }
         if (e.target.closest('[data-ip-refresh]')) {
           const next = computeInPlaceMpSnapshot(payBatchNo);
           if (next.alreadyOrdered || next.allCancelled || !next.activeCount || next.totalQty <= 0) {
             closeTodoModal(true);
             updateTopBadges();
             broadcastBizRefreshToFrames();
-            showOuterToast(next.alreadyOrdered ? '该批次已完成支付' : (next.blockReason || '该批次下全部办理记录已取消'));
+            showOuterToast(next.alreadyOrdered ? '该批次已完成支付并生产' : (next.blockReason || '该批次下全部办理记录已取消'));
             return;
           }
           snap = next;
           staleDetected = false;
           paint();
-          showOuterToast('已刷新为最新订单明细与金额，请核对后支付');
+          showOuterToast('已刷新为最新订单明细与金额，请核对后支付并生产');
           return;
         }
         const rcBtn = e.target.closest('[data-ip-goto-rc]');
@@ -2571,19 +2611,47 @@
             closeTodoModal(true);
             updateTopBadges();
             broadcastBizRefreshToFrames();
-            showOuterToast('该待办已处理');
+            showOuterToast('该批次已完成支付并生产');
             return;
           }
-          if (live.allCancelled || live.snapshotKey !== snap.snapshotKey || live.dueAmount !== snap.dueAmount) {
+          const prevDkSet = [...(snap.activeOrderNos || [])].sort().join(',');
+          const liveDkSet = [...(live.activeOrderNos || [])].sort().join(',');
+          const snapChanged = live.allCancelled
+            || live.snapshotKey !== snap.snapshotKey
+            || liveDkSet !== prevDkSet
+            || Number(live.dueAmount.toFixed(2)) !== Number(snap.dueAmount.toFixed(2));
+          if (snapChanged) {
+            if (live.allCancelled || live.activeCount <= 0 || live.totalQty <= 0) {
+              closeTodoModal(true);
+              updateTopBadges();
+              broadcastBizRefreshToFrames();
+              showOuterToast('该批次明细或金额已发生变化，请重新确认');
+              return;
+            }
+            snap = live;
             staleDetected = true;
             paint();
-            showOuterToast('订单有变化，请刷新后重试');
+            showOuterToast('该批次明细或金额已发生变化，请重新确认');
             return;
           }
           if (!live.canConfirm || live.activeCount <= 0 || live.totalQty <= 0) {
             snap = live;
             paint();
-            showOuterToast(live.blockReason || '有效明细为空或单价异常，无法支付');
+            showOuterToast(live.blockReason || '有效明细为空或单价异常，无法支付并生产');
+            return;
+          }
+          const liveAddr = resolveInPlaceShipAddr(selectedAddrType, live.schoolId, live.schoolName, live.freshSt);
+          if (!selectedAddrType || !liveAddr.complete) {
+            snap = live;
+            paint();
+            showOuterToast('请先完善默认收货地址后再确认支付并生产');
+            return;
+          }
+          if (selectedAddrSig && selectedAddrSig !== liveAddr.sig) {
+            selectedAddrSig = liveAddr.sig;
+            snap = live;
+            paint();
+            showOuterToast('默认收货地址已变更，请重新核对后再确认支付并生产');
             return;
           }
           const wl = D.computeUnifiedWallet(live.freshSt);
@@ -2600,31 +2668,39 @@
             const freshSt = live.freshSt;
             const op = currentOperator();
             const t = D.nowStr();
+            const batchNo = D.genNo('MC', 8);
             let walletTxNo = '';
             if (totalPayable > 0) {
               walletTxNo = D.genNo('WL', 8);
               freshSt.walletTxns.push({
                 txNo: walletTxNo,
                 type: '消费',
-                bizType: '点评卡付款',
+                bizType: '点评卡支付',
                 method: '代理商钱包余额扣款',
                 amount: -totalPayable,
                 time: t,
                 payBatchNo: live.payBatchNo,
+                batchNo,
                 orderNo: live.activeOrderNos[0] || '',
-                refNo: live.payBatchNo,
+                refNo: batchNo,
                 schoolName: live.schoolName,
-                summary: `批次支付德育点评卡 · ${live.schoolName}（${live.lines.length}种卡共${live.totalQty}张，关联记录 ${live.activeOrderNos.join('、')}）`,
+                summary: `支付并生产德育点评卡 · ${live.schoolName}（批次 ${batchNo}，${live.lines.length}种卡共${live.totalQty}张，关联记录 ${live.activeOrderNos.join('、')}）`,
                 operator: op.operatorDisplay,
               });
             }
             const activeSet = new Set(live.activeOrderNos);
             (freshSt.orders || []).forEach(o => {
               if (!activeSet.has(o.orderNo)) return;
-              o.status = '待生产';
+              o.batchNo = batchNo;
+              o.status = '生产中';
               o.walletPaid = true;
               o.walletTxNo = walletTxNo;
               o.payTime = t;
+              o.confirmTime = t;
+              o.shipAddrType = selectedAddrType;
+              o.shipReceiver = liveAddr.receiver;
+              o.shipPhone = liveAddr.phone;
+              o.shipAddress = liveAddr.address;
               o.postageType = 'COD';
               o.postagePaidAmount = 0;
               const lineHit = live.lines.find(l => l.orderNo === o.orderNo);
@@ -2642,17 +2718,17 @@
             state.handled.unshift({
               id: 'ag-mc-done-' + live.payBatchNo,
               isMoralHandledPay: true,
-              type: '待支付批次',
+              type: '待生产',
               school: live.schoolName,
-              batchNo: live.payBatchNo,
+              batchNo,
               orderCount: live.lines.length,
               cardCount: live.totalQty,
               freeCount: live.freeQty,
               paidCount: live.paidQty,
               paidAmount: totalPayable,
               walletTxNo,
-              stage: '待生产',
-              result: totalPayable === 0 ? '零元确认' : '已支付',
+              stage: '生产中',
+              result: '已支付并生产',
               handledAt: Date.now(),
               operatorId: op.memberKey,
               operatorName: op.name,
@@ -2663,9 +2739,9 @@
 
             if (typeof D.pushAgentOpLog === 'function') {
               D.pushAgentOpLog(
-                '批次支付',
-                `点评卡批次：${live.schoolName}（共 ${live.lines.length} 款）`,
-                `完成「${live.schoolName}」点评卡待支付批次结算：有效记录 ${live.lines.length} 款（${live.activeOrderNos.join('、')}），合计 ${live.totalQty} 张，钱包实付 ${fmtYuanK(totalPayable)}${walletTxNo ? `（关联流水：${walletTxNo}）` : ''}，批次流转至「待生产」`,
+                '支付并生产',
+                batchNo,
+                `学校：${live.schoolName}；有效卡种：${live.lines.length}种（共${live.totalQty}张）；实付合计：${fmtYuanK(totalPayable)}${walletTxNo ? `；钱包流水：${walletTxNo}` : ''}；收货方：${selectedAddrType === 'AGENT' ? '代理商收货地址' : '学校默认地址'}（${liveAddr.receiver} ${liveAddr.phone}）`,
                 op.operatorDisplay
               );
             }
@@ -2673,7 +2749,7 @@
             closeTodoModal(true);
             updateTopBadges();
             broadcastBizRefreshToFrames();
-            showOuterToast(totalPayable === 0 ? `批次 ${live.payBatchNo} 已确认（¥0.00），已转入「待生产」` : `批次 ${live.payBatchNo} 支付成功（实付 ${fmtYuanK(totalPayable)}），已转入「待生产」`);
+            showOuterToast(`已支付并生产（批次号 ${batchNo}，实付 ${fmtYuanK(totalPayable)}），订单已进入「生产中」`);
           } finally {
             isSubmitting = false;
           }
@@ -3050,8 +3126,8 @@
           }
           if (!draft.payerName) draft.errors.payerName = '请输入付款户名';
           if (!draft.payerBankName) draft.errors.payerBankName = '请输入付款开户行';
-          if (!draft.payerBankAcc || /\*/.test(draft.payerBankAcc) || !/^[0-9]{6,36}$/.test(draft.payerBankAcc)) {
-            draft.errors.payerBankAcc = '请输入完整付款银行账号（6～36 位数字，禁用掩码）';
+          if (!draft.payerBankAcc || !/^\d{9,32}$/.test(draft.payerBankAcc)) {
+            draft.errors.payerBankAcc = '请输入 9～32 位纯数字付款账号（禁止包含 ·、空格或字母）';
           }
           if (!/^[A-Za-z0-9]{6,40}$/.test(draft.bankSerial)) {
             draft.errors.bankSerial = '请输入 6～40 位字母或数字银行流水号';
@@ -3086,7 +3162,7 @@
           const amt = Number(moneyRes.value.toFixed(2));
           const t = D.nowStr();
           const R = D.PLATFORM_RECEIVER || PLAT_BANK;
-          const appNo = D.genNo('WRA', 8);
+          const appNo = D.genNo('WR', 8);
           const methodLabel = draft.payTransferMode === 'PRIV_TO_CORP' ? '私人对公打款' : '公对公打款';
 
           freshSt.rechargeOrders.unshift({
@@ -3187,7 +3263,7 @@
       modal.innerHTML =
         `<div class="zxh-todo-modal narrow" role="dialog" aria-modal="true" aria-label="忽略驳回充值待办">` +
           `<div class="zxh-todo-modal-hd"><span>忽略驳回充值待办</span><button type="button" class="zxh-todo-modal-x" data-ig-cancel aria-label="关闭">×</button></div>` +
-          `<div class="zxh-todo-modal-bd">确认忽略已驳回充值申请 <b class="zxh-nd-mono">${esc(wraNo)}</b> 的待重提提醒吗？<div style="margin-top:6px;color:#667085;font-size:12.5px">确认后该待办将从待处理列表移出，原驳回记录仍在「钱包明细」保留只读。</div></div>` +
+          `<div class="zxh-todo-modal-bd">确认忽略已驳回充值申请 <b class="zxh-nd-mono">${esc(wraNo)}</b> 的待重提提醒吗？<div style="margin-top:6px;color:#667085;font-size:12.5px">确认后该待办将从待处理列表移出，原驳回记录仍在「充值申请」保留只读。</div></div>` +
           `<div class="zxh-todo-modal-ft">` +
             `<button type="button" class="zxh-mbtn" data-ig-cancel>取消</button>` +
             `<button type="button" class="zxh-mbtn danger" data-ig-ok>确认忽略</button>` +
@@ -3485,7 +3561,7 @@
         const bodyHtml =
           `<div class="zxh-nd-sec-t">批次结算信息</div>` +
           renderKv('学校', esc(item.school)) +
-          renderKv('当前状态', `<span class="zxh-nd-tag blue">${esc(item.stage || '待生产')}</span>`) +
+          renderKv('当前状态', `<span class="zxh-nd-tag blue">${esc(item.stage || '生产中')}</span>`) +
           renderKv('支付完成时间', `<span class="zxh-nd-mono">${esc(formatDateTime(item.handledAt, true))}</span>`) +
           renderKv('操作人', esc(item.operatorName || '--')) +
           renderKv('批次汇总', `${item.orderCount} 款 · 共 ${fmtNumK(item.cardCount)} 张`) +
@@ -3849,29 +3925,47 @@
           auditRemark: notifyItem.title.includes('驳回') ? '上传回单信息有误，请核对后重新提交' : '银行对公收款流水与回单核对一致，审核通过入账',
           remark: '--',
         };
-        const bankName = rec.payerBankName || (rec.payerBank || '').split(' · ')[0] || '--';
-        const bankAcc = rec.payerBankAcc || (rec.payerBank || '').split(' · ')[1] || '--';
+        const bankName = rec.payerBankName || String(rec.payerBank || '').split('·')[0].trim() || '--';
+        const rawAcc = rec.payerBankAcc || rec.payerAccount || (String(rec.payerBank || '').includes('·') ? String(rec.payerBank).split('·')[1] : '');
+        const bankAcc = String(rawAcc || '').replace(/\D+/g, '') || '--';
+        const platInfo = (window.MCAgentData && window.MCAgentData.PLATFORM_BANK_INFO) || {
+          accountName: '厦门智小徽教育科技有限公司',
+          bankName: '招商银行股份有限公司厦门软件园支行',
+          accountNo: '592908365110801',
+        };
+        const platAcctNo = String(platInfo.accountNo || '592908365110801').replace(/\D+/g, '');
         const stCls = statusTagClass(rec.status === '已入账' ? '已通过' : rec.status);
+        const auditRemarkColor = rec.status === '已驳回' ? '#cf1322' : '#1f2329';
+        const cell = (label, valHtml, fullRow) =>
+          `<div style="display:flex;flex-direction:column;gap:4px;min-width:0${fullRow ? ';grid-column:1 / -1;padding-top:10px;border-top:1px solid #e7ebf3' : ''}">` +
+            `<span style="font-size:12px;color:#86909c">${esc(label)}</span>` +
+            `<div style="font-size:13px;color:#1f2329;word-break:break-all">${valHtml}</div>` +
+          `</div>`;
         const html =
-          renderKv('申请编号', `<span class="zxh-nd-mono">${esc(rec.payOrderNo)}</span>${renderCopyBtn(rec.payOrderNo, '复制申请编号')}`) +
-          renderKv('申请状态', `<span class="zxh-nd-tag ${stCls}">${esc(rec.status)}</span>`) +
-          renderKv('打款方式', esc(rec.subMethod || '公对公打款')) +
-          renderKv('打款金额', `<b>${esc(fmtYuanK(rec.amount || 0))}</b>`) +
-          renderKv('付款户名', esc(rec.payerName || '--')) +
-          renderKv('付款开户行', esc(bankName)) +
-          renderKv('付款账号', `<span class="zxh-nd-mono">${esc(bankAcc)}</span>`) +
-          renderKv('银行流水号', rec.bankSerial ? `<span class="zxh-nd-mono">${esc(rec.bankSerial)}</span>${renderCopyBtn(rec.bankSerial, '复制银行流水号')}` : '--') +
-          renderKv('实际打款日期', `<span class="zxh-nd-mono">${esc(rec.arrivalDate || '--')}</span>`) +
-          (rec.status === '已入账' && rec.walletTxNo ? renderKv('关联钱包流水号', `<span class="zxh-nd-mono">${esc(rec.walletTxNo)}</span>${renderCopyBtn(rec.walletTxNo, '复制钱包流水号')}`) : '') +
-          renderKv('备注', esc(rec.remark || '--')) +
-          renderKv('申请人', esc(rec.operator || rec.applicantName || '--')) +
-          renderKv('申请时间', `<span class="zxh-nd-mono">${esc(rec.createdAt || '--')}</span>`) +
-          renderKv('审核时间', `<span class="zxh-nd-mono">${esc(rec.finishedAt || '--')}</span>`) +
-          renderKv(rec.status === '已驳回' ? '驳回原因' : '审核说明', esc(rec.auditRemark || '--')) +
-          (rec.voucherUrl
-            ? `<div class="zxh-nd-sec-t">银行回单</div>` +
+          `<div style="padding:14px 16px;border:1px solid #e7ebf3;border-radius:10px;background:#fafbfe;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px">` +
+            cell('充值申请单号', `<span class="zxh-nd-mono">${esc(rec.payOrderNo)}</span>${renderCopyBtn(rec.payOrderNo, '复制充值申请单号')}`) +
+            cell('状态', `<span class="zxh-nd-tag ${stCls}">${esc(rec.status)}</span>`) +
+            cell('申请充值金额', `<b style="color:#1677ff">${esc(fmtYuanK(rec.amount || 0))}</b>`) +
+            cell('打款方式', esc(rec.subMethod || '公对公打款')) +
+            cell('实际打款日期', `<span class="zxh-nd-mono">${esc(rec.transferDate || rec.arrivalDate || '--')}</span>`) +
+            cell('提交时间', `<span class="zxh-nd-mono">${esc(rec.createdAt || '--')}</span>`) +
+            cell('付款户名', esc(rec.payerName || '--')) +
+            cell('付款开户行', esc(bankName)) +
+            cell('付款账号', `<span class="zxh-nd-mono">${esc(bankAcc)}</span>`) +
+            cell('银行流水号', rec.bankSerial ? `<span class="zxh-nd-mono">${esc(rec.bankSerial)}</span>${renderCopyBtn(rec.bankSerial, '复制银行流水号')}` : '--') +
+            cell('平台收款户名', esc(platInfo.accountName)) +
+            cell('平台收款开户行', esc(platInfo.bankName)) +
+            cell('平台收款账号', `<span class="zxh-nd-mono">${esc(platAcctNo)}</span>${renderCopyBtn(platAcctNo, '复制平台收款账号')}`) +
+            cell('备注', esc(rec.remark || '--')) +
+            cell('审核人', esc(rec.auditor || (rec.status === '已入账' || rec.status === '已驳回' ? '平台财务' : '--'))) +
+            cell('审核时间', `<span class="zxh-nd-mono">${esc(rec.finishedAt || '--')}</span>`) +
+            (rec.status === '已入账' && rec.walletTxNo ? cell('关联钱包流水号', `<span class="zxh-nd-mono">${esc(rec.walletTxNo)}</span>${renderCopyBtn(rec.walletTxNo, '复制钱包流水号')}`) : '') +
+            cell('审核意见', `<span style="color:${auditRemarkColor}">${esc(rec.auditRemark || '--')}</span>`, true) +
+          `</div>` +
+          ((rec.voucherUrl || rec.voucherDataUrl)
+            ? `<div class="zxh-nd-sec-t" style="margin-top:16px">银行回单预览</div>` +
               `<div style="padding:10px;background:#f8fafc;border:1px solid #e7ebf3;border-radius:8px;text-align:center">` +
-                `<img src="${esc(rec.voucherUrl)}" data-wra-voucher="${esc(rec.voucherUrl)}" alt="银行回单预览" title="点击放大预览" style="max-width:100%;border-radius:6px;cursor:zoom-in">` +
+                `<img src="${esc(rec.voucherDataUrl || rec.voucherUrl)}" data-wra-voucher="${esc(rec.voucherDataUrl || rec.voucherUrl)}" alt="银行回单预览" title="点击放大预览" style="max-width:100%;border-radius:6px;cursor:zoom-in">` +
               `</div>`
             : '');
 

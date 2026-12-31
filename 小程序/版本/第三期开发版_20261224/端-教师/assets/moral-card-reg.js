@@ -4239,7 +4239,7 @@
       const cnt = resetState.pendingList.length;
       confirmDialog(
         '确认重置',
-        `确认重置这 ${cnt} 张点评卡吗？重置后卡片轮次将自动加 1 并恢复为「待使用」状态，原卡号、维度、点评项与面值保持不变。`,
+        `确认重置所选 ${cnt} 张点评卡吗？确认后状态将恢复为「待使用」，重置后不可恢复！`,
         () => executeCardResetSubmit(),
         '确认'
       );
@@ -4262,33 +4262,34 @@
       const curSchool = regState.activeTeacherSchool || DEFAULT_SCHOOL;
       const isTeacherSchoolValid = (curSchool === '市实验一小' || curSchool === '红旗小学') && !regState.forceNonSchool;
 
-      /* 提交瞬间双重校验 2：逐卡复核归属学校与实时状态（仅限本校「已使用」状态可重置，待使用与已停用均拦截） */
+      /* 提交瞬间双重校验 2：逐卡复核归属学校与实时状态（仅限本校「已使用」状态可重置，其他状态自动跳过不处理） */
       const eligibleCards = [];
+      let skippedCount = 0;
       for (let i = 0; i < resetState.pendingList.length; i++) {
         const entry = resetState.pendingList[i];
         const liveCard = cards.find(c => c.cardNo === entry.cardNo);
         if (!liveCard || !liveCard.secToken || liveCard.status === 'inactive') {
-          showToast('该点评卡暂不可用');
-          return;
+          skippedCount++;
+          continue;
         }
         if (!isTeacherSchoolValid || (liveCard.school || DEFAULT_SCHOOL) !== curSchool) {
           showToast('无权操作本校以外的点评卡');
           return;
         }
         const normSt = normalizeCardStatus(liveCard.status);
-        if (normSt === 'unused') {
-          showToast('该点评卡为待使用状态，无需重置');
-          return;
-        }
-        if (normSt === 'disabled') {
-          showToast('该点评卡已停用，不可重置');
-          return;
-        }
         if (normSt !== 'used') {
-          showToast('该点评卡暂不可用');
-          return;
+          skippedCount++;
+          continue;
         }
         eligibleCards.push(liveCard);
+      }
+
+      if (!eligibleCards.length) {
+        resetState.pendingList = [];
+        resetState.viewMode = 'records';
+        renderCardReset();
+        showToast('所选卡片均非「已使用」状态，已自动跳过，未执行重置');
+        return;
       }
 
       resetState.submitting = true;
@@ -4424,7 +4425,10 @@
         resetState.pendingList = [];
         resetState.viewMode = 'records';
         renderCardReset();
-        showToast(`已成功重置 ${resetCount} 张点评卡（轮次 +1，已恢复为待使用）`);
+        showToast(skippedCount > 0
+          ? `已重置 ${resetCount} 张点评卡，自动跳过 ${skippedCount} 张非「已使用」状态卡片`
+          : `已成功重置 ${resetCount} 张点评卡（状态已恢复为待使用）`
+        );
       } finally {
         resetState.submitting = false;
       }

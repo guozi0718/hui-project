@@ -173,7 +173,7 @@ function changeResponsibleRegionDepth(nextDepth) {
 }
 
 const AUTH_TREE_SPEC = [
-  ['智能校徽类', [['有源', '有源校徽'], ['无源', '无源校徽']]],
+  ['智能校徽类', [['有源', '有源校徽'], ['无源', '无源校徽'], ['其他', '其他校徽']]],
   ['德育点评卡类', [['二维码点评卡', '二维码点评卡'], ['RFID点评卡', 'RFID点评卡']]],
 ];
 const productTypeOf = p => R.Product.inferProductType(p?.category, p?.productType);

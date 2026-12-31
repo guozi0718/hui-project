@@ -3,7 +3,7 @@
 
   // 代理商端 v0.5：德育点评卡 + 代理商档案收货地址 + 预充值对公钱包 + 五端跨端共享底座双向同源层
   const AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v4';
-  const SCHEMA_VER = 7;
+  const SCHEMA_VER = 8;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY_V3 = 'zxh_phase2_moral_card_packages_v3';
   const PKG_KEY_V2 = 'zxh_phase2_moral_card_packages_v2';
@@ -273,12 +273,15 @@
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hms}`;
   }
   function genNo(prefix, randDigits = 8) {
+    const normMap = { WRA: 'WR', MCR: 'MR', MCA: 'MA' };
+    const pfx = normMap[String(prefix || '').toUpperCase()] || String(prefix || '').toUpperCase().slice(0, 2);
+    const digits = 8;
     const d = new Date();
     const ts = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
-    const min = Math.pow(10, randDigits - 1);
-    const max = Math.pow(10, randDigits) - 1;
+    const min = Math.pow(10, digits - 1);
+    const max = Math.pow(10, digits) - 1;
     const rnd = String(Math.floor(min + Math.random() * (max - min)));
-    return `${prefix}${ts}${rnd}`;
+    return `${pfx}${ts}${rnd}`;
   }
 
   function formatRegionText(prov, city, dist) {
@@ -570,7 +573,7 @@
     ];
 
     const orders = [
-      // 待下单批次 1（市实验一小 1 批 2 款：537 张 RFID + 500 张二维码 = 1,037 张，严格对应 1 条 MP + 2 条单款式 DK）
+      // 待生产批次 1（市实验一小 1 批 2 款：537 张 RFID + 500 张二维码 = 1,037 张，未付款、待支付并生产）
       {
         orderNo: 'DK2026121709201101',
         payBatchNo: 'MP2026121709201101',
@@ -581,7 +584,7 @@
         schoolName: '市实验一小',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '待下单',
+        status: '待生产',
         walletPaid: false,
         walletTxNo: '',
         submitTime: agoFull(0, '09:20:11'),
@@ -602,7 +605,7 @@
         schoolName: '市实验一小',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '待下单',
+        status: '待生产',
         walletPaid: false,
         walletTxNo: '',
         submitTime: agoFull(0, '09:20:11'),
@@ -614,7 +617,7 @@
         ],
       },
 
-      // 待下单批次 2（杭州市采荷第二小学 1 批 2 款：900 张）
+      // 待生产批次 2（杭州市采荷第二小学 1 批 2 款：900 张，未付款、待支付并生产）
       {
         orderNo: 'DK2026121616150801',
         payBatchNo: 'MP2026121616150802',
@@ -625,7 +628,7 @@
         schoolName: '杭州市采荷第二小学',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '待下单',
+        status: '待生产',
         walletPaid: false,
         walletTxNo: '',
         submitTime: agoFull(1, '11:15:08'),
@@ -646,7 +649,7 @@
         schoolName: '杭州市采荷第二小学',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '待下单',
+        status: '待生产',
         walletPaid: false,
         walletTxNo: '',
         submitTime: agoFull(1, '11:15:08'),
@@ -658,7 +661,7 @@
         ],
       },
 
-      // 待下单批次 3（西湖实验小学 1 批 2 款：学校默认收货地址缺失，验证地址完整性拦截）
+      // 待生产批次 3（西湖实验小学 1 批 2 款：学校默认收货地址缺失，验证单一可用地址时切换按钮置灰）
       {
         orderNo: 'DK2026121611053001',
         payBatchNo: 'MP2026121611053003',
@@ -669,7 +672,7 @@
         schoolName: '西湖实验小学',
         province: '浙江省', city: '杭州市', district: '西湖区',
         regionText: '浙江省 / 杭州市 / 西湖区',
-        status: '待下单',
+        status: '待生产',
         walletPaid: false,
         walletTxNo: '',
         submitTime: agoFull(1, '10:05:30'),
@@ -690,7 +693,7 @@
         schoolName: '西湖实验小学',
         province: '浙江省', city: '杭州市', district: '西湖区',
         regionText: '浙江省 / 杭州市 / 西湖区',
-        status: '待下单',
+        status: '待生产',
         walletPaid: false,
         walletTxNo: '',
         submitTime: agoFull(1, '10:05:30'),
@@ -702,7 +705,7 @@
         ],
       },
 
-      // 待下单批次 4（市实验一小 1 款 300 张单品批次）
+      // 待生产批次 4（市实验一小 1 款 300 张单品批次，未付款、待支付并生产）
       {
         orderNo: 'DK2026121710351201',
         payBatchNo: 'MP2026121710351204',
@@ -713,7 +716,7 @@
         schoolName: '市实验一小',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '待下单',
+        status: '待生产',
         walletPaid: false,
         walletTxNo: '',
         submitTime: agoFull(0, '10:35:12'),
@@ -725,18 +728,18 @@
         ],
       },
 
-      // 待生产批次（1 批 MP = 2 条单款式 DK）
+      // 已支付并生产批次（1 批 MC = 2 条单款式 DK，支付并生产后直接进入生产中）
       {
         orderNo: 'DK2026121509152201',
         payBatchNo: 'MP2026121509152201',
-        batchNo: '',
+        batchNo: 'MC2026121509152201',
         academicYear: '2026-2027学年',
         agentId: prof.id,
         schoolId: 'sc-sy1x',
         schoolName: '市实验一小',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '待生产',
+        status: '生产中',
         walletPaid: true,
         walletTxNo: 'WL2026121509152201',
         shipAddrType: 'SCHOOL',
@@ -745,7 +748,7 @@
         shipAddress: '浙江省杭州市上城区解放路168号市实验一小总务处',
         submitTime: agoFull(0, '09:05:10'),
         payTime: agoFull(0, '09:15:22'),
-        confirmTime: '',
+        confirmTime: agoFull(0, '09:15:22'),
         cancelActor: '',
         excludedFromStats: false,
         items: [
@@ -755,14 +758,14 @@
       {
         orderNo: 'DK2026121509152202',
         payBatchNo: 'MP2026121509152201',
-        batchNo: '',
+        batchNo: 'MC2026121509152201',
         academicYear: '2026-2027学年',
         agentId: prof.id,
         schoolId: 'sc-sy1x',
         schoolName: '市实验一小',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '待生产',
+        status: '生产中',
         walletPaid: true,
         walletTxNo: 'WL2026121509152201',
         shipAddrType: 'SCHOOL',
@@ -771,7 +774,7 @@
         shipAddress: '浙江省杭州市上城区解放路168号市实验一小总务处',
         submitTime: agoFull(0, '09:05:10'),
         payTime: agoFull(0, '09:15:22'),
-        confirmTime: '',
+        confirmTime: agoFull(0, '09:15:22'),
         cancelActor: '',
         excludedFromStats: false,
         items: [
@@ -781,14 +784,14 @@
       {
         orderNo: 'DK2026121416401102',
         payBatchNo: 'MP2026121416401102',
-        batchNo: '',
+        batchNo: 'MC2026121416401102',
         academicYear: '2026-2027学年',
         agentId: prof.id,
         schoolId: 'sc-ch2x',
         schoolName: '杭州市采荷第二小学',
         province: '浙江省', city: '杭州市', district: '上城区',
         regionText: '浙江省 / 杭州市 / 上城区',
-        status: '待生产',
+        status: '生产中',
         walletPaid: true,
         walletTxNo: 'WL2026121416401102',
         shipAddrType: 'SCHOOL',
@@ -797,7 +800,7 @@
         shipAddress: '浙江省杭州市上城区采荷路28号采荷第二小学德育室',
         submitTime: agoFull(1, '16:20:00'),
         payTime: agoFull(1, '16:40:11'),
-        confirmTime: '',
+        confirmTime: agoFull(1, '16:40:11'),
         cancelActor: '',
         excludedFromStats: false,
         items: [
@@ -823,6 +826,7 @@
         payTime: agoFull(3, '10:20:19'),
         confirmTime: '',
         cancelActor: 'AGENT',
+        cancelOperator: '林佳怡',
         cancelTime: agoFull(3, '10:48:05'),
         cancelReason: '学校德育处重新调整点评项分值，代理商在提交生产前自主取消并全额退回钱包',
         excludedFromStats: true,
@@ -1320,7 +1324,8 @@
         payerName: companyName,
         payerBankName: '招商银行杭州高新支行',
         payerBankAcc: '571908452710201',
-        payerBank: '招商银行杭州高新支行 · 571908452710201',
+        payerAccount: '571908452710201',
+        payerBank: '招商银行杭州高新支行',
         receiverAccount: `${PLATFORM_RECEIVER.companyName}（${PLATFORM_RECEIVER.bankNo}）`,
         bankSerial: 'CMB202605010900008812',
         arrivalDate: '2026-05-01',
@@ -1348,7 +1353,8 @@
         payerName: companyName,
         payerBankName: '招商银行杭州高新支行',
         payerBankAcc: '571908452710201',
-        payerBank: '招商银行杭州高新支行 · 571908452710201',
+        payerAccount: '571908452710201',
+        payerBank: '招商银行杭州高新支行',
         receiverAccount: `${PLATFORM_RECEIVER.companyName}（${PLATFORM_RECEIVER.bankNo}）`,
         bankSerial: 'CMB202611280831059921',
         arrivalDate: agoFull(17, '08:30:12').slice(0, 10),
@@ -1376,7 +1382,8 @@
         payerName: companyName,
         payerBankName: '中国工商银行杭州西湖支行',
         payerBankAcc: '1202026209900187364',
-        payerBank: '中国工商银行杭州西湖支行 · 1202026209900187364',
+        payerAccount: '1202026209900187364',
+        payerBank: '中国工商银行杭州西湖支行',
         receiverAccount: `${PLATFORM_RECEIVER.companyName}（${PLATFORM_RECEIVER.bankNo}）`,
         bankSerial: 'ICBC2026120714108832',
         arrivalDate: agoFull(8, '14:10:00').slice(0, 10),
@@ -1405,7 +1412,8 @@
         payerName: companyName,
         payerBankName: '招商银行杭州高新支行',
         payerBankAcc: '571908452710201',
-        payerBank: '招商银行杭州高新支行 · 571908452710201',
+        payerAccount: '571908452710201',
+        payerBank: '招商银行杭州高新支行',
         receiverAccount: `${PLATFORM_RECEIVER.companyName}（${PLATFORM_RECEIVER.bankNo}）`,
         bankSerial: 'CMB2026121316150042',
         arrivalDate: agoFull(2, '16:15:00').slice(0, 10),
@@ -1434,7 +1442,8 @@
         payerName: companyName,
         payerBankName: '招商银行杭州高新支行',
         payerBankAcc: '571908452710201',
-        payerBank: '招商银行杭州高新支行 · 571908452710201',
+        payerAccount: '571908452710201',
+        payerBank: '招商银行杭州高新支行',
         receiverAccount: `${PLATFORM_RECEIVER.companyName}（${PLATFORM_RECEIVER.bankNo}）`,
         bankSerial: 'CMB2026121408459017',
         arrivalDate: agoFull(1, '08:45:00').slice(0, 10),
@@ -1735,7 +1744,7 @@
           schoolName: '市实验二小',
           province: '浙江省', city: '宁波市', district: '鄞州区',
           regionText: '浙江省 / 宁波市 / 鄞州区',
-          status: '待下单',
+          status: '待生产',
           walletPaid: false,
           walletTxNo: '',
           submitTime: agoFull(0, '14:10:05'),
@@ -1878,27 +1887,28 @@
   function applyAutoReceive7Days(st) {
     let changed = false;
     const nowMs = Date.now();
-    const batchHasUsed = new Set();
     (st?.orders || []).forEach(o => {
       if (!o) return;
       if (o.status === '已收货') {
         o.status = '已签收';
         changed = true;
       }
-      const used = Number(o.usedCount || 0) + (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
-      if (used > 0 && o.payBatchNo) batchHasUsed.add(o.payBatchNo);
-    });
-    (st?.orders || []).forEach(o => {
-      if (!o || o.status === '已取消' || o.status === '已完成') return;
-      const used = Number(o.usedCount || 0) + (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
-      const bUsed = Boolean(o.payBatchNo && batchHasUsed.has(o.payBatchNo));
-      if (['生产中', '已发货', '已签收'].includes(o.status) && (used > 0 || bUsed)) {
-        o.status = '已完成';
-        if (!o.completeTime) o.completeTime = nowStr();
-        if (!o.completeReason) o.completeReason = '已有卡片投入使用自动完成';
-        changed = true;
-        return;
+      if (o.status === '已取消' || o.status === '已完成') return;
+      // 生产中 / 已发货 / 已签收 被运营后台整单退款/取消 -> 状态变为「已完成」
+      if (['生产中', '已发货', '已签收'].includes(o.status)) {
+        const items = o.items || [];
+        const totalQty = items.reduce((s, it) => s + Number(it.freeQty || 0) + Number(it.paidQty || 0), 0);
+        const refundQty = items.reduce((s, it) => s + Number(it.refundQty || 0), 0);
+        const opsCancelled = items.some(it => it && it.opsCancelled);
+        if ((totalQty > 0 && refundQty >= totalQty) || opsCancelled) {
+          o.status = '已完成';
+          if (!o.completeTime) o.completeTime = o.cancelTime || nowStr();
+          if (!o.completeReason) o.completeReason = '运营后台整单退款/取消自动完成';
+          changed = true;
+          return;
+        }
       }
+      // 已签收满 7 天同一时间 -> 自动变为「已完成」（已取消「任一卡已使用即自动完成」逻辑）
       if (o.status === '已签收' && o.recvTime) {
         const refMs = Date.parse(String(o.recvTime).replace(' ', 'T'));
         if (Number.isFinite(refMs) && nowMs - refMs >= 7 * 86400000) {
@@ -1915,9 +1925,9 @@
     return changed;
   }
 
-  const STATUS_RANK = { '待下单': 0, '待生产': 1, '生产中': 2, '已发货': 3, '已签收': 4, '已完成': 5, '已取消': 6 };
+  const STATUS_RANK = { '待生产': 0, '生产中': 1, '已发货': 2, '已签收': 3, '已完成': 4, '已取消': 5 };
 
-  // 规范化单租户状态：确保 1 款 = 1 DK、合法 MP 批次号、无 undefined 省市区、6 类标准退款类型
+  // 规范化单租户状态：确保 1 款 = 1 DK、合法 MP 批次号、无 undefined 省市区、统一待生产状态
   function normalizeTenantState(st, prof) {
     if (!st) return st;
     st.agentId = prof.id;
@@ -1929,7 +1939,7 @@
     const normalizedOrders = [];
     (st.orders || []).forEach(o => {
       if (!o) return;
-      if (o.status === '待支付' || o.status === '待确认') o.status = '待下单';
+      if (o.status === '待支付' || o.status === '待下单' || o.status === '待确认') o.status = '待生产';
       if (!o.payBatchNo || String(o.payBatchNo).startsWith('MP-DK')) {
         o.payBatchNo = 'MP' + String(o.orderNo || '').replace(/^DK/, '');
       }
@@ -2100,8 +2110,8 @@
         const freeQty = 0;
         const paidQty = totalQty;
         const dimText = dk.dimensionText || [dk.firstDimensionName, dk.secondDimensionName].filter(Boolean).join('-') || '德育-文明礼仪';
-        const rawDkSt = (dk.status || mp.status || '待下单') === '已收货' ? '已签收' : (dk.status || mp.status || '待下单');
-        const dkSt = (rawDkSt === '待支付' || rawDkSt === '待确认') ? '待下单' : rawDkSt;
+        const rawDkSt = (dk.status || mp.status || '待生产') === '已收货' ? '已签收' : (dk.status || mp.status || '待生产');
+        const dkSt = (rawDkSt === '待支付' || rawDkSt === '待下单' || rawDkSt === '待确认') ? '待生产' : rawDkSt;
 
         const existing = localByDk.get(dkNo);
         if (!existing) {
@@ -2118,7 +2128,7 @@
             district: own.district,
             regionText: own.regionText,
             status: dkSt,
-            walletPaid: Boolean(mp.walletPaid || ['待生产', '生产中', '已发货', '已签收', '已完成'].includes(dkSt)),
+            walletPaid: Boolean(mp.walletPaid || ['生产中', '已发货', '已签收', '已完成'].includes(dkSt)),
             walletTxNo: mp.walletTxNo || '',
             shipAddrType: mp.shipTarget || 'SCHOOL',
             shipReceiver: mp.shipReceiver || '',
@@ -2132,6 +2142,7 @@
             shipTime: mp.shipTime || '',
             recvTime: mp.recvTime || '',
             cancelActor: dk.cancelActor || (dkSt === '已取消' ? 'SCHOOL' : ''),
+            cancelOperator: dk.cancelOperator || dk.cancelBy || '',
             cancelReason: normalizeMoralText(dk.cancelReason || ''),
             cancelTime: dk.cancelTime || '',
             excludedFromStats: dkSt === '已取消' && dk.cancelActor !== 'OPS',
@@ -2165,13 +2176,27 @@
             existing.batchNo = String(dk.mcNo || mp.mcNo);
           }
           if (dkSt === '已取消' && existing.status !== '已取消') {
-            existing.status = '已取消';
-            existing.cancelActor = dk.cancelActor || 'SCHOOL';
+            const wasPostProd = ['生产中', '已发货', '已签收', '已完成'].includes(existing.status) || Boolean(existing.batchNo);
+            existing.cancelActor = dk.cancelActor || (wasPostProd ? 'OPS' : 'SCHOOL');
+            existing.cancelOperator = dk.cancelOperator || dk.cancelBy || existing.cancelOperator || '';
             existing.cancelReason = normalizeMoralText(dk.cancelReason || '外部取消办理记录');
             existing.cancelTime = dk.cancelTime || nowStr();
-            existing.excludedFromStats = existing.cancelActor !== 'OPS';
-            if (existing.items?.[0] && existing.cancelActor === 'OPS') {
-              existing.items[0].opsCancelled = true;
+            if (wasPostProd) {
+              // 生产中 / 已发货 / 已签收 被运营后台整单退款/取消 -> 变为「已完成」
+              existing.status = '已完成';
+              existing.completeTime = existing.cancelTime;
+              existing.completeReason = '运营后台整单退款/取消自动完成';
+              existing.excludedFromStats = false;
+              if (existing.items?.[0]) {
+                existing.items[0].opsCancelled = true;
+                const tot = Number(existing.items[0].freeQty || 0) + Number(existing.items[0].paidQty || 0);
+                if (tot > 0 && Number(existing.items[0].refundQty || 0) < tot) {
+                  existing.items[0].refundQty = tot;
+                }
+              }
+            } else {
+              existing.status = '已取消';
+              existing.excludedFromStats = existing.cancelActor !== 'OPS';
             }
           } else if (existing.status !== '已取消' && dkSt !== '已取消') {
             const rHub = STATUS_RANK[dkSt] ?? 0;
@@ -2180,6 +2205,7 @@
               existing.status = dkSt;
               if (mp.walletPaid) existing.walletPaid = true;
               if (mp.payTime && !existing.payTime) existing.payTime = mp.payTime;
+              if (mp.confirmTime && !existing.confirmTime) existing.confirmTime = mp.confirmTime;
               if (mp.carrier) existing.carrier = mp.carrier;
               if (mp.trackingNo) existing.trackingNo = mp.trackingNo;
               if (mp.shipTime) existing.shipTime = mp.shipTime;
@@ -2258,6 +2284,8 @@
           preProdRefundAmount: Number(it.preProdRefundAmount || 0),
           status: o.status,
           cancelActor: o.cancelActor || '',
+          cancelOperator: o.cancelOperator || '',
+          cancelBy: o.cancelOperator || '',
           cancelReason: o.cancelReason || '',
           cancelTime: o.cancelTime || '',
           submitUser: '学校德育老师',
@@ -2295,6 +2323,7 @@
           walletPaidAmount: walletPaidAmt,
           walletTxNo: paidOrder.walletTxNo || '',
           payTime: paidOrder.payTime || '',
+          confirmTime: paidOrder.confirmTime || '',
           shipTarget: paidOrder.shipAddrType || '',
           shipReceiver: paidOrder.shipReceiver || '',
           shipPhone: paidOrder.shipPhone || '',
@@ -2308,13 +2337,14 @@
         mpHubDirty = true;
       } else {
         const cur = mpHub.mps[hubIdx];
-        const sigBefore = JSON.stringify([cur.status, cur.mcNo, cur.walletPaid, cur.carrier, cur.trackingNo, cur.recvTime, (cur.dkList || []).map(d => [d.dkNo, d.status, d.refundedQty])]);
+        const sigBefore = JSON.stringify([cur.status, cur.mcNo, cur.walletPaid, cur.confirmTime, cur.carrier, cur.trackingNo, cur.recvTime, (cur.dkList || []).map(d => [d.dkNo, d.status, d.refundedQty, d.cancelOperator || ''])]);
         cur.status = mpStatus;
         cur.mcNo = paidOrder.batchNo || cur.mcNo || '';
         cur.walletPaid = Boolean(paidOrder.walletPaid || cur.walletPaid);
         cur.walletPaidAmount = walletPaidAmt || cur.walletPaidAmount || 0;
         cur.walletTxNo = paidOrder.walletTxNo || cur.walletTxNo || '';
         cur.payTime = paidOrder.payTime || cur.payTime || '';
+        cur.confirmTime = paidOrder.confirmTime || cur.confirmTime || '';
         cur.shipTarget = paidOrder.shipAddrType || cur.shipTarget || '';
         cur.shipReceiver = paidOrder.shipReceiver || cur.shipReceiver || '';
         cur.shipPhone = paidOrder.shipPhone || cur.shipPhone || '';
@@ -2324,7 +2354,7 @@
         cur.shipTime = paidOrder.shipTime || cur.shipTime || '';
         cur.recvTime = paidOrder.recvTime || cur.recvTime || '';
         cur.dkList = builtDks;
-        const sigAfter = JSON.stringify([cur.status, cur.mcNo, cur.walletPaid, cur.carrier, cur.trackingNo, cur.recvTime, (cur.dkList || []).map(d => [d.dkNo, d.status, d.refundedQty])]);
+        const sigAfter = JSON.stringify([cur.status, cur.mcNo, cur.walletPaid, cur.confirmTime, cur.carrier, cur.trackingNo, cur.recvTime, (cur.dkList || []).map(d => [d.dkNo, d.status, d.refundedQty, d.cancelOperator || ''])]);
         if (sigBefore !== sigAfter) mpHubDirty = true;
       }
     });
@@ -2339,11 +2369,14 @@
     const localRcMap = new Map((st.rechargeOrders || []).map(r => [String(r.payOrderNo), r]));
     (fin.wraList || []).forEach(wra => {
       if (!wra) return;
-      const no = String(wra.appNo || wra.wraNo || wra.payOrderNo || wra.applyNo || '');
+      const rawNo = String(wra.appNo || wra.wraNo || wra.payOrderNo || wra.applyNo || '');
+      const no = rawNo.replace(/^WRA(?=\d{16}$)/, 'WR');
       if (!no || (wra.agentId && wra.agentId !== prof.id)) return;
       wra.appNo = no;
       wra.wraNo = no;
       wra.payOrderNo = no;
+      const cleanBankName = String(wra.payerBankName || (String(wra.payerBank || '').split('·')[0]) || '').trim();
+      const cleanBankAcc = String(wra.payerAccount || wra.payerBankAcc || (String(wra.payerBank || '').includes('·') ? String(wra.payerBank).split('·')[1] : '') || '').replace(/\D+/g, '');
       const mappedSt = wra.status === '已通过' ? '已入账' : (wra.status || '待审核');
       const loc = localRcMap.get(no);
       if (loc) {
@@ -2373,9 +2406,10 @@
           agentId: prof.id,
           agentName: prof.agentName,
           payerName: wra.payerName || prof.companyName,
-          payerBankName: wra.payerBankName || '',
-          payerBankAcc: wra.payerBankAcc || '',
-          payerBank: wra.payerBank || '',
+          payerBankName: cleanBankName,
+          payerBankAcc: cleanBankAcc,
+          payerAccount: cleanBankAcc,
+          payerBank: cleanBankName,
           receiverAccount: wra.receiverAccount || `${PLATFORM_RECEIVER.companyName}（${PLATFORM_RECEIVER.bankNo}）`,
           bankSerial: wra.bankSerial || '',
           arrivalDate: wra.arrivalDate || '',

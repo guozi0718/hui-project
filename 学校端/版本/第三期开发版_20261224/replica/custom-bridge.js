@@ -23,6 +23,7 @@
     'schedule': '/rosterSettings',
     'special-schedule': '/schedulingSpecialDates',
     'pickup': '/transportSettings',
+    'class-exit-settings': '/classExitSettings',
     'dismissal-records': '/dismissalRecord',
     'dismissal-code': '/afterSchoolQRCode',
     'dropout-register': '/preventingDropoutledger',
@@ -136,8 +137,12 @@
   }
 
   function showOverlay(kind, src, forceReload) {
-    if (!activeKind && /(^|\/)transportSettings$/.test((location.hash || '').replace(/^#/, '').split('?')[0]) && typeof window.__zxhTransportUnsavedGuard === 'function') {
+    var _curH = (location.hash || '').replace(/^#/, '').split('?')[0];
+    if (!activeKind && /(^|\/)transportSettings$/.test(_curH) && typeof window.__zxhTransportUnsavedGuard === 'function') {
       if (window.__zxhTransportUnsavedGuard(function () { showOverlay(kind, src, forceReload); })) return;
+    }
+    if (!activeKind && /(^|\/)classExitSettings$/.test(_curH) && typeof window.__zxhClassExitUnsavedGuard === 'function') {
+      if (window.__zxhClassExitUnsavedGuard(function () { showOverlay(kind, src, forceReload); })) return;
     }
     var host = getContentHost();
     if (!host) return;
@@ -299,8 +304,12 @@
   }
 
   function openCustomMenuPage(key, src) {
-    if (!activeKind && /(^|\/)transportSettings$/.test((location.hash || '').replace(/^#/, '').split('?')[0]) && typeof window.__zxhTransportUnsavedGuard === 'function') {
+    var _curH = (location.hash || '').replace(/^#/, '').split('?')[0];
+    if (!activeKind && /(^|\/)transportSettings$/.test(_curH) && typeof window.__zxhTransportUnsavedGuard === 'function') {
       if (window.__zxhTransportUnsavedGuard(function () { showOverlay(key, src, false); markCustomMenu(key); })) return;
+    }
+    if (!activeKind && /(^|\/)classExitSettings$/.test(_curH) && typeof window.__zxhClassExitUnsavedGuard === 'function') {
+      if (window.__zxhClassExitUnsavedGuard(function () { showOverlay(key, src, false); markCustomMenu(key); })) return;
     }
     showOverlay(key, src, false);
     markCustomMenu(key);
@@ -601,7 +610,15 @@
       return {
         key: 'transportSettings',
         t: '放学设置（第二期）',
-        d: '【班级放学出口设置（支持多选 & 一步直达）】\n• 三类放学统一按班级出口位置播报显示：老师点击放学、多人打卡触发放学、考勤时段离校时间截止自动放学，均显示播报在该班对应的全部已配放学出口位置（受播报时间段控制）。\n• 出口支持多选（兼容不区分出口的学校）：支持单选/多选及一键「全选（全部出口）」；顶部全校快速配置、按年级行右侧多选下拉即选即改、点击班级卡片直出多选复选框浮层。\n• 仅看未配置或失效（快照锁定）：每次点击勾选时锁定展示当前所有待配置/失效出口的班级，选好出口后卡片不消失（便于连续多选），取消并再次勾选时刷新展示最新待配置/失效班级。\n• 未保存离开强拦截：当前页面内容有更改未保存时切换菜单/标签离开页面，弹出「内容未保存确认」强拦截弹窗（取消留在本页，确认放弃未保存更改并离开）。\n【异常场景模拟】支持模拟班级被删除、新增未配置班级、出口变更致配置失效、出口设备离线、全校无可用出口及恢复默认数据。',
+        d: '【放学触发与播报显示设置】\n• 配置打卡触发放学人数阈值、播报时间段、音响播报内容、LED 显示内容及循环次数。\n• 「班级放学出口设置」已独立拆分为左侧菜单「放学管理 → 班级放学出口设置」（位于放学记录之前），可按校门维度渐进配置负责放学的年级与班级。\n• 未保存离开强拦截：当前页面内容有更改未保存时切换菜单/标签离开页面，弹出「内容未保存确认」强拦截弹窗。',
+        acts: ''
+      };
+    }
+    if (/(^|\/)classExitSettings$/.test(h)) {
+      return {
+        key: 'classExitSettings',
+        t: '班级放学出口设置（独立菜单 · 按校门渐进配置）',
+        d: '【按校门 / 放学出口核心维度 & 渐进披露】\n• 默认仅展示各校门概览（校门显示名称、设备助手联动分组、默认安装位置及在线状态、已配置班级数），不再一次性平铺全校班级。\n• 点击任意校门卡片或「配置班级」，右侧渐进展开配置区：按「年级 → 班级」树/折叠分组跨年级勾选该校门负责放学的班级，清晰标注已被其他校门绑定的班级，默认启用单出口归属模式（自动切换归属避免冲突），也可取消勾选兼容同班多出口播报。\n【设备助手联动分组下拉 + 仅本页展示的可编辑名称】\n• 「设备助手联动分组」支持下拉切换，「安装位置」保持默认回显；为每个联动分组/出口提供可编辑的显示名称（别称），该名称仅在本页面展示，不同步修改设备助手原分组名。\n【异常场景模拟】支持模拟班级被删除、新增未配置班级、出口变更致配置失效、出口设备离线、全校无可用出口及恢复默认数据。',
         acts: '<button type="button" onclick="window.__zxhSimExitScenario(\'class_deleted\')">模拟：班级被删除</button><button type="button" onclick="window.__zxhSimExitScenario(\'class_added\')">模拟：新增未配置班级</button><button type="button" onclick="window.__zxhSimExitScenario(\'exit_invalid\')">模拟：出口变更致配置失效</button><button type="button" onclick="window.__zxhSimExitScenario(\'device_offline\')">模拟：出口设备离线</button><button type="button" onclick="window.__zxhSimExitScenario(\'no_exits\')">模拟：全校无可用出口</button><button type="button" onclick="window.__zxhSimExitScenario(\'reset\')">恢复默认数据</button>'
       };
     }
@@ -663,8 +680,12 @@
 
   // 5. 统一左下角「原型页面目录」小黄点入口（动态读取 UnifiedPages.menu，点击居中弹窗快速跳转）
   function navigateByMenuId(id) {
-    if (id !== 'dismissal-settings' && /(^|\/)transportSettings$/.test((location.hash || '').replace(/^#/, '').split('?')[0]) && typeof window.__zxhTransportUnsavedGuard === 'function') {
+    var _curH = (location.hash || '').replace(/^#/, '').split('?')[0];
+    if (id !== 'dismissal-settings' && id !== 'pickup' && /(^|\/)transportSettings$/.test(_curH) && typeof window.__zxhTransportUnsavedGuard === 'function') {
       if (window.__zxhTransportUnsavedGuard(function () { navigateByMenuId(id); })) return;
+    }
+    if (id !== 'class-exit-settings' && /(^|\/)classExitSettings$/.test(_curH) && typeof window.__zxhClassExitUnsavedGuard === 'function') {
+      if (window.__zxhClassExitUnsavedGuard(function () { navigateByMenuId(id); })) return;
     }
     if (id === 'school-feedback') {
       showOverlay('school-feedback', 'feedback/index.html?page=school-feedback&content=1', false);

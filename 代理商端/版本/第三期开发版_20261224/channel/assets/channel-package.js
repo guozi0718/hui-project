@@ -69,7 +69,7 @@ C.packageDisplay = style => {
 };
 C.packageShowProfit = (index = UX.school) => !!DB.schools.find(school => school.id === M.school[index]?.masterSchoolId)?.currentAgentId;
 C.packagePicker = p => {
-  const choices = C.productsForSchool(UX.school), groups = ['有源', '无源'];
+  const choices = C.productsForSchool(UX.school), groups = ['有源', '无源', '其他'];
   const agent = currentAgent();
   const html = groups.map(category => `<div class="package-style-options"><span class="req">${category}校徽：</span>${choices.filter(p => p.category === category).map(model => {
     const range = C.priceRange(model, agent), issue = agent && (!Number.isFinite(range.min) || range.min > range.max);

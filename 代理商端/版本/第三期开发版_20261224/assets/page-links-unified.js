@@ -8,7 +8,6 @@ window.UnifiedPages={
         "t": "客户管理",
         "ic": "user",
         "c": [
-          { "id": "agentProfile", "t": "代理商档案", "route": "agentProfile" },
           { "id": "agentSchoolCustomer", "t": "学校客户管理", "route": "agentSchoolCustomer" },
           { "id": "agentSchoolContract", "t": "学校合同管理", "route": "agentSchoolContract" },
           { "id": "agentSchoolAccount", "t": "学校账号管理", "route": "agentSchoolAccount" },
@@ -20,7 +19,6 @@ window.UnifiedPages={
       "t": "智能校徽",
       "ic": "badge",
       "c": [
-        { "id": "agentProducts", "t": "产品与价格", "route": "agentProducts" },
         { "id": "statisticsHandle", "t": "办理统计", "route": "statisticsHandle" },
         { "id": "transactionDetails", "t": "办理明细", "route": "transactionDetails" },
         { "id": "refundApply", "t": "退款申请", "route": "refundApply" },
@@ -32,19 +30,24 @@ window.UnifiedPages={
       "t": "德育点评卡",
       "ic": "badge",
       "c": [
-        { "id": "mcProducts", "t": "产品与价格", "route": "mcProducts" },
         { "id": "mcStatisticsHandle", "t": "办理统计", "route": "mcStatisticsHandle" },
         { "id": "mcTransactionDetails", "t": "办理明细", "route": "mcTransactionDetails" },
-        { "id": "mcRefundOrder", "t": "退款单", "route": "mcRefundOrder" },
-        { "id": "mcRefundApply", "t": "退款申请", "route": "mcRefundApply" }
+        { "id": "mcRefundOrder", "t": "退款单", "route": "mcRefundOrder" }
       ]
+    },
+    {
+      "id": "agentProducts",
+      "t": "产品与价格",
+      "ic": "badge",
+      "route": "agentProducts"
     },
     {
       "id": "menu.money",
       "t": "财务管理",
       "ic": "money",
       "c": [
-        { "id": "settleDetails", "t": "钱包明细", "route": "settleDetails" },
+        { "id": "settleDetails", "t": "流水明细", "route": "settleDetails" },
+        { "id": "rechargeApply", "t": "充值申请", "route": "rechargeApply" },
         { "id": "withdrawals", "t": "提现申请", "route": "withdrawals" },
         { "id": "bankAccounts", "t": "收款账户", "route": "bankAccounts" }
       ]
@@ -86,6 +89,7 @@ window.UnifiedPages={
       "t": "系统设置",
       "ic": "settings",
       "c": [
+        { "id": "agentProfile", "t": "代理商档案", "route": "agentProfile" },
         { "id": "agentPersonalCenter", "t": "个人中心", "route": "agentPersonalCenter" },
         { "id": "agentRoles", "t": "角色管理", "route": "agentRoles" },
         { "id": "agentUsers", "t": "账号管理", "route": "agentUsers" },
@@ -223,7 +227,7 @@ window.UnifiedPages={
       "readiness": "zxh-content-v1"
     },
     "walletMgmt": {
-      "title": "钱包明细",
+      "title": "流水明细",
       "owner": "代理商交易原型（agent-trade）",
       "url": "agent-trade/index.html",
       "self": false,
@@ -231,11 +235,19 @@ window.UnifiedPages={
       "readiness": "zxh-content-v1"
     },
     "settleDetails": {
-      "title": "钱包明细",
+      "title": "流水明细",
       "owner": "代理商交易原型（agent-trade）",
       "url": "agent-trade/index.html",
       "self": false,
       "parameters": { "embed": "1", "target": "settle" },
+      "readiness": "zxh-content-v1"
+    },
+    "rechargeApply": {
+      "title": "充值申请",
+      "owner": "代理商交易原型（agent-trade）",
+      "url": "agent-trade/index.html",
+      "self": false,
+      "parameters": { "embed": "1", "target": "recharge" },
       "readiness": "zxh-content-v1"
     },
     "withdrawals": {

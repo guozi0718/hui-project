@@ -155,9 +155,12 @@
   }
 
   function genDocNo(prefix) {
+    const pMap = { WRA: 'WR', MCR: 'MR', MCA: 'MA' };
+    const p = pMap[String(prefix || '').toUpperCase()] || String(prefix || '').toUpperCase().slice(0, 2);
     const d = new Date();
-    const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-    return `${prefix}${ts}${Math.floor(100 + Math.random() * 900)}`;
+    const ymd = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+    const hms = `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    return `${p}${ymd}${hms}${Math.floor(10 + Math.random() * 90)}`;
   }
 
   function makeFallbackReceiptSvg(payer, amount, serial, dateStr) {
@@ -501,35 +504,7 @@
         });
       });
 
-      // 2. 合并退款申请审核 MCA（实时合并 FIN_HUB.mcaList 与 biz.refundAudits）
-      const mcaMap = new Map();
-      const putMca = (a) => {
-        if (!a || !a.auditNo) return;
-        const prev = mcaMap.get(a.auditNo);
-        if (!prev) { mcaMap.set(a.auditNo, a); return; }
-        const tPrev = parseTimeMs(prev.updatedAt || prev.auditTime || prev.withdrawTime || prev.applyTime, 0);
-        const tCur = parseTimeMs(a.updatedAt || a.auditTime || a.withdrawTime || a.applyTime, 0);
-        if (tCur >= tPrev || (prev.status === '待审核' && a.status !== '待审核')) mcaMap.set(a.auditNo, a);
-      };
-      (biz?.refundAudits || []).forEach(putMca);
-      (finHub?.mcaList || []).forEach(putMca);
-
-      mcaMap.forEach(a => {
-        if (!canRefundAudit) return;
-        if (a.status !== '待审核') return;
-        out.push({
-          id: 'MC-RA-' + a.auditNo,
-          bizNo: a.auditNo,
-          inPlaceType: 'MCA',
-          category: '退款审核',
-          title: `退款待审核（${a.auditNo}）`,
-          body: `${a.agentName || '代理商'}申请退回「${a.schoolName || '--'}」德育点评卡 ${a.applyQty || a.refundQty || 0} 张（¥${Number(a.refundAmount || 0).toFixed(2)}）。`,
-          submitter: a.applicant || a.agentName || '代理商',
-          createdAt: parseTimeMs(a.applyTime || a.createdAt, Date.now() - 18000000),
-          targetPage: 'moralCard.refundAudit',
-          targetParams: { openAuditNo: a.auditNo },
-        });
-      });
+      // 2. 德育点评卡代理商端已取消申请退款入口，不再生成点评卡退款审核待办（售后由运营后台办理明细直接退款）
 
       // 3. 合并代理商钱包线下充值审核 WRA（实时合并 FIN_HUB.wraList 与 biz.rechargeApps）
       const wraMap = new Map();
@@ -1162,7 +1137,7 @@
           category: '退款审核',
           title: '退款审核驳回',
           body: `退款申请单 ${auditNo}（${mca.schoolName} · ${applyQty} 张 · ${fmtMoneyYuan(refundAmt)}）已驳回，原因：${remark}`,
-          targetPage: 'mcRefundApply',
+          targetPage: 'mcRefund',
         });
 
         writeOpsAuditLog(
@@ -1176,7 +1151,7 @@
           '退款审核',
           `已驳回退款申请 ${auditNo}`,
           `${mca.schoolName}（${mca.agentName}）· 驳回原因：${remark}`,
-          'moralCard.refundAudit',
+          'moralCard.refund',
           { openAuditNo: auditNo }
         );
         closeInPlaceModal();
@@ -1194,7 +1169,7 @@
         }
       }
 
-      const refundNo = genDocNo('MCR');
+      const refundNo = genDocNo('MR');
       const walletTxNo = genDocNo('WL');
 
       if (order) {
@@ -1205,17 +1180,20 @@
           ordIt.paidQty = itemTot;
           ordIt.refundQty = Math.min(itemTot, Number(ordIt.refundQty || 0) + applyQty);
         }
-        if (['生产中', '已发货'].includes(prevSt)) {
+        if (['生产中', '已发货', '已签收', '已完成'].includes(prevSt)) {
           order.voidReason = 'PRESALE_DESTROY';
           order.voidCount = (order.items || []).reduce((s, it) => s + Number(it.refundQty || 0), 0);
+          order.completeTime = order.completeTime || ts;
+          order.completeReason = '售后整单退款审核通过完成';
         }
         const allExhausted = (order.items || []).every(it => (Number(it.paidQty || 0) + Number(it.freeQty || 0)) - Number(it.refundQty || 0) <= 0);
         if (allExhausted) {
-          order.status = '已取消';
+          order.status = prevSt === '待生产' ? '已取消' : '已完成';
           order.cancelActor = 'OPS';
+          order.cancelOperator = `平台-${me.name || me.label}`;
           order.cancelTime = ts;
           order.cancelReason = mca.reason || '代理商申请退款全数退完';
-          order.excludedFromStats = false;
+          order.excludedFromStats = prevSt === '待生产';
         }
       }
 
@@ -1429,9 +1407,13 @@
       }
 
       const bankName = wra.payerBankName || String(wra.payerBank || '').split(' ')[0] || '--';
-      const acctNo = wra.payerAccountNo != null && wra.payerAccountNo !== ''
+      const rawAcct = wra.payerAccountNo != null && wra.payerAccountNo !== ''
         ? String(wra.payerAccountNo)
-        : (String(wra.payerBank || '').split(' ').slice(1).join('') || '--');
+        : String(wra.payerBank || '').split(' ').slice(1).join('');
+      const acctNo = rawAcct.replace(/[^\d]/g, '') || '--';
+      const recvName = wra.receiveAccountName || '智小徽教育科技（浙江）有限公司';
+      const recvBank = wra.receiveBankName || '中国工商银行杭州高新支行';
+      const recvAcct = String(wra.receiveAccountNo || '1202026209900188801').replace(/[^\d]/g, '') || '--';
       const arrivalDate = wra.arrivalDate || (wra.arrivalTime || wra.submitTime || '').slice(0, 10) || '--';
       const voucherSrc = wra.voucherUrl || makeFallbackReceiptSvg(wra.payerName || wra.agentName, wra.amount, wra.bankSerial, arrivalDate);
 
@@ -1439,25 +1421,31 @@
       maskEl.className = 'zxh-ip-mask';
       maskEl.id = 'zxh-inplace-audit-mask';
       maskEl.innerHTML = `
-        <div class="zxh-ip-modal" role="dialog" aria-modal="true" aria-label="${canAudit ? '线下充值审核' : '线下充值申请详情'}">
+        <div class="zxh-ip-modal" role="dialog" aria-modal="true" aria-label="${canAudit ? '线下充值审核' : '充值申请详情与银行回单'}">
           <div class="zxh-ip-hd">
-            <h3><span>${canAudit ? '线下充值审核' : '线下充值申请详情'}</span>${ipStatusTag(wra.status)}</h3>
+            <h3><span>${canAudit ? '线下充值审核' : '充值申请详情与银行回单'}</span>${ipStatusTag(wra.status)}</h3>
             <button type="button" class="zxh-ip-x" data-ip-close aria-label="关闭">×</button>
           </div>
           <div class="zxh-ip-bd">
             <div class="zxh-ip-kv">
-              <div class="zxh-ip-kv-row"><span>充值申请编号</span><span><code>${esc(wra.appNo)}</code><button type="button" class="zxh-ip-copy" data-ip-copy="${esc(wra.appNo)}">复制</button></span></div>
+              <div class="zxh-ip-kv-row"><span>充值申请单号</span><span><code>${esc(wra.appNo)}</code><button type="button" class="zxh-ip-copy" data-ip-copy="${esc(wra.appNo)}">复制</button></span></div>
+              <div class="zxh-ip-kv-row"><span>状态</span><span>${ipStatusTag(wra.status)}</span></div>
               <div class="zxh-ip-kv-row"><span>代理商名称</span><span><b>${esc(wra.agentName || '--')}</b></span></div>
-              <div class="zxh-ip-kv-row"><span>打款方式</span><span>${esc(wra.payMethod || '公对公')}</span></div>
-              <div class="zxh-ip-kv-row"><span>实际到账日期</span><span>${esc(arrivalDate)}</span></div>
               <div class="zxh-ip-kv-row"><span>申请充值金额</span><span class="amt-val"><b style="color:#01a239">+${fmtMoneyYuan(wra.amount)}</b></span></div>
-              <div class="zxh-ip-kv-row"><span>当前钱包可用余额</span><span class="amt-val"><b>${fmtMoneyYuan(curBalance)}</b></span></div>
+              <div class="zxh-ip-kv-row"><span>打款方式</span><span>${esc(wra.payMethod || '对公银行转账')}</span></div>
+              <div class="zxh-ip-kv-row"><span>实际打款日期</span><span>${esc(arrivalDate)}</span></div>
+              <div class="zxh-ip-kv-row"><span>提交时间</span><span>${esc(wra.submitTime || wra.applyTime || '--')}</span></div>
               <div class="zxh-ip-kv-row"><span>付款户名</span><span>${esc(wra.payerName || '--')}</span></div>
               <div class="zxh-ip-kv-row"><span>付款开户行</span><span>${esc(bankName)}</span></div>
               <div class="zxh-ip-kv-row"><span>付款账号</span><span><code>${esc(acctNo)}</code></span></div>
               <div class="zxh-ip-kv-row"><span>银行流水号</span><span><code>${esc(wra.bankSerial || '--')}</code>${wra.bankSerial ? `<button type="button" class="zxh-ip-copy" data-ip-copy="${esc(wra.bankSerial)}">复制</button>` : ''}</span></div>
-              <div class="zxh-ip-kv-row"><span>提交人 / 时间</span><span>${esc(wra.applicant || wra.submitter || '代理商')} · ${esc(wra.submitTime || wra.applyTime || '--')}</span></div>
-              <div class="zxh-ip-kv-row"><span>申请备注</span><span>${esc(wra.remark || '--')}</span></div>
+              <div class="zxh-ip-kv-row"><span>平台收款户名</span><span>${esc(recvName)}</span></div>
+              <div class="zxh-ip-kv-row"><span>平台收款开户行</span><span>${esc(recvBank)}</span></div>
+              <div class="zxh-ip-kv-row"><span>平台收款账号</span><span><code>${esc(recvAcct)}</code></span></div>
+              <div class="zxh-ip-kv-row"><span>备注</span><span>${esc(wra.remark || '--')}</span></div>
+              <div class="zxh-ip-kv-row"><span>审核人</span><span>${esc(wra.auditor || '--')}</span></div>
+              <div class="zxh-ip-kv-row"><span>审核时间</span><span>${esc(wra.auditTime || '--')}</span></div>
+              <div class="zxh-ip-kv-row full"><span>审核意见</span><span>${esc(wra.auditRemark || '--')}</span></div>
             </div>
 
             <div class="zxh-ip-sec">银行回单凭证预览</div>

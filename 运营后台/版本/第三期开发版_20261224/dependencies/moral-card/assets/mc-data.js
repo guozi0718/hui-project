@@ -2,7 +2,7 @@
   'use strict';
 
   const BIZ_KEY = 'zxh_phase2_moral_card_biz_v7';
-  const SCHEMA_VER = 12;
+  const SCHEMA_VER = 13;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY = 'zxh_phase2_moral_card_packages_v3';
   const LIVE_LOG_KEY = 'zxh-ops-live-logs-v1';
@@ -84,10 +84,13 @@
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hms}`;
   }
   function genNo(prefix) {
+    const pMap = { WRA: 'WR', MCR: 'MR', MCA: 'MA' };
+    const p = pMap[String(prefix || '').toUpperCase()] || String(prefix || '').toUpperCase().slice(0, 2);
     const d = new Date();
-    const ts = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
-    const rnd = String(Math.floor(1000 + Math.random() * 9000));
-    return `${prefix}${ts}${rnd}`;
+    const ymd = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+    const hms = `${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+    const rnd = String(Math.floor(10 + Math.random() * 90));
+    return `${p}${ymd}${hms}${rnd}`;
   }
 
   function makeBankReceiptSvg(agentName, amount, bankSerial, dateStr) {
@@ -251,14 +254,14 @@
         freeQty: 100, paidQty: 300, unitPrice: 0,
       }),
 
-      // === 2. 待生产（已完成下单/扣款，待按单条 MP 提交生产生成 MC；同校市实验一小 2 个不同收货方 MP 独立成行！）===
+      // === 2. 待生产（代理模式：待支付与待生产合并为统一「待生产」，未扣款 walletPaid: false，待在运营后台点击「支付并生产」扣款并生成 MC 转入生产中）===
       makeSeedOrder({
         orderNo: 'DK2026121409152201', seqNo: 1, mpNo: 'MP2026121409152205', mcNo: '',
         schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
         mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '待生产', submitTime: '2026-12-14 09:10:00', payTime: '2026-12-14 09:15:22', submitUser: '周建国',
+        status: '待生产', submitTime: '2026-12-14 09:10:00', payTime: '', submitUser: '周建国',
         shipTarget: 'SCHOOL', shipReceiver: '周建国', shipPhone: '13857126601', shipAddress: '浙江省杭州市上城区解放路168号市实验一小德育处',
-        walletTxNo: 'WL2026121409152201',
+        walletTxNo: '',
         itemId: 'it-101', category: '二维码点评卡', cardName: '阅读小达人', dimension: '智育-阅读', evalItem: '阅读打卡坚持达标', growthScore: 1,
         freeQty: 0, paidQty: 300, unitPrice: 1.40,
       }),
@@ -266,9 +269,9 @@
         orderNo: 'DK2026121316421002', seqNo: 1, mpNo: 'MP2026121316421006', mcNo: '',
         schoolId: 'sc-sy1x', schoolName: '市实验一小', province: '浙江省', city: '杭州市', district: '上城区',
         mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '待生产', submitTime: '2026-12-13 16:35:00', payTime: '2026-12-13 16:42:10', submitUser: '周建国',
+        status: '待生产', submitTime: '2026-12-13 16:35:00', payTime: '', submitUser: '周建国',
         shipTarget: 'AGENT', shipReceiver: '吴敏', shipPhone: '13913582201', shipAddress: '江苏省苏州市姑苏区干将东路666号苏州博睿校园服务中心',
-        walletTxNo: 'WL2026121316421002',
+        walletTxNo: '',
         itemId: 'it-103', category: 'RFID点评卡', cardName: '文明礼仪标兵', dimension: '德育-礼仪', evalItem: '校园问好仪态大方', growthScore: 3,
         freeQty: 0, paidQty: 300, unitPrice: 2.80,
       }),
@@ -276,9 +279,9 @@
         orderNo: 'DK2026121314100804', seqNo: 1, mpNo: 'MP2026121314100807', mcNo: '',
         schoolId: 'sc-bj2x', schoolName: '滨江二小', province: '浙江省', city: '杭州市', district: '滨江区',
         mode: '代理', agentId: 'agent-suzhou-borui', agentName: '苏州博睿校园服务',
-        status: '待生产', submitTime: '2026-12-13 14:05:00', payTime: '2026-12-13 14:10:08', submitUser: '林雅琴',
+        status: '待生产', submitTime: '2026-12-13 14:05:00', payTime: '', submitUser: '林雅琴',
         shipTarget: 'SCHOOL', shipReceiver: '林雅琴', shipPhone: '13957183320', shipAddress: '浙江省杭州市滨江区江南大道512号滨江二小总务处',
-        walletTxNo: 'WL2026121314100804',
+        walletTxNo: '',
         itemId: 'it-106', category: '二维码点评卡', cardName: '阳光跑操能手', dimension: '体育-健康', evalItem: '阳光跑操整齐有力', growthScore: 2,
         freeQty: 0, paidQty: 160, unitPrice: 1.40,
       }),
@@ -712,9 +715,6 @@
       { txNo: 'WL2026121216102515', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -420.00, time: '2026-12-12 16:15:05', orderNo: 'DK2026121216102515', mpNo: 'MP2026121215301009', refNo: 'MP2026121215301009', summary: '点评卡付款 · 市实验一小（二维码点评卡300张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121308201905', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -210.00, time: '2026-12-13 08:20:19', orderNo: 'DK2026121308201905', mpNo: 'MP2026121308201908', refNo: 'MP2026121308201908', summary: '点评卡付款 · 滨江二小（二维码点评卡150张）', operator: '吴敏（sz_borui）' },
       { txNo: 'WL2026121308351201', agentId: 'agent-suzhou-borui', type: '退款退回', bizType: '点评卡退款退回', amount: 210.00, time: '2026-12-13 08:35:12', orderNo: 'DK2026121308201905', refundNo: 'MR2026121308351201', refNo: 'MR2026121308351201', summary: '点评卡退款退回 · 滨江二小（代理商取消退款）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121314100804', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -224.00, time: '2026-12-13 14:10:08', orderNo: 'DK2026121314100804', mpNo: 'MP2026121314100807', refNo: 'MP2026121314100807', summary: '点评卡付款 · 滨江二小（二维码点评卡160张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121316421002', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -840.00, time: '2026-12-13 16:42:10', orderNo: 'DK2026121316421002', mpNo: 'MP2026121316421006', refNo: 'MP2026121316421006', summary: '点评卡付款 · 市实验一小（RFID点评卡300张）', operator: '吴敏（sz_borui）' },
-      { txNo: 'WL2026121409152201', agentId: 'agent-suzhou-borui', type: '消费', bizType: '点评卡付款', amount: -420.00, time: '2026-12-14 09:15:22', orderNo: 'DK2026121409152201', mpNo: 'MP2026121409152205', refNo: 'MP2026121409152205', summary: '点评卡付款 · 市实验一小（二维码点评卡300张）', operator: '吴敏（sz_borui）' },
 
       // 金华智汇校园服务
       { txNo: 'WL2026120510000021', agentId: 'agent-jinhua-zhihui', type: '充值', bizType: '线下充值', amount: 12000.00, time: '2026-12-05 10:00:00', payMethod: '对公银行转账', payerName: '金华智汇校园服务有限公司', payerBankName: '中国建设银行金华分行', payerAccountNo: '033050161002209', payerBank: '中国建设银行金华分行 033050161002209', bankSerial: 'CCB20261205095519088', voucherUrl: makeBankReceiptSvg('金华智汇校园服务有限公司', 12000, 'CCB20261205095519088', '2026-12-05 09:55:19'), refNo: 'CCB20261205095519088', summary: '对公银行转账充值申请审核入账', operator: '于洛（admin）' },
@@ -936,7 +936,7 @@
       const uPrice = o.mode === '直营' ? 0 : Number(it.unitPrice || 0);
       const paidAmt = o.mode === '直营' ? 0 : Number((totQ * uPrice).toFixed(2));
       const refAmt = o.mode === '直营' ? 0 : Number((refQ * uPrice).toFixed(2));
-      if (o.status !== '待下单' && (paidAmt > 0 || o.payTime || o.walletTxNo)) {
+      if (o.mode === '代理' && (Boolean(o.payTime || o.walletTxNo) || ['生产中', '已发货', '已签收', '已完成'].includes(o.status))) {
         mp.walletPaid = true;
       }
       if (o.status !== '已取消') {
@@ -975,6 +975,7 @@
         refundedAmount: refAmt,
         status: o.status,
         cancelActor: o.cancelActor || '',
+        cancelOperator: o.cancelOperator || '',
         cancelReason: o.cancelReason || '',
         cancelTime: o.cancelTime || '',
         opsCancelled: Boolean(it.opsCancelled),
@@ -1029,9 +1030,9 @@
       const qty = Math.max(0, Number(dk.qty != null ? dk.qty : (Number(dk.paidQty || 0) + Number(dk.giftQty || 0))) || 0);
       const freeQ = 0;
       const paidQ = qty;
-      const rawSt = (dk.status || hMp.status || '待下单') === '已收货' ? '已签收' : (dk.status || hMp.status || '待下单');
+      const rawSt = (dk.status || hMp.status || '待生产') === '已收货' ? '已签收' : (dk.status || hMp.status || '待生产');
       const st = (rawSt === '待确认' || rawSt === '待支付' || rawSt === '待下单')
-        ? (own.mode === '直营' ? '待生产' : '待下单')
+        ? '待生产'
         : rawSt;
       const isPreProdCancel = st === '已取消' && ['SCHOOL', 'AGENT'].includes(dk.cancelActor || '') && !hMp.mcNo;
       return {
@@ -1064,6 +1065,7 @@
         walletTxNo: hMp.walletTxNo || '',
         withholdReason: hMp.withholdReason || '',
         cancelActor: dk.cancelActor || '',
+        cancelOperator: dk.cancelOperator || '',
         cancelTime: dk.cancelTime || '',
         cancelReason: dk.cancelReason || '',
         excludedFromStats: dk.excludedFromStats != null ? Boolean(dk.excludedFromStats) : isPreProdCancel,
@@ -1145,7 +1147,7 @@
     let mpHubDirty = false;
     let localOrdersDirty = false;
 
-    const statusRank = { '待下单': 1, '待生产': 2, '生产中': 3, '已发货': 4, '已签收': 5, '已完成': 6, '已取消': 7 };
+    const statusRank = { '待生产': 1, '生产中': 2, '已发货': 3, '已签收': 4, '已完成': 5, '已取消': 6 };
 
     hubMpMap.forEach((hMp, mpNo) => {
       const lMp = localMpMap.get(mpNo);
@@ -1190,13 +1192,33 @@
     const fin = hub.readFinHub();
     let finDirty = false;
 
-    // 3A. WRA 线下充值申请
+    // 3A. WR 线下充值申请（统一 2 位字母前缀 WR + 16 位数字，付款账号与平台收款账号严格去非法符号仅留纯数字）
+    const cleanAcctDigits = v => String(v || '').replace(/[^\d]/g, '');
+    const normalizeWrNo = v => {
+      const s = String(v || '').trim();
+      if (/^WRA\d+/i.test(s)) return 'WR' + s.slice(3);
+      return s;
+    };
+    const DEF_RECV_NAME = '智小徽教育科技（浙江）有限公司';
+    const DEF_RECV_BANK = '中国工商银行杭州高新支行';
+    const DEF_RECV_ACCT = '1202026209900188801';
+    (state.rechargeApps || []).forEach(a => {
+      if (!a) return;
+      a.appNo = normalizeWrNo(a.appNo);
+      if (a.payerAccountNo) a.payerAccountNo = cleanAcctDigits(a.payerAccountNo);
+      a.receiveAccountName = a.receiveAccountName || DEF_RECV_NAME;
+      a.receiveBankName = a.receiveBankName || DEF_RECV_BANK;
+      a.receiveAccountNo = cleanAcctDigits(a.receiveAccountNo || DEF_RECV_ACCT);
+    });
     const localWraMap = new Map((state.rechargeApps || []).map(a => [a.appNo, a]));
     (fin.wraList || []).forEach(hw => {
       if (!hw) return;
-      const wraNo = String(hw.appNo || hw.wraNo || hw.payOrderNo || hw.applyNo || '');
+      const wraNo = normalizeWrNo(hw.appNo || hw.wraNo || hw.payOrderNo || hw.applyNo || '');
       if (!wraNo) return;
       hw.appNo = wraNo;
+      hw.wraNo = wraNo;
+      const cleanPayerAcct = cleanAcctDigits(hw.payerAccountNo != null ? hw.payerAccountNo : String(hw.payerBank || '').split(' ').slice(1).join(''));
+      const cleanRecvAcct = cleanAcctDigits(hw.receiveAccountNo || DEF_RECV_ACCT);
       const lw = localWraMap.get(wraNo);
       if (!lw) {
         const mapped = {
@@ -1208,10 +1230,14 @@
           amount: Number(hw.amount || 0),
           payMethod: hw.payMethod || '对公银行转账',
           payerName: hw.payerName || hw.agentName || '',
-          payerBankName: hw.payerBankName || '',
-          payerAccountNo: hw.payerAccountNo != null ? String(hw.payerAccountNo) : '',
-          payerBank: hw.payerBank || [hw.payerBankName, hw.payerAccountNo].filter(Boolean).join(' ') || '--',
+          payerBankName: hw.payerBankName || String(hw.payerBank || '').split(' ')[0] || '',
+          payerAccountNo: cleanPayerAcct,
+          payerBank: [hw.payerBankName || String(hw.payerBank || '').split(' ')[0] || '', cleanPayerAcct].filter(Boolean).join(' ') || '--',
+          receiveAccountName: hw.receiveAccountName || DEF_RECV_NAME,
+          receiveBankName: hw.receiveBankName || DEF_RECV_BANK,
+          receiveAccountNo: cleanRecvAcct,
           bankSerial: String(hw.bankSerial || ''),
+          arrivalDate: hw.arrivalDate || String(hw.arrivalTime || hw.payDate || hw.applyTime || '').slice(0, 10),
           arrivalTime: hw.arrivalTime || hw.payDate || hw.applyTime || nowStr(),
           voucherUrl: hw.voucherUrl || makeBankReceiptSvg(hw.payerName || hw.agentName || '代理商', Number(hw.amount || 0), hw.bankSerial || '--', hw.arrivalTime || nowStr()),
           remark: cleanLegacyWord(hw.remark || ''),
@@ -1437,32 +1463,20 @@
     return state;
   }
 
-  // 自动流转规则：历史「已收货」规范为「已签收」；「已签收」满 7 个自然日同时间自动流转为「已完成」，或订单/批次只要有任意 1 张卡变为「已使用」即自动流转为「已完成」
+  // 自动流转规则：历史「已收货」规范为「已签收」；「已签收」满 7 个自然日同时间自动流转为「已完成」（取消「任一卡已使用即自动完成」规则）
   function applyAutoCompleteRules(state) {
     if (!state || !Array.isArray(state.orders)) return false;
     let changed = false;
     const nowMs = Date.now();
-    const mpHasUsed = new Set();
     state.orders.forEach(o => {
       if (!o) return;
       if (o.status === '已收货') {
         o.status = '已签收';
         changed = true;
       }
-      const used = Number(o.usedCount || 0) + (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
-      if (used > 0 && o.mpNo) mpHasUsed.add(o.mpNo);
     });
     state.orders.forEach(o => {
       if (!o || o.status === '已取消' || o.status === '已完成') return;
-      const used = Number(o.usedCount || 0) + (o.items || []).reduce((s, it) => s + Number(it.usedCount || 0), 0);
-      const batchUsed = Boolean(o.mpNo && mpHasUsed.has(o.mpNo));
-      if (['生产中', '已发货', '已签收'].includes(o.status) && (used > 0 || batchUsed)) {
-        o.status = '已完成';
-        if (!o.completeTime) o.completeTime = nowStr();
-        if (!o.completeReason) o.completeReason = '已有卡片投入使用自动完成';
-        changed = true;
-        return;
-      }
       if (o.status === '已签收' && o.recvTime) {
         const recvMs = Date.parse(String(o.recvTime).replace(' ', 'T'));
         if (Number.isFinite(recvMs) && nowMs - recvMs >= 7 * 86400000) {
@@ -1493,10 +1507,11 @@
     applyAutoCompleteRules(state);
     syncWithCrossHub(state, false);
     applyAutoCompleteRules(state);
-    // 直营学校无需下单支付，直接进入「待生产」且价格按 ¥0.00 执行
+    // 历史「待下单 / 待支付 / 待确认」统一归入「待生产」；直营学校单价按 ¥0.00 执行
     (state.orders || []).forEach(o => {
-      if (o && o.mode === '直营') {
-        if (o.status === '待下单' || o.status === '待支付' || o.status === '待确认') o.status = '待生产';
+      if (!o) return;
+      if (o.status === '待下单' || o.status === '待支付' || o.status === '待确认') o.status = '待生产';
+      if (o.mode === '直营') {
         (o.items || []).forEach(it => { it.unitPrice = 0; });
       }
     });

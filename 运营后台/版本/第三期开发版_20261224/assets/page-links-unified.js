@@ -118,10 +118,6 @@ window.UnifiedPages={
         {
           "id": "moralCard.refunds",
           "t": "退款单"
-        },
-        {
-          "id": "moralCard.refundAudit",
-          "t": "退款审核"
         }
       ]
     },

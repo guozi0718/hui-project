@@ -941,6 +941,9 @@
     if (!DB.pickupSetting.exitKeyLabels || typeof DB.pickupSetting.exitKeyLabels !== 'object') {
       DB.pickupSetting.exitKeyLabels = {};
     }
+    if (!DB.pickupSetting.exitAliases || typeof DB.pickupSetting.exitAliases !== 'object') {
+      DB.pickupSetting.exitAliases = {};
+    }
     buildAvailableDismissalExits(DB.devices).forEach(function (ex) {
       DB.pickupSetting.exitKeyLabels[ex.exitKey] = ex.label;
     });
@@ -3918,6 +3921,7 @@
     if (p.indexOf('/menus/') >= 0) {
       var menuSnap = Object.assign({}, snapData('GET|/api/client/sys/user/info/menus/SC', D.asyncMenu || {}), {
         DismissalSettings: true,
+        ClassExitSettings: true,
         MoralPointCard: true,
         MoralCardManage: true,
         'MoralCardManage-Template': true,
@@ -5302,8 +5306,25 @@
         classExitBindings: DB.pickupSetting.classExitBindings || {},
         classExitSnapshots: DB.pickupSetting.classExitSnapshots || {},
         exitKeyLabels: DB.pickupSetting.exitKeyLabels || {},
+        exitAliases: DB.pickupSetting.exitAliases || {},
         fallbackExitKey: 'ALL_EXITS'
       });
+    }
+    if (p === '/api/pickupSetting/saveExitAlias') {
+      ensurePhase2ExitData();
+      var aliasKey = String(b.exitKey || '').trim();
+      var aliasVal = String(b.alias || '').trim().slice(0, 30);
+      if (!aliasKey) return fail('缺少放学出口标识');
+      if (!DB.pickupSetting.exitAliases || typeof DB.pickupSetting.exitAliases !== 'object') {
+        DB.pickupSetting.exitAliases = {};
+      }
+      if (aliasVal) {
+        DB.pickupSetting.exitAliases[aliasKey] = aliasVal;
+      } else {
+        delete DB.pickupSetting.exitAliases[aliasKey];
+      }
+      persistDB();
+      return ok({ exitAliases: DB.pickupSetting.exitAliases });
     }
     if (p === '/api/pickupSetting/detail') {
       ensurePhase2ExitData();
@@ -5320,40 +5341,50 @@
       var nextPayload = Object.assign({}, b);
       delete nextPayload.exits;
       delete nextPayload.gradeGroups;
-      var activeGroups = getActiveGradesAndClassesForExit();
-      var rawSubmitted = (nextPayload.classExitBindings && typeof nextPayload.classExitBindings === 'object')
-        ? nextPayload.classExitBindings
-        : (DB.pickupSetting.classExitBindings || {});
-      var normBindings = {};
-      Object.keys(rawSubmitted).forEach(function (cid) {
-        normBindings[cid] = normExitKeyArray(rawSubmitted[cid]);
-      });
-      if (availExits.length > 0) {
-        var missingCnt = 0, invalidCnt = 0;
-        activeGroups.forEach(function (gg) {
-          (gg.classes || []).forEach(function (cls) {
-            var arr = normBindings[cls.classId] || [];
-            if (!arr.length) missingCnt++;
-            else if (arr.some(function (k) { return !exitLabelMap[k]; })) invalidCnt++;
-          });
+      var hasSubmittedBindings = Boolean(nextPayload.classExitBindings && typeof nextPayload.classExitBindings === 'object');
+      if (hasSubmittedBindings) {
+        var activeGroups = getActiveGradesAndClassesForExit();
+        var normBindings = {};
+        Object.keys(nextPayload.classExitBindings).forEach(function (cid) {
+          normBindings[cid] = normExitKeyArray(nextPayload.classExitBindings[cid]);
         });
-        if (missingCnt > 0 || invalidCnt > 0) {
-          return fail('请完成全部班级的放学出口设置后再保存');
+        if (availExits.length > 0) {
+          var missingCnt = 0, invalidCnt = 0;
+          activeGroups.forEach(function (gg) {
+            (gg.classes || []).forEach(function (cls) {
+              var arr = normBindings[cls.classId] || [];
+              if (!arr.length) missingCnt++;
+              else if (arr.some(function (k) { return !exitLabelMap[k]; })) invalidCnt++;
+            });
+          });
+          if (missingCnt > 0 || invalidCnt > 0) {
+            return fail('请完成全部班级的放学出口设置后再保存');
+          }
         }
+        var nextSnaps = Object.assign({}, DB.pickupSetting.classExitSnapshots || {});
+        var nextKeyLabels = Object.assign({}, DB.pickupSetting.exitKeyLabels || {}, exitLabelMap);
+        Object.keys(normBindings).forEach(function (cid) {
+          var arr = normBindings[cid];
+          if (arr && arr.length) {
+            nextSnaps[cid] = arr.map(function (k) { return nextKeyLabels[k] || k.replace('::', ' - '); }).join('、');
+          } else {
+            delete nextSnaps[cid];
+          }
+        });
+        nextPayload.classExitBindings = normBindings;
+        nextPayload.classExitSnapshots = nextSnaps;
+        nextPayload.exitKeyLabels = nextKeyLabels;
+      } else {
+        delete nextPayload.classExitBindings;
       }
-      var nextSnaps = Object.assign({}, DB.pickupSetting.classExitSnapshots || {});
-      var nextKeyLabels = Object.assign({}, DB.pickupSetting.exitKeyLabels || {}, exitLabelMap);
-      Object.keys(normBindings).forEach(function (cid) {
-        var arr = normBindings[cid];
-        if (arr && arr.length) {
-          nextSnaps[cid] = arr.map(function (k) { return nextKeyLabels[k] || k.replace('::', ' - '); }).join('、');
-        } else {
-          delete nextSnaps[cid];
-        }
-      });
-      nextPayload.classExitBindings = normBindings;
-      nextPayload.classExitSnapshots = nextSnaps;
-      nextPayload.exitKeyLabels = nextKeyLabels;
+      if (nextPayload.exitAliases && typeof nextPayload.exitAliases === 'object') {
+        var cleanAliases = {};
+        Object.keys(nextPayload.exitAliases).forEach(function (k) {
+          var v = String(nextPayload.exitAliases[k] || '').trim().slice(0, 30);
+          if (v) cleanAliases[k] = v;
+        });
+        nextPayload.exitAliases = cleanAliases;
+      }
       nextPayload.fallbackExitKey = 'ALL_EXITS';
       nextPayload.fallbackExitSnapshot = '';
       nextPayload._exitSchemaVersion = 3;
@@ -6812,6 +6843,17 @@
       };
       var pg = paginate(filteredCards, params);
       pg.summary = summary;
+      pg.allFilteredItems = filteredCards.map(function (c) {
+        return {
+          id: c.id,
+          cardNo: c.cardNo,
+          cardTemplateName: c.cardTemplateName,
+          status: c.status,
+          statusName: c.statusName,
+          prevStatusBeforeVoid: c.prevStatusBeforeVoid || '',
+          cycleCount: c.cycleCount || 1
+        };
+      });
       return ok(pg);
     }
 
@@ -7113,13 +7155,13 @@
         if (params.cardMedium && String(t.cardMedium) !== String(params.cardMedium)) return false;
         return true;
       });
-      var tHeaders = ['点评卡名称', '卡片类型', '指标维度', '点评项', '面值', '生成总张数', '已制张数', '已使用张数', '已停用张数', '创建时间'];
+      var tHeaders = ['点评卡名称', '卡片类型', '指标维度', '点评项', '面值', '生成总张数', '已制张数', '创建时间'];
       var tRows = tList.map(function (t) {
-        return [t.cardTemplateName || '--', t.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', (t.firstDimensionName || '--') + '-' + (t.secondDimensionName || '--'), t.isGeneralCard || !t.itemName ? '--' : t.itemName, '+' + (t.scoreValue || 0), t.totalOrderedCount || 0, t.madeCount || 0, t.usedCount || 0, t.voidCount || 0, t.createTime || '--'];
+        return [t.cardTemplateName || '--', t.cardMedium === 'RFID_QR' ? 'RFID点评卡' : '二维码点评卡', (t.firstDimensionName || '--') + '-' + (t.secondDimensionName || '--'), t.isGeneralCard || !t.itemName ? '--' : t.itemName, '+' + (t.scoreValue || 0), t.totalOrderedCount || 0, t.madeCount || 0, t.createTime || '--'];
       });
       if (!tRows.length) return fail('当前筛选条件下暂无可导出数据');
       appendOpLog('导出数据', '卡片类型 › 卡片类型', '导出点评卡类型台账 Excel（共 ' + tRows.length + ' 条）');
-      return buildStyledSchoolXlsBlob('德育点评卡类型台账', tHeaders, tRows, [9]);
+      return buildStyledSchoolXlsBlob('德育点评卡类型台账', tHeaders, tRows, [7]);
     }
 
     if (p === '/api/scMoralCard/order/export') {
@@ -7233,23 +7275,23 @@
       syncCrossEndMoralCardState();
       var rstNos = Array.isArray(b.cardNos) ? b.cardNos.map(String) : (b.cardNo ? [String(b.cardNo)] : []);
       if (!rstNos.length) return fail('请先选择需要重置的点评卡');
-      if (rstNos.length > 500) return fail('单次批量操作最多支持 500 张点评卡');
 
       var canceledRstSet = getCanceledDkNoSet();
       var targetResetCards = [];
+      var skippedCount = 0;
       for (var ti = 0; ti < rstNos.length; ti++) {
         var cInst = (DB.moralCardInstances || []).find(function (ci) { return String(ci.cardNo) === rstNos[ti] && isVisibleSchoolCardInstance(ci, canceledRstSet); });
-        if (!cInst) return fail('未找到点评卡号 ' + rstNos[ti]);
+        if (!cInst) { skippedCount++; continue; }
         if (cInst.status !== 'USED') {
-          return fail('仅已使用状态的点评卡支持重置');
+          skippedCount++;
+          continue;
         }
         targetResetCards.push(cInst);
       }
 
       if (!targetResetCards.length) {
-        return fail('仅已使用状态的点评卡支持重置');
+        return ok({ resetBatchNo: '', resetCount: 0, skippedCount: skippedCount, batch: null });
       }
-      var skippedCount = 0;
 
       var resetTimeNow = nowStr();
       var resetActor = ((DB.userInfo && DB.userInfo.realName) || '刘婧').replace(/老师$/, '');
@@ -7388,29 +7430,24 @@
       if (consumeSimPermRevoked()) return fail('权限已变更，请重新查看', 'PERM_REVOKED');
       var rawNos = Array.isArray(b.cardNos) ? b.cardNos.map(String) : (b.cardNo ? [String(b.cardNo)] : []);
       if (!rawNos.length) return fail('请先选择需要停用的点评卡');
-      if (rawNos.length > 500) return fail('单次批量操作最多支持 500 张点评卡');
       var vReason = String(b.voidReason || b.reason || b.remark || '').trim();
       if (!vReason) return fail('请填写停用原因');
       if (vReason.length > 100) return fail('停用原因不能超过 100 字');
 
-      var atomicVd = verifyBatchAtomicSnapshots(rawNos, b.snapshots);
-      if (!atomicVd.ok) {
-        return {
-          status: 200,
-          body: JSON.stringify({
-            code: 'BATCH_STATE_CHANGED',
-            message: '所选卡片状态已发生变化，请刷新后重试',
-            data: { diffs: atomicVd.diffs }
-          })
-        };
+      var canceledDisSet = getCanceledDkNoSet();
+      var targetCards = [];
+      var skippedDisCount = 0;
+      for (var vi = 0; vi < rawNos.length; vi++) {
+        var vc = (DB.moralCardInstances || []).find(function (c) { return String(c.cardNo) === rawNos[vi] && isVisibleSchoolCardInstance(c, canceledDisSet); });
+        if (!vc || vc.status === 'VOID') {
+          skippedDisCount++;
+          continue;
+        }
+        targetCards.push(vc);
       }
 
-      var targetCards = [];
-      for (var vi = 0; vi < rawNos.length; vi++) {
-        var vc = (DB.moralCardInstances || []).find(function (c) { return String(c.cardNo) === rawNos[vi]; });
-        if (!vc) return fail('未找到点评卡号 ' + rawNos[vi]);
-        if (vc.status === 'VOID') return fail('所选卡片包含已停用状态，请取消勾选后再试');
-        targetCards.push(vc);
+      if (!targetCards.length) {
+        return ok({ voidCount: 0, skippedCount: skippedDisCount, unusedCount: 0, usedCount: 0 });
       }
 
       var vTime = nowStr();
@@ -7453,35 +7490,28 @@
         : (targetCards.slice(0, 3).map(function (c) { return c.cardNo; }).join('、') + (targetCards.length > 3 ? (' 等' + targetCards.length + '张') : ''));
       appendOpLog('停用点评卡', objLabelDis,
         '停用 ' + targetCards.length + ' 张点评卡（停用前待使用 ' + disUnusedCnt + ' 张、已使用 ' + disUsedCnt + ' 张 → 已停用；停用原因：' + vReason + '）');
-      return ok({ voidCount: targetCards.length, unusedCount: disUnusedCnt, usedCount: disUsedCnt });
+      return ok({ voidCount: targetCards.length, skippedCount: skippedDisCount, unusedCount: disUnusedCnt, usedCount: disUsedCnt });
     }
 
     if (p === '/api/scMoralCard/void/reenable' || p === '/api/scMoralCard/void/restore' || p === '/api/scMoralCard/instance/enable') {
       if (consumeSimPermRevoked()) return fail('权限已变更，请重新查看', 'PERM_REVOKED');
       var reNos = Array.isArray(b.cardNos) ? b.cardNos.map(String) : (b.cardNo ? [String(b.cardNo)] : []);
       if (!reNos.length) return fail('请先选择需要启用的已停用点评卡');
-      if (reNos.length > 500) return fail('单次批量操作最多支持 500 张点评卡');
 
-      var atomicRe = verifyBatchAtomicSnapshots(reNos, b.snapshots);
-      if (!atomicRe.ok) {
-        return {
-          status: 200,
-          body: JSON.stringify({
-            code: 'BATCH_STATE_CHANGED',
-            message: '所选卡片状态已发生变化，请刷新后重试',
-            data: { diffs: atomicRe.diffs }
-          })
-        };
-      }
-
+      var canceledReSet = getCanceledDkNoSet();
       var cardsToEnable = [];
+      var skippedReCount = 0;
       for (var ui = 0; ui < reNos.length; ui++) {
-        var uCard = (DB.moralCardInstances || []).find(function (c) { return String(c.cardNo) === reNos[ui]; });
-        if (!uCard) return fail('未找到卡号 ' + reNos[ui]);
-        if (uCard.status !== 'VOID') {
-          return fail('仅已停用状态的点评卡支持启用');
+        var uCard = (DB.moralCardInstances || []).find(function (c) { return String(c.cardNo) === reNos[ui] && isVisibleSchoolCardInstance(c, canceledReSet); });
+        if (!uCard || uCard.status !== 'VOID') {
+          skippedReCount++;
+          continue;
         }
         cardsToEnable.push(uCard);
+      }
+
+      if (!cardsToEnable.length) {
+        return ok({ restoredCount: 0, skippedCount: skippedReCount, restoredUnusedCount: 0, restoredUsedCount: 0 });
       }
 
       var reTime = nowStr();
@@ -7529,6 +7559,7 @@
         '启用 ' + cardsToEnable.length + ' 张点评卡（严格恢复停用前状态：恢复为待使用 ' + restoredUnusedCnt + ' 张、恢复为已使用 ' + restoredUsedCnt + ' 张；卡片轮次不变）');
       return ok({
         restoredCount: cardsToEnable.length,
+        skippedCount: skippedReCount,
         restoredUnusedCount: restoredUnusedCnt,
         restoredUsedCount: restoredUsedCnt
       });
@@ -7570,6 +7601,7 @@
           { id: 'RosterSettings', name: '排班表设置' },
           { id: 'SchedulingSpecialDates', name: '特殊日期排班' },
           { id: 'TransportSettings', name: '放学设置' },
+          { id: 'ClassExitSettings', name: '班级放学出口设置' },
           { id: 'DismissalRecord', name: '放学记录' },
           { id: 'AfterSchoolQRCode', name: '放学二维码' }
         ]
@@ -7950,6 +7982,7 @@
     if (low.indexOf('/menus/') >= 0) {
       var menuPerms = Object.assign({}, D.asyncMenu || {}, {
         DismissalSettings: true,
+        ClassExitSettings: true,
         MoralPointCard: true,
         MoralCardManage: true,
         MoralCardDetail: true,
@@ -8707,6 +8740,7 @@
     if (D.asyncMenu && Object.keys(D.asyncMenu).length) {
       Object.assign(D.asyncMenu, {
         DismissalSettings: true,
+        ClassExitSettings: true,
         MoralPointCard: true,
         MoralCardManage: true,
         MoralCardDetail: true,
@@ -9167,6 +9201,7 @@
         DB.pickupSetting.classExitBindings = def.bindings;
         DB.pickupSetting.classExitSnapshots = def.snapshots;
         DB.pickupSetting.exitKeyLabels = def.exitKeyLabels;
+        DB.pickupSetting.exitAliases = {};
         DB.pickupSetting.fallbackExitKey = 'ALL_EXITS';
         DB.pickupSetting.fallbackExitSnapshot = '';
         DB.pickupSetting._exitSchemaVersion = 3;

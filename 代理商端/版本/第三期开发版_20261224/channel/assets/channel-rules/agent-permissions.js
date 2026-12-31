@@ -1,7 +1,6 @@
 // 同一份按钮目录用于公司合同、代理角色、页面入口及最终提交（v0.5 跨端统一权限树，permissionVersion = 3）。
 export const AGENT_PERMISSION_GROUPS = [
   ['客户管理', [
-    ['代理商档案', [['AGENT_PROFILE_VIEW', '查看代理商档案'], ['AGENT_ADDRESS_MANAGE', '收货地址维护']]],
     ['学校客户管理', [['SCHOOL_VIEW', '查看学校客户'], ['SCHOOL_APPLICATION_VIEW', '申请记录及详情'], ['SCHOOL_RELATION_APPLY', '申请已有学校合作'], ['SCHOOL_ENTRY_APPLY', '申请学校入库'], ['SCHOOL_APPLICATION_WITHDRAW', '撤回申请'], ['SCHOOL_CUSTOMER_UPDATE', '编辑客户'], ['SCHOOL_CUSTOMER_DELETE', '删除客户并解除合作']]],
     ['学校合同管理', [['SCHOOL_CONTRACT_VIEW', '查看合同列表'], ['SCHOOL_CONTRACT_CREATE', '新增学校合同'], ['SCHOOL_CONTRACT_UPDATE', '编辑合同'], ['SCHOOL_CONTRACT_DELETE', '删除合同'], ['SCHOOL_CONTRACT_PERMISSION_VIEW', '查看合同权限'], ['SCHOOL_CONTRACT_PERMISSION', '设置合同权限'], ['SCHOOL_CONTRACT_DESCRIPTION', '编辑合同角色描述']]],
     ['学校账号管理', [['SCHOOL_ACCOUNT_VIEW', '查看账号及详情'], ['SCHOOL_ACCOUNT_CREATE', '添加学校'], ['SCHOOL_ACCOUNT_UPDATE', '编辑学校账号'], ['SCHOOL_ACCOUNT_ATTENDANCE', '考勤设置'], ['SCHOOL_ACCOUNT_PASSWORD', '重置密码'], ['SCHOOL_ACCOUNT_DELETE', '删除学校账号'], ['SCHOOL_MORAL_CARD_PKG', '德育点评卡套餐']]],
@@ -17,25 +16,27 @@ export const AGENT_PERMISSION_GROUPS = [
     ['办理统计', [['BADGE_STATS_VIEW', '查看办理统计及批次详情'], ['BADGE_STATS_EXPORT', '导出统计'], ['BADGE_ORDER_CONFIRM', '确认下单'], ['BADGE_BATCH_EXPORT', '批次明细导出'], ['BADGE_BATCH_SHIP', '批次发货']]],
     ['办理明细', [['BADGE_RECORD_VIEW', '查看办理明细及详情'], ['BADGE_RECORD_EXPORT', '导出办理明细'], ['BADGE_RECORD_CANCEL', '取消办理'], ['BADGE_REFUND_APPLY', '申请退款'], ['BADGE_REFUND_WITHDRAW', '撤回退款申请'], ['BADGE_PHOTO_VIEW', '查看证件照'], ['BADGE_VECTOR_DOWNLOAD', '下载矢量文件']]],
     ['退款流水', [['REFUND_FLOW_VIEW', '查看退款流水及详情'], ['REFUND_FLOW_EXPORT', '导出退款流水']]],
-    ['产品与价格', [['PRODUCT_PRICE_VIEW', '查看产品与价格'], ['PRODUCT_PRICE_UPDATE', '编辑参考报价与备注']]],
   ]],
   ['德育点评卡', [
-    ['产品与价格', [['MC_PRICE_VIEW', '查看产品与价格']]],
-    ['办理统计', [['MC_STAT_VIEW', '查看办理统计及详情'], ['MC_STAT_PAY', '支付'], ['MC_STAT_CONFIRM', '确认生产'], ['MC_STAT_CANCEL', '取消／退款'], ['MC_STAT_EXPORT', '明细导出'], ['MC_STAT_SHIP', '发货']]],
-    ['办理明细', [['MC_ORDER_VIEW', '查看办理明细及详情'], ['MC_ORDER_EXPORT', '导出'], ['MC_ORDER_CANCEL', '待支付／待生产取消与部分退款'], ['MC_REFUND_APPLY', '申请退款']]],
+    ['办理统计', [['MC_STAT_VIEW', '查看办理统计及详情'], ['MC_STAT_PAY', '支付并生产'], ['MC_STAT_EXPORT', '明细导出'], ['MC_STAT_SHIP', '发货']]],
+    ['办理明细', [['MC_ORDER_VIEW', '查看办理明细及详情'], ['MC_ORDER_EXPORT', '导出'], ['MC_ORDER_CANCEL', '待生产取消']]],
     ['退款单', [['MC_REFUND_VIEW', '查看'], ['MC_REFUND_EXPORT', '导出']]],
-    ['退款申请', [['MC_REFUND_APPLY_VIEW', '查看退款申请及详情'], ['MC_REFUND_WITHDRAW', '撤回'], ['MC_REFUND_APPLY_EXPORT', '导出']]],
+  ]],
+  ['产品与价格', [
+    ['产品与价格', [['PRODUCT_PRICE_VIEW', '查看产品与价格'], ['MC_PRICE_VIEW', '查看点评卡产品与价格'], ['PRODUCT_PRICE_UPDATE', '编辑参考报价与备注']]],
   ]],
   ['设备管理', [
     ['校徽管理', [['BADGE_DEVICE_VIEW', '查看校徽']]],
     ['考勤设备', [['ATTENDANCE_DEVICE_VIEW', '查看设备'], ['DEVICE_CONFIG', '配置设备'], ['DEVICE_VIDEO_VIEW', '视频预览']]],
   ]],
   ['财务管理', [
-    ['钱包明细', [['SETTLEMENT_VIEW', '查看钱包明细及关联单据'], ['WALLET_RECHARGE', '钱包充值'], ['WALLET_OFFLINE_APP_OP', '线下充值撤回／重新申请'], ['SETTLEMENT_EXPORT', '导出钱包明细']]],
+    ['流水明细', [['SETTLEMENT_VIEW', '查看流水明细及关联单据'], ['SETTLEMENT_EXPORT', '导出流水明细']]],
+    ['充值申请', [['WALLET_RECHARGE_VIEW', '查看充值申请及详情'], ['WALLET_RECHARGE', '钱包充值'], ['WALLET_OFFLINE_APP_OP', '线下充值撤回／重新申请'], ['WALLET_RECHARGE_EXPORT', '导出充值申请']]],
     ['提现申请', [['WITHDRAWAL_VIEW', '查看提现申请及详情'], ['WITHDRAWAL_CREATE', '申请提现'], ['WITHDRAWAL_WITHDRAW', '撤回提现申请'], ['WITHDRAWAL_EXPORT', '导出提现申请']]],
     ['收款账户', [['PAYEE_ACCOUNT_VIEW', '查看收款账户'], ['PAYEE_ACCOUNT_CREATE', '新增收款账户'], ['PAYEE_ACCOUNT_DELETE', '删除收款账户']]],
   ]],
   ['系统设置', [
+    ['代理商档案', [['AGENT_PROFILE_VIEW', '查看代理商档案'], ['AGENT_ADDRESS_MANAGE', '收货地址维护']]],
     ['角色管理', [['TEAM_ROLE_VIEW', '查看角色及权限'], ['TEAM_ROLE_CREATE', '添加角色'], ['TEAM_ROLE_UPDATE', '设置角色权限'], ['TEAM_ROLE_DELETE', '删除角色']]],
     ['账号管理', [['TEAM_ACCOUNT_VIEW', '查看账号'], ['TEAM_ACCOUNT_CREATE', '添加账号'], ['TEAM_ACCOUNT_UPDATE', '编辑账号'], ['TEAM_ACCOUNT_PASSWORD', '重置密码'], ['TEAM_ACCOUNT_TOGGLE', '启用／停用'], ['TEAM_ACCOUNT_DELETE', '删除账号']]],
     ['操作日志', [['OPERATION_LOG_VIEW', '查看操作日志'], ['OPERATION_LOG_EXPORT', '导出操作日志']]],
@@ -49,11 +50,10 @@ export const AGENT_DEFAULT_PERMISSION_IDS = AGENT_CONTRACT_PERMISSIONS.map(item 
 export const V05_DEFAULT_ADDED_PERMISSION_IDS = [
   'AGENT_PROFILE_VIEW', 'AGENT_ADDRESS_MANAGE', 'SCHOOL_MORAL_CARD_PKG',
   'MC_PRICE_VIEW',
-  'MC_STAT_VIEW', 'MC_STAT_PAY', 'MC_STAT_CONFIRM', 'MC_STAT_CANCEL', 'MC_STAT_EXPORT',
-  'MC_ORDER_VIEW', 'MC_ORDER_EXPORT', 'MC_ORDER_CANCEL', 'MC_REFUND_APPLY',
+  'MC_STAT_VIEW', 'MC_STAT_PAY', 'MC_STAT_EXPORT',
+  'MC_ORDER_VIEW', 'MC_ORDER_EXPORT', 'MC_ORDER_CANCEL',
   'MC_REFUND_VIEW', 'MC_REFUND_EXPORT',
-  'MC_REFUND_APPLY_VIEW', 'MC_REFUND_WITHDRAW', 'MC_REFUND_APPLY_EXPORT',
-  'SETTLEMENT_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP', 'SETTLEMENT_EXPORT',
+  'SETTLEMENT_VIEW', 'SETTLEMENT_EXPORT', 'WALLET_RECHARGE_VIEW', 'WALLET_RECHARGE', 'WALLET_OFFLINE_APP_OP', 'WALLET_RECHARGE_EXPORT',
 ];
 
 const legacy = {

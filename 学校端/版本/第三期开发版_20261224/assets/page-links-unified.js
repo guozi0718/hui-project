@@ -104,6 +104,10 @@ window.UnifiedPages={
               "t": "放学设置"
             },
             {
+              "id": "class-exit-settings",
+              "t": "班级放学出口设置"
+            },
+            {
               "id": "dismissal-records",
               "t": "放学记录"
             },
@@ -359,6 +363,13 @@ window.UnifiedPages={
     },
     "pickup": {
       "title": "放学设置",
+      "owner": "既有功能",
+      "url": null,
+      "parameters": {},
+      "readiness": "zxh-content-v1"
+    },
+    "class-exit-settings": {
+      "title": "班级放学出口设置",
       "owner": "既有功能",
       "url": null,
       "parameters": {},

@@ -388,10 +388,7 @@ function renderAuthorizedProductsByType(targetProductType, categoryOptions) {
     + N('渠道价＝产品代理拿货基准价 × 当前代理等级系数。新套餐售价须在渠道价与最高销售价之间，停用型号不能新增使用；历史业务保留原快照。');
 }
 function productsPage() {
-  return renderAuthorizedProductsByType('智能校徽类', ['有源', '无源', '其他']);
-}
-function moralProductsPage() {
-  if (!access().canView || !T.allowed(agentId, memberId, 'MC_PRICE_VIEW')) {
+  if (!access().canView || (!T.allowed(agentId, memberId, 'PRODUCT_PRICE_VIEW') && !T.allowed(agentId, memberId, 'MC_PRICE_VIEW'))) {
     return '<div class="ap-unavailable"><h3>暂无访问权限</h3></div>';
   }
   C.completeMoralCardCatalogSamples?.();
@@ -404,55 +401,82 @@ function moralProductsPage() {
         : Number(S.levels.find(x => x.id === agent?.levelId)?.supplyPriceCoefficient ?? agent?.supplyPriceCoefficient ?? 0.9));
   const moralCoeff = Math.min(9.99, Math.max(0.10, Number(Number(rawCoeff || 1).toFixed(2))));
   const v = U.values();
-  const categoryOptions = ['二维码点评卡', 'RFID点评卡'];
-  const authIds = agent && Array.isArray(agent.authorizedProducts)
-    ? new Set(agent.authorizedProducts.map(a => a.productId))
-    : new Set(hubProf?.authorizedProductIds || []);
+  const productTypeOptions = ['智能校徽', '德育点评卡'];
+  const badgeCats = ['有源', '无源', '其他'];
+  const moralCats = ['二维码点评卡', 'RFID点评卡'];
+  const categoryOptions = v.prodType === '智能校徽'
+    ? badgeCats
+    : (v.prodType === '德育点评卡' ? moralCats : [...badgeCats, ...moralCats]);
 
-  const catRank = c => c === '二维码点评卡' ? 0 : (c === 'RFID点评卡' ? 1 : 2);
+  const authIds = new Set((agent?.authorizedProducts || []).map(a => a.productId));
+  if (hubProf && Array.isArray(hubProf.authorizedProductIds)) {
+    hubProf.authorizedProductIds.forEach(id => authIds.add(id));
+  }
+
+  const catRank = (pTypeDisp, normCat) => {
+    if (pTypeDisp === '智能校徽') return normCat === '有源' ? 0 : (normCat === '无源' ? 1 : 2);
+    return normCat === '二维码点评卡' ? 0 : (normCat === 'RFID点评卡' ? 1 : 2);
+  };
 
   const rows = S.products
-    .filter(p => !p.deleted && agentProductTypeOf(p) === '德育点评卡类' && authIds.has(p.id))
+    .filter(p => !p.deleted && authIds.has(p.id))
     .map(p => {
+      const rawType = agentProductTypeOf(p);
+      const isMoral = rawType === '德育点评卡类';
+      const prodTypeDisp = isMoral ? '德育点评卡' : '智能校徽';
       const normCat = R.Product.normalizeMoralCategory ? R.Product.normalizeMoralCategory(p.category) : p.category;
-      const normName = String(p.modelName || '');
       const statusText = isProductSelectable(p) ? '启用' : '停用';
-      const supply = Number(p.supplyPrice);
-      const maxP = Number(p.maxPrice);
-      const rawCh = Number.isFinite(supply) && supply > 0
-        ? Number((supply * moralCoeff).toFixed(2))
-        : NaN;
-      const chPrice = Number.isFinite(rawCh)
-        ? Math.max(0.01, Number.isFinite(maxP) && maxP > 0 ? Math.min(maxP, rawCh) : rawCh)
-        : NaN;
-      return { p, normCat, normName, statusText, chPrice };
+      let chPrice = NaN;
+      let maxPrice = Number(p.maxPrice);
+      let priceWarn = false;
+      if (isMoral) {
+        const supply = Number(p.supplyPrice);
+        const rawCh = Number.isFinite(supply) && supply > 0 ? Number((supply * moralCoeff).toFixed(2)) : NaN;
+        chPrice = Number.isFinite(rawCh)
+          ? Math.max(0.01, Number.isFinite(maxPrice) && maxPrice > 0 ? Math.min(maxPrice, rawCh) : rawCh)
+          : NaN;
+      } else {
+        const range = C.priceRange(p, agent);
+        chPrice = range.min;
+        maxPrice = range.max;
+        priceWarn = isProductSelectable(p) && (!Number.isFinite(range.min) || range.min > range.max);
+      }
+      return { p, isMoral, prodTypeDisp, normCat, statusText, chPrice, maxPrice, priceWarn };
     })
-    .sort((a, b) => (catRank(a.normCat) - catRank(b.normCat)) || String(a.p.modelCode || '').localeCompare(String(b.p.modelCode || '')))
+    .sort((a, b) => (a.isMoral === b.isMoral ? 0 : (a.isMoral ? 1 : -1)) || (catRank(a.prodTypeDisp, a.normCat) - catRank(b.prodTypeDisp, b.normCat)) || String(a.p.modelCode || '').localeCompare(String(b.p.modelCode || '')))
     .filter(item => {
-      if (!matches(v.mcModelCode, item.p.modelCode)) return false;
-      if (!matches(v.mcModelName, item.normName)) return false;
-      if (v.mcCategory && item.normCat !== v.mcCategory) return false;
-      if (v.mcStatus && item.statusText !== v.mcStatus) return false;
+      if (v.prodType && item.prodTypeDisp !== v.prodType) return false;
+      if (!matches(v.keyword, item.p.modelCode, item.p.modelName)) return false;
+      if (v.category) {
+        if (v.category === '其他') {
+          if (item.isMoral || ['有源', '无源'].includes(item.normCat)) return false;
+        } else if (item.normCat !== v.category) return false;
+      }
+      if (v.prodStatus && item.statusText !== v.prodStatus) return false;
       return true;
     });
 
   return U.head('产品与价格')
     + U.filters([
-      ['型号编码', I('mcModelCode', v.mcModelCode, 'placeholder="请输入型号编码"')],
-      ['型号名称', I('mcModelName', v.mcModelName, 'placeholder="请输入型号名称"')],
-      ['产品类别', Q('mcCategory', categoryOptions, v.mcCategory, '全部')],
-      ['状态', Q('mcStatus', ['启用', '停用'], v.mcStatus, '全部')],
+      ['产品类型', Q('prodType', productTypeOptions, v.prodType, '全部')],
+      ['型号编码／名称', I('keyword', v.keyword, 'placeholder="请输入型号编码或名称"')],
+      ['产品类别', Q('category', categoryOptions, v.category, '全部')],
+      ['状态', Q('prodStatus', ['启用', '停用'], v.prodStatus, '全部')],
     ])
-    + U.listing(['型号编码', '型号名称', '产品类别', '版本规格', '渠道价', '最高销售价', '状态'], rows.map(({ p, normCat, normName, statusText, chPrice }) => [
+    + U.listing(['产品类型', '型号编码', '型号名称', '产品类别', '版本／规格', '渠道价', '最高销售价', '状态'], rows.map(({ p, isMoral, prodTypeDisp, normCat, statusText, chPrice, maxPrice, priceWarn }) => [
+      `<span class="tag tag-${isMoral ? 'p' : 'b'}">${E(prodTypeDisp)}</span>`,
       E(p.modelCode || '--'),
-      E(normName || '--'),
+      E(p.modelName || '--'),
       E(normCat || '--'),
-      E(p.versionSpec || '--'),
+      E(p.versionSpec || '—'),
       money(chPrice),
-      money(p.maxPrice),
-      U.status(statusText),
+      money(maxPrice),
+      U.status(statusText) + (priceWarn ? '<small>价格待调整，暂不可新增套餐</small>' : ''),
     ]))
-    + N(`渠道价＝产品基准拿货价 × 点评卡代理系数（当前系数 ${moralCoeff.toFixed(2)}，范围 0.10～9.99，四舍五入到分，且满足 ¥0.01 ≤ 渠道价 ≤ 最高销售价），作为代理校批次支付时从预充值钱包扣款的结算单价；最高销售价仅作只读参考。`);
+    + N('渠道价与最高销售价均同步自运营后台授权配置；停用型号不可新增使用，历史业务保留原快照。');
+}
+function moralProductsPage() {
+  return productsPage();
 }
 function productViewDialog(productId) {
   const agent = activeAgent(), auth = (agent?.authorizedProducts || []).find(a => a.productId === productId), p = S.products.find(x => x.id === productId && !x.deleted);
@@ -763,7 +787,8 @@ MENU.find(x => x.t === '渠道管理')?.c.push({ k: 'schoolCooperationReview', t
 const opsMenu = clone(MENU), leaf = (k, t) => ({ k, t: t || P[k].t });
 const agentMenu = [
   { t: '客户管理', ic: 'user', c: [leaf('agentSchoolCustomer'), leaf('agentSchoolContract'), leaf('agentSchoolAccount'), leaf('simulatLogin')] },
-  { t: '智能校徽', ic: 'badge', c: [leaf('agentProducts'), leaf('statisticsHandle'), leaf('transactionDetails'), leaf('refundTransaction')] },
+  { t: '智能校徽', ic: 'badge', c: [leaf('statisticsHandle'), leaf('transactionDetails'), leaf('refundTransaction')] },
+  leaf('agentProducts'),
   { t: '设备管理', ic: 'device', c: [leaf('agentBadgeDevices'), leaf('agentAttendanceEquipment')] },
   { t: '系统设置', ic: 'setting', c: [leaf('agentPersonalCenter'), leaf('agentRoles'), leaf('agentUsers')] },
 ];

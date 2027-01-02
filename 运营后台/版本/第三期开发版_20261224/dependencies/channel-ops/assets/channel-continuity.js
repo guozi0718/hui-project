@@ -95,6 +95,105 @@ export function saveSchoolMaster(draft, originalToken = '', confirmationToken = 
 export function levelToken(id) {
   return JSON.stringify([find(S.levels, id), S.agents.filter(x => !x.deleted && x.levelId === id).map(x => [x.id, x.strategySource, x.policyOverrides, x.supplyPriceCoefficient, x.moralCardCoefficient, x.moralCardDiscountPct, x.authorizedProducts]), S.products.map(x => [x.id, x.supplyPrice, x.maxPrice, x.status])]);
 }
+function collectLevelMinSalePriceConflicts(draft, oldLevel) {
+  const pricingConflicts = [];
+  if (!oldLevel || !draft?.id) return pricingConflicts;
+  const levelAgents = S.agents.filter(x => !x.deleted && x.levelId === draft.id);
+  if (!levelAgents.length) return pricingConflicts;
+  const agentMap = new Map(levelAgents.map(a => [a.id, a]));
+  const badgeCoeff = Number(draft.supplyPriceCoefficient);
+  const moralCoeff = R.Level.deriveMoralCardCoefficient(draft);
+
+  // 1) 智能校徽：比较该等级下所有代理商管辖学校已配置校徽套餐的最低销售单价
+  const badgeMinByProduct = new Map();
+  (S.schools || []).forEach(sc => {
+    if (!sc || !agentMap.has(sc.currentAgentId)) return;
+    const mSchool = (M.school || []).find(ms => ms && (ms.masterSchoolId === sc.id || ms.name === sc.name));
+    const pkgs = Array.isArray(mSchool?.packages) ? mSchool.packages : [];
+    pkgs.forEach(pkg => {
+      const pId = pkg?.productId;
+      const sale = Number(pkg?.price);
+      if (!pId || !Number.isFinite(sale) || sale <= 0) return;
+      const cur = badgeMinByProduct.get(pId);
+      if (!cur || sale < cur.minSale) {
+        badgeMinByProduct.set(pId, {
+          minSale: sale,
+          agentName: agentMap.get(sc.currentAgentId)?.name || '关联代理商',
+          schoolName: sc.name || mSchool?.name || '学校',
+          pkgName: pkg.name || pkg.style || '校徽套餐',
+        });
+      }
+    });
+  });
+
+  badgeMinByProduct.forEach((info, productId) => {
+    const p = find(S.products, productId);
+    if (!p || p.deleted) return;
+    const base = Number(p.supplyPrice);
+    if (!Number.isFinite(base)) return;
+    const newCh = Number((base * badgeCoeff).toFixed(2));
+    if (Math.round(newCh * 100) > Math.round(info.minSale * 100)) {
+      pricingConflicts.push({
+        ownerType: 'AGENT',
+        ownerName: info.agentName,
+        productName: p.modelName || p.modelCode || productId,
+        channelPrice: newCh,
+        maxPrice: info.minSale,
+        reason: `校徽渠道拿货价（¥${newCh.toFixed(2)}）高于该等级代理商套餐最低销售单价（${info.schoolName}·${info.pkgName} ¥${info.minSale.toFixed(2)}）`,
+      });
+    }
+  });
+
+  // 2) 德育点评卡：比较该等级下所有代理商管辖学校已配置点评卡套餐中存在对外销售单价的最低售价
+  let moralPkgStore = null;
+  try {
+    const raw = localStorage.getItem('zxh_phase2_moral_card_packages_v3') || localStorage.getItem('zxh_phase2_moral_card_packages_v2');
+    if (raw) moralPkgStore = JSON.parse(raw);
+  } catch {}
+  const moralMinByProduct = new Map();
+  if (moralPkgStore && typeof moralPkgStore === 'object') {
+    (S.schools || []).forEach(sc => {
+      if (!sc || !agentMap.has(sc.currentAgentId)) return;
+      const cfg = moralPkgStore[`school:${sc.id}`] || moralPkgStore[sc.id] || null;
+      const pkgs = Array.isArray(cfg?.packages) ? cfg.packages : [];
+      pkgs.forEach(pkg => {
+        const pId = pkg?.productId;
+        const sale = Number(pkg?.salePrice ?? pkg?.price);
+        if (!pId || !Number.isFinite(sale) || sale <= 0) return;
+        const cur = moralMinByProduct.get(pId);
+        if (!cur || sale < cur.minSale) {
+          moralMinByProduct.set(pId, {
+            minSale: sale,
+            agentName: agentMap.get(sc.currentAgentId)?.name || '关联代理商',
+            schoolName: sc.name || '学校',
+            pkgName: pkg.name || '点评卡套餐',
+          });
+        }
+      });
+    });
+  }
+
+  moralMinByProduct.forEach((info, productId) => {
+    const p = find(S.products, productId);
+    if (!p || p.deleted) return;
+    const base = Number(p.supplyPrice);
+    if (!Number.isFinite(base)) return;
+    const newCh = Number((base * moralCoeff).toFixed(2));
+    if (Math.round(newCh * 100) > Math.round(info.minSale * 100)) {
+      pricingConflicts.push({
+        ownerType: 'AGENT',
+        ownerName: info.agentName,
+        productName: p.modelName || p.modelCode || productId,
+        channelPrice: newCh,
+        maxPrice: info.minSale,
+        reason: `点评卡渠道拿货价（¥${newCh.toFixed(2)}）高于该等级代理商套餐最低销售单价（${info.schoolName}·${info.pkgName} ¥${info.minSale.toFixed(2)}）`,
+      });
+    }
+  });
+
+  return pricingConflicts;
+}
+
 export function saveLevel(draft, token = '') {
   const d = structuredClone(draft);
   return C.withLatest(() => {
@@ -103,10 +202,14 @@ export function saveLevel(draft, token = '') {
     requireThat(!token || token === levelToken(d.id), '等级策略或关联代理已更新，请重新编辑并确认同步影响');
     validate(R.Level.validateAgentLevel(d, S.levels, S.products, old));
     requireThat(d.authorizedProductIds.some(id => isProductSelectable(find(S.products, id))), '至少选择一个当前启用型号');
-    const projected = S.agents.filter(x => !x.deleted).map(x => x.levelId === d.id ? projectAgentLevel(x, old, d, S.products) : x);
-    const pricingConflicts = [];
-    const conflicts = priceConflicts(S.products, [{ ...d, id: d.id || 'new-level' }], old ? projected : [], { levelId: d.id || 'new-level' }, pricingConflicts);
-    if (conflicts.length) return { ok: false, message: '价格策略冲突：' + conflicts.join('；'), pricingConflicts };
+    const pricingConflicts = collectLevelMinSalePriceConflicts(d, old);
+    if (pricingConflicts.length) {
+      return {
+        ok: false,
+        message: '价格策略冲突：' + pricingConflicts.map(x => `${x.ownerName}「${x.productName}」${x.reason}`).join('；'),
+        pricingConflicts,
+      };
+    }
     C.saveLevel(d); logDemo('保存代理等级', d.name, '策略即时同步'); return { ok: true };
   });
 }

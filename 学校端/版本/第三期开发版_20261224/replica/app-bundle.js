@@ -83960,7 +83960,11 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
                           ]),
                           h("div", { style: { fontSize: "24px", fontWeight: "700", color: sc.accent, lineHeight: "1.3", fontVariantNumeric: "tabular-nums" } }, String(sc.total)),
                           h("div", { style: { fontSize: "11.5px", color: "#6B7280", lineHeight: "1.4" } },
-                            "二维码点评卡 " + sc.qr + " 张 · RFID点评卡 " + sc.rfid + " 张"
+                            (s.hasQrPkg !== false && s.hasRfidPkg !== false)
+                              ? ("二维码点评卡 " + sc.qr + " 张 · RFID点评卡 " + sc.rfid + " 张")
+                              : (s.hasQrPkg !== false
+                                  ? ("二维码点评卡 " + sc.qr + " 张")
+                                  : ("RFID点评卡 " + sc.rfid + " 张"))
                           )
                         ]);
                       })

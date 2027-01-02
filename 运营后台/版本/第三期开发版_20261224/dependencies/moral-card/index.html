@@ -762,6 +762,7 @@ table.mc-tbl td.wrap { white-space: nowrap; max-width: 260px; overflow: hidden; 
 .kpi-bar-hd { display: flex; align-items: baseline; gap: 10px; font-size: 12px; color: var(--color-text-secondary); margin-bottom: 8px; }
 .kpi-bar-hd .hint { color: var(--color-text-muted); font-size: 11.5px; }
 .kpi-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi-bar.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .kpi-bar.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .kpi-bar.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 1080px) {
@@ -841,9 +842,9 @@ table.sub-table tbody tr:last-child td { border-bottom: none; }
 .at-pager .pg-jump input { width: 48px; height: 28px; padding: 0 6px; border: 1px solid var(--color-input-border); border-radius: 6px; font-size: 12px; text-align: center; margin: 0 4px; font-family: inherit; }
 
 /* 办理明细详情子页面（左主信息 + 右办理进度/物流跟踪/退款申请/关联退款单） */
-.od-crumb { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--color-text-secondary); }
-.od-back { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--color-text-secondary); padding: 4px 10px 4px 8px; border-radius: 6px; border: 1px solid var(--color-border); background: #fff; transition: all .15s; }
-.od-back:hover { color: var(--color-primary); border-color: var(--color-primary-border); background: var(--color-primary-bg); }
+.od-crumb { display: flex; align-items: center; margin-bottom: 12px; }
+.od-back { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; font-weight: 500; color: var(--color-text-secondary); padding: 4px 2px; border: none; background: transparent; transition: color .15s; }
+.od-back:hover { color: var(--color-primary); }
 .od-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 #odt-main, #odt-side { min-width: 0; }
 .od-grid .card { padding: 18px 20px; margin-bottom: 16px; min-width: 0; }
@@ -872,6 +873,35 @@ table.sub-table tbody tr:last-child td { border-bottom: none; }
 .qr-thumb { width: 26px; height: 26px; border: 1px solid var(--color-border); border-radius: 4px; padding: 2px; background: #fff; cursor: zoom-in; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
 .qr-thumb:hover { border-color: var(--color-primary); box-shadow: 0 2px 6px rgba(47, 107, 255, .16); }
 .qr-thumb svg { width: 100%; height: 100%; display: block; }
+/* 支付并生产 / 确认生产弹窗重构卡片分区与醒目收货地址单选卡 */
+.sp-card { background: #fff; border: 1px solid var(--color-border); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+.sp-card:last-child { margin-bottom: 0; }
+.sp-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.sp-card-title { font-size: 13.5px; font-weight: 600; color: var(--color-text-primary); }
+.sp-card-meta { font-size: 12px; color: var(--color-text-muted); }
+.sp-addr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sp-addr-grid.single { grid-template-columns: 1fr; }
+.sp-addr-opt { text-align: left; padding: 11px 13px; border: 1.5px solid var(--color-border); border-radius: 8px; background: #fff; transition: all .15s; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.sp-addr-opt:hover:not(:disabled) { border-color: var(--color-primary-border); background: #fafcff; }
+.sp-addr-opt.active { border-color: var(--color-primary); background: #f4f8ff; box-shadow: 0 2px 8px rgba(47, 107, 255, .1); }
+.sp-addr-opt:disabled { background: #f5f6f8; border-color: var(--color-divider); cursor: not-allowed; opacity: .78; }
+.sp-addr-opt.active:disabled { border-color: #b7c9f2; background: #f3f6fc; opacity: 1; }
+.sp-addr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sp-addr-radio { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
+.sp-addr-dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #cbd5e1; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #fff; }
+.sp-addr-opt.active .sp-addr-dot { border-color: var(--color-primary); }
+.sp-addr-opt.active .sp-addr-dot::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--color-primary); }
+.sp-addr-body { font-size: 12px; color: var(--color-text-secondary); line-height: 1.55; padding-left: 21px; word-break: break-all; }
+.sp-addr-body .sp-addr-person { color: var(--color-text-primary); font-weight: 500; margin-bottom: 2px; }
+.sp-addr-missing { font-size: 12px; color: #cf1322; padding-left: 21px; }
+.sp-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sp-metrics.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sp-metric { background: #f9fafc; border: 1px solid var(--color-divider); border-radius: 6px; padding: 9px 12px; }
+.sp-metric-k { font-size: 11.5px; color: var(--color-text-muted); margin-bottom: 4px; }
+.sp-metric-v { font-size: 13.5px; font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .sp-addr-grid, .sp-metrics { grid-template-columns: 1fr; }
+}
 </style>
 </head>
 <body>

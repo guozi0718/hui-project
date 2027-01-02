@@ -1113,8 +1113,7 @@
 
     return `
       <div class="od-crumb">
-        <button type="button" class="od-back" data-act="backToOrderList">← 返回办理明细</button>
-        <span>德育点评卡 / <button type="button" class="act" data-act="backToOrderList" style="padding:0">办理明细</button> / <b class="mono" style="color:var(--color-text-primary)">${esc(o.orderNo)}</b></span>
+        <button type="button" class="od-back" data-act="backToOrderList">← 办理明细</button>
       </div>
       <div class="page-head">
         <div>
@@ -1143,6 +1142,13 @@
     `;
   }
 
+  const ORDER_KPI_GROUPS = [
+    { key: 'waitProd', label: '待生产', statuses: ['待生产'], ic: 'c3', color: '#fa8c16', sub: '学校已提报 · 待支付/确认生产' },
+    { key: 'prod', label: '生产中', statuses: ['生产中'], ic: 'c1', color: 'var(--color-primary)', sub: '已生成订单批次制卡中' },
+    { key: 'shipSigned', label: '已发货 / 已签收', statuses: ['已发货', '已签收'], ic: 'c5', color: '#722ed1', sub: '批次已寄出 · 物流签收满7天自动完成' },
+    { key: 'doneCancelled', label: '已完成 / 已取消', statuses: ['已完成', '已取消'], ic: 'c2', color: '#52c41a', sub: '含签收满7天完成、售后退款与待生产取消' },
+  ];
+
   function getFilteredOpsOrders() {
     const scope = 'mc_order', a = getA(scope);
     const opsOrders = (BIZ.orders || []).filter(o => o && o.status !== '待下单' && o.status !== '待支付' && o.status !== '待确认');
@@ -1162,10 +1168,11 @@
           matchDateRange(o.submitTime, a.d1, a.d2);
       });
 
-    const activeSt = UI.orderKpi || a.status || '';
+    const activeGrp = UI.orderKpi ? ORDER_KPI_GROUPS.find(g => g.key === UI.orderKpi) : null;
     const list = baseWithoutStatus.filter(o => {
-      if (!activeSt) return true;
-      return o.status === activeSt;
+      if (activeGrp) return activeGrp.statuses.includes(o.status);
+      if (a.status) return o.status === a.status;
+      return true;
     });
     return { opsOrders, baseWithoutStatus, list };
   }
@@ -1180,17 +1187,9 @@
     const scope = 'mc_order', f = getF(scope);
     const { opsOrders, baseWithoutStatus, list } = getFilteredOpsOrders();
 
-    const kpiDefs = [
-      { f: '待生产', label: '待生产', ic: 'c3', color: '#fa8c16', sub: '待按批确认生产' },
-      { f: '生产中', label: '生产中', ic: 'c1', color: 'var(--color-primary)', sub: '已生成订单批次制卡中' },
-      { f: '已发货', label: '已发货', ic: 'c5', color: '#722ed1', sub: '批次已寄出 · 待学校签收' },
-      { f: '已签收', label: '已签收', ic: 'c6', color: '#13c2c2', sub: '物流已签收 · 满7日同时间自动完成' },
-      { f: '已完成', label: '已完成', ic: 'c2', color: '#52c41a', sub: '已签收满7日自动完成 / 生产后退单' },
-      { f: '已取消', label: '已取消', ic: 'c0', color: 'var(--color-text-muted)', sub: '待生产阶段整单取消' },
-    ];
-    const kpiBarHtml = kpiDefs.map(k => {
-      const cnt = baseWithoutStatus.filter(o => o.status === k.f).length;
-      return `<div class="card kpi kpi-click ${UI.orderKpi === k.f ? 'sel' : ''}" tabindex="0" data-act="orderKpi:${k.f}">
+    const kpiBarHtml = ORDER_KPI_GROUPS.map(k => {
+      const cnt = baseWithoutStatus.filter(o => k.statuses.includes(o.status)).length;
+      return `<div class="card kpi kpi-click ${UI.orderKpi === k.key ? 'sel' : ''}" tabindex="0" data-act="orderKpi:${k.key}">
         <div class="kpi-label"><span class="kpi-ic ${k.ic}">${KPI_CIRCLE_SVG}</span>${esc(k.label)}</div>
         <div class="kpi-value" style="color:${k.color}">${cnt}<em>单</em></div>
         <div class="kpi-sub">${esc(k.sub)}</div>
@@ -1203,7 +1202,7 @@
         <div><h1>办理明细</h1></div>
       </div>
       <div class="kpi-bar-hd"><span>全部办理记录 <b style="font-variant-numeric:tabular-nums">${opsOrders.length}</b> 单</span><span class="hint">点击卡片筛选，再点取消</span></div>
-      <div class="kpi-bar cols-6">${kpiBarHtml}</div>
+      <div class="kpi-bar cols-4">${kpiBarHtml}</div>
       <div class="card flush">
         <div class="filter-bar">
           <div class="f-item"><input class="ipt" style="width:225px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="办理记录编号 / 订单批次号 / 点评卡名称"></div>
@@ -2670,78 +2669,106 @@
     const afterBal = isAgent ? Number((curBal - payableYuan).toFixed(2)) : 0;
     const insufficientBal = isAgent && payableYuan > 0 && curBal < payableYuan;
 
-    const shipSwitchHtml = isAgent
-      ? (bothComplete
-          ? `<button type="button" class="btn sm ${target === 'SCHOOL' ? 'pri' : ''}" data-act="pickProdShipTarget:SCHOOL">学校默认地址</button>
-             <button type="button" class="btn sm ${target === 'AGENT' ? 'pri' : ''}" data-act="pickProdShipTarget:AGENT">代理商收货地址</button>`
-          : `<button type="button" class="btn sm" disabled style="background:#f3f4f6;color:#9ca3af;border-color:#e5e7eb;cursor:not-allowed">${target === 'AGENT' ? '代理商收货地址' : '学校默认地址'}</button>
-             <span style="font-size:12px;color:var(--color-text-muted);line-height:28px">仅单一收货地址完整，已默认锁定</span>`)
-      : `<button type="button" class="btn sm" disabled style="background:#f3f4f6;color:#9ca3af;border-color:#e5e7eb;cursor:not-allowed">学校默认地址</button>`;
+    const renderAddrOptionCard = (key, title, addrObj, isSelected, canSwitch) => {
+      const disabled = !canSwitch;
+      const badgeHtml = isSelected
+        ? `<span class="tag ${canSwitch ? 'tag-blue' : 'tag-gray'}">${canSwitch ? '当前选中' : '默认锁定'}</span>`
+        : (!addrObj?.hasCompleteAddr
+            ? `<span class="tag tag-gray">地址未完善</span>`
+            : `<span class="tag tag-gray">可切换</span>`);
+      const detailHtml = addrObj?.hasCompleteAddr
+        ? `<div class="sp-addr-body">
+            <div class="sp-addr-person">${esc(addrObj.name)} · ${esc(addrObj.tel)}</div>
+            <div>${esc(addrObj.addr)}</div>
+          </div>`
+        : `<div class="sp-addr-missing">尚未完善收货人、联系方式或详细地址</div>`;
+      return `<button type="button" class="sp-addr-opt ${isSelected ? 'active' : ''}" ${disabled ? 'disabled' : `data-act="pickProdShipTarget:${key}"`}>
+        <div class="sp-addr-top">
+          <span class="sp-addr-radio"><span class="sp-addr-dot"></span>${esc(title)}</span>
+          ${badgeHtml}
+        </div>
+        ${detailHtml}
+      </button>`;
+    };
 
-    const payInfoHtml = isAgent ? `
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--color-border-light)">
-        <div style="font-size:13.5px;font-weight:600;color:var(--color-text-primary);margin-bottom:10px">代理商钱包支付与订单信息</div>
+    const addrCardsHtml = isAgent
+      ? `<div class="sp-addr-grid">
+          ${renderAddrOptionCard('SCHOOL', '学校默认地址', schoolSh, target === 'SCHOOL', bothComplete)}
+          ${renderAddrOptionCard('AGENT', '代理商收货地址', agentSh, target === 'AGENT', bothComplete)}
+        </div>`
+      : `<div class="sp-addr-grid single">
+          ${renderAddrOptionCard('SCHOOL', '学校默认地址', schoolSh, true, false)}
+        </div>`;
+
+    const addrSectionHtml = `
+      <div class="sp-card">
+        <div class="sp-card-hd">
+          <span class="sp-card-title">收货地址</span>
+          <span class="sp-card-meta">${esc(b.schoolName)}${isAgent ? (bothComplete ? ' · 点击下方卡片可切换收货方' : ' · 仅单一收货地址完整，已默认锁定') : ' · 直营学校默认收货地址'}</span>
+        </div>
+        ${addrCardsHtml}
+        ${!addrComplete ? `<div style="margin-top:10px;padding:9px 12px;border:1px solid #ffccc7;border-radius:6px;background:#fff2f0;color:#cf1322;font-size:12.5px">默认收货地址信息不完整，请先在对应账号档案中完善收货人、联系方式与详细地址后再操作。</div>` : ''}
+      </div>
+    `;
+
+    const paySectionHtml = isAgent ? `
+      <div class="sp-card">
+        <div class="sp-card-hd">
+          <span class="sp-card-title">代理商钱包支付</span>
+          <span class="sp-card-meta">${esc(b.agentName || '--')}</span>
+        </div>
         ${insufficientBal ? `<div style="padding:9px 12px;margin-bottom:12px;border-radius:6px;background:#fff1f0;border:1px solid #ffa39e;color:#cf1322;font-size:12.5px">代理商「${esc(b.agentName)}」钱包可用余额不足（当前可用 ${fmtMoney(curBal)}，本次应付 ${fmtMoney(payableYuan)}），请先充值后再支付并生产。</div>` : ''}
-        <div class="kv-grid" style="margin-bottom:12px">
-          <div class="kv-item"><span>所属代理商</span><span><b>${esc(b.agentName || '--')}</b></span></div>
-          <div class="kv-item"><span>当前钱包可用余额</span><span><b>${fmtMoney(curBal)}</b></span></div>
-          <div class="kv-item"><span>本次应付总额</span><span><b style="color:var(--color-primary)">${fmtMoney(payableYuan)}</b>（${lineRows.length} 款 · 共 ${fmtNum(totalCards)} 张）</span></div>
-          <div class="kv-item"><span>扣款后预计可用余额</span><span><b style="color:${afterBal < 0 ? '#cf1322' : '#16a34a'}">${fmtMoney(afterBal)}</b></span></div>
+        <div class="sp-metrics">
+          <div class="sp-metric"><div class="sp-metric-k">所属代理商</div><div class="sp-metric-v">${esc(b.agentName || '--')}</div></div>
+          <div class="sp-metric"><div class="sp-metric-k">当前钱包可用余额</div><div class="sp-metric-v">${fmtMoney(curBal)}</div></div>
+          <div class="sp-metric"><div class="sp-metric-k">本次应付总额</div><div class="sp-metric-v" style="color:var(--color-primary)">${fmtMoney(payableYuan)}</div></div>
+          <div class="sp-metric"><div class="sp-metric-k">扣款后预计可用余额</div><div class="sp-metric-v" style="color:${afterBal < 0 ? '#cf1322' : '#16a34a'}">${fmtMoney(afterBal)}</div></div>
         </div>
       </div>
     ` : `
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--color-border-light)">
-        <div style="font-size:13.5px;font-weight:600;color:var(--color-text-primary);margin-bottom:10px">确认生产明细</div>
-        <div class="kv-grid" style="margin-bottom:12px">
-          <div class="kv-item"><span>学校名称</span><span>${modeSchoolCell(b.mode, b.schoolName, '')}</span></div>
-          <div class="kv-item"><span>本批结算金额</span><span><b style="color:var(--color-primary)">¥0.00</b>（直营零元，无需扣款 · ${lineRows.length} 款共 ${fmtNum(totalCards)} 张）</span></div>
+      <div class="sp-card">
+        <div class="sp-card-hd">
+          <span class="sp-card-title">结算信息</span>
+          <span class="sp-card-meta">直营零元 · 无需扣款</span>
+        </div>
+        <div class="sp-metrics cols-2">
+          <div class="sp-metric"><div class="sp-metric-k">学校名称</div><div class="sp-metric-v">${modeSchoolCell(b.mode, b.schoolName, '')}</div></div>
+          <div class="sp-metric"><div class="sp-metric-k">本批结算金额</div><div class="sp-metric-v" style="color:var(--color-primary)">¥0.00</div></div>
         </div>
       </div>
     `;
 
-    const itemsTblHtml = `
-      <div style="max-height:220px;overflow:auto;border:1px solid var(--color-border-light);border-radius:6px">
-        <table class="mc-tbl" style="margin:0">
-          <thead><tr><th>产品类别</th><th>点评卡名称</th><th>点评维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th class="amt">${isAgent ? '渠道单价' : '单价'}</th><th class="amt">小计金额</th></tr></thead>
-          <tbody>
-            ${lineRows.map(r => `<tr>
-              <td>${esc(r.category)}</td>
-              <td><b>${esc(r.cardName)}</b></td>
-              <td>${esc(r.dimension)}</td>
-              <td>${esc(r.evalItem)}</td>
-              <td>+${r.growthScore}</td>
-              <td><b>${fmtNum(r.qty)}</b></td>
-              <td class="amt">${fmtMoney(r.unitPrice)}</td>
-              <td class="amt"><b>${fmtMoney(r.subAmt)}</b></td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
+    const itemsSectionHtml = `
+      <div class="sp-card">
+        <div class="sp-card-hd">
+          <span class="sp-card-title">生产明细</span>
+          <span class="sp-card-meta">共 ${lineRows.length} 款 · ${fmtNum(totalCards)} 张</span>
+        </div>
+        <div style="max-height:220px;overflow:auto;border:1px solid var(--color-border-light);border-radius:6px">
+          <table class="mc-tbl" style="margin:0">
+            <thead><tr><th>产品类别</th><th>点评卡名称</th><th>点评维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th class="amt">${isAgent ? '渠道单价' : '单价'}</th><th class="amt">小计金额</th></tr></thead>
+            <tbody>
+              ${lineRows.map(r => `<tr>
+                <td>${esc(r.category)}</td>
+                <td><b>${esc(r.cardName)}</b></td>
+                <td>${esc(r.dimension)}</td>
+                <td>${esc(r.evalItem)}</td>
+                <td>+${r.growthScore}</td>
+                <td><b>${fmtNum(r.qty)}</b></td>
+                <td class="amt">${fmtMoney(r.unitPrice)}</td>
+                <td class="amt"><b>${fmtMoney(r.subAmt)}</b></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
       </div>
     `;
 
     const body = `
       ${draft.staleDetected ? `<div style="padding:9px 12px;margin-bottom:12px;border-radius:6px;background:#fff7e6;border:1px solid #ffd591;color:#ad6800;font-size:12.5px"><b>该批次明细或金额已发生变化，请重新确认</b>（弹窗已为您刷新为最新有效明细与金额）。</div>` : ''}
-      <div style="font-size:13.5px;font-weight:600;color:var(--color-text-primary);margin-bottom:12px">收货地址确认（${esc(b.schoolName)}）</div>
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-        <label style="width:108px;flex:none;text-align:right;font-size:13px;color:var(--color-text-primary)"><i style="font-style:normal;color:#f5222d;margin-right:3px">*</i>收货方</label>
-        <div style="flex:1;display:flex;gap:10px;flex-wrap:wrap;align-items:center">${shipSwitchHtml}</div>
-      </div>
-      ${addrComplete ? `
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
-          <label style="width:108px;flex:none;text-align:right;font-size:13px;color:var(--color-text-primary)"><i style="font-style:normal;color:#f5222d;margin-right:3px">*</i>收货人</label>
-          <input readonly value="${esc(sh.name)}" style="flex:1;height:32px;border:1px solid var(--color-input-border,#d9d9d9);border-radius:6px;padding:0 12px;font-size:13px;background:#f5f6f8;color:#6b7280;cursor:not-allowed">
-        </div>
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
-          <label style="width:108px;flex:none;text-align:right;font-size:13px;color:var(--color-text-primary)"><i style="font-style:normal;color:#f5222d;margin-right:3px">*</i>联系方式</label>
-          <input readonly value="${esc(sh.tel)}" style="flex:1;height:32px;border:1px solid var(--color-input-border,#d9d9d9);border-radius:6px;padding:0 12px;font-size:13px;background:#f5f6f8;color:#6b7280;cursor:not-allowed">
-        </div>
-        <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:4px">
-          <label style="width:108px;flex:none;text-align:right;font-size:13px;color:var(--color-text-primary);line-height:32px"><i style="font-style:normal;color:#f5222d;margin-right:3px">*</i>详细地址</label>
-          <textarea readonly style="flex:1;height:60px;border:1px solid var(--color-input-border,#d9d9d9);border-radius:6px;padding:7px 12px;font-size:13px;line-height:1.5;background:#f5f6f8;color:#6b7280;cursor:not-allowed;resize:none;font-family:inherit">${esc(sh.addr)}</textarea>
-        </div>
-      ` : `<div style="margin-left:120px;padding:10px 12px;border:1px solid #ffccc7;border-radius:4px;background:#fff2f0;color:#f5222d;font-size:12.5px">默认收货地址信息不完整，请先在对应账号档案中完善收货人、电话与详细地址后再操作。</div>`}
-      ${payInfoHtml}
-      ${itemsTblHtml}
+      ${addrSectionHtml}
+      ${paySectionHtml}
+      ${itemsSectionHtml}
     `;
 
     const modalTitle = isAgent ? '支付并生产' : '确认生产';
@@ -5602,8 +5629,8 @@
         break;
       case 'orderKpi':
         UI.orderKpi = UI.orderKpi === p1 ? '' : p1;
-        getF('mc_order').status = UI.orderKpi;
-        getA('mc_order').status = UI.orderKpi;
+        getF('mc_order').status = '';
+        getA('mc_order').status = '';
         setP('mc_order', 1);
         render();
         break;
@@ -5642,7 +5669,7 @@
       case 'query':
         BIZ = D.loadBiz();
         UI.applied[p1] = { ...getF(p1) };
-        if (p1 === 'mc_order') UI.orderKpi = UI.applied.mc_order.status || '';
+        if (p1 === 'mc_order' && UI.applied.mc_order.status) UI.orderKpi = '';
         setP(p1, 1);
         render();
         break;

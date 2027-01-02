@@ -1208,7 +1208,7 @@
 
   function getEffectiveSchoolPackageConfig() {
     var schoolName = getCurrentSchoolName();
-    var schoolId = resolveCanonicalMoralSchoolId(getCurrentTenantId());
+    var schoolId = getCurrentCanonicalSchoolId();
     var store = safeReadLsJson(SHARED_KEYS.PACKAGES_V3, null) || safeReadLsJson(SHARED_KEYS.PACKAGES_V2, null);
     var matched = null;
     if (store && typeof store === 'object') {
@@ -2490,38 +2490,38 @@
         receiverDetailAddr: '浙江省杭州市西湖区文三路128号市实验一小德育处'
       };
 
-      var c029 = createPhysicalCardsForDk(stVol, 'MP202612020100', 'MC20261203091100', 'DK202612020101', 2, '2026-12-03 14:00:00', ['DP12612105370815923', 'DP12612053765738894']);
+      var c029 = createPhysicalCardsForDk(stVol, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000101', 2, '2026-12-03 14:00:00', ['DP12612105370815923', 'DP12612053765738894']);
       c029[0].cardUid = 'UID-9F2A81C0E4110029'; c029[0].secToken = 'SEC-V1-C1-29A8F1';
       c029[1].status = 'USED'; c029[1].statusName = '已使用'; c029[1].totalUsedTimes = 1;
       c029[1].lastStudentName = '陈思源'; c029[1].lastGradeName = '三年级'; c029[1].lastClassName = '1班'; c029[1].lastUsedTime = '2026-12-13 16:10:00';
 
-      var c030 = createPhysicalCardsForDk(stGen, 'MP202612020100', 'MC20261203091100', 'DK202612020102', 2, '2026-12-03 14:00:00', ['DP02612107605955838', 'DP12612055002018435']);
+      var c030 = createPhysicalCardsForDk(stGen, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000102', 2, '2026-12-03 14:00:00', ['DP02612107605955838', 'DP12612055002018435']);
       c030[0].cardUid = 'UID-9F2A81C0E4110030'; c030[0].secToken = 'SEC-V1-C1-30B7C2';
       c030[1].cycleCount = 2; c030[1].totalUsedTimes = 1; c030[1].status = 'UNUSED'; c030[1].statusName = '待使用';
 
-      var c031 = createPhysicalCardsForDk(stStudy, 'MP202612020100', 'MC20261203091100', 'DK202612020103', 1, '2026-12-03 14:00:00', ['DP02612102770076399']);
+      var c031 = createPhysicalCardsForDk(stStudy, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000103', 1, '2026-12-03 14:00:00', ['DP02612102770076399']);
       c031[0].cardUid = 'UID-9F2A81C0E4110031'; c031[0].secToken = 'SEC-V1-C1-31D4E9';
 
-      var c032 = createPhysicalCardsForDk(stSport, 'MP202612020100', 'MC20261203091100', 'DK202612020104', 1, '2026-12-03 14:00:00', ['DP12612103496944690']);
+      var c032 = createPhysicalCardsForDk(stSport, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000104', 1, '2026-12-03 14:00:00', ['DP12612103496944690']);
       c032[0].cardUid = 'UID-9F2A81C0E4110032'; c032[0].secToken = 'SEC-V1-C1-32E5A3';
 
-      var c033 = createPhysicalCardsForDk(stLabor, 'MP202612020100', 'MC20261203091100', 'DK202612020105', 1, '2026-12-03 14:00:00', ['DP02612107000513916']);
+      var c033 = createPhysicalCardsForDk(stLabor, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000105', 1, '2026-12-03 14:00:00', ['DP02612107000513916']);
       c033[0].cardUid = 'UID-9F2A81C0E4110033'; c033[0].secToken = 'SEC-V1-C1-33F1B8';
 
-      var c035 = createPhysicalCardsForDk(stHelp, 'MP202612020100', 'MC20261203091100', 'DK202612020106', 1, '2026-12-03 14:00:00', ['DP12612105051858225']);
+      var c035 = createPhysicalCardsForDk(stHelp, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000106', 1, '2026-12-03 14:00:00', ['DP12612105051858225']);
       c035[0].cardUid = 'UID-9F2A81C0E4110035'; c035[0].secToken = 'SEC-V1-C1-35E2A7';
 
-      var c351 = createPhysicalCardsForDk(stHon, 'MP202612020100', 'MC20261203091100', 'DK202612020107', 1, '2026-12-03 14:00:00', ['DP12612052285875647']);
+      var c351 = createPhysicalCardsForDk(stHon, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000107', 1, '2026-12-03 14:00:00', ['DP12612052285875647']);
       c351[0].cardUid = 'UID-9F2A81C0E4138351'; c351[0].secToken = 'SEC-V1-C1-38351A';
       c351[0].status = 'USED'; c351[0].statusName = '已使用'; c351[0].totalUsedTimes = 1;
       c351[0].lastStudentName = '王梓豪'; c351[0].lastGradeName = '三年级'; c351[0].lastClassName = '2班'; c351[0].lastUsedTime = '2026-12-13 14:20:00';
 
-      var c352 = createPhysicalCardsForDk(stRead, 'MP202612020100', 'MC20261203091100', 'DK202612020108', 1, '2026-12-03 14:00:00', ['DP02612059398130964']);
+      var c352 = createPhysicalCardsForDk(stRead, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000108', 1, '2026-12-03 14:00:00', ['DP02612059398130964']);
       c352[0].cardUid = 'UID-9F2A81C0E4138352'; c352[0].secToken = 'SEC-V1-C1-38352B';
       c352[0].status = 'USED'; c352[0].statusName = '已使用'; c352[0].totalUsedTimes = 1;
       c352[0].lastStudentName = '林晓乐'; c352[0].lastGradeName = '三年级'; c352[0].lastClassName = '2班'; c352[0].lastUsedTime = '2026-12-13 11:15:00';
 
-      var c307 = createPhysicalCardsForDk(stCiv, 'MP202612020100', 'MC20261203091100', 'DK202612020109', 1, '2026-12-03 14:00:00', ['DP12612056589148040']);
+      var c307 = createPhysicalCardsForDk(stCiv, 'MP202612020100', 'MC2026120300091100', 'DK2026120200000109', 1, '2026-12-03 14:00:00', ['DP12612056589148040']);
       c307[0].cardUid = 'UID-9F2A81C0E4138307'; c307[0].secToken = 'SEC-V1-C1-38307V';
       c307[0].prevStatusBeforeVoid = 'UNUSED'; c307[0].status = 'VOID'; c307[0].statusName = '已停用';
       c307[0].voidReason = '领卡清点发现卡面磨损，学校后台停用冻结'; c307[0].activeVoidRecordId = 'TOG-SY1X-001';
@@ -2543,7 +2543,7 @@
           timeline: [{ time: '2026-12-14 11:18:05', title: '学校提报制卡订单（MP202612140101），等待确认' }],
           dkList: [
             {
-              dkNo: 'DK202612140101',
+              dkNo: 'DK2026121400000101',
               templateId: stVol.id,
               cardTemplateName: stVol.cardTemplateName,
               cardMedium: stVol.cardMedium,
@@ -2576,7 +2576,7 @@
           id: 'MP-SY1X-001',
           schoolId: 'sc-sy1x',
           mpNo: 'MP202612020100',
-          mcNo: 'MC20261203091100',
+          mcNo: 'MC2026120300091100',
           mpStatus: 'COMPLETED',
           mpStatusName: '已完成',
           submitOperator: '刘婧',
@@ -2592,11 +2592,11 @@
           receiveTime: '2026-12-05 11:00:00',
           timeline: [
             { time: '2026-12-05 11:00:00', title: '已签收' },
-            { time: '2026-12-03 09:11:00', title: '已提交制卡中心生产（生产批次 MC20261203091100）' }
+            { time: '2026-12-03 09:11:00', title: '已提交制卡中心生产（生产批次 MC2026120300091100）' }
           ],
           dkList: [
             {
-              dkNo: 'DK202612020101',
+              dkNo: 'DK2026120200000101',
               templateId: stVol.id,
               cardTemplateName: stVol.cardTemplateName,
               cardMedium: stVol.cardMedium,
@@ -2645,7 +2645,7 @@
           timeline: [{ time: '2026-12-01 17:05:00', title: '学校在待生产阶段取消制卡订单' }],
           dkList: [
             {
-              dkNo: 'DK202612010101',
+              dkNo: 'DK2026120100000101',
               templateId: stVol.id,
               cardTemplateName: stVol.cardTemplateName,
               cardMedium: stVol.cardMedium,
@@ -2685,7 +2685,7 @@
           id: 'MP-SY1X-004',
           schoolId: 'sc-sy1x',
           mpNo: 'MP202612010200',
-          mcNo: 'MC20261201182000',
+          mcNo: 'MC2026120100182000',
           mpStatus: 'CANCELED',
           mpStatusName: '已取消',
           submitOperator: '王瑶',
@@ -2699,7 +2699,7 @@
           timeline: [{ time: '2026-12-02 09:30:00', title: '后台审核通过取消退款申请，订单已取消' }],
           dkList: [
             {
-              dkNo: 'DK202612010201',
+              dkNo: 'DK2026120100000201',
               templateId: stStudy.id,
               cardTemplateName: stStudy.cardTemplateName,
               cardMedium: stStudy.cardMedium,
@@ -2740,7 +2740,7 @@
       DB.moralCardResetBatches = [
         {
           id: 'RSTB-SY1X-001',
-          resetBatchNo: 'RS20261211001',
+          resetBatchNo: 'RS2026121100000001',
           resetTime: '2026-12-11 18:00:00',
           operatorName: '刘婧',
           resetCount: 1,
@@ -3042,11 +3042,11 @@
       }, extra || {});
     }
 
-    var mp1CardsA = createPhysicalCardsForDk(tRfidHonest, 'MP202612020001', 'MC20261203090018', 'DK202612020001', 12, '2026-12-03 16:00:00');
-    var mp1CardsB = createPhysicalCardsForDk(tRfidGeneral, 'MP202612020001', 'MC20261203090018', 'DK202612020002', 10, '2026-12-03 16:00:00');
-    var mp2CardsA = createPhysicalCardsForDk(tQrSpeak, 'MP202612050002', 'MC20261206101502', 'DK202612050003', 12, '2026-12-06 18:00:00');
-    var mp3CardsA = createPhysicalCardsForDk(tQrSport, 'MP202612090003', 'MC20261210112033', 'DK202612090004', 8, '2026-12-10 17:30:00');
-    var mp4CardsA = createPhysicalCardsForDk(tQrSport, 'MP202612110004', 'MC20261212083015', 'DK202612110005', 4, '2026-12-12 08:30:15');
+    var mp1CardsA = createPhysicalCardsForDk(tRfidHonest, 'MP202612020001', 'MC2026120300090018', 'DK2026120200000001', 12, '2026-12-03 16:00:00');
+    var mp1CardsB = createPhysicalCardsForDk(tRfidGeneral, 'MP202612020001', 'MC2026120300090018', 'DK2026120200000002', 10, '2026-12-03 16:00:00');
+    var mp2CardsA = createPhysicalCardsForDk(tQrSpeak, 'MP202612050002', 'MC2026120600101502', 'DK2026120500000003', 12, '2026-12-06 18:00:00');
+    var mp3CardsA = createPhysicalCardsForDk(tQrSport, 'MP202612090003', 'MC2026121000112033', 'DK2026120900000004', 8, '2026-12-10 17:30:00');
+    var mp4CardsA = createPhysicalCardsForDk(tQrSport, 'MP202612110004', 'MC2026121200083015', 'DK2026121100000005', 4, '2026-12-12 08:30:15');
 
     var schoolAddr = (DB.addresses && DB.addresses[0]) || {
       receiverName: '赵敏',
@@ -3069,8 +3069,8 @@
         receiverAddr: schoolAddr.receiverDetailAddr,
         timeline: [{ time: '2026-12-14 11:18:05', title: '学校提报制卡订单（MP202612140006），等待上级确认' }],
         dkList: [
-          makeDkSnap('DK202612140008', tQrSpeak, 500, 'WAIT_ORDER', 0, 500),
-          makeDkSnap('DK202612140009', tRfidHonest, 500, 'WAIT_ORDER', 0, 500)
+          makeDkSnap('DK2026121400000008', tQrSpeak, 500, 'WAIT_ORDER', 0, 500),
+          makeDkSnap('DK2026121400000009', tRfidHonest, 500, 'WAIT_ORDER', 0, 500)
         ]
       },
       {
@@ -3087,14 +3087,14 @@
         receiverAddr: schoolAddr.receiverDetailAddr,
         timeline: [{ time: '2026-12-13 14:20:00', title: '已完成下单支付，进入待生产队列' }],
         dkList: [
-          makeDkSnap('DK202612130006', tRfidGeneral, 300, 'WAIT_PRODUCE', 0, 300, { paidSubmitted: true }),
-          makeDkSnap('DK202612130007', tQrSpeak, 400, 'WAIT_PRODUCE', 0, 400, { paidSubmitted: true })
+          makeDkSnap('DK2026121300000006', tRfidGeneral, 300, 'WAIT_PRODUCE', 0, 300, { paidSubmitted: true }),
+          makeDkSnap('DK2026121300000007', tQrSpeak, 400, 'WAIT_PRODUCE', 0, 400, { paidSubmitted: true })
         ]
       },
       {
         id: 'MP-SEED-004',
         mpNo: 'MP202612110004',
-        mcNo: 'MC20261212083015',
+        mcNo: 'MC2026121200083015',
         mpStatus: 'PRODUCING',
         mpStatusName: '生产中',
         submitOperator: '赵敏',
@@ -3103,15 +3103,15 @@
         receiverName: schoolAddr.receiverName,
         receiverPhone: schoolAddr.receiverPhone,
         receiverAddr: schoolAddr.receiverDetailAddr,
-        timeline: [{ time: '2026-12-12 08:30:15', title: '已合批提交制卡中心生产（MC20261212083015）' }],
+        timeline: [{ time: '2026-12-12 08:30:15', title: '已合批提交制卡中心生产（MC2026121200083015）' }],
         dkList: [
-          makeDkSnap('DK202612110005', tQrSport, 300, 'PRODUCING', 0, 300, { paidSubmitted: true })
+          makeDkSnap('DK2026121100000005', tQrSport, 300, 'PRODUCING', 0, 300, { paidSubmitted: true })
         ]
       },
       {
         id: 'MP-SEED-003',
         mpNo: 'MP202612090003',
-        mcNo: 'MC20261210112033',
+        mcNo: 'MC2026121000112033',
         mpStatus: 'SHIPPED',
         mpStatusName: '已发货',
         submitOperator: '刘婧',
@@ -3132,13 +3132,13 @@
           { time: '2026-12-11 15:20:00', title: '制卡中心已完成封装并交付承运商发货' }
         ],
         dkList: [
-          makeDkSnap('DK202612090004', tQrSport, 8, 'SHIPPED', 0, 8, { paidSubmitted: true })
+          makeDkSnap('DK2026120900000004', tQrSport, 8, 'SHIPPED', 0, 8, { paidSubmitted: true })
         ]
       },
       {
         id: 'MP-SEED-002',
         mpNo: 'MP202612050002',
-        mcNo: 'MC20261206101502',
+        mcNo: 'MC2026120600101502',
         mpStatus: 'SIGNED',
         mpStatusName: '已签收',
         submitOperator: '赵敏',
@@ -3157,13 +3157,13 @@
           { time: '2026-12-07 16:40:10', title: '制卡中心已完成封装并交付承运商发货' }
         ],
         dkList: [
-          makeDkSnap('DK202612050003', tQrSpeak, 12, 'SIGNED', 12, 0, { paidSubmitted: true })
+          makeDkSnap('DK2026120500000003', tQrSpeak, 12, 'SIGNED', 12, 0, { paidSubmitted: true })
         ]
       },
       {
         id: 'MP-SEED-001',
         mpNo: 'MP202612020001',
-        mcNo: 'MC20261203090018',
+        mcNo: 'MC2026120300090018',
         mpStatus: 'COMPLETED',
         mpStatusName: '已完成',
         submitOperator: '刘婧',
@@ -3185,8 +3185,8 @@
           { time: '2026-12-04 15:20:00', title: '制卡中心已完成封装并交付承运商发货' }
         ],
         dkList: [
-          makeDkSnap('DK202612020001', tRfidHonest, 12, 'COMPLETED', 12, 0, { paidSubmitted: true }),
-          makeDkSnap('DK202612020002', tRfidGeneral, 10, 'COMPLETED', 10, 0, { paidSubmitted: true })
+          makeDkSnap('DK2026120200000001', tRfidHonest, 12, 'COMPLETED', 12, 0, { paidSubmitted: true }),
+          makeDkSnap('DK2026120200000002', tRfidGeneral, 10, 'COMPLETED', 10, 0, { paidSubmitted: true })
         ]
       },
       {
@@ -3203,13 +3203,13 @@
         receiverAddr: schoolAddr.receiverDetailAddr,
         timeline: [{ time: '2026-12-01 17:05:00', title: '学校在待确认阶段取消制卡订单' }],
         dkList: [
-          makeDkSnap('DK202612010000', tQrSport, 300, 'CANCELED', 0, 300, { creatorName: '刘婧', submitterName: '刘婧', cancelReason: '误选卡片张数，取消后重新提报', cancelTime: '2026-12-01 17:05:00', cancelOperator: '刘婧', cancelSource: 'SCHOOL', cancelSourceName: '学校取消' })
+          makeDkSnap('DK2026120100000000', tQrSport, 300, 'CANCELED', 0, 300, { creatorName: '刘婧', submitterName: '刘婧', cancelReason: '误选卡片张数，取消后重新提报', cancelTime: '2026-12-01 17:05:00', cancelOperator: '刘婧', cancelSource: 'SCHOOL', cancelSourceName: '学校取消' })
         ]
       },
       {
         id: 'MP-SEED-000B',
         mpNo: 'MP202612010001',
-        mcNo: 'MC20261201182001',
+        mcNo: 'MC2026120100182001',
         mpStatus: 'CANCELED',
         mpStatusName: '已取消',
         submitOperator: '赵敏',
@@ -3220,7 +3220,7 @@
         receiverAddr: schoolAddr.receiverDetailAddr,
         timeline: [{ time: '2026-12-02 09:30:00', title: '运营后台审核通过代理商取消退款申请' }],
         dkList: [
-          makeDkSnap('DK202612010001', tQrSpeak, 400, 'CANCELED', 0, 400, { creatorName: '赵敏', submitterName: '赵敏', paidSubmitted: true, cancelReason: '代理商申请售前取消退款，运营后台审核通过', cancelTime: '2026-12-02 09:30:00', cancelOperator: '林运营', cancelSource: 'PLATFORM', cancelSourceName: '平台取消' })
+          makeDkSnap('DK2026120100000001', tQrSpeak, 400, 'CANCELED', 0, 400, { creatorName: '赵敏', submitterName: '赵敏', paidSubmitted: true, cancelReason: '代理商申请售前取消退款，运营后台审核通过', cancelTime: '2026-12-02 09:30:00', cancelOperator: '林运营', cancelSource: 'PLATFORM', cancelSourceName: '平台取消' })
         ]
       }
     ];
@@ -3307,7 +3307,7 @@
     });
     DB.moralCardResetBatches.push({
       id: 'RSTB-SEED-001',
-      resetBatchNo: 'RS20261211001',
+      resetBatchNo: 'RS2026121100000001',
       resetTime: '2026-12-11 09:40:00',
       operatorName: '刘婧',
       resetCount: histBatchItems.length,
@@ -3613,8 +3613,9 @@
       });
       DB._moralItemsEnrichedV1 = 2;
     }
-    if (DB._moralCardSchemaV05 !== 10 || !Array.isArray(DB.moralCardMpBatches) || !DB.moralCardMpBatches.length) {
+    if (DB._moralCardSchemaV05 !== 11 || !Array.isArray(DB.moralCardTemplates) || !DB.moralCardTemplates.length || !Array.isArray(DB.moralCardMpBatches) || !DB.moralCardMpBatches.length) {
       buildDefaultPhase2MoralCardSeed();
+      DB._moralCardSchemaV05 = 11;
       persistDB({ skipOrgPush: true, skipStuEvent: true });
     }
     syncCrossEndMoralCardState();
@@ -6827,7 +6828,13 @@
       var unusedArr = summaryBase.filter(function (c) { return c.status === 'UNUSED'; });
       var usedArr = summaryBase.filter(function (c) { return c.status === 'USED'; });
       var voidArr = summaryBase.filter(function (c) { return c.status === 'VOID'; });
+      var effPkgs = (getEffectiveSchoolPackageConfig().packages || []).filter(function (pk) { return pk && pk.status !== 'DISABLED'; });
+      var hasQrPkg = effPkgs.some(function (pk) { return pk.cardMedium !== 'RFID_QR'; });
+      var hasRfidPkg = effPkgs.some(function (pk) { return pk.cardMedium === 'RFID_QR'; });
+      if (!hasQrPkg && !hasRfidPkg) { hasQrPkg = true; hasRfidPkg = true; }
       var summary = {
+        hasQrPkg: hasQrPkg,
+        hasRfidPkg: hasRfidPkg,
         madeTotal: summaryBase.length,
         madeQr: summaryBase.filter(function (c) { return c.cardMedium === 'PAPER_QR'; }).length,
         madeRfid: summaryBase.filter(function (c) { return c.cardMedium === 'RFID_QR'; }).length,
@@ -7295,7 +7302,7 @@
 
       var resetTimeNow = nowStr();
       var resetActor = ((DB.userInfo && DB.userInfo.realName) || '刘婧').replace(/老师$/, '');
-      var resetBatchNo = 'RS' + resetTimeNow.slice(0, 10).replace(/-/g, '') + String((DB.moralCardResetBatches || []).length + 1).padStart(3, '0');
+      var resetBatchNo = 'RS' + resetTimeNow.slice(0, 10).replace(/-/g, '') + String(10000000 + Math.floor(Math.random() * 89999999));
       var batchDetailItems = [];
 
       targetResetCards.forEach(function (c) {

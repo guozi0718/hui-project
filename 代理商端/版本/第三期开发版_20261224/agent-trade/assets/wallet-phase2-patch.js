@@ -759,14 +759,12 @@
     }
     var isPdf = /\.pdf$/i.test(WRA_FORM.voucherName || '') || /^data:application\/pdf/i.test(WRA_FORM.voucherDataUrl);
     box.innerHTML =
-      '<div class="up-box has doc-img clk" style="width:168px;height:108px" title="点击预览" onclick="previewWraFormVoucher()">' +
+      '<div class="wra-voucher-thumb" title="点击查看大图" onclick="previewWraFormVoucher()">' +
+        '<button type="button" class="wra-voucher-del" title="删除回单" aria-label="删除银行回单" onclick="event.stopPropagation();clearWraFormVoucher()">×</button>' +
         (isPdf
           ? '<div class="doc"><b style="color:#cf1322">PDF</b><span>' + esc(WRA_FORM.voucherName) + '</span></div>'
           : '<img src="' + WRA_FORM.voucherDataUrl + '" alt="' + esc(WRA_FORM.voucherName) + '">') +
-        '<div class="up-ops">' +
-          '<button type="button" onclick="event.stopPropagation();previewWraFormVoucher()">预览</button>' +
-          '<button type="button" onclick="event.stopPropagation();clearWraFormVoucher()">删除</button>' +
-        '</div>' +
+        '<div class="wra-voucher-hint">可预览，点击查看大图</div>' +
       '</div>';
   }
 
@@ -985,7 +983,7 @@
       return r && (!r.channelType || r.channelType === 'OFFLINE_AUDIT') && r.status === '待审核';
     }).length;
     if (pendingCnt >= 5) {
-      if (typeof toast === 'function') toast('当前已有 5 笔待审核充值申请，请等待运营审核或撤回后再提交');
+      if (typeof toast === 'function') toast('当前已有待审核充值申请5笔，不可再新增充值申请');
       return;
     }
 
@@ -1074,7 +1072,7 @@
       '</div>' +
       '<div class="wd-sec">' +
         '<div class="sec-t">平台对公收款专户 <span class="sub">请先完成线下银行转账，再凭银行电子回单提交审核</span><span style="margin-left:auto"><button type="button" class="btn sm" onclick="copyPlatformBankInfo()">一键复制收款专户</button></span></div>' +
-        '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px;padding:10px 14px;background:#f7faff;border:1px solid #d6e4ff;border-radius:8px;font-size:12.5px">' +
+        '<div style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:#f7faff;border:1px solid #d6e4ff;border-radius:8px;font-size:12.5px;line-height:1.6">' +
           '<div><span style="color:var(--color-text-muted)">收款户名：</span><b>' + esc(plat.accountName) + '</b></div>' +
           '<div><span style="color:var(--color-text-muted)">开户银行：</span><b>' + esc(plat.bankName) + '</b></div>' +
           '<div><span style="color:var(--color-text-muted)">收款账号：</span><b class="mono">' + esc(plat.accountNo) + '</b></div>' +
@@ -1102,11 +1100,10 @@
         '</div></div>' +
         '<div class="cf-row"><div class="cf-l"><i class="rq">*</i>实际打款日期</div><div class="cf-c">' +
           '<input type="date" class="fin" id="wra-in-date" style="width:200px" value="' + esc(WRA_FORM.transferDate) + '" data-dtp-min="' + esc(minDateStr) + '" data-dtp-max="' + esc(todayStr) + '" onchange="WRA_FORM.transferDate=this.value;setWraErr(\'date\',\'\')">' +
-          '<span class="cf-hint">仅支持近 90 天内至今日的实际打款日期</span>' +
           '<div class="ferr" id="wra-err-date"></div>' +
         '</div></div>' +
         '<div class="cf-row txt"><div class="cf-l"><i class="rq">*</i>银行回单凭证</div><div class="cf-c col" style="align-items:flex-start;gap:8px">' +
-          '<span class="cf-hint">支持 JPG / JPEG / PNG（≤10MB）或 PDF（≤20MB），须清晰显示付款户名、账号、金额与银行流水号</span>' +
+          '<span class="cf-hint">支持 JPG、JPEG、PNG 图片或 PDF 文件，限一份。图片大小不超过10MB；PDF 大小不超过20MB。建议文件可清晰显示付款户名、账户金额与银行流水信息。</span>' +
           '<div id="wra-voucher-wrap"></div>' +
           '<input type="file" id="wra-in-voucher-file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden onchange="onWraVoucherFileChange(this)">' +
           '<div class="ferr" id="wra-err-voucher"></div>' +
@@ -1148,7 +1145,7 @@
       return r && (!r.channelType || r.channelType === 'OFFLINE_AUDIT') && r.status === '待审核';
     }).length;
     if (pendingCnt >= 5) {
-      if (typeof toast === 'function') toast('当前已有 5 笔待审核充值申请，请等待运营审核或撤回后再提交');
+      if (typeof toast === 'function') toast('当前已有待审核充值申请5笔，不可再新增充值申请');
       return;
     }
 
@@ -1752,7 +1749,16 @@
     var tb = document.getElementById('rc-tb');
     if (!tb) return;
     var rcBtn = document.getElementById('rc-recharge-btn');
-    if (rcBtn) rcBtn.style.display = canWalletRecharge() ? '' : 'none';
+    var stAll = loadMoralCardState();
+    var pendingCnt = (stAll.rechargeOrders || []).filter(function (r) {
+      return r && (!r.channelType || r.channelType === 'OFFLINE_AUDIT') && r.status === '待审核';
+    }).length;
+    if (rcBtn) {
+      rcBtn.style.display = canWalletRecharge() ? '' : 'none';
+      rcBtn.classList.toggle('is-disabled', pendingCnt >= 5);
+      rcBtn.setAttribute('aria-disabled', pendingCnt >= 5 ? 'true' : 'false');
+      rcBtn.title = pendingCnt >= 5 ? '当前已有待审核充值申请5笔，不可再新增充值申请' : '';
+    }
     var rows = window.rcRows();
     if (typeof setTip === 'function') setTip('rc-tip', window.rcFilterParts());
     var page = typeof pgSlice === 'function' ? pgSlice('rc', rows, '笔') : rows;

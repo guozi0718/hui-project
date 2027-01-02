@@ -613,9 +613,9 @@ function levelDialog(id = '') {
   open(old ? '编辑代理等级' : '新增代理等级', section('基本信息', f('等级名称', 'name', d.name, 20) + f('等级说明', 'description', d.description, 50, false) + field('状态', select('status', [['ENABLED', '启用'], ['DISABLED', '停用']], d.status, null), true))
     + section('默认策略', field('默认产品授权', productGroups, true)
       + f('校徽代理系数', 'supplyPriceCoefficient', d.supplyPriceCoefficient, 6, true, 'inputmode="decimal" aria-describedby="level-supply-coefficient-help"')
-      + '<p id="level-supply-coefficient-help" class="tip ch-note">适用于智能校徽类：渠道拿货价 ＝ 代理拿货基准价 × 校徽代理系数（范围 0.10～9.99，最多两位小数，且须满足 ¥0.01 ≤ 折后渠道拿货价 ≤ 型号最高销售价）。</p>'
+      + '<p id="level-supply-coefficient-help" class="tip ch-note">适用于智能校徽类：渠道拿货价 ＝ 代理拿货基准价 × 校徽代理系数（范围 0.10～9.99，最多两位小数；须满足渠道拿货价 ≤ 该等级下所有代理商对应校徽套餐的最低销售单价）。</p>'
       + f('点评卡代理系数', 'moralCardCoefficient', d.moralCardCoefficient, 6, true, 'inputmode="decimal" aria-describedby="level-moral-coeff-help"')
-      + '<p id="level-moral-coeff-help" class="tip ch-note">适用于德育点评卡类：渠道拿货价 ＝ 代理拿货基准价 × 点评卡代理系数（范围 0.10～9.99，最多两位小数，如 0.90、1.00、1.05；须满足 ¥0.01 ≤ 折后渠道拿货价 ≤ 型号最高销售价）。</p>'
+      + '<p id="level-moral-coeff-help" class="tip ch-note">适用于德育点评卡类：渠道拿货价 ＝ 代理拿货基准价 × 点评卡代理系数（范围 0.10～9.99，最多两位小数；须满足渠道拿货价 ≤ 该等级下所有代理商对应点评卡套餐的最低销售单价）。</p>'
       + field('备注', `<textarea class="ipt" data-cf="remark" maxlength="200">${E(d.remark)}</textarea>`))
     + note('保存后所有关联代理价格统一使用最新等级策略；默认产品授权同步，单独维护的产品授权保留，实际负责区域保持。') + (old ? kv([['关联代理商数', C.linkedCount(old.id)]]) : ''));
   syncProductAuthTreeDom(layer);
@@ -634,8 +634,8 @@ function showLevelPricingConflicts(conflicts) {
     money(x.maxPrice), E(x.reason),
   ]);
   box.innerHTML = `<div class="ch-level-conflict-heading">价格策略冲突（共 ${conflicts.length} 项）</div>`
-    + '<p class="ch-level-conflict-help">请调整等级系数、产品定价或授权型号后重新保存。</p>'
-    + table(['对象', '产品型号', '渠道价', '最高销售价', '问题'], rows);
+    + '<p class="ch-level-conflict-help">折后渠道拿货价不得高于该等级下代理商对应产品的最低套餐销售单价，请调整系数后重新保存。</p>'
+    + table(['对象', '产品型号', '新渠道价', '最低销售单价', '问题'], rows);
   box.scrollIntoView({ block: 'nearest' });
 }
 async function submitLevelSave(draft, token) {

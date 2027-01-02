@@ -2,7 +2,7 @@
   'use strict';
 
   const BIZ_KEY = 'zxh_phase2_moral_card_biz_v7';
-  const SCHEMA_VER = 13;
+  const SCHEMA_VER = 14;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY = 'zxh_phase2_moral_card_packages_v3';
   const LIVE_LOG_KEY = 'zxh-ops-live-logs-v1';

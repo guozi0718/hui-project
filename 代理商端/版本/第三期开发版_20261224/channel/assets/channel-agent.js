@@ -407,6 +407,9 @@ function productsPage() {
   const categoryOptions = v.prodType === '智能校徽'
     ? badgeCats
     : (v.prodType === '德育点评卡' ? moralCats : [...badgeCats, ...moralCats]);
+  if (v.category && !categoryOptions.includes(v.category)) {
+    v.category = '';
+  }
 
   const authIds = new Set((agent?.authorizedProducts || []).map(a => a.productId));
   if (hubProf && Array.isArray(hubProf.authorizedProductIds)) {
@@ -734,6 +737,23 @@ window.addEventListener('change', ev => {
   if (el.matches('[data-ap-agent]')) { ev.stopImmediatePropagation(); return changeAgent(el.value); }
   if (el.matches('[data-ap-member]')) { ev.stopImmediatePropagation(); return changeMember(el.value); }
   if (el.matches('[data-ap-page]')) { ev.stopImmediatePropagation(); return openPage(el.value); }
+  if (el.dataset.cf === 'prodType' && ['agentProducts', 'agentMoralProducts'].includes(state.active)) {
+    const filterBox = el.closest('.ch-filters');
+    const nextVals = U.read(filterBox || document);
+    const badgeCats = ['有源', '无源', '其他'];
+    const moralCats = ['二维码点评卡', 'RFID点评卡'];
+    const allowedCats = el.value === '智能校徽'
+      ? badgeCats
+      : (el.value === '德育点评卡' ? moralCats : [...badgeCats, ...moralCats]);
+    if (nextVals.category && !allowedCats.includes(nextVals.category)) {
+      nextVals.category = '';
+    }
+    const vals = U.values();
+    Object.keys(vals).forEach(k => delete vals[k]);
+    Object.assign(vals, nextVals);
+    render();
+    return;
+  }
   if (el.hasAttribute('data-account-review') && dlg?.kind === 'portalAccount') {
     const select = document.querySelector(`[data-cf="review${el.dataset.accountReview}"]`);
     select.value = el.value; pull(); dlg.draft.reviews[Number(el.dataset.accountReview)] = el.value; return;

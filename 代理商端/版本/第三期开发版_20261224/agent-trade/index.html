@@ -507,6 +507,16 @@ td.empty{padding:40px;text-align:center;color:var(--color-text-muted)}
 .up-box.has:hover .up-ops{opacity:1}
 .up-ops button{color:#fff;font-size:11.5px;padding:4px 8px}
 .up-ops button:hover{text-decoration:underline}
+/* 充值申请：待审上限置灰按钮（保留点击弹 Toast 提示）与银行回单缩略图交互 */
+.btn.is-disabled,.btn.btn-primary.is-disabled{background:#e5e7eb!important;border-color:#d0d5dd!important;color:#98a2b3!important;cursor:not-allowed!important;box-shadow:none!important}
+.btn.is-disabled:hover,.btn.btn-primary.is-disabled:hover{background:#e5e7eb!important;border-color:#d0d5dd!important;color:#98a2b3!important}
+.wra-voucher-thumb{width:176px;height:112px;border:1px solid var(--color-border);border-radius:8px;background:#fafbfe;position:relative;overflow:hidden;cursor:zoom-in;display:flex;align-items:center;justify-content:center;transition:border-color .15s,box-shadow .15s}
+.wra-voucher-thumb:hover{border-color:var(--color-primary);box-shadow:0 2px 10px rgba(47,107,255,.14)}
+.wra-voucher-thumb img{width:100%;height:100%;object-fit:contain;background:#eef0f4;display:block}
+.wra-voucher-thumb .wra-voucher-del{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;background:rgba(17,24,39,.72);color:#fff;font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;transition:background .15s,transform .12s}
+.wra-voucher-thumb .wra-voucher-del:hover{background:#f53f3f;transform:scale(1.06)}
+.wra-voucher-thumb .wra-voucher-hint{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;background:rgba(17,24,39,.66);color:#fff;font-size:11px;text-align:center;opacity:0;transition:opacity .15s;pointer-events:none}
+.wra-voucher-thumb:hover .wra-voucher-hint{opacity:1}
 /* ============ 提现申请 ============ */
 /* 即时悬浮提示（替代原生 title 约 1 秒的延迟）：挂在 body 上、fixed 定位，不受表格 / 卡片 overflow 裁切；短提示一行，超过最宽 280px 自动换行 */
 [data-tip]{cursor:default}

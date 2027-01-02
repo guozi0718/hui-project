@@ -3,7 +3,7 @@
 
   // 代理商端 v0.5：德育点评卡 + 代理商档案收货地址 + 预充值对公钱包 + 五端跨端共享底座双向同源层
   const AGENT_BIZ_KEY = 'zxh_phase2_agent_moral_wallet_v4';
-  const SCHEMA_VER = 8;
+  const SCHEMA_VER = 9;
   const CATALOG_KEY = 'zxh_phase2_moral_card_catalog_v1';
   const PKG_KEY_V3 = 'zxh_phase2_moral_card_packages_v3';
   const PKG_KEY_V2 = 'zxh_phase2_moral_card_packages_v2';

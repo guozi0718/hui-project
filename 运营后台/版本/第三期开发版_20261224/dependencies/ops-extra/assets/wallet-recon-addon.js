@@ -89,7 +89,7 @@
         status: '支付成功',
         bankStatus: '银行成功',
         reconDiffType: 'NORMAL',
-        creditedWlNo: 'WL20261220091502101',
+        creditedWlNo: 'WL2026122091502101',
         creditSource: 'CALLBACK',
         createdAt: '2026-12-20 09:14:20',
         paidAt: '2026-12-20 09:15:02',

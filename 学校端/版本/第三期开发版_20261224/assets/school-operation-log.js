@@ -346,8 +346,8 @@
     const dpQr1 = 'DP02612107394820165';
     const dpQr2 = 'DP02612106524918304';
     const dpRfid1 = 'DP12612105819204736';
-    const dkNo1 = curSid === 'sc-sy1x' ? 'DK202612140101' : 'DK202612140008';
-    const dkNo2 = curSid === 'sc-sy1x' ? 'DK202612120102' : 'DK202612120005';
+    const dkNo1 = curSid === 'sc-sy1x' ? 'DK2026121400000101' : 'DK2026121400000008';
+    const dkNo2 = curSid === 'sc-sy1x' ? 'DK2026121200000102' : 'DK2026121200000005';
 
     return [
       {

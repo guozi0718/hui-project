@@ -205,13 +205,10 @@ export function validateAgentLevel(draft, levels, productModels, originalLevel =
     const conflictIssues = [];
     selectedMoralModels.forEach((p) => {
       const base = Number(p.supplyPrice);
-      const maxP = Number(p.maxPrice);
       if (!Number.isFinite(base)) return;
       const channelUnit = Number((base * moralCoeff).toFixed(2));
       if (channelUnit < 0.01) {
         conflictIssues.push(`型号「${p.modelName}（${p.modelCode || p.id}）」折后渠道拿货价 ¥${channelUnit.toFixed(2)} 低于 ¥0.01 下限`);
-      } else if (Number.isFinite(maxP) && channelUnit > maxP) {
-        conflictIssues.push(`型号「${p.modelName}（${p.modelCode || p.id}）」折后渠道拿货价 ¥${channelUnit.toFixed(2)} 超出最高销售价 ¥${maxP.toFixed(2)}`);
       }
     });
     if (conflictIssues.length) {

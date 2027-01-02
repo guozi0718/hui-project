@@ -607,7 +607,7 @@
     return [
       {
         id: 'rst-seed-1',
-        resetBatchNo: 'RS20261226001',
+        resetBatchNo: 'RS2026122600000001',
         cardNo: 'DP02612108606753068',
         cardName: '志愿服务表扬卡',
         cardTemplateName: '志愿服务表扬卡',
@@ -637,7 +637,7 @@
       },
       {
         id: 'rst-seed-2',
-        resetBatchNo: 'RS20261225001',
+        resetBatchNo: 'RS2026122500000001',
         cardNo: 'DP02612107000513916',
         cardName: '劳动小能手卡',
         cardTemplateName: '劳动小能手卡',
@@ -4404,7 +4404,7 @@
         const schoolIdCanon = resolveCanonicalSchoolId(curSchool);
         const existingResets = loadCardResets();
         const existingSyncBatches = readJson(RESET_SYNC_KEY, []);
-        const resetBatchNo = 'RS' + resetTimeNow.slice(0, 10).replace(/-/g, '') + String((Array.isArray(existingSyncBatches) ? existingSyncBatches.length : 0) + existingResets.length + 1).padStart(3, '0');
+        const resetBatchNo = 'RS' + resetTimeNow.slice(0, 10).replace(/-/g, '') + String((Array.isArray(existingSyncBatches) ? existingSyncBatches.length : 0) + existingResets.length + 1).padStart(8, '0');
 
         const newResetRecords = [];
         const syncBatchItems = [];
@@ -5064,7 +5064,7 @@
     const cards = loadCards();
     const demoNos = [];
     for (let i = 1; i <= 20; i++) {
-      const no = 'DP26121010012900' + String(i).padStart(2, '0');
+      const no = 'DP02612100010012900' + String(i).padStart(2, '0');
       demoNos.push(no);
       let c = cards.find(x => x.cardNo === no);
       if (!c) {

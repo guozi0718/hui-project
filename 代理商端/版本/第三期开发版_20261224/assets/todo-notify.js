@@ -2459,6 +2459,30 @@
         const agentBtnDisabled = !addrInfo.agentAddr.complete || !addrInfo.bothComplete;
         const submitDisabled = !canPay || !snap.canConfirm || balanceLack || !addrInfo.addrReady || isSubmitting;
 
+        const renderIpAddrCard = (typeKey, title, addrObj, isDisabled) => {
+          const isSel = selectedAddrType === typeKey;
+          const badgeTxt = !addrObj.complete
+            ? '未完善'
+            : (!addrInfo.bothComplete && isSel ? '已锁定' : (isSel ? '当前选用' : '点击切换'));
+          const badgeStyle = (!addrObj.complete || !addrInfo.bothComplete)
+            ? 'background:#f2f4f7;color:#8a93a2'
+            : 'background:#eef5ff;color:#2f6bff';
+          return `<button type="button" data-ip-addr="${typeKey}" ${isDisabled ? 'disabled' : ''} style="display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px 14px;border:1.5px solid ${isSel ? '#2f6bff' : '#e7ebf3'};border-radius:8px;background:${isDisabled ? '#f6f7f9' : (isSel ? '#f2f7ff' : '#fafbfe')};opacity:${isDisabled ? '.62' : '1'};cursor:${isDisabled ? 'not-allowed' : 'pointer'};width:100%;box-shadow:${isSel ? '0 2px 10px rgba(47,107,255,.10)' : 'none'}">` +
+            `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%">` +
+              `<span style="display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#1f2937">` +
+                `<span style="width:15px;height:15px;border-radius:50%;border:1.5px solid ${isSel ? '#2f6bff' : '#c5cddb'};background:${isSel ? '#2f6bff' : '#fff'};box-shadow:${isSel ? 'inset 0 0 0 3px #fff' : 'none'};flex-shrink:0;display:inline-block"></span>` +
+                `${esc(title)}` +
+              `</span>` +
+              `<span style="font-size:11px;padding:1px 7px;border-radius:999px;font-weight:500;${badgeStyle}">${esc(badgeTxt)}</span>` +
+            `</div>` +
+            `<div style="font-size:12px;color:#667085;line-height:1.55;padding-left:22px;word-break:break-all">` +
+              (addrObj.complete
+                ? `<div><b style="color:#1f2937">${esc(addrObj.receiver)}</b>　<span class="zxh-nd-mono">${esc(addrObj.phone)}</span></div><div>${esc(addrObj.address)}</div>`
+                : `<div style="color:#8a93a2">${esc(typeKey === 'SCHOOL' ? '学校档案暂未完善默认收货地址' : '代理商档案暂未完善默认收货地址')}</div>`) +
+            `</div>` +
+          `</button>`;
+        };
+
         modal.innerHTML =
           `<div class="zxh-todo-modal wide" role="dialog" aria-modal="true" aria-label="支付并生产">` +
             `<div class="zxh-todo-modal-hd">` +
@@ -2466,36 +2490,32 @@
               `<button type="button" class="zxh-todo-modal-x" data-ip-close aria-label="关闭">×</button>` +
             `</div>` +
             `<div class="zxh-todo-modal-bd">` +
-              (staleDetected ? `<div class="zxh-ip-warn" role="alert"><span><b>该批次明细或金额已发生变化，请重新确认</b>（已为您刷新为最新明细与金额）</span><button type="button" class="zxh-mbtn pri sm" data-ip-refresh>再次重核</button></div>` : '') +
-              (!snap.canConfirm ? `<div class="zxh-ip-warn danger" role="alert"><span><b>${esc(snap.blockReason || '当前批次无法支付并生产')}</b></span><button type="button" class="zxh-mbtn sm" data-ip-refresh>刷新</button></div>` : '') +
-              `<div style="border:1px solid #eef1f5;border-radius:8px;padding:12px 14px;margin-bottom:12px;background:#fafbfe">` +
+              (staleDetected ? `<div class="zxh-ip-warn" role="alert"><span><b>该批次明细或金额已发生变化，请重新确认</b>（已为您刷新为最新明细与金额）</span></div>` : '') +
+              (!snap.canConfirm ? `<div class="zxh-ip-warn danger" role="alert"><span><b>${esc(snap.blockReason || '当前批次无法支付并生产')}</b></span></div>` : '') +
+              `<div style="border:1px solid #e7ebf3;border-radius:10px;padding:14px 16px;margin-bottom:14px;background:#fff">` +
+                `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap">` +
+                  `<span style="font-size:13.5px;font-weight:600;color:#1f2937">收货地址</span>` +
+                  `<span style="font-size:12px;color:#8a93a2">${addrInfo.bothComplete ? '请选择本次批次收货方' : (addrInfo.addrReady ? '当前仅单一地址可用，已自动锁定' : '请先完善至少一个收货地址')}</span>` +
+                `</div>` +
+                `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px" role="radiogroup" aria-label="选择收货地址">` +
+                  renderIpAddrCard('SCHOOL', '学校默认地址', addrInfo.schoolAddr, schoolBtnDisabled) +
+                  renderIpAddrCard('AGENT', '代理商收货地址', addrInfo.agentAddr, agentBtnDisabled) +
+                `</div>` +
+                (!addrInfo.addrReady ? `<div class="zxh-ip-warn danger" style="margin-top:10px;margin-bottom:0"><span>学校默认地址与代理商收货地址均未完善，请先完善至少一个收货地址后再操作支付并生产。</span></div>` : '') +
+              `</div>` +
+              `<div style="border:1px solid #e7ebf3;border-radius:10px;padding:14px 16px;margin-bottom:12px;background:#fff">` +
                 `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap">` +
-                  `<span style="font-size:13px;font-weight:600;color:#1f2937">一、收货地址选择</span>` +
-                  `<div style="display:flex;align-items:center;gap:8px">` +
-                    `<button type="button" class="zxh-mbtn sm ${selectedAddrType === 'SCHOOL' ? 'pri' : ''}" data-ip-addr="SCHOOL" ${schoolBtnDisabled ? 'disabled' : ''}>学校默认地址</button>` +
-                    `<button type="button" class="zxh-mbtn sm ${selectedAddrType === 'AGENT' ? 'pri' : ''}" data-ip-addr="AGENT" ${agentBtnDisabled ? 'disabled' : ''}>代理商收货地址</button>` +
+                  `<span style="font-size:13.5px;font-weight:600;color:#1f2937">订单明细</span>` +
+                  `<span style="font-size:12px;color:#667085">有效汇总：<b>${snap.lines.length}</b> 种 · 共 <b>${fmtNumK(snap.totalQty)}</b> 张</span>` +
+                `</div>` +
+                `<div class="zxh-ip-meta" style="margin-bottom:10px">` +
+                  `<div class="zxh-ip-meta-l">` +
+                    `<span>学校：<b>${esc(snap.schoolName)}</b>（${esc(snap.region)}）</span>` +
+                    `<span>办理学年：<b>${esc(snap.academicYear)}</b></span>` +
+                    `<span>提报时间：<b>${esc(snap.submitTime || '--')}</b></span>` +
                   `</div>` +
                 `</div>` +
-                (addrInfo.addrReady
-                  ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:12.5px;color:#667085">` +
-                      `<div>收货人：<b style="color:#1f2937">${esc(addrInfo.chosen.receiver)}</b></div>` +
-                      `<div>联系电话：<b style="color:#1f2937" class="zxh-nd-mono">${esc(addrInfo.chosen.phone)}</b></div>` +
-                      `<div style="grid-column:1 / -1">详细地址：<b style="color:#1f2937">${esc(addrInfo.chosen.address)}</b></div>` +
-                    `</div>` +
-                    (!addrInfo.bothComplete ? `<div style="margin-top:6px;font-size:11.5px;color:#8a93a2">${esc(!addrInfo.schoolAddr.complete ? '提示：当前学校默认地址未完善，已自动锁定为「代理商收货地址」。' : '提示：当前代理商默认地址未完善，已自动锁定为「学校默认地址」。')}</div>` : '')
-                  : `<div class="zxh-ip-warn danger" style="margin:0"><span>学校默认地址与代理商收货地址均未完善，请先完善至少一个收货地址后再操作支付并生产。</span></div>`) +
-              `</div>` +
-              `<div style="font-size:13px;font-weight:600;color:#1f2937;margin-bottom:8px">二、支付与订单信息</div>` +
-              `<div class="zxh-ip-meta">` +
-                `<div class="zxh-ip-meta-l">` +
-                  `<span>学校：<b>${esc(snap.schoolName)}</b>（${esc(snap.region)}）</span>` +
-                  `<span>办理学年：<b>${esc(snap.academicYear)}</b></span>` +
-                  `<span>提报时间：<b>${esc(snap.submitTime || '--')}</b></span>` +
-                  `<span>有效汇总：<b>${snap.lines.length}</b> 种 · 共 <b>${fmtNumK(snap.totalQty)}</b> 张</span>` +
-                `</div>` +
-                `<button type="button" class="zxh-mbtn sm" data-ip-refresh>刷新重核</button>` +
-              `</div>` +
-              `<div class="zxh-ip-tbl-wrap">` +
+                `<div class="zxh-ip-tbl-wrap" style="margin-bottom:0">` +
                 `<table class="zxh-ip-tbl">` +
                   `<thead><tr>` +
                     `<th>办理编号 DK</th><th>产品类别</th><th>款式</th><th>点评卡名称</th><th>两级维度</th><th>点评项</th><th>面值</th><th>办理张数</th><th class="amt">实时渠道单价</th><th class="amt">小计</th>` +
@@ -2531,6 +2551,7 @@
                     ).join('') +
                   `</tbody>` +
                 `</table>` +
+              `</div>` +
               `</div>` +
               (balanceLack
                 ? `<div class="zxh-ip-warn danger">` +
@@ -2886,12 +2907,15 @@
                 ? `<div class="zxh-ip-warn"><div><b>原申请编号 <span class="zxh-nd-mono">${esc(draft.reapplyFromNo)}</span> 驳回原因：</b>${esc(draft.reapplyRejectReason || '请核对打款信息与回单凭证后重新提交')}（提交后生成新申请号 WRA，原驳回记录保留只读）</div></div>`
                 : '') +
               `<div class="zxh-ip-bank-card">` +
-                `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">` +
-                  `<b>平台对公收款专户（打款后请填写完整账号、银行流水号并上传回单）</b>` +
+                `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">` +
+                  `<b>平台对公收款专户</b>` +
                   `<button type="button" class="zxh-nd-link" data-rc-copy-bank>一键复制</button>` +
                 `</div>` +
-                `<div>收款户名：<b>${esc(rName)}</b></div>` +
-                `<div>开户银行：<b>${esc(rBank)}</b>　｜　收款账号：<b class="zxh-nd-mono">${esc(rNo)}</b></div>` +
+                `<div style="display:flex;flex-direction:column;gap:4px">` +
+                  `<div>收款户名：<b>${esc(rName)}</b></div>` +
+                  `<div>开户银行：<b>${esc(rBank)}</b></div>` +
+                  `<div>收款账号：<b class="zxh-nd-mono">${esc(rNo)}</b></div>` +
+                `</div>` +
               `</div>` +
               `<div class="zxh-rc-row">` +
                 `<label class="req">打款方式：</label>` +
@@ -2964,7 +2988,7 @@
                 `<div class="zxh-rc-ctl">` +
                   `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">` +
                     `<label class="zxh-mbtn sm" style="display:inline-flex;align-items:center;cursor:pointer">${draft.voucherUrl ? '更换银行回单' : '上传银行回单'}<input type="file" id="zxh-rc-file" accept="image/jpeg,image/png,application/pdf" hidden></label>` +
-                    `<span class="zxh-rc-tip">${esc(draft.voucherName || '支持 JPG/JPEG/PNG ≤10MB 或 PDF ≤20MB')}</span>` +
+                    `<span class="zxh-rc-tip">${esc(draft.voucherName || '支持 JPG、JPEG、PNG 图片或 PDF 文件，限一份。图片大小不超过10MB；PDF 大小不超过20MB。建议文件可清晰显示付款户名、账户金额与银行流水信息。')}</span>` +
                   `</div>` +
                   (draft.voucherUrl ? `<img src="${esc(draft.voucherUrl)}" alt="银行回单预览" style="max-width:280px;border-radius:6px;border:1px solid #e5e7eb;margin-top:4px">` : '') +
                   (draft.errors.voucher ? `<div class="zxh-rc-err">${esc(draft.errors.voucher)}</div>` : '') +

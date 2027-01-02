@@ -284,14 +284,11 @@ function agentChannelRange(model) {
 
 function formatPackageRefPrice(pkg) {
   const model = productById(pkg.productId);
-  if (!model) return '--';
   const agent = effectiveAgentForContext();
-  if (agent) {
-    const range = agentChannelRange(model);
-    return Number.isFinite(range.min) ? `¥${range.min.toFixed(2)}` : '--';
-  }
-  const base = Number(model.supplyPrice);
-  return Number.isFinite(base) ? `¥${base.toFixed(2)}` : '--';
+  if (!agent) return '¥0.00';
+  if (!model) return '--';
+  const range = agentChannelRange(model);
+  return Number.isFinite(range.min) ? `¥${range.min.toFixed(2)}` : '--';
 }
 
 function formatChannelPrice(pkg) {
@@ -363,7 +360,7 @@ function renderMoralPkgPage() {
   const dayOptions = selected => Array.from({ length: 31 }, (_, i) => i + 1)
     .map(n => `<option value="${n}" ${Number(selected) === n ? 'selected' : ''}>${n}日</option>`).join('');
 
-  const priceColTitle = schoolAgent ? '代理商渠道价（元/张）' : '产品基准价（元/张）';
+  const priceColTitle = schoolAgent ? '代理商渠道价（元/张）' : '销售单价（元/张）';
   const cols = ['套餐名称', '产品类别', '点评卡款式', priceColTitle, '操作'];
 
   const list = MC.forceEmpty ? [] : (d.packages || []);
@@ -570,8 +567,8 @@ function renderPkgModal() {
     : '';
 
   const isAgentSchool = Boolean(effectiveAgentForContext());
-  const selectedCols = ['点评卡款式', '套餐名称', isAgentSchool ? '代理商渠道价（元/张）' : '产品基准价（元/张）'];
-  const refPriceTxt = p.productId ? formatPackageRefPrice(p) : '--';
+  const selectedCols = ['点评卡款式', '套餐名称', isAgentSchool ? '代理商渠道价（元/张）' : '销售单价（元/张）'];
+  const refPriceTxt = isAgentSchool ? (p.productId ? formatPackageRefPrice(p) : '--') : '¥0.00';
   const selectedRow = [
     `${E(p.productId && st.model ? formatModelDisplay(st.model) : (p.modelName || '未选择'))}${p.productId ? st.badgeHtml : ''}`,
     `<input class="ipt" data-mc-pkg="name" value="${E(p.name || '')}" placeholder="请输入套餐名称（1-30字）">`,

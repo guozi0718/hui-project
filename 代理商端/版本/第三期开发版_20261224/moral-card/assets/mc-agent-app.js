@@ -1502,94 +1502,108 @@
 
     const submitDisabled = !canPay || !snap.canConfirm || balanceLack || !addrReady;
 
+    const renderAddrCard = (typeKey, title, addrObj, isDisabled) => {
+      const isSelected = pd.addrType === typeKey;
+      const badgeTxt = !addrObj.complete
+        ? '未完善'
+        : (!bothComplete && isSelected ? '已锁定' : (isSelected ? '当前选用' : '点击切换'));
+      const badgeCls = (!addrObj.complete || !bothComplete) ? 'locked' : '';
+      const tipTxt = !addrObj.complete
+        ? `${title}未完善，暂不可选`
+        : (!bothComplete ? `仅${title}可用，已自动锁定` : `选择${title}`);
+      return `<button type="button" class="pay-addr-card ${isSelected ? 'active' : ''}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" ${isDisabled ? `disabled title="${esc(tipTxt)}"` : `title="${esc(tipTxt)}"`} data-act="pickPayAddr:${typeKey}">
+        <div class="pay-addr-card-hd">
+          <span class="pay-addr-radio"><span class="pay-addr-dot"></span>${esc(title)}</span>
+          <span class="pay-addr-badge ${badgeCls}">${esc(badgeTxt)}</span>
+        </div>
+        <div class="pay-addr-meta">
+          ${addrObj.complete
+            ? `<div><b style="color:var(--color-text-primary)">${esc(addrObj.receiver)}</b>　<span class="mono">${esc(addrObj.phone)}</span></div><div>${esc(addrObj.address)}</div>`
+            : `<div style="color:var(--color-text-muted)">${esc(typeKey === 'SCHOOL' ? '学校档案暂未完善默认收货地址' : '代理商档案暂未完善默认收货地址')}</div>`}
+        </div>
+      </button>`;
+    };
+
     const body = `
       ${pd.staleDetected ? `
         <div class="warn-banner" role="alert" style="margin-bottom:12px">
           <div><b>该批次明细或金额已发生变化，请重新确认</b>（已为您刷新为最新明细与金额）</div>
-          <button type="button" class="btn pri sm" data-act="refreshPayBatchSnap">再次重核</button>
         </div>
       ` : ''}
       ${!snap.canConfirm ? `
         <div class="warn-banner" role="alert" style="margin-bottom:12px">
           <div><b>${esc(snap.blockReason || '当前批次无法支付并生产')}</b></div>
-          <button type="button" class="btn sm" data-act="refreshPayBatchSnap">刷新</button>
         </div>
       ` : ''}
 
-      <div style="border:1px solid var(--color-divider);border-radius:8px;padding:12px 14px;margin-bottom:14px;background:#fafbfe">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap">
-          <div style="font-size:13px;font-weight:600;color:var(--color-text-primary)">一、收货地址选择</div>
-          <div style="display:flex;align-items:center;gap:8px" role="radiogroup" aria-label="选择收货地址">
-            <button type="button" class="btn sm ${pd.addrType === 'SCHOOL' ? 'pri' : ''} ${schoolBtnDisabled ? 'is-perm-disabled' : ''}" ${schoolBtnDisabled ? `disabled title="${esc(!schoolAddr.complete ? '学校默认收货地址未完善' : '仅学校默认地址可用，无需切换')}"` : ''} data-act="pickPayAddr:SCHOOL">学校默认地址</button>
-            <button type="button" class="btn sm ${pd.addrType === 'AGENT' ? 'pri' : ''} ${agentBtnDisabled ? 'is-perm-disabled' : ''}" ${agentBtnDisabled ? `disabled title="${esc(!agentAddr.complete ? '代理商默认收货地址未完善' : '仅代理商收货地址可用，无需切换')}"` : ''} data-act="pickPayAddr:AGENT">代理商收货地址</button>
-          </div>
+      <div class="pay-section-card">
+        <div class="pay-section-hd">
+          <div class="pay-section-title">收货地址</div>
+          <span style="font-size:12px;color:var(--color-text-muted)">${bothComplete ? '请选择本次批次收货方' : (addrReady ? '当前仅单一地址可用，已自动锁定' : '请先完善至少一个收货地址')}</span>
         </div>
-        ${addrReady ? `
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;font-size:12.5px;color:var(--color-text-secondary)">
-            <div>收货人：<b style="color:var(--color-text-primary)">${esc(selAddrInfo.receiver)}</b></div>
-            <div>联系电话：<b style="color:var(--color-text-primary)" class="mono">${esc(selAddrInfo.phone)}</b></div>
-            <div style="grid-column:1 / -1">详细地址：<b style="color:var(--color-text-primary)">${esc(selAddrInfo.address)}</b></div>
-          </div>
-          ${!bothComplete ? `<div style="margin-top:6px;font-size:11.5px;color:var(--color-text-muted)">${esc(!schoolAddr.complete ? '提示：当前学校默认地址未完善，已自动锁定为「代理商收货地址」。' : '提示：当前代理商默认地址未完善，已自动锁定为「学校默认地址」。')}</div>` : ''}
-        ` : `
-          <div class="pay-addr-warn" role="alert" style="margin:0">
+        <div class="pay-addr-grid" role="radiogroup" aria-label="选择收货地址">
+          ${renderAddrCard('SCHOOL', '学校默认地址', schoolAddr, schoolBtnDisabled)}
+          ${renderAddrCard('AGENT', '代理商收货地址', agentAddr, agentBtnDisabled)}
+        </div>
+        ${!addrReady ? `
+          <div class="pay-addr-warn" role="alert" style="margin-top:10px;margin-bottom:0">
             <div>学校默认地址与代理商收货地址均未完善，请先前往对应档案完善至少一个收货地址后再操作支付并生产。</div>
           </div>
-        `}
+        ` : ''}
       </div>
 
-      <div style="font-size:13px;font-weight:600;color:var(--color-text-primary);margin-bottom:8px">二、支付与订单信息</div>
-      <div class="pay-meta-strip" style="margin-bottom:12px">
-        <div class="pay-meta-left">
-          <span>学校：<b>${esc(snap.schoolName)}</b>（${esc(snap.region)}）</span>
-          <span>提报时间：<b>${esc(snap.submitTime || '--')}</b></span>
-          <span>有效汇总：<b>${snap.lines.length}</b> 种 · 共 <b>${fmtNum(snap.totalQty)}</b> 张</span>
+      <div class="pay-section-card" style="margin-bottom:12px">
+        <div class="pay-section-hd" style="margin-bottom:8px">
+          <div class="pay-section-title">订单明细</div>
+          <span style="font-size:12px;color:var(--color-text-secondary)">有效汇总：<b>${snap.lines.length}</b> 种 · 共 <b>${fmtNum(snap.totalQty)}</b> 张</span>
         </div>
-        <div class="pay-meta-right">
-          <button type="button" class="btn sm" data-act="refreshPayBatchSnap">刷新重核</button>
+        <div class="pay-meta-strip" style="margin-bottom:10px">
+          <div class="pay-meta-left">
+            <span>学校：<b>${esc(snap.schoolName)}</b>（${esc(snap.region)}）</span>
+            <span>提报时间：<b>${esc(snap.submitTime || '--')}</b></span>
+          </div>
         </div>
-      </div>
-
-      <div class="at-tbl-scroll" style="border:1px solid var(--color-divider);border-radius:8px;margin-bottom:14px">
-        <table class="mc-tbl" style="min-width:860px">
-          <thead>
-            <tr>
-              <th>办理编号 DK</th>
-              <th>点评卡名称</th>
-              <th>款式</th>
-              <th>指标维度</th>
-              <th>点评项</th>
-              <th>面值</th>
-              <th>张数</th>
-              <th class="amt">渠道单价</th>
-              <th class="amt">应付小计</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${snap.lines.length ? snap.lines.map(r => `<tr>
-              <td><span class="mono">${esc(r.orderNo)}</span></td>
-              <td><b>${esc(r.cardName)}</b></td>
-              <td>${esc(r.modelName)}${r.modelStatus !== '启用' ? ' <span class="tag tag-red">停用</span>' : ''}</td>
-              <td>${esc(r.dimension)}</td>
-              <td>${esc(r.evalItem || '--')}</td>
-              <td>${fmtFaceScore(r.growthScore)}</td>
-              <td><b>${fmtNum(r.totalQty)}</b></td>
-              <td class="amt">${fmtMoney(r.unitPrice)}</td>
-              <td class="amt"><b>${fmtMoney(r.lineAmount)}</b></td>
-            </tr>`).join('') : `<tr><td colspan="9" class="empty">暂无有效办理记录</td></tr>`}
-            ${snap.cancelledLines.map(r => `<tr style="opacity:.55;background:#fafafa">
-              <td><span class="mono">${esc(r.orderNo)}</span> <span class="tag tag-gray">已取消</span></td>
-              <td>${esc(r.cardName)}</td>
-              <td>${esc(r.modelName)}</td>
-              <td>${esc(r.dimension)}</td>
-              <td>${esc(r.evalItem || '--')}</td>
-              <td>${fmtFaceScore(r.growthScore)}</td>
-              <td>${fmtNum(r.totalQty)}</td>
-              <td class="amt">${fmtMoney(r.unitPrice)}</td>
-              <td class="amt">¥0.00</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
+        <div class="at-tbl-scroll" style="border:1px solid var(--color-divider);border-radius:8px">
+          <table class="mc-tbl" style="min-width:860px">
+            <thead>
+              <tr>
+                <th>办理编号 DK</th>
+                <th>点评卡名称</th>
+                <th>款式</th>
+                <th>指标维度</th>
+                <th>点评项</th>
+                <th>面值</th>
+                <th>张数</th>
+                <th class="amt">渠道单价</th>
+                <th class="amt">应付小计</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${snap.lines.length ? snap.lines.map(r => `<tr>
+                <td><span class="mono">${esc(r.orderNo)}</span></td>
+                <td><b>${esc(r.cardName)}</b></td>
+                <td>${esc(r.modelName)}${r.modelStatus !== '启用' ? ' <span class="tag tag-red">停用</span>' : ''}</td>
+                <td>${esc(r.dimension)}</td>
+                <td>${esc(r.evalItem || '--')}</td>
+                <td>${fmtFaceScore(r.growthScore)}</td>
+                <td><b>${fmtNum(r.totalQty)}</b></td>
+                <td class="amt">${fmtMoney(r.unitPrice)}</td>
+                <td class="amt"><b>${fmtMoney(r.lineAmount)}</b></td>
+              </tr>`).join('') : `<tr><td colspan="9" class="empty">暂无有效办理记录</td></tr>`}
+              ${snap.cancelledLines.map(r => `<tr style="opacity:.55;background:#fafafa">
+                <td><span class="mono">${esc(r.orderNo)}</span> <span class="tag tag-gray">已取消</span></td>
+                <td>${esc(r.cardName)}</td>
+                <td>${esc(r.modelName)}</td>
+                <td>${esc(r.dimension)}</td>
+                <td>${esc(r.evalItem || '--')}</td>
+                <td>${fmtFaceScore(r.growthScore)}</td>
+                <td>${fmtNum(r.totalQty)}</td>
+                <td class="amt">${fmtMoney(r.unitPrice)}</td>
+                <td class="amt">¥0.00</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       ${balanceLack ? `
@@ -2358,8 +2372,7 @@
 
     return `
       <div class="od-crumb">
-        <button type="button" class="od-back" data-act="backToOrderList">← 返回办理明细</button>
-        <span>德育点评卡 / <button type="button" class="act" data-act="backToOrderList" style="padding:0">办理明细</button> / <b class="mono" style="color:var(--color-text-primary)">${esc(o.orderNo)}</b></span>
+        <button type="button" class="od-back" data-act="backToOrderList">← 办理明细</button>
       </div>
       <div class="page-head">
         <div>
@@ -2387,6 +2400,24 @@
     `;
   }
 
+  const ORDER_KPI_GROUPS = [
+    { key: 'grp_wait', statuses: ['待生产'], label: '待生产', ic: 'c3', color: '#fa8c16', sub: '学校已提报 · 待支付并生产' },
+    { key: 'grp_prod', statuses: ['生产中'], label: '生产中', ic: 'c1', color: 'var(--color-primary)', sub: '已支付并生成订单批次制卡中' },
+    { key: 'grp_ship', statuses: ['已发货', '已签收'], label: '已发货 / 已签收', ic: 'c5', color: '#722ed1', sub: '批次已寄出 · 物流签收满7天自动完成' },
+    { key: 'grp_done', statuses: ['已完成', '已取消'], label: '已完成 / 已取消', ic: 'c2', color: '#52c41a', sub: '含签收满7天完成、售后退款与待生产取消' },
+  ];
+
+  function matchOrderStatusFilter(rawStatus, kpiKey, dropStatus) {
+    const stNorm = normOrderStatus(rawStatus);
+    if (kpiKey) {
+      const grp = ORDER_KPI_GROUPS.find(g => g.key === kpiKey);
+      if (grp) return grp.statuses.includes(stNorm);
+      return stNorm === kpiKey;
+    }
+    if (dropStatus) return stNorm === dropStatus;
+    return true;
+  }
+
   function renderOrdersPage() {
     if (!hasPerm('MC_ORDER_VIEW')) {
       return `<div class="card" style="text-align:center;padding:48px 20px"><h3>暂无访问权限</h3><p class="ph-desc" style="margin-top:6px">当前账号未开通「办理明细 · 查看」权限。</p></div>`;
@@ -2402,8 +2433,7 @@
     if (f.status === '退款审核中' || f.status === '部分退款') f.status = '';
     if (a.status === '待支付' || a.status === '待下单' || a.status === '待确认') a.status = '待生产';
     if (f.status === '待支付' || f.status === '待下单' || f.status === '待确认') f.status = '待生产';
-    if (UI.orderKpi === '退款审核中' || UI.orderKpi === '部分退款') UI.orderKpi = '';
-    if (UI.orderKpi === '待支付' || UI.orderKpi === '待下单' || UI.orderKpi === '待确认') UI.orderKpi = '待生产';
+    if (UI.orderKpi && !ORDER_KPI_GROUPS.some(g => g.key === UI.orderKpi)) UI.orderKpi = '';
 
     const sourceOrders = UI.forceEmpty ? [] : [...(ST.orders || [])];
     const baseWithoutStatus = sourceOrders
@@ -2423,23 +2453,12 @@
           matchDateRange(o.submitTime, a.d1, a.d2);
       });
 
-    const activeSt = UI.orderKpi || a.status || '';
-    const list = baseWithoutStatus.filter(o => {
-      if (!activeSt) return true;
-      return normOrderStatus(o.status) === activeSt;
-    });
+    const list = baseWithoutStatus.filter(o => matchOrderStatusFilter(o.status, UI.orderKpi, a.status));
 
-    const kpiDefs = [
-      { f: '待生产', label: '待生产', ic: 'c3', color: '#fa8c16', sub: '学校已提报 · 待支付并生产' },
-      { f: '生产中', label: '生产中', ic: 'c1', color: 'var(--color-primary)', sub: '已支付并生成订单批次制卡中' },
-      { f: '已发货', label: '已发货', ic: 'c5', color: '#722ed1', sub: '批次已寄出 · 运输中' },
-      { f: '已签收', label: '已签收', ic: 'c6', color: '#13c2c2', sub: '物流已签收 · 满7天同一时间自动完成' },
-      { f: '已完成', label: '已完成', ic: 'c2', color: '#52c41a', sub: '签收满7天自动完成 / 运营整单退款' },
-      { f: '已取消', label: '已取消', ic: 'c0', color: 'var(--color-text-muted)', sub: '待生产整单取消' },
-    ];
-    const kpiBarHtml = kpiDefs.map(k => {
-      const cnt = baseWithoutStatus.filter(o => normOrderStatus(o.status) === k.f).length;
-      return `<div class="card kpi kpi-click ${ activeSt === k.f ? 'sel' : ''}" tabindex="0" data-act="orderKpi:${k.f}">
+    const kpiBarHtml = ORDER_KPI_GROUPS.map(k => {
+      const cnt = baseWithoutStatus.filter(o => k.statuses.includes(normOrderStatus(o.status))).length;
+      const isSel = UI.orderKpi === k.key || (!UI.orderKpi && a.status && k.statuses.length === 1 && k.statuses[0] === a.status);
+      return `<div class="card kpi kpi-click ${isSel ? 'sel' : ''}" tabindex="0" data-act="orderKpi:${k.key}">
         <div class="kpi-label"><span class="kpi-ic ${k.ic}">${KPI_CIRCLE_SVG}</span>${esc(k.label)}</div>
         <div class="kpi-value" style="color:${k.color}">${cnt}<em>单</em></div>
         <div class="kpi-sub">${esc(k.sub)}</div>
@@ -2455,10 +2474,10 @@
         <div><h1>办理明细</h1></div>
       </div>
       <div class="kpi-bar-hd"><span>全部办理记录 <b style="font-variant-numeric:tabular-nums">${sourceOrders.length}</b> 单</span><span class="hint">点击卡片筛选，再点取消</span></div>
-      <div class="kpi-bar cols-6">${kpiBarHtml}</div>
+      <div class="kpi-bar cols-4">${kpiBarHtml}</div>
       <div class="filter-bar">
         <div class="f-item"><input class="ipt" style="width:225px" data-f-scope="${scope}" data-f-key="kw" value="${esc(f.kw || '')}" placeholder="办理编号 DK / 订单批次号 MC / 点评卡名称"></div>
-        <div class="f-item"><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待生产', '生产中', '已发货', '已签收', '已完成', '已取消'].map(s => `<option value="${s}" ${(UI.orderKpi || f.status) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+        <div class="f-item"><select class="sel" data-f-scope="${scope}" data-f-key="status"><option value="">全部状态</option>${['待生产', '生产中', '已发货', '已签收', '已完成', '已取消'].map(s => `<option value="${s}" ${(!UI.orderKpi && f.status === s) || (UI.orderKpi && ORDER_KPI_GROUPS.find(g => g.key === UI.orderKpi && g.statuses.length === 1 && g.statuses[0] === s)) ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
         <div class="f-item"><input class="ipt" style="width:155px" data-f-scope="${scope}" data-f-key="school" value="${esc(f.school || '')}" placeholder="全部学校"></div>
         ${dateRangeHtml(scope, f, '提报时间')}
         <div class="f-actions">
@@ -6334,13 +6353,16 @@
         }
         break;
       case 'walletTab': UI.walletTab = p1; render(); break;
-      case 'orderKpi':
+      case 'orderKpi': {
         UI.orderKpi = (UI.orderKpi === p1 ? '' : p1);
-        getF('mc_order').status = UI.orderKpi;
-        getA('mc_order').status = UI.orderKpi;
+        const grp = ORDER_KPI_GROUPS.find(g => g.key === UI.orderKpi);
+        const singleSt = (grp && grp.statuses.length === 1) ? grp.statuses[0] : '';
+        getF('mc_order').status = singleSt;
+        getA('mc_order').status = singleSt;
         setP('mc_order', 1);
         render();
         break;
+      }
       case 'rfKpi': {
         const nextTp = (UI.rf.kpi === p1 ? '' : p1);
         UI.rf.kpi = nextTp;
@@ -6374,6 +6396,11 @@
         break;
       case 'query':
         UI.applied[p1] = { ...getF(p1) };
+        if (p1 === 'mc_order') {
+          const pickedSt = UI.applied[p1].status || '';
+          const matchSingle = ORDER_KPI_GROUPS.find(g => g.statuses.length === 1 && g.statuses[0] === pickedSt);
+          UI.orderKpi = matchSingle ? matchSingle.key : '';
+        }
         setP(p1, 1);
         render();
         break;
@@ -6742,7 +6769,6 @@
       case 'exportOrdersXlsx': {
         if (!guardPermOrDisable(btn, 'MC_ORDER_EXPORT')) break;
         const a = getA('mc_order');
-        const activeSt = UI.orderKpi || a.status || '';
         const filteredOrders = [...(ST.orders || [])]
           .sort((x, y) => String(y.submitTime).localeCompare(String(x.submitTime)))
           .filter(o => {
@@ -6758,8 +6784,7 @@
             if (kw && !(o.orderNo.toLowerCase().includes(kw) || (o.payBatchNo || '').toLowerCase().includes(kw) || o.schoolName.toLowerCase().includes(kw) || (o.batchNo || '').toLowerCase().includes(kw) || cardNames.toLowerCase().includes(kw))) return false;
             if (a.category && !m.categories.includes(a.category)) return false;
             if (!matchDateRange(o.submitTime, a.d1, a.d2)) return false;
-            if (!activeSt) return true;
-            return normOrderStatus(o.status) === activeSt;
+            return matchOrderStatusFilter(o.status, UI.orderKpi, a.status);
           });
         const headers = ['办理编号 DK', '学校名称', '产品类别', '款式', '点评卡名称', '指标维度', '点评项', '面值', '办理张数', '退款张数', '实付金额', '已退金额', '订单批次号 MC', '状态', '提报时间'];
         const rows = filteredOrders.map(o => {
